@@ -28,7 +28,7 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
           </g>
         </svg>
         <div className="absolute bottom-8 left-8 max-w-xs text-sm text-ink-muted">
-          <p className="font-display text-2xl leading-snug text-ink">Studio K</p>
+          <p className="font-display text-2xl leading-snug text-ink">Studio</p>
           <p className="mt-1">Measure, organise and prepare every sheet of the studio year.</p>
         </div>
       </div>

@@ -8,12 +8,13 @@ import { NAV, SETTINGS_NAV, isActive } from "./nav";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { cn } from "@/lib/utils";
 
-/** Studio K wordmark: a K drawn on a 3x3 grid, the plan-view of the name. */
-function Mark({ className }: { className?: string }) {
+/** Studio mark: a door and its swing, as drawn in plan. */
+export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6">
-      <rect x="2.5" y="2.5" width="19" height="19" rx="1.5" strokeOpacity="0.35" />
-      <path d="M8 6v12M8 12.5 16 6M10.6 10.6 16 18" strokeLinecap="square" />
+      <path d="M6 19V5" strokeLinecap="round" />
+        <path d="M6 5a14 14 0 0 1 14 14" strokeOpacity="0.55" />
+      <path d="M3.5 19H20" strokeLinecap="round" />
     </svg>
   );
 }
@@ -56,7 +57,7 @@ export function AppShell({ displayName, signOut, children }: {
       >
         <div className={cn("flex h-14 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
           <Mark className="size-6 shrink-0 text-ink" />
-          {!collapsed && <span className="font-display text-[19px] tracking-[-0.01em]">Studio K</span>}
+          {!collapsed && <span className="font-display text-[19px] tracking-[-0.01em]">Studio</span>}
         </div>
 
         <button
@@ -118,9 +119,9 @@ export function AppShell({ displayName, signOut, children }: {
         {/* Mobile app bar */}
         <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/90 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
           <div className="flex h-14 items-center justify-between pl-4 pr-1.5">
-            <Link href="/app" className="flex items-center gap-2" aria-label="Studio K home">
+            <Link href="/app" className="flex items-center gap-2" aria-label="Studio home">
               <Mark className="size-6 text-ink" />
-              <span className="font-display text-[19px] tracking-[-0.01em]">Studio K</span>
+              <span className="font-display text-[19px] tracking-[-0.01em]">Studio</span>
             </Link>
             <div className="flex items-center">
               <button type="button" onClick={openCommandPalette} className="flex size-11 items-center justify-center rounded-full text-ink-muted active:bg-surface" aria-label="Search and jump">

@@ -1,10 +1,33 @@
 import type cvType from "@techstark/opencv-js";
 import { grayscale, lineEnhance, paperCleanup, type Img } from "./ops";
+import { prepareSketchPhoto } from "./sketch";
 import type { StructuralEvidence, StructuralLine, StructuralRole } from "./structural-plan";
 
 type OpenCV = typeof cvType;
 type Output = { role: StructuralRole; image: Img };
 export type StructuralImages = { outputs: Output[]; evidence: StructuralEvidence; planRegions?: Uint8Array };
+
+/**
+ * For photographed sheets: clean the page first, then derive every other reference from the clean
+ * sheet so ruled lines and the table do not leak into line art or edge maps.
+ */
+export function withSketchBase(image: Img, roles: StructuralRole[], removeRuledLines: boolean, run: (base: Img, roles: StructuralRole[]) => StructuralImages): StructuralImages {
+  if (!roles.includes("sketch_clean")) return run(image, roles);
+  const rest = roles.filter((role) => role !== "sketch_clean");
+  const { image: clean, report } = prepareSketchPhoto(image, { removeRules: removeRuledLines });
+  const photographed = Boolean(report.ruled || report.page || report.surroundingsRemoved > 0.02);
+  if (!photographed) return run(image, rest);
+  const result = run(clean, rest);
+  result.outputs.unshift({ role: "sketch_clean", image: clean });
+  result.evidence.references.unshift("sketch_clean");
+  result.evidence.sketch = {
+    ruledLinesRemoved: Boolean(report.ruled && removeRuledLines),
+    ...(report.ruled ? { ruledLineSpacingPx: report.ruled.spacingPx } : {}),
+    surroundingsRemoved: report.surroundingsRemoved > 0.02,
+    perspectiveCorrected: Boolean(report.page),
+  };
+  return result;
+}
 
 export function prepareWithoutOpenCV(image: Img, roles: StructuralRole[]): StructuralImages {
   const outputs: Output[] = [];

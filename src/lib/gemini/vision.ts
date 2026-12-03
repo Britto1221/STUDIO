@@ -158,11 +158,11 @@ async function execute<TModel, TResult>(args: {
     if (claim.action !== "call" && claim.action !== "cached") {
       const messages: Partial<Record<typeof claim.action, string>> = {
         rate_limited: "This AI request is already running. Give it a moment before retrying.",
-        budget_daily: "You’ve used today’s Studio K AI allowance. You can keep working manually.",
-        budget_session: "This session has used its Studio K AI allowance. You can keep working manually.",
+        budget_daily: "You’ve used today’s Studio AI allowance. You can keep working manually.",
+        budget_session: "This session has used its Studio AI allowance. You can keep working manually.",
         ai_disabled: "Enable AI in Settings to use Gemini.",
         consent_required: "Review and accept Gemini data use before sending images.",
-        unauthenticated: "Sign in to use Studio K Vision.",
+        unauthenticated: "Sign in to use Studio Vision.",
       };
       throw new AiError(claim.action, messages[claim.action] ?? badRequest().message, claim.retryAfter);
     }
@@ -210,7 +210,7 @@ function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(co
     const headers = new Headers({ "Cache-Control": "private, no-store" });
     try {
       const user = isSupabaseConfigured() ? await currentUser() : null;
-      if (!user) throw new AiError("unauthenticated", "Sign in to use Studio K Vision.");
+      if (!user) throw new AiError("unauthenticated", "Sign in to use Studio Vision.");
       const parsed = config.request.safeParse(await readBoundedJson(request));
       if (!parsed.success) throw badRequest();
       const ai = aiConfig();
@@ -239,6 +239,7 @@ export const analyzeVision = visionRoute({
     const evidence = localEvidence?.consent ? {
       objects: localEvidence.objects,
       lines: localEvidence.lines,
+      duplicates: localEvidence.duplicates,
       relativeDepth: floorPlan ? undefined : localEvidence.relativeDepth,
       structure: floorPlan && localEvidence.structure
         ? { ...localEvidence.structure, relativeDepthAvailable: false } : localEvidence.structure,
@@ -324,7 +325,10 @@ export const verifyVision = visionRoute({
   schema: VerificationReport.omit({ correctionPrompt: true }), result: VerificationReport, maxOutputTokens: 8500,
   prepare: ({ images, spec, prompt, issue, region }, projectFacts) => ({
     text: { spec: addProjectFacts(spec, projectFacts), prompt, issue, region },
-    images: [{ name: "Original architectural reference", image: images[0] }, { name: "Generated result to review", image: images[1] }],
+    images: images.map((image, index) => ({
+      name: index === images.length - 1 ? "Generated result to review" : index ? `Original reference ${index + 1}` : "Primary original reference",
+      image,
+    })),
     finish: (report) => ({ ...report, correctionPrompt: compileCorrection(report, issue, region) }),
   }),
 });

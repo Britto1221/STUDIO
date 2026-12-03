@@ -126,7 +126,7 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
           <h3 id="ai-dialog-title" className="font-display text-xl">Before you turn AI on</h3>
           <div className="flex flex-col gap-2 text-sm leading-relaxed text-ink-muted">
             <p>
-              Studio K uses the Gemini Developer API on its free tier. On that tier Google may use what you submit, including images and prompts,
+              Studio uses the Gemini Developer API on its free tier. On that tier Google may use what you submit, including images and prompts,
               to improve its products, and human reviewers may read it.
             </p>
             <p className="font-medium text-ink">Use only non-confidential material without sensitive or personal data. Prepare private drawings with the manual tools.</p>

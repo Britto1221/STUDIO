@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Studio K tokens. Warm ivory drafting paper, stone surfaces, charcoal ink,
+  Studio tokens. Warm ivory drafting paper, stone surfaces, charcoal ink,
   olive as the working accent, terracotta reserved for highlights and alerts.
   Components use the semantic names only (bg-canvas, text-ink, border-line ...).
 */

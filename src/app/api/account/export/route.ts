@@ -73,7 +73,7 @@ export async function GET() {
       headers: {
         ...noStore,
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="studio-k-export-${new Date().toISOString().slice(0, 10)}.json"`,
+        "Content-Disposition": `attachment; filename="studio-export-${new Date().toISOString().slice(0, 10)}.json"`,
       },
     });
   } catch {

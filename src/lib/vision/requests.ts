@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DELIVERABLES, intendedDeliverables, isSheetDeliverable } from "./deliverables";
-import { Analysis, Annotation, Answers, CompiledPrompt, Depth, DesignSpec, Region, TaskMode } from "./schemas";
+import { Analysis, Annotation, Answers, CompiledPrompt, Depth, DesignSpec, MAX_SOURCES, Region, TaskMode } from "./schemas";
 import type { AiErrorCode } from "@/lib/gemini/policy";
 
 export const MAX_ANALYSIS_IMAGE_BYTES = 1.5 * 1024 * 1024;
@@ -25,10 +25,20 @@ export const LocalEvidence = z.object({
     region: Region.nullable(),
   })).max(24).optional(),
   relativeDepth: z.object({ note: z.string().trim().min(1).max(240) }).optional(),
+  /** Local perceptual-hash matches between source photos; hints only, never used to drop a source. */
+  duplicates: z.array(z.object({
+    index: z.number().int().min(1).max(MAX_SOURCES - 1),
+    of: z.number().int().min(0).max(MAX_SOURCES - 2),
+    verdict: z.enum(["same_drawing", "similar"]),
+  })).max(MAX_SOURCES).optional(),
   lines: z.array(z.object({ from: point, to: point })).max(24).optional(),
   structure: z.object({
     source: z.enum(["opencv", "canvas"]),
-    references: z.array(z.enum(["cleaned", "line_art", "edge_map", "straight_lines"])).max(4),
+    references: z.array(z.enum(["sketch_clean", "cleaned", "line_art", "edge_map", "straight_lines"])).max(5),
+    sketch: z.object({
+      ruledLinesRemoved: z.boolean(), ruledLineSpacingPx: z.number().positive().max(1000).optional(),
+      surroundingsRemoved: z.boolean(), perspectiveCorrected: z.boolean(),
+    }).optional(),
     straightLineCount: z.number().int().min(0).max(10_000).optional(),
     dominantLineDirection: z.enum(["horizontal", "vertical", "diagonal", "mixed"]).optional(),
     relativeDepthAvailable: z.boolean().optional(),
@@ -42,14 +52,14 @@ const boundedLines = z.array(z.string().max(1000)).max(200);
 
 export const AnalyzeRequest = z.object({
   sessionId,
-  images: z.array(AnalysisImage).max(3),
+  images: z.array(AnalysisImage).max(MAX_SOURCES),
   instruction: z.string().trim().min(1).max(4000),
   taskMode: TaskMode,
   depth: Depth,
   localEvidence: LocalEvidence.optional(),
   preferences: z.string().trim().max(600).optional(),
   deliverableOverride: z.enum(DELIVERABLES).optional(),
-}).refine((request) => request.images.length + Number(Boolean(request.localEvidence?.cleaned)) <= 3
+}).refine((request) => request.images.length + Number(Boolean(request.localEvidence?.cleaned)) <= MAX_SOURCES
   && (request.images.length > 0 || intendedDeliverables(request.instruction, [], request.deliverableOverride).some(isSheetDeliverable)));
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;
 
@@ -79,7 +89,8 @@ export type RefineRequest = z.infer<typeof RefineRequest>;
 
 export const VerifyRequest = z.object({
   sessionId,
-  images: z.tuple([AnalysisImage, AnalysisImage]),
+  /** Every original reference, then the generated result last. */
+  images: z.array(AnalysisImage).min(2).max(MAX_SOURCES + 1),
   spec: DesignSpec,
   prompt,
   issue: z.string().trim().max(1000).optional(),

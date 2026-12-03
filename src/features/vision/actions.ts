@@ -9,7 +9,7 @@ import { BUCKET, listAllObjects, removeObjects, signedUrl } from "@/lib/storage"
 import { ALLOWED_UPLOADS } from "@/lib/security/file-signature";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
-import { Geometry, VerificationReport } from "@/lib/vision/schemas";
+import { Geometry, MAX_SOURCES, VerificationReport } from "@/lib/vision/schemas";
 import { assetInput, versionInput, visionInput, type VisionAsset, type VisionVersion } from "./session";
 
 async function ownedSession(id: string) {
@@ -95,7 +95,7 @@ export async function registerVisionAsset(id: string, input: unknown): Promise<V
   if (!object || object.size !== d.size || object.contentType !== d.mime) return null;
   const { count, error: countError } = await supabase.from("vision_assets")
     .select("id", { head: true, count: "exact" }).eq("session_id", id).eq("role", d.role);
-  if (countError || (count ?? 0) >= (d.role === "source" ? 3 : 24)) return null;
+  if (countError || (count ?? 0) >= (d.role === "source" ? MAX_SOURCES : 24)) return null;
   const { data, error } = await supabase.from("vision_assets").insert({
     user_id: user.id, session_id: id, role: d.role, storage_path: d.path, name: d.name,
     mime: d.mime, size_bytes: d.size, width: d.width, height: d.height,

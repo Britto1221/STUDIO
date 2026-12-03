@@ -19,8 +19,8 @@ services); none of the copied skills ship hooks, and no plugin was installed.
 Not installed: Ponytail/Impeccable multi-editor copies, Superpowers hooks/plugin manifest, UI UX Pro Max CLI,
 taste-skill image/photo scripts, Anthropic document skills — out of scope.
 
-The Studio K upgrade uses the host installations of Ponytail and UI UX Pro Max. The UI UX Pro Max
-CLI was run against the Next.js workflow. Studio K's existing ivory, stone, and olive tokens remain
+The Studio upgrade uses the host installations of Ponytail and UI UX Pro Max. The UI UX Pro Max
+CLI was run against the Next.js workflow. Studio's existing ivory, stone, and olive tokens remain
 the design source for the authenticated interface.
 
 | Additional skill | Verified revision | Installation and use |

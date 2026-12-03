@@ -99,3 +99,8 @@ export function Notice({ tone = "neutral", title, children, className }: {
     </div>
   );
 }
+
+/** Linked cards answer the pointer: a 2px lift on hover, a slight press on tap. */
+export const cardLift = "transition-[transform,border-color,box-shadow] duration-200 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_6px_20px_-12px_rgb(0_0_0/0.25)] active:translate-y-0 active:scale-[0.99]";
+/** Small capitals for the labelled cells of a drawing title block. */
+export const titleBlockLabel = "text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-faint";

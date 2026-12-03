@@ -67,14 +67,17 @@ export async function loadVisionImage(asset: VisionAsset) {
   return response.blob();
 }
 
-export async function encodeVisionImage(blob: Blob): Promise<AnalysisImage> {
+/** Total raw bytes for all images in one request, leaving room for base64 and JSON under the 4.4 MB cap. */
+export const REQUEST_IMAGE_BUDGET = 3_000_000;
+
+export async function encodeVisionImage(blob: Blob, maxBytes = 850_000): Promise<AnalysisImage> {
   let width = 1600;
   let copy = await makeAnalysisCopy(blob, width);
-  while (copy.blob.size > 850_000 && width > 350) {
+  while (copy.blob.size > maxBytes && width > 350) {
     width = Math.floor(width * 0.75);
     copy = await makeAnalysisCopy(blob, width);
   }
-  if (copy.blob.size > 850_000) throw new Error("The analysis copy is too large. Try cropping the image.");
+  if (copy.blob.size > maxBytes) throw new Error("The analysis copy is too large. Try cropping the image.");
   const data = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1]);

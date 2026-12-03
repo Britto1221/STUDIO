@@ -1,7 +1,7 @@
-import { LayoutGrid, Ruler, FolderKanban, ScanEye, Settings } from "lucide-react";
+import { House, Ruler, FolderKanban, ScanEye, Settings } from "lucide-react";
 
 export const NAV = [
-  { href: "/app", label: "Studio", icon: LayoutGrid, exact: true },
+  { href: "/app", label: "Home", icon: House, exact: true },
   { href: "/app/measure", label: "Measure", icon: Ruler },
   { href: "/app/projects", label: "Workspace", icon: FolderKanban },
   { href: "/app/vision", label: "Vision", icon: ScanEye },

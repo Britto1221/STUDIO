@@ -18,7 +18,7 @@ export function publicEnv() {
   });
   if (!parsed.success) {
     throw new Error(
-      "Studio K is not configured: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (see .env.example).",
+      "Studio is not configured: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (see .env.example).",
     );
   }
   return parsed.data;

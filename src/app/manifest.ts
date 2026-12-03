@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 
-/** Lets Studio K be added to a phone's home screen and open full-screen, like an installed app. */
+/** Lets Studio be added to a phone's home screen and open full-screen, like an installed app. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Studio K",
-    short_name: "Studio K",
+    name: "Studio",
+    short_name: "Studio",
     description: "A private architecture workspace: measure, organise and prepare visualisations.",
     start_url: "/app",
     scope: "/",

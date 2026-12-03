@@ -90,7 +90,7 @@ export function ConstraintEditor({ imageUrl, width, height, annotations, element
         <Button size="sm" disabled={!history.future.length} onClick={redo}>Redo</Button>
         <Button size="sm" onClick={() => setShow((value) => !value)}>{show ? "Show original" : "Show annotations"}</Button>
         <label className="flex items-center gap-2 text-sm">Zoom
-          <input type="range" min={100} max={300} step={25} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+          <input type="range" className="min-h-10" min={100} max={300} step={25} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
           <span>{zoom}%</span>
         </label>
       </div>

@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/misc";
 import { requireUser } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/storage";
-import { daysUntil, formatDate, cn } from "@/lib/utils";
+import { daysUntil } from "@/lib/utils";
 import { listProjects, PAGE_SIZE } from "@/features/projects/queries";
 import { daysLeftLabel, STARTER_STAGE_NAMES } from "@/features/projects/helpers";
-import { ProgressBar, StatusBadge } from "@/features/projects/ui/bits";
+import { ProjectCard } from "@/features/projects/ui/project-card";
 import { ListFilters } from "@/features/projects/ui/list-filters";
 import { NewProjectButton } from "@/features/projects/ui/new-project";
 import { PROJECT_STATUSES } from "@/types/db";
@@ -70,35 +70,14 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/app/pro
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {projects.map((p) => {
                 const pr = progress.get(p.id)!;
-                const cover = p.cover_path ? covers.get(p.cover_path) : null;
                 const days = p.submission_date ? daysUntil(p.submission_date) : null;
+                const open = p.status !== "submitted" && p.status !== "archived";
                 return (
                   <li key={p.id}>
-                    <Link href={`/app/projects/${p.id}`} className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-raised transition-colors duration-150 hover:border-line-strong">
-                      <div className="aspect-[16/7] border-b border-line bg-surface">
-                        {cover ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={cover} alt="" className="size-full object-cover" loading="lazy" />
-                        ) : (
-                          <div className="drafting-grid flex size-full items-center justify-center" aria-hidden>
-                            <span className="font-display text-[36px] leading-none text-ink-faint/70">{p.name.trim().charAt(0).toUpperCase()}</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex flex-1 flex-col gap-3 p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <h2 className="min-w-0 break-words text-[15px] font-semibold text-ink group-hover:text-accent">{p.name}</h2>
-                          <StatusBadge status={p.status} />
-                        </div>
-                        {p.typology || p.subject ? <p className="text-sm text-ink-muted">{[p.typology, p.subject].filter(Boolean).join(" / ")}</p> : null}
-                        <ProgressBar {...pr} />
-                        <p className={cn("num mt-auto text-xs", days !== null && days < 0 && p.status !== "submitted" ? "text-clay" : "text-ink-muted")}>
-                          {p.submission_date
-                            ? `Submission ${formatDate(p.submission_date)}${p.status === "submitted" || p.status === "archived" ? "" : ` · ${daysLeftLabel(days!)}`}`
-                            : "No submission date"}
-                        </p>
-                      </div>
-                    </Link>
+                    <ProjectCard id={p.id} name={p.name} status={p.status} cover={p.cover_path ? covers.get(p.cover_path) : null}
+                      subtitle={[p.typology, p.subject].filter(Boolean).join(" / ") || undefined} done={pr.done} total={pr.total}
+                      submission={p.submission_date} submissionNote={days !== null && open ? daysLeftLabel(days) : undefined}
+                      overdue={days !== null && days < 0 && open} />
                   </li>
                 );
               })}

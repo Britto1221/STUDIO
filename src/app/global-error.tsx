@@ -6,7 +6,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
   return (
     <html lang="en-GB">
       <head>
-        <title>Something went wrong · Studio K</title>
+        <title>Something went wrong · Studio</title>
         <style>{`
           body{margin:0;min-height:100dvh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f4f2eb;color:#22211e}
           main{max-width:26rem;padding:1.5rem}
@@ -20,7 +20,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
       <body>
         <main>
           <h1>Something went wrong</h1>
-          <p>Studio K hit an unexpected problem. Your saved work is safe. Try again.</p>
+          <p>Studio hit an unexpected problem. Your saved work is safe. Try again.</p>
           <button type="button" onClick={() => retry()}>Try again</button>
         </main>
       </body>

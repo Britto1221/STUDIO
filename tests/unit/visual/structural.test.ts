@@ -11,11 +11,12 @@ const require = createRequire(import.meta.url);
 
 describe("structural preparation", () => {
   it("selects structural references without offering photographic depth for orthographic drawings", () => {
-    expect(suggestStructuralReferences("floor_plan")).toEqual(["line_art"]);
-    expect(suggestStructuralReferences("hand_sketch")).toEqual(["cleaned", "line_art"]);
-    expect(suggestStructuralReferences("elevation")).toEqual(["edge_map", "straight_lines"]);
+    expect(suggestStructuralReferences("floor_plan")).toEqual(["sketch_clean", "line_art"]);
+    expect(suggestStructuralReferences("hand_sketch")).toEqual(["sketch_clean", "cleaned", "line_art"]);
+    expect(suggestStructuralReferences("elevation")).toEqual(["sketch_clean", "edge_map", "straight_lines"]);
     expect(suggestStructuralReferences("interior_photo", "change_material")).toEqual(["edge_map"]);
     expect(suggestStructuralReferences("material_reference")).toEqual([]);
+    expect(suggestStructuralReferences("other")).toEqual(["sketch_clean"]);
     for (const kind of ["floor_plan", "site_plan", "elevation", "section"] as const) expect(supportsRelativeDepth(kind)).toBe(false);
     expect(supportsRelativeDepth("model_screenshot")).toBe(true);
   });

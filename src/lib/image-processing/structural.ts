@@ -1,8 +1,9 @@
 import type { TaskMode, Transform } from "@/lib/vision/schemas";
 import { canvasToBlob, imgToCanvas, makeCanvas, type Img } from "./ops";
-import { prepareWithoutOpenCV, type StructuralImages } from "./opencv-structural";
+import { prepareWithoutOpenCV, withSketchBase, type StructuralImages } from "./opencv-structural";
 import { runPipelineAsync } from "./pipeline";
 import type { StructuralRequest, StructuralResponse } from "./structural.worker";
+import type { FingerprintRequest, FingerprintResponse } from "./sketch.worker";
 import { suggestStructuralReferences, type ImageKind, type StructuralEvidence, type StructuralRole } from "./structural-plan";
 
 export type PreparedAsset = {
@@ -31,7 +32,7 @@ export async function decodeReference(file: Blob, maxEdge = 1600): Promise<Img> 
   }
 }
 
-export async function runStructuralImages(image: Img, roles: StructuralRole[], signal?: AbortSignal, detectPlanRegions = false): Promise<StructuralImages> {
+export async function runStructuralImages(image: Img, roles: StructuralRole[], signal?: AbortSignal, detectPlanRegions = false, removeRuledLines = true): Promise<StructuralImages> {
   if (!roles.length) return { outputs: [], evidence: { source: "canvas", references: [] } };
   try {
     signal?.throwIfAborted();
@@ -61,7 +62,7 @@ export async function runStructuralImages(image: Img, roles: StructuralRole[], s
         reject(new Error("Image processing is unavailable."));
       };
       const transferable = { width: image.width, height: image.height, data: image.data.slice() };
-      const request: StructuralRequest = { image: transferable, roles, detectPlanRegions };
+      const request: StructuralRequest = { image: transferable, roles, detectPlanRegions, removeRuledLines };
       try {
         worker.postMessage(request, [transferable.data.buffer]);
       } catch (error) {
@@ -71,7 +72,7 @@ export async function runStructuralImages(image: Img, roles: StructuralRole[], s
     });
   } catch {
     signal?.throwIfAborted();
-    return prepareWithoutOpenCV(image, roles);
+    return withSketchBase(image, roles, removeRuledLines, prepareWithoutOpenCV);
   }
 }
 
@@ -93,9 +94,10 @@ export async function prepareStructuralPixels(
   includeEdited: boolean,
   signal?: AbortSignal,
   detectPlanRegions = false,
+  removeRuledLines = true,
 ): Promise<{ assets: PreparedAsset[]; evidence: StructuralEvidence; planRegions?: Uint8Array }> {
-  const { outputs, evidence, planRegions } = await runStructuralImages(transformed, roles, signal, detectPlanRegions);
-  if (includeEdited && !outputs.some(({ role }) => role === "cleaned")) {
+  const { outputs, evidence, planRegions } = await runStructuralImages(transformed, roles, signal, detectPlanRegions, removeRuledLines);
+  if (includeEdited && !outputs.some(({ role }) => role === "cleaned" || role === "sketch_clean")) {
     outputs.unshift({ role: "cleaned", image: transformed });
     evidence.references.unshift("cleaned");
   }
@@ -108,4 +110,24 @@ export async function prepareStructuralPixels(
   })));
   signal?.throwIfAborted();
   return { assets, evidence, planRegions };
+}
+
+/** Perceptual fingerprint of a reference's drawing, computed locally in a worker. */
+export async function fingerprintReference(file: Blob, signal?: AbortSignal): Promise<string[]> {
+  const image = await decodeReference(file, 1000);
+  signal?.throwIfAborted();
+  return new Promise<string[]>((resolve, reject) => {
+    const worker = new Worker(new URL("./sketch.worker.ts", import.meta.url), { type: "module" });
+    const finish = () => { worker.terminate(); signal?.removeEventListener("abort", abort); };
+    const abort = () => { finish(); reject(signal?.reason); };
+    signal?.addEventListener("abort", abort, { once: true });
+    worker.onmessage = ({ data }: MessageEvent<FingerprintResponse>) => {
+      finish();
+      if ("error" in data) reject(new Error(data.error));
+      else resolve(data.print);
+    };
+    worker.onerror = () => { finish(); reject(new Error("Image comparison is unavailable.")); };
+    const request: FingerprintRequest = { image };
+    worker.postMessage(request, [image.data.buffer]);
+  });
 }

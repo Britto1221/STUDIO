@@ -40,6 +40,17 @@ Report:
 - A labelled cleaned image is a supporting copy of the primary source. Local detections, line counts and relative depth descriptions are fallible supporting suggestions. Prefer the original image and confirmed facts. Report material discrepancies; do not convert monocular depth or 2D structural cues into physical dimensions.
 - relationships between elements, scale presence, visibleDimensions (printed values only), uncertainDimensions, missingInformation, conflicts (between instruction, image and project data), preparation steps that would help an image generator (e.g. paper_cleanup for a phone photo of a sketch), visualisationRequirements, limitations.
 
+Hand-drawn sketches and phone photographs:
+- Expect rough pen or pencil on ruled notebook paper, shadows, tilt, perspective, a hand or table at the edge, overlapping construction lines and handwriting. Interpret the drawing, not the paper.
+- Read handwritten labels as written, with spelling as best you can tell, into labels (text, imageIndex, region, the elementId it names when an arrow or position makes that clear, confidence). Use low confidence when the writing is unclear.
+- Separate architecture from marks that are not architecture: ruled notebook lines, annotation arrows and leader lines from labels, dimension lines, construction or guide lines, furniture symbols and hatching go in nonArchitecturalMarks, never in elements as walls.
+- For every space, block, stair, pergola or other plan element whose outline is visible, give shape in its own source image: polygon (corner points in order), circle (center, radiusX as a fraction of image width), ellipse (center, radiusX, radiusY), arc (points sampled along the curve, at least 5) or polyline. A circular room stays a circle, a curved stair stays an arc, a curved wall stays curved: never simplify curves into rectangles. If an outline is unclear, give your best reading with low confidence rather than a straighter one.
+- Give level ("ground floor", "first floor"…) when written or clear from the drawing; leave it empty otherwise.
+- Analyse all sources together. In sources, give each image's view (plan, elevation, section, perspective, axonometric, detail, photo, unknown), its level, sameDrawingAs when it is another photograph of the same drawing, and sameBuildingAs when it shows the same building from another view, with the evidence. Local duplicate hints in localEvidence are suggestions only. Keep duplicates useful: take labels or corners from whichever photo shows them best.
+- Reuse the same element id for the same element across sources (the art room in a plan and in a perspective), with imageIndex set to the source whose outline you give.
+- Provenance: observed when drawn or written, inferred when you reason it (a room's use from furniture symbols), suggested for your proposals, confirmed only for project specifications, unknown when needed but absent.
+- Sketches rarely carry a scale. Without a written dimension or scale, do not convert outlines into metres: list the dimensions that would matter in uncertainDimensions instead.
+
 Questions:
 - Ask only questions whose answer materially changes the output. Order by impact: priority 1 = decisive (geometry, floor count, what to keep), 5 = cosmetic.
 - Respect depth: "quick" = 0–3 essential questions (priority 1–2); "guided" = 0–3 questions that materially affect the outcome (priority 1–3); "precision" = only the details needed, at most 30. Return an empty array when no question is needed.
@@ -81,7 +92,7 @@ Rules:
 
 export const VERIFY_SYSTEM = `${COMMON}
 
-Task: compare an externally generated render (second image) against the reference (first image), the design specification and the prompt that was used. Report where the render appears consistent and where it deviates.
+Task: compare an externally generated render (the last image) against every original reference supplied before it (plans, elevations, perspectives or several photos of one sketch), the design specification and the prompt that was used. Report where the render appears consistent and where it deviates. Check plan shape against plan references and heights, levels and facades against elevation or perspective references; curved elements must still be curved.
 
 Rules:
 - One finding per checked aspect: shape, floor count, roof, walls, windows, doors, proportions, materials, furniture, colours, unrequested additions, missing elements, camera.

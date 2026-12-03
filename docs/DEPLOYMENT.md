@@ -1,12 +1,12 @@
-# Deploying Studio K (Vercel + Supabase + Gemini, free tiers)
+# Deploying Studio (Vercel + Supabase + Gemini, free tiers)
 
 Nothing here creates a paid resource. Do not attach a billing account to the Gemini key unless you
-deliberately want paid usage; Studio K never enables it.
+deliberately want paid usage; Studio never enables it.
 
 ## 1. Create the Supabase project
 1. https://supabase.com/dashboard → New project (Free plan). Pick the region nearest the user. Save the database password somewhere safe.
 2. Project Settings → API Keys: copy the **Project URL** and the **publishable key** (`sb_publishable_…`).
-   Studio K does not need the secret/service-role key — do not put it in Vercel.
+   Studio does not need the secret/service-role key — do not put it in Vercel.
 
 ## 2. Apply the migrations
 Either:
@@ -54,7 +54,7 @@ through `on delete cascade`; empty her storage first from Settings → "Delete a
    which supports image input and structured output. Check the key's actual free-tier eligibility, limits, and regional availability
    in [AI Studio](https://aistudio.google.com/docs/rate-limits) before setting `GEMINI_MODEL`.
 3. Review the [Gemini API terms](https://aistudio.google.com/docs/terms). Unpaid processing can involve use for product improvement
-   and human review. Use it only for non-confidential content without sensitive or personal data. Studio K asks for consent in Settings,
+   and human review. Use it only for non-confidential content without sensitive or personal data. Studio asks for consent in Settings,
    and the manual Vision workflow remains available with Gemini turned off.
 
 ## 6. Deploy to Vercel
@@ -109,4 +109,4 @@ Provision both users through Supabase Auth and keep their credentials outside ap
 
 On a Windows sandbox that blocks Turbopack's loader loopback, set `STUDIO_K_LOCAL_BUILD=1` only for the local build.
 This opts into the installed Next.js worker-thread runtime and serial prerendering. The default Node.js 24 build uses child processes because Next.js documents a worker teardown risk.
-Studio K uses Newsreader or Hanken Grotesk if present on the viewer's device, with Georgia and system sans-serif fallbacks. The build makes no font network requests.
+Studio uses Newsreader or Hanken Grotesk if present on the viewer's device, with Georgia and system sans-serif fallbacks. The build makes no font network requests.

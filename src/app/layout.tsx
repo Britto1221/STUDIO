@@ -3,10 +3,10 @@ import { Toaster } from "sonner";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Studio K", template: "%s · Studio K" },
+  title: { default: "Studio", template: "%s · Studio" },
   description: "A private architecture workspace: measure, organise and prepare visualisations.",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "Studio K", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Studio", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

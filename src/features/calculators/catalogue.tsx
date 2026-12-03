@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowUpRight, BrickWall, Grid2X2, Layers, MoveDiagonal, Ruler, Search, Sheet, Star, TriangleRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { EmptyState } from "@/components/ui/misc";
+import { cardLift, EmptyState } from "@/components/ui/misc";
 import { CALCULATORS, type CalculatorGroup } from "./registry";
 
 const icons = { Scale: MoveDiagonal, Units: Ruler, "Area & volume": Grid2X2, Circulation: TriangleRight,
@@ -49,7 +49,7 @@ export function Catalogue({ favourites }: { favourites: string[] }) {
           <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><Icon aria-hidden className="size-4 text-accent" /> {group}</h2>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item) => <li key={item.slug}>
-              <Link className="group flex h-full min-h-[90px] justify-between gap-3 rounded-xl border border-line bg-raised p-4 transition-colors hover:border-line-strong hover:bg-surface"
+              <Link className={`group flex h-full min-h-[90px] justify-between gap-3 rounded-xl border border-line bg-raised p-4 ${cardLift}`}
                 href={`/app/measure/${item.slug}`}>
                 <div className="min-w-0">
                   <span className="text-sm font-semibold text-ink">{item.name}</span>

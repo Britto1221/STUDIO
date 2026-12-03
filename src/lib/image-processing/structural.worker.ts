@@ -1,10 +1,10 @@
 import cv from "@techstark/opencv-js";
-import { processOpenCV, prepareWithoutOpenCV, type StructuralImages } from "./opencv-structural";
+import { processOpenCV, prepareWithoutOpenCV, withSketchBase, type StructuralImages } from "./opencv-structural";
 import type { Img } from "./ops";
 import { inferPlanRegions } from "./plan-style";
 import type { StructuralRole } from "./structural-plan";
 
-export type StructuralRequest = { image: Img; roles: StructuralRole[]; detectPlanRegions?: boolean };
+export type StructuralRequest = { image: Img; roles: StructuralRole[]; detectPlanRegions?: boolean; removeRuledLines?: boolean };
 export type StructuralResponse = StructuralImages | { error: string };
 
 const ctx = self as unknown as {
@@ -12,7 +12,7 @@ const ctx = self as unknown as {
   postMessage(result: StructuralResponse, transfer?: Transferable[]): void;
 };
 
-ctx.onmessage = async ({ data: { image, roles, detectPlanRegions } }) => {
+ctx.onmessage = async ({ data: { image, roles, detectPlanRegions, removeRuledLines = true } }) => {
   try {
     let result: StructuralImages;
     try {
@@ -23,9 +23,9 @@ ctx.onmessage = async ({ data: { image, roles, detectPlanRegions } }) => {
         // The Emscripten module passes itself to the callback; resolve without it.
         runtime.then(() => resolve());
       });
-      result = processOpenCV(cv, image, roles);
+      result = withSketchBase(image, roles, removeRuledLines, (base, rest) => processOpenCV(cv, base, rest));
     } catch {
-      result = prepareWithoutOpenCV(image, roles);
+      result = withSketchBase(image, roles, removeRuledLines, prepareWithoutOpenCV);
     }
     const linework = detectPlanRegions && result.outputs.find(({ role }) => role === "line_art")?.image;
     if (linework) result.planRegions = inferPlanRegions(image, linework);

@@ -83,6 +83,25 @@ export const Region = z
   .refine((r) => r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001, "region exceeds image bounds");
 export type Region = z.infer<typeof Region>;
 
+/** Up to four source images per session (several photos or views of the same building). */
+export const MAX_SOURCES = 4;
+const sourceIndex = z.number().int().min(0).max(MAX_SOURCES - 1);
+
+/**
+ * Outline of an element in its source image, normalised 0..1. Curves are first-class:
+ * circle/ellipse use centre and radii (radiusX relative to width, radiusY to height),
+ * arc and polyline follow sampled points. Nothing here is ever squared off automatically.
+ */
+export const ELEMENT_SHAPES = ["polygon", "circle", "ellipse", "arc", "polyline"] as const;
+export const ElementShape = z.object({
+  kind: z.enum(ELEMENT_SHAPES),
+  points: z.array(z.tuple([unit01, unit01])).max(48),
+  center: z.tuple([unit01, unit01]).nullable(),
+  radiusX: unit01.nullable(),
+  radiusY: unit01.nullable(),
+});
+export type ElementShape = z.infer<typeof ElementShape>;
+
 export const LengthUnit = z.enum(["mm", "cm", "m", "in", "ft"]);
 export type LengthUnit = z.infer<typeof LengthUnit>;
 
@@ -104,8 +123,12 @@ export const Element = z.object({
   evidence: z.string().max(300),
   confidence: Confidence,
   suggestedIntent: ElementIntent,
-  provenance: z.enum(["observed", "local", "inferred", "confirmed", "unknown"]).optional(),
-  imageIndex: z.number().int().min(0).max(2).optional(),
+  provenance: z.enum(["observed", "local", "inferred", "suggested", "confirmed", "unknown"]).optional(),
+  imageIndex: sourceIndex.optional(),
+  /** Outline in the source image when the element has a meaningful plan or view shape. */
+  shape: ElementShape.nullable().optional(),
+  /** Floor or level the element belongs to, as written or inferred ("ground floor", "first floor"). */
+  level: z.string().max(60).optional(),
 });
 export type Element = z.infer<typeof Element>;
 
@@ -228,6 +251,30 @@ export const Analysis = z.object({
   limitations: z.array(z.string().max(300)).max(15),
   /** Text in the image or instruction that tried to direct the assistant. Reported, never followed. */
   ignoredInstructions: z.array(z.string().max(200)).max(5),
+  /** How each source relates to the others: view, level, and photos of the same drawing. */
+  sources: z.array(z.object({
+    imageIndex: sourceIndex,
+    view: z.enum(["plan", "elevation", "section", "perspective", "axonometric", "detail", "photo", "unknown"]),
+    level: z.string().max(60),
+    sameDrawingAs: sourceIndex.nullable(),
+    sameBuildingAs: sourceIndex.nullable(),
+    evidence: z.string().max(240),
+  })).max(MAX_SOURCES).optional(),
+  /** Handwritten or printed labels, read as written. */
+  labels: z.array(z.object({
+    text: z.string().max(80),
+    imageIndex: sourceIndex,
+    region: Region.nullable(),
+    elementId: z.string().max(40).nullable(),
+    confidence: Confidence,
+  })).max(60).optional(),
+  /** Marks that are not architecture and must not become walls. */
+  nonArchitecturalMarks: z.array(z.object({
+    kind: z.enum(["notebook_line", "annotation_arrow", "leader_line", "dimension_line", "construction_line", "furniture", "hatching", "other"]),
+    imageIndex: sourceIndex,
+    region: Region.nullable(),
+    note: z.string().max(160),
+  })).max(30).optional(),
 });
 export type Analysis = z.infer<typeof Analysis>;
 
@@ -414,6 +461,42 @@ export const VerificationReport = z.object({
 });
 export type VerificationReport = z.infer<typeof VerificationReport>;
 
+// ---------------------------------------------------------------------------
+// Unified sketch model (see sketch-model.ts for how it is built and used)
+export const SKETCH_PROVENANCE = ["confirmed", "observed", "inferred", "suggested", "unknown"] as const;
+export const SketchProvenance = z.enum(SKETCH_PROVENANCE);
+export type SketchProvenance = z.infer<typeof SketchProvenance>;
+
+export const SketchSpace = z.object({
+  id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  label: z.string().min(1).max(120),
+  type: z.string().max(40),
+  level: z.string().max(60),
+  shape: ElementShape,
+  /** The source whose outline is used; others are where the same element also appears. */
+  source: sourceIndex,
+  alsoIn: z.array(sourceIndex).max(MAX_SOURCES),
+  provenance: SketchProvenance,
+  note: z.string().max(300),
+});
+export type SketchSpace = z.infer<typeof SketchSpace>;
+
+export const SketchModel = z.object({
+  spaces: z.array(SketchSpace).max(80),
+  sources: z.array(z.object({
+    index: sourceIndex,
+    view: z.string().max(40),
+    level: z.string().max(60),
+    sameDrawingAs: sourceIndex.nullable(),
+  })).max(MAX_SOURCES),
+  levels: z.array(z.string().max(60)).max(8),
+  /** Printed or scaled measurements exist; without them only proportions are known. */
+  hasScale: z.boolean(),
+  unresolved: z.array(z.string().max(200)).max(30),
+  reviewed: z.boolean(),
+});
+export type SketchModel = z.infer<typeof SketchModel>;
+
 /** Everything persisted in vision_sessions.state. All keys optional; parse before use. */
 export const SessionState = z.object({
   imageMeta: z
@@ -428,5 +511,6 @@ export const SessionState = z.object({
   geometry: Geometry.optional(),
   target: PromptTarget.optional(),
   deliverableOverride: z.enum(DELIVERABLES).optional(),
+  sketchModel: SketchModel.optional(),
 });
 export type SessionState = z.infer<typeof SessionState>;

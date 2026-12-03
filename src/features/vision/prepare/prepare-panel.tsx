@@ -55,6 +55,7 @@ export function PreparePanel({
   const [overlays, setOverlays] = useState<{ assets: PreparedAsset[]; result: PreparedImage; annotations: Annotation[] }>();
   const [preparationMessage, setPreparationMessage] = useState("");
   const [prepareRequest, setPrepareRequest] = useState(0);
+  const [removeRuledLines, setRemoveRuledLines] = useState(true);
   const [depthResult, setDepthResult] = useState<{ imageUrl: string; asset: PreparedAsset }>();
   const [depthStage, setDepthStage] = useState<DepthStage>();
   const [depthMessage, setDepthMessage] = useState("");
@@ -99,7 +100,7 @@ export function PreparePanel({
         setPreparationMessage("Preparing references…");
         const original = await decodeReference(blob);
         const transformed = await runPipelineAsync(original, transforms);
-        const preparation = await prepareStructuralPixels(transformed, roles, transforms.length > 0, abort.signal, isPlan);
+        const preparation = await prepareStructuralPixels(transformed, roles, transforms.length > 0, abort.signal, isPlan, removeRuledLines);
         if (abort.signal.aborted) return;
         setResult({ ...preparation, original, transformed, imageUrl, transforms, imageKind, mode });
         setPreparationMessage(preparation.evidence.source === "canvas" && roles.length
@@ -109,7 +110,7 @@ export function PreparePanel({
       }
     })();
     return () => abort.abort();
-  }, [imageUrl, imageBlob, imageKind, mode, transforms, hasRegions, prepareRequest, automatic, isPlan]);
+  }, [imageUrl, imageBlob, imageKind, mode, transforms, hasRegions, prepareRequest, automatic, isPlan, removeRuledLines]);
 
   useEffect(() => {
     if (!prepared || !annotations.length) return;
@@ -212,6 +213,11 @@ export function PreparePanel({
       <details className="rounded-md border border-line p-3">
         <summary className="cursor-pointer text-sm font-medium">Advanced preparation</summary>
         <div className="mt-3 space-y-3">
+          <label className="flex min-h-10 items-start gap-2 text-sm text-ink">
+            <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={removeRuledLines}
+              onChange={(event) => setRemoveRuledLines(event.target.checked)} />
+            <span>Remove notebook lines<span className="block text-xs text-ink-muted">Faint, evenly spaced ruled lines on a photographed page are lifted out of the cleaned sketch. Pen strokes darker than the lines, and strokes that cross them, are kept. The original photo is never changed.</span></span>
+          </label>
           {isPlan && <Field label="Plan preview style" hint="Styling uses closed areas or regions you draw and mark as editable in the constraint editor.">
             {(id, hint) => <Select id={id} aria-describedby={hint} value={styleChoice} onChange={(event) => setStyleChoice(event.target.value as StyleChoice)}>
               <option value="auto">{planStyle ? `Use request · ${PLAN_STYLES[planStyle]}` : "Use request"}</option>

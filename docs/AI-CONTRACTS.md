@@ -61,3 +61,15 @@ conflicting requirements (a recorded spec conflict mentions it) or image-model l
 model still changed it). When the same geometry finding fails in two or more results despite an explicit prompt, the UI
 recommends producing that view with the 3D reference or coloured drawing instead of another rewrite. Correction prompts
 list elements that already match so they are kept. No extra Gemini call is used; the last five reports per session are read.
+
+## Hand-drawn sketches and phone photographs
+
+- **Local first, originals kept.** `src/lib/image-processing/sketch.ts` runs in a worker. It blanks the surroundings, or warps the page when all four corners are visible. It removes ruled notebook lines: per-strip tilt, a spacing chain that tolerates perspective, and each rule judged against its own darkness so pen strokes crossing or lying on a rule stay. Then it cleans up the paper. The result is a separate `sketch_clean` asset, emitted only when the image really is a photographed sheet. "Remove notebook lines" in Advanced preparation turns rule removal off.
+- **Duplicates are flagged, never discarded.** A 64-bit DCT hash of each prepared sheet's ink extent, in four rotations, gives a distance. ≤18 means "same drawing" and ≤21 means "similar". The source list shows the match, and with consent the match goes to Gemini as `localEvidence.duplicates`.
+- **Up to four sources** (`MAX_SOURCES`) are analysed together within one `REQUEST_IMAGE_BUDGET`, and verification compares the render with every source. Gemini returns:
+  - `sources`: view, level, same drawing and same building;
+  - `labels` as written;
+  - `nonArchitecturalMarks`: rules, arrows, leader and dimension lines, furniture. These never become walls.
+  - per-element `shape`: polygon, circle, ellipse, arc or polyline. Curves are never squared off.
+  - `level` and `imageIndex` per element.
+- **Sketch model** (`src/lib/vision/sketch-model.ts`): built deterministically from the analysis, with the same id across photos merged. The student reviews it in the "Sketch model" panel: outline overlay, confirm, rename, change shape (only on request), remove, and an SVG redraw. Only `confirmed` and `observed` spaces become preserve constraints. `inferred` and `suggested` ones are listed as unconfirmed. Without a scale the prompt says to keep proportions and not invent measurements. Positions are sketch-relative because no compass direction is assumed.

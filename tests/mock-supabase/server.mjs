@@ -1,5 +1,5 @@
 /**
- * Local, test-only stand-in for the parts of Supabase that Studio K uses (Auth password
+ * Local, test-only stand-in for the parts of Supabase that Studio uses (Auth password
  * sign-in, PostgREST, RPC, Storage). It runs the REAL migrations on PGlite and executes every
  * data request as the `authenticated` role with the caller's id, so the real RLS policies,
  * composite foreign keys and triggers decide what each user can see. Never imported by src/.

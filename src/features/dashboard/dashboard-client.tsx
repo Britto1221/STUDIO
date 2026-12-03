@@ -57,7 +57,7 @@ export function DeadlineList({ items }: { items: Deadline[] }) {
   const today = useLocalToday();
   const rows = today ? items.filter((d) => dayDiff(today, d.date) <= 14) : items;
   if (rows.length === 0) {
-    return <EmptyState title="Nothing due yet" body="Task due dates, milestones and project submission dates appear here." />;
+    return <EmptyState className="gap-0.5 py-4" title="Nothing due in the next two weeks" body="Task dates, milestones and submissions appear here." />;
   }
   const kind = { task: "Task", milestone: "Milestone", submission: "Submission" } as const;
   return (
@@ -87,7 +87,7 @@ export function TaskList({ tasks }: { tasks: OpenTask[] }) {
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const [, start] = useTransition();
 
-  if (tasks.length === 0) return <EmptyState title="No open tasks" body="Tasks you add inside a project show up here, soonest due first." />;
+  if (tasks.length === 0) return <EmptyState className="gap-0.5 py-4" title="No open tasks" body="Tasks you add inside a project show up here, soonest first." />;
 
   const toggle = (id: string) => {
     setDone((s) => new Set(s).add(id));

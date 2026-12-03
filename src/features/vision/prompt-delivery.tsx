@@ -141,8 +141,8 @@ function EditablePrompt({ id, spec, prompt, assets, prepared, geometryCapture, a
                 const files = await Promise.all(assets.map(async (asset, index) => ({ name: `source-${index + 1}-${asset.name}`, blob: await loadVisionImage(asset) })));
                 for (const asset of selectedAssets.values()) files.push({ name: localImageName(asset), blob: asset.blob });
                 if (geometryCapture) files.push({ name: "geometry-reference.png", blob: geometryCapture });
-                const zip = await buildRenderingPackage({ title: "Studio K rendering package", files, prompt: { ...prompt, ...text, detailed: current }, spec, answers, analysis });
-                downloadFile(zip, "studio-k-rendering-package.zip");
+                const zip = await buildRenderingPackage({ title: "Studio rendering package", files, prompt: { ...prompt, ...text, detailed: current }, spec, answers, analysis });
+                downloadFile(zip, "studio-rendering-package.zip");
               })}>Rendering ZIP</Button>
               {aiAvailable && prompt.target !== "midjourney" ? <Button size="sm" disabled={!valid || pending} onClick={() => void work(async () => {
                 const refined = await visionRequest<CompiledPrompt>("refine", { sessionId: id, spec, compiled: { ...prompt, ...text, missing: [] } });

@@ -22,3 +22,16 @@
 - Multi-image analysis prepares each image in sequence. A failed Gemini correction no longer writes an image record or uses private storage. Account exports stream JSON, with a regression test above Vercel's fixed-response threshold.
 - The deployment guide covers Free-plan email restrictions and administrator-provisioned accounts. Live browser checks include all three viewport journeys when Gemini is explicitly enabled and a two-account isolation check when both disposable accounts are configured.
 - A single synthetic elevation comparison showed the same visible geometry outcomes for ordinary and manually compiled prompts. See [Vision evaluation](VISION-EVALUATION.md).
+
+## Hand-drawn input (2026-12-03)
+
+- [x] Local sketch preparation (surroundings, ruled lines, perspective page warp), duplicate fingerprints, up to four sources, sketch-aware analysis schema and prompts, a reviewable sketch model with curved outlines, and multi-reference verification.
+- [x] The four supplied notebook photos (`tests/fixtures/sketches`, opt-in `VITEST_EVAL=1 npx vitest run`) gave these results:
+  - Rules were detected in all four, at 38–45 px spacing, in about 1–2.5 s at 1200 px.
+  - The plan-a/plan-b pair scored 16 ("same drawing"); other pairs scored 24–28.
+  - Inspected outputs keep the art-room circle, toilet blocks, classrooms, curved stairs and labels.
+  - Faint dashed rule residue remains in blank areas, and the vertical margin line is kept.
+  - No page corners were found (the sheets run off the frame), so the surroundings are blanked rather than warped.
+- [x] Signed-in browser check on the local Supabase stand-in at 390 px (`tests/mock-supabase/sketch-upload-check.mjs`): four uploads, the "Same drawing as 1" notice, the "Cleaned sketch" asset, and no overflow.
+- [ ] **Not verified: live Gemini analysis of the sketches.** No API key was available. Label reading, room identification, curved-shape extraction, multi-view association, clarification efficiency and rendering fidelity are untested against the model. The sketch-model tests use a hand-written analysis fixture, not model output. The Sketch model panel appears only after an analysis, so it has not been seen in a browser.
+- [ ] More diverse real sketches beyond these four (one school project, one hand) to check for overfitting.

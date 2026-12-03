@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FileImage, ScanLine, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -15,9 +15,13 @@ import { prefillAnswers, selectQuestions } from "@/lib/vision/questions";
 import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
 import { validateGeometry } from "@/lib/geometry/validate";
 import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision/requests";
-import { ImageKind, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
+import { ImageKind, MAX_SOURCES, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
 import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveVisionReport } from "./actions";
-import { encodeVisionImage, inspectVisionImage, loadVisionImage, saveVisionImage, visionRequest } from "./browser";
+import { encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
+import { SketchModelPanel } from "./sketch-model-panel";
+import { applySketchModel, buildSketchModel } from "@/lib/vision/sketch-model";
+import { findDuplicates, type DuplicateMatch } from "@/lib/image-processing/sketch";
+import { fingerprintReference } from "@/lib/image-processing/structural";
 import type { PreparedAsset } from "./prepare/prepare-panel";
 import { PromptDelivery } from "./prompt-delivery";
 import { ClarificationQuestion } from "./questions";
@@ -109,6 +113,29 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const sources = assets.filter((asset) => asset.role === "source");
   const primary = sources[0];
   const { reference, failed } = useVisionAsset(primary);
+  // Local perceptual fingerprints: photos of the same drawing are flagged, never discarded.
+  const [prints, setPrints] = useState<Record<string, string[]>>({});
+  const sourceKey = sources.map((asset) => asset.id).join(",");
+  useEffect(() => {
+    const missing = sources.filter((asset) => !prints[asset.id]);
+    if (sources.length < 2 || !missing.length) return;
+    const controller = new AbortController();
+    void (async () => {
+      for (const asset of missing) {
+        try {
+          const blob = reference?.id === asset.id ? reference.blob : await loadVisionImage(asset);
+          const print = await fingerprintReference(blob, controller.signal);
+          setPrints((current) => ({ ...current, [asset.id]: print }));
+        } catch {
+          if (controller.signal.aborted) return;
+        }
+      }
+    })();
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute only when the set of sources changes
+  }, [sourceKey, reference?.id]);
+  const duplicates: DuplicateMatch[] = sources.length > 1 && sources.every((asset) => prints[asset.id])
+    ? findDuplicates(sources.map((asset) => prints[asset.id])) : [];
   const analysis = state.analysis;
   const deliverables = intendedDeliverables(draft.instruction, analysis?.deliverables, state.deliverableOverride);
   const sheet = deliverables.find(isSheetDeliverable);
@@ -177,7 +204,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
 
   function addSources(files: File[]) {
     void run("Saving references…", async () => {
-      if (sources.length + files.length > 3) throw new Error("A Vision session accepts up to three source images.");
+      if (sources.length + files.length > MAX_SOURCES) throw new Error(`A Vision session accepts up to ${MAX_SOURCES} source images.`);
       for (const file of files) {
         const asset = await saveVisionImage(ownerId, id, file, "source");
         setAssets((current) => [...current, asset]);
@@ -199,13 +226,19 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       if (!draft.instruction.trim() || !canAnalyse) throw new Error("Describe your request and add a reference or a project with confirmed sheet content.");
       if (!await flush()) throw new Error("Save this session before analysing it.");
       const images: AnalyzeRequest["images"] = [];
+      const adapted = prepared.find((asset) => asset.role === "sketch_clean") ?? prepared.find((asset) => asset.role === "cleaned" || asset.role === "line_art");
+      const withCleaned = shareEvidence && adapted && sources.length < MAX_SOURCES;
+      const budget = Math.min(850_000, Math.floor(REQUEST_IMAGE_BUDGET / (sources.length + (withCleaned ? 1 : 0) || 1)));
       for (const asset of sources) {
         signal.throwIfAborted();
-        images.push(await encodeVisionImage(reference?.id === asset.id ? reference.blob : await loadVisionImage(asset)));
+        images.push(await encodeVisionImage(reference?.id === asset.id ? reference.blob : await loadVisionImage(asset), budget));
       }
-      const adapted = prepared.find((asset) => asset.role === "cleaned" || asset.role === "line_art");
-      const localEvidence: AnalyzeRequest["localEvidence"] = shareEvidence && (adapted || evidence)
-        ? { consent: true, structure: evidence, lines: evidence?.lines?.slice(0, 24), ...(adapted && images.length < 3 ? { cleaned: await encodeVisionImage(adapted.blob) } : {}) }
+      const localEvidence: AnalyzeRequest["localEvidence"] = shareEvidence && (adapted || evidence || duplicates.length)
+        ? {
+            consent: true, structure: evidence, lines: evidence?.lines?.slice(0, 24),
+            ...(duplicates.length ? { duplicates: duplicates.map(({ index, of, verdict }) => ({ index, of, verdict })) } : {}),
+            ...(withCleaned ? { cleaned: await encodeVisionImage(adapted.blob, budget) } : {}),
+          }
         : undefined;
       const request: AnalyzeRequest = {
         sessionId: id, images, instruction: draft.instruction, taskMode: mode, depth: draft.depth, localEvidence,
@@ -216,7 +249,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       update((current) => ({
         ...current, stage: selectQuestions(result, current.depth, projectFacts, prefilled, current.instruction).length ? "clarify" : "constraints",
         state: {
-          ...current.state, analysis: result, answers: prefilled,
+          ...current.state, analysis: result, answers: prefilled, sketchModel: buildSketchModel(result) ?? undefined,
           annotations: [...proposedAnnotations(result), ...annotations.filter((item) => item.id.startsWith("text-"))],
           spec: undefined,
         },
@@ -240,7 +273,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         : manualDesignSpec(draft.instruction, annotations.filter((item) => item.label.trim()), projectFacts, deliverables);
       update((current) => ({
         ...current, stage: "prompt", state: {
-          ...current.state, spec: { ...result, tasteProfile: taste || result.tasteProfile },
+          ...current.state, spec: applySketchModel({ ...result, tasteProfile: taste || result.tasteProfile }, current.state.sketchModel),
         },
       }));
       setHint("Rendering brief ready.");
@@ -265,9 +298,14 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       if (!primary || !spec || !compiled) throw new Error("Prepare a prompt with a source image before checking a result.");
       if (!await flush()) throw new Error("Save this session before checking the result.");
       const checked = await inspectVisionImage(file);
-      const original = reference?.blob ?? await loadVisionImage(primary);
+      const budget = Math.min(850_000, Math.floor(REQUEST_IMAGE_BUDGET / (sources.length + 1)));
+      const originals: VerifyRequest["images"] = [];
+      for (const asset of sources) {
+        signal.throwIfAborted();
+        originals.push(await encodeVisionImage(reference?.id === asset.id ? reference.blob : await loadVisionImage(asset), budget));
+      }
       const request: VerifyRequest = {
-        sessionId: id, images: [await encodeVisionImage(original), await encodeVisionImage(file)],
+        sessionId: id, images: [...originals, await encodeVisionImage(file, budget)],
         spec, prompt: verificationPrompt ?? compiled.detailed, issue: issue.trim() || undefined,
       };
       const next = await visionRequest<VerificationReport>("verify", request, signal);
@@ -296,7 +334,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       ) : null}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
         <Panel className="min-w-0 overflow-hidden">
-          <PanelHeader title="Source references" action={<span className="num text-xs text-ink-muted">{sources.length}/3</span>} />
+          <PanelHeader title="Source references" action={<span className="num text-xs text-ink-muted">{sources.length}/{MAX_SOURCES}</span>} />
           <div className="grid gap-3 p-3 md:p-4">
             <input ref={sourceInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload source images" className="sr-only"
               tabIndex={-1} multiple onChange={(e) => {
@@ -317,10 +355,15 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               {sources.map((asset, index) => <li key={asset.id} className="flex min-h-11 items-center gap-2 px-3 py-1 text-sm">
                 <span className="min-w-0 grow break-all">{asset.name}</span>
                 {index === 0 ? <span className="text-xs text-ink-muted">Primary</span> : null}
+                {duplicates.filter((match) => match.index === index).map((match) => (
+                  <span key={match.of} className="text-xs text-clay" title="Kept: a second photo can show labels or corners the first one missed.">
+                    {match.verdict === "same_drawing" ? `Same drawing as ${match.of + 1}` : `Similar to ${match.of + 1}`}
+                  </span>
+                ))}
                 <Button size="icon-sm" variant="ghost" disabled={Boolean(pending)} aria-label={`Remove ${asset.name}`} onClick={() => removeSource(asset)}><Trash2 aria-hidden /></Button>
               </li>)}
             </ul> : null}
-            <Button disabled={Boolean(pending) || sources.length >= 3} className="justify-self-start" onClick={() => sourceInput.current?.click()}><Upload aria-hidden /> {sources.length ? "Add reference" : "Upload image"}</Button>
+            <Button disabled={Boolean(pending) || sources.length >= MAX_SOURCES} className="justify-self-start" onClick={() => sourceInput.current?.click()}><Upload aria-hidden /> {sources.length ? "Add reference" : "Upload image"}</Button>
             {reference && primary ? <StudioDetails title="Prepare reference images">
               <PreparePanel key={primary.id} imageUrl={reference.url} width={primary.width ?? 640}
                 height={primary.height ?? 480} imageBlob={reference.blob} imageKind={kind} mode={mode}
@@ -417,6 +460,10 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             <ConstraintEditor key={primary.id} imageUrl={reference.url} width={primary.width ?? 640} height={primary.height ?? 480}
               elements={analysis?.elements} annotations={annotations.filter((item) => item.points.some(([x, y]) => x || y))}
               onChange={(items) => updateState({ annotations: [...annotations.filter((item) => !item.points.some(([x, y]) => x || y)), ...items], spec: undefined })} />
+          </StudioDetails> : null}
+          {state.sketchModel ? <StudioDetails title={`Sketch model · ${state.sketchModel.spaces.length} elements`}>
+            <SketchModelPanel model={state.sketchModel} onChange={(sketchModel) => updateState({ sketchModel, spec: undefined })}
+              sources={sources.map((asset, index) => ({ index, name: `Reference ${index + 1}`, url: (reference?.id === asset.id ? reference.url : asset.url) ?? undefined }))} />
           </StudioDetails> : null}
           <StudioDetails title="3D reference">
             {geometry ? <>

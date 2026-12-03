@@ -4,12 +4,12 @@ import { ArrowRight, Calculator, ChevronRight, FileStack, FolderKanban, Plus, Ru
 import { requireUser } from "@/lib/supabase/server";
 import { getDashboard, SECTIONS, type SectionId } from "@/features/dashboard/queries";
 import { Customise, DeadlineList, Greeting, SearchButton, TaskList } from "@/features/dashboard/dashboard-client";
-import { Badge } from "@/components/ui/misc";
+import { ProjectCard } from "@/features/projects/ui/project-card";
 import { calculatorBySlug } from "@/features/calculators/registry";
 import { signedUrls } from "@/lib/storage";
 import { cn, formatDate } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Studio" };
+export const metadata: Metadata = { title: { absolute: "Studio" } };
 
 const STAGE: Record<string, string> = {
   input: "Input", analysis: "Analysis", clarify: "Questions", constraints: "Constraints",
@@ -85,26 +85,26 @@ export default async function StudioPage() {
 
       {/* Vision entry point */}
       <section aria-labelledby="vision-entry" className="relative overflow-hidden rounded-2xl bg-forest text-forest-ink">
-        <ElevationLines className="pointer-events-none absolute -right-5 -top-3 w-36 text-forest-ink/[0.13] md:top-auto md:right-8 md:bottom-2 md:w-60" />
+        <ElevationLines className="pointer-events-none absolute right-10 top-1/2 hidden w-72 -translate-y-1/2 text-forest-ink/[0.12] md:block" />
         <div className="relative flex flex-col gap-4 p-5 md:max-w-xl md:p-7">
           <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-forest-ink/70">
             <ScanEye className="size-4" aria-hidden /> Vision
           </p>
           <div>
-            <h2 id="vision-entry" className="font-display text-[24px] leading-tight md:text-[28px]">Bring a drawing to life</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-forest-ink/80">
-              Upload a sketch, plan, elevation or model view. Studio K prepares the base image, protects what must not change,
-              and writes the brief for your image tool.
+            <h2 id="vision-entry" className="font-display text-[26px] leading-[1.15] tracking-[-0.01em] md:text-[32px]">Turn a sketch into a render brief</h2>
+            <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-forest-ink/80">
+              Upload a plan, elevation or a phone photo of your notebook. Studio cleans up the drawing, keeps what must not change
+              and writes the prompt for your image tool.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Link href="/app/vision?new=1"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-forest-ink px-5 text-[15px] font-medium text-forest transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98] md:h-11">
-              Upload a drawing <ArrowRight className="size-4" aria-hidden />
+              className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-forest-ink px-5 text-[15px] font-medium text-forest transition-transform duration-150 ease-[var(--ease-out)] hover:-translate-y-px active:scale-[0.98] md:h-11">
+              Upload a drawing <ArrowRight className="size-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5" aria-hidden />
             </Link>
             {latest && (
               <Link href={`/app/vision/${latest.id}`}
-                className="inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-full border border-forest-ink/30 px-5 text-sm text-forest-ink hover:bg-forest-ink/10 md:h-11">
+                className="inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-full border border-forest-ink/30 px-5 text-sm text-forest-ink transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-forest-ink/10 active:scale-[0.98] md:h-11">
                 <span className="truncate">Resume “{latest.title}”</span>
               </Link>
             )}
@@ -117,7 +117,7 @@ export default async function StudioPage() {
         <ul className="rail flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap md:overflow-visible md:px-0">
           {tools.map(({ href, label, icon: Icon }) => (
             <li key={href} className="shrink-0">
-              <Link href={href} className="flex h-11 items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm text-ink hover:border-line-strong active:bg-surface md:h-10">
+              <Link href={href} className="flex h-11 items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm text-ink transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:-translate-y-px hover:border-line-strong active:translate-y-0 active:scale-[0.98] md:h-10">
                 <Icon className="size-4 text-ink-muted" aria-hidden /> {label}
               </Link>
             </li>
@@ -136,41 +136,12 @@ export default async function StudioPage() {
             </Link>
           ) : (
             <ul className="rail -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-3">
-              {d.active.map((p) => {
-                const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
-                const cover = p.cover_path ? covers.get(p.cover_path) : null;
-                return (
-                  <li key={p.id} className="w-[78%] shrink-0 sm:w-[46%] md:w-auto">
-                    <Link href={`/app/projects/${p.id}`} className={cn(card, "group block h-full transition-colors duration-150 hover:border-line-strong")}>
-                      <div className="relative aspect-[16/10] overflow-hidden bg-surface">
-                        {cover ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={cover} alt="" className="size-full object-cover transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.02]" />
-                        ) : (
-                          <div className="drafting-grid flex size-full items-center justify-center">
-                            <span className="font-display text-[40px] leading-none text-ink-faint/70" aria-hidden>{p.name.trim().charAt(0).toUpperCase()}</span>
-                          </div>
-                        )}
-                        <Badge tone={p.status === "active" ? "accent" : "neutral"} className="absolute left-2.5 top-2.5 capitalize">{p.status}</Badge>
-                      </div>
-                      <div className="flex flex-col gap-2 p-3.5">
-                        <span className="truncate text-[15px] font-medium text-ink">{p.name}</span>
-                        {p.total > 0 ? (
-                          <span className="flex items-center gap-3">
-                            <span role="progressbar" aria-label={`${p.name} task progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-1 flex-1 overflow-hidden rounded-full bg-surface">
-                              <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-                            </span>
-                            <span className="num text-xs text-ink-muted">{p.done}/{p.total}</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-ink-muted">No tasks yet</span>
-                        )}
-                        <span className="text-xs text-ink-muted">{p.submission_date ? `Submission ${formatDate(p.submission_date)}` : "No submission date"}</span>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
+              {d.active.map((p) => (
+                <li key={p.id} className="w-[80%] shrink-0 sm:w-[46%] md:w-auto">
+                  <ProjectCard id={p.id} name={p.name} status={p.status} cover={p.cover_path ? covers.get(p.cover_path) : null}
+                    done={p.done} total={p.total} submission={p.submission_date} />
+                </li>
+              ))}
             </ul>
           )}
         </Section>
@@ -181,12 +152,12 @@ export default async function StudioPage() {
           <Section id="continue" title="Continue working" action={more("/app/vision", "All sessions")}>
             <div className={card}>
               {activity.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-ink-muted">Projects you open and Vision sessions you work on appear here.</p>
+                <p className="px-4 py-4 text-sm text-ink-muted">Projects you open and Vision sessions you work on appear here.</p>
               ) : (
                 <ul className="divide-y divide-line">
                   {activity.map((a) => (
                     <li key={a.key}>
-                      <Link href={a.href} className="flex min-h-14 items-center gap-3 px-3.5 py-2.5 hover:bg-surface/60 active:bg-surface">
+                      <Link href={a.href} className="group flex min-h-14 items-center gap-3 px-3.5 py-2.5 transition-colors duration-150 hover:bg-surface/60 active:bg-surface">
                         <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", a.vision ? "bg-accent-soft text-accent" : "bg-surface text-ink-muted")}>
                           {a.vision ? <ScanEye className="size-[18px]" aria-hidden /> : <FolderKanban className="size-[18px]" aria-hidden />}
                         </span>
@@ -195,7 +166,7 @@ export default async function StudioPage() {
                           <span className="block truncate text-xs text-ink-muted">{a.meta}</span>
                         </span>
                         <span className="num shrink-0 text-xs text-ink-muted">{formatDate(a.at)}</span>
-                        <ChevronRight className="size-4 shrink-0 text-ink-faint" aria-hidden />
+                        <ChevronRight className="size-4 shrink-0 text-ink-faint transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5" aria-hidden />
                       </Link>
                     </li>
                   ))}
@@ -205,6 +176,7 @@ export default async function StudioPage() {
           </Section>
         )}
 
+        <div className="flex min-w-0 flex-col gap-7 lg:gap-6">
         {show("deadlines") && (
           <Section id="deadlines" title="Due in the next 14 days">
             <div className={card}><DeadlineList items={d.deadlines} /></div>
@@ -216,6 +188,7 @@ export default async function StudioPage() {
             <div className={card}><TaskList tasks={d.tasks} /></div>
           </Section>
         )}
+        </div>
       </div>
     </div>
   );

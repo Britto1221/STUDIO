@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { PreparedAsset } from "@/lib/image-processing/structural";
 
 export const REFERENCE_LABELS: Record<PreparedAsset["role"], string> = {
+  sketch_clean: "Cleaned sketch",
   cleaned: "Cleaned reference",
   line_art: "Line-art reference",
   edge_map: "Edge map",
@@ -32,7 +33,7 @@ export function PreparedAssetCard({ asset }: { asset: PreparedAsset }) {
       <img src={preview.url} alt={REFERENCE_LABELS[asset.role]} width={asset.width} height={asset.height}
         className="aspect-video w-full rounded-sm bg-surface object-contain" />
       <figcaption>
-        <a href={preview.url} download={`studio-k-${asset.role.replaceAll("_", "-")}.png`}
+        <a href={preview.url} download={`studio-${asset.role.replaceAll("_", "-")}.png`}
           className={buttonVariants({ size: "sm", variant: "secondary" })}>
           Download {REFERENCE_LABELS[asset.role].toLowerCase()}
         </a>

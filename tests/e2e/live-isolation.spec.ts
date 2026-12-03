@@ -38,10 +38,10 @@ test("live authenticated users are isolated in PostgREST and private Storage", a
     expect(otherRow.error).toBeNull();
     expect(otherRow.data).toEqual([]);
 
-    const uploaded = await owner.storage.from(bucket).upload(path, new Blob(["Studio K release check"]), { contentType: "text/plain" });
+    const uploaded = await owner.storage.from(bucket).upload(path, new Blob(["Studio release check"]), { contentType: "text/plain" });
     expect(uploaded.error).toBeNull();
     const ownFile = await owner.storage.from(bucket).download(path);
-    expect(await ownFile.data?.text()).toBe("Studio K release check");
+    expect(await ownFile.data?.text()).toBe("Studio release check");
     const otherFiles = await other.storage.from(bucket).list(`${ownerId}/projects/${id}`);
     expect(otherFiles.error || otherFiles.data?.length === 0).toBeTruthy();
     expect((await other.storage.from(bucket).download(path)).error).toBeTruthy();

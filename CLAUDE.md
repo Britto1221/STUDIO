@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Studio K — working rules
+# Studio — working rules
 
 Private architecture workspace for one B.Arch student. Four modules: Studio (dashboard/auth),
 Measure (calculators), Workspace (projects), Vision (architecture-aware prompt + base-image prep).

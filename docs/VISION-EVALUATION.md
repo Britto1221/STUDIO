@@ -1,18 +1,18 @@
-# Studio K Vision evaluation
+# Studio Vision evaluation
 
 ## Source review
 
 The research repositories were shallow-cloned to a temporary directory outside the application. We reviewed relevant READMEs, example source, dependency manifests, and license files. Research scripts and diffusion weights are absent from the application.
 
-| Source | Inspected commit | What informed Studio K |
+| Source | Inspected commit | What informed Studio |
 |---|---|---|
-| [ControlNet](https://github.com/lllyasviel/ControlNet) | `ed85cd1e25a5ed592f7d8178495b4483de0331bf` | Apache-2.0 source. Spatial conditioning is performed by the underlying diffusion model. Exported images in Studio K are visual references. |
+| [ControlNet](https://github.com/lllyasviel/ControlNet) | `ed85cd1e25a5ed592f7d8178495b4483de0331bf` | Apache-2.0 source. Spatial conditioning is performed by the underlying diffusion model. Exported images in Studio are visual references. |
 | [ControlNet 1.1](https://github.com/lllyasviel/ControlNet-v1-1-nightly) | `e2b44154b72965c5e11b1ccee941d550682e4701` | Reviewed Canny, M-LSD, depth, segmentation and line-art variants. The Python/CUDA stack and separately licensed diffusion weights are excluded. |
 | [Web ControlNet](https://github.com/Zhiyu-Lei/web-control-net) | `b00b7c29eb521022b7242673c96a0c7ad627c1d1` | Experimental WebGPU shaders and weights, with pinned tinygrad and FlashAttention submodules. The upstream author reports about 5.5 GB for FP32 weights and reduced-precision stability issues. No license was found at the repository root. |
 | [Transformers.js](https://github.com/huggingface/transformers.js) | `367b140f273584c35c2c70aecc2c44c38aa33b9c` | Apache-2.0. Browser runtime with the installed `@huggingface/transformers` 4.3.2 and pinned model revision. |
 | [Transformers.js examples](https://github.com/huggingface/transformers.js-examples) | `204b0948e88cd2bdc046316e78b754359653caea` | Apache-2.0. Reviewed browser depth, generic object detection, point-guided foreground segmentation and CLIP-based search. |
 | [Hugging Face skills](https://github.com/huggingface/skills) | `b76dfd959d2b2efdd4ccd385df702a962b659cf2` | Project-local Transformers.js guidance and references. |
-| [OpenCV](https://github.com/opencv/opencv) | `b081cec72ba4daa03417760a1cbe973783566a9e` | Apache-2.0. Canny, straight segments, adaptive thresholding, contours, morphology, and geometric transforms. Studio K uses the packaged 4.12 JS build in a browser worker. |
+| [OpenCV](https://github.com/opencv/opencv) | `b081cec72ba4daa03417760a1cbe973783566a9e` | Apache-2.0. Canny, straight segments, adaptive thresholding, contours, morphology, and geometric transforms. Studio uses the packaged 4.12 JS build in a browser worker. |
 
 Local ControlNet generation stays disabled and outside the application. The upstream code uses custom WebGPU kernels and large, separately distributed weights. Its size and browser constraints are incompatible with the default student workflow. We did not download the weights or run its generator, so latency, peak memory, visual quality, and fidelity remain unmeasured.
 
@@ -68,6 +68,6 @@ Record the questions answered, preparation time, Gemini requests, cold/warm brow
 
 ### Release comparison on 2026-12-03
 
-One A/B pair used the same synthetic reading-room elevation and the built-in ImageGen tool, with one generation per prompt. The ordinary prompt was “Render this reading room elevation in pale limestone in soft morning light.” The Studio K variant was compiled by the app's manual ChatGPT compiler from the same sentence and four protections covering the gable, the windows, the door, and the frontal one-storey composition. Both runs used the source image. Neither used a prepared structural map, Gemini output, or local depth evidence.
+One A/B pair used the same synthetic reading-room elevation and the built-in ImageGen tool, with one generation per prompt. The ordinary prompt was “Render this reading room elevation in pale limestone in soft morning light.” The Studio variant was compiled by the app's manual ChatGPT compiler from the same sentence and four protections covering the gable, the windows, the door, and the frontal one-storey composition. Both runs used the source image. Neither used a prepared structural map, Gemini output, or local depth evidence.
 
 Both renders showed a left-of-centre ridge, two rectangular windows with the right window larger, one door just right of centre, and a straight-on one-storey façade. Both showed pale limestone and warm directional light. The elevation alone cannot validate plan depth or construction dimensions. This pair does not establish a rendering advantage. Replication, structural-map variants, physical mobile timing and measured user effort remain pending.

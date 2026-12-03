@@ -70,8 +70,8 @@ async function deleteTestSession(page: Page, title: string) {
 
 // Live writes are enabled only with an explicitly supplied disposable account. Keep traces away from credentials.
 test.use({ trace: "off", screenshot: "off", video: "off" });
-test.describe("disposable Studio K account", () => {
-  test.skip(!email || !password, "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD for a disposable Studio K account.");
+test.describe("disposable Studio account", () => {
+  test.skip(!email || !password, "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD for a disposable Studio account.");
 
   test("creates a project, attaches a calculation and exports a protected rendering package", async ({ page }, testInfo) => {
     test.setTimeout(120_000);
@@ -171,7 +171,7 @@ test.describe("disposable Studio K account", () => {
       const [download] = await Promise.all([
         page.waitForEvent("download"), page.getByRole("button", { name: "Rendering ZIP", exact: true }).click(),
       ]);
-      expect(download.suggestedFilename()).toBe("studio-k-rendering-package.zip");
+      expect(download.suggestedFilename()).toBe("studio-rendering-package.zip");
       const zip = await JSZip.loadAsync(await readFile((await download.path())!));
       expect(Object.keys(zip.files)).toEqual(expect.arrayContaining([
         "enhanced-prompt.txt", "architectural-constraints.txt", "design-specifications.json",

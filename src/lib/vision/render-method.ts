@@ -7,7 +7,7 @@ import { DELIVERY_PROFILES, isSheetDeliverable, type Deliverable } from "./deliv
  */
 export const RENDER_METHODS = {
   plan_styling: {
-    label: "Colour the drawing in Studio K",
+    label: "Colour the drawing in Studio",
     detail: "Fills, textures and soft shadows are painted onto your original linework. Walls, openings and room shapes stay exactly where they are.",
   },
   geometry_reference: {
