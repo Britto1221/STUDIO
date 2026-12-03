@@ -2,7 +2,6 @@
 -- parent through a composite (id, user_id) foreign key, so a row can never point at
 -- another user's project or session even if RLS were misconfigured.
 
-create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------
 -- helpers

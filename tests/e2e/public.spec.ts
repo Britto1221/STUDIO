@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+
+// Runs without credentials: checks the private-by-default behaviour of the deployment.
+
+test("signed-out visitors are sent to the sign-in page", async ({ page }) => {
+  await page.goto("/app/projects");
+  await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fprojects/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByText(/invitation only/i)).toBeVisible();
+});
+
+test("there is no public sign-up path", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: /sign up|register|create account/i })).toHaveCount(0);
+});
+
+test("sign-in form validates and does not reveal whether an account exists", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("nobody@example.test");
+  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/email or password is incorrect|too many attempts/i)).toBeVisible();
+});
+
+test("password reset request gives a neutral confirmation", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: /forgotten your password/i }).click();
+  await page.getByLabel("Email").fill("nobody@example.test");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText(/if that address has an account/i)).toBeVisible();
+});
+
+test("vision API rejects unauthenticated calls", async ({ request }) => {
+  for (const route of ["analyze", "resolve", "refine", "verify"]) {
+    const res = await request.post(`/api/vision/${route}`, { data: {} });
+    expect(res.status(), route).toBe(401);
+    expect((await res.json()).code).toBe("unauthenticated");
+  }
+  const exp = await request.get("/api/account/export");
+  expect(exp.status()).toBe(401);
+});
+
+test("security headers are present", async ({ request }) => {
+  const res = await request.get("/login");
+  const h = res.headers();
+  expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["x-powered-by"]).toBeUndefined();
+});
