@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
+import { Download, LogOut } from "lucide-react";
+import { signOut } from "@/features/auth/actions";
 import { requireUser } from "@/lib/supabase/server";
 import { AiSection, DeleteSection, PasswordForm, ProfileForm, ThemePicker } from "@/features/settings/settings-forms";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,18 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <PageHeader title="Settings" description={user.email ? `Signed in as ${user.email}.` : undefined} />
+      <PageHeader title="Settings" />
       <div className="flex flex-col gap-6">
+        <Panel>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">Account</p>
+              <p className="truncate text-sm text-ink-muted">{user.email ?? "Signed in"}</p>
+            </div>
+            <form action={signOut}><Button type="submit"><LogOut /> Sign out</Button></form>
+          </div>
+        </Panel>
+
         <Panel>
           <PanelHeader title="Profile" />
           <ProfileForm displayName={profile?.display_name ?? ""} units={profile?.units ?? "metric"} />

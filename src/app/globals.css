@@ -28,6 +28,8 @@
   --danger: #9b3527;
   --focus: #4f5d43;
   --grid: rgb(34 33 30 / 0.045);
+  --forest: #293b31;
+  --forest-ink: #f3f0e8;
   color-scheme: light;
 }
 
@@ -50,6 +52,8 @@
   --danger: #e0806d;
   --focus: #a9b893;
   --grid: rgb(233 229 219 / 0.04);
+  --forest: #25342b;
+  --forest-ink: #ece8dc;
   color-scheme: dark;
 }
 
@@ -70,6 +74,8 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
+  --color-forest: var(--forest);
+  --color-forest-ink: var(--forest-ink);
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-face), ui-serif, Georgia, serif;
   --radius-sm: 4px;
@@ -88,6 +94,19 @@ html {
 body {
   font-family: var(--font-sans);
   font-feature-settings: "ss01", "cv11";
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Phones: 16px text in fields stops iOS zooming into the page on focus; no rubber-band reload. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  html {
+    overscroll-behavior-y: none;
+  }
 }
 
 /* Measurements and any figure that is compared column-to-column. */
@@ -137,4 +156,18 @@ body {
 
 .rise-in {
   animation: rise-in 220ms var(--ease-out) both;
+}
+
+/* Horizontal card rails on phones: swipe with snap, no visible scrollbar. */
+.rail {
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail > * {
+  scroll-snap-align: start;
 }

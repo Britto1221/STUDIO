@@ -184,7 +184,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     <section className="space-y-3" aria-label="3D reference">
       <div className="flex flex-wrap gap-2">
         <label className="text-sm">View{" "}
-          <select className={field} value={view}
+          <select aria-label="View" className={field} value={view}
             onChange={(event) => setSettings({ context, view: event.target.value as ReferenceView })}>
             {Object.entries(referenceViews).map(([id, preset]) => <option key={id} value={id}>{preset.label}</option>)}
           </select>
@@ -231,7 +231,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
           </label>
           {sectionEnabled && <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm">Cut direction
-              <select className={field} value={section.axis}
+              <select aria-label="Cut direction" className={field} value={section.axis}
                 onChange={(event) => setSection({ ...section, axis: event.target.value as SectionPlane["axis"] })}>
                 <option value="z">Front to rear</option>
                 <option value="x">Left to right</option>
@@ -255,7 +255,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap gap-3">
             <label className="text-sm">Units{" "}
-              <select className={field} value={geometry.units}
+              <select aria-label="Units" className={field} value={geometry.units}
                 onChange={(event) => {
                   updateSettings({ eyeHeight: undefined });
                   onChange(convertGeometry(geometry, event.target.value as Geometry["units"]));

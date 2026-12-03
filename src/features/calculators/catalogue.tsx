@@ -23,15 +23,15 @@ export function Catalogue({ favourites }: { favourites: string[] }) {
   });
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-line bg-raised p-3 sm:p-4">
+      <div className="sm:rounded-xl sm:border sm:border-line sm:bg-raised sm:p-4">
         <div className="relative max-w-xl">
-          <Search aria-hidden className="pointer-events-none absolute top-3 left-3 size-4 text-ink-faint" />
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
           <Input aria-label="Search calculators" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
             placeholder="Find a calculator, unit or material" className="pl-9" />
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Calculator filters" role="group">
+        <div className="rail -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Calculator filters" role="group">
           {(["all", "favourites", ...groups] as const).map((group) => (
-            <Button key={group} size="sm" className="min-h-9" variant={filter === group ? "primary" : "ghost"} aria-pressed={filter === group} onClick={() => setFilter(group)}>
+            <Button key={group} size="sm" className="shrink-0 rounded-full" variant={filter === group ? "primary" : "secondary"} aria-pressed={filter === group} onClick={() => setFilter(group)}>
               {group === "all" ? "All tools" : group === "favourites" ? <><Star aria-hidden /> Favourites</> : group}
             </Button>
           ))}
@@ -49,7 +49,7 @@ export function Catalogue({ favourites }: { favourites: string[] }) {
           <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><Icon aria-hidden className="size-4 text-accent" /> {group}</h2>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item) => <li key={item.slug}>
-              <Link className="group flex h-full min-h-[90px] justify-between gap-3 rounded-lg border border-line bg-raised p-4 transition-colors hover:border-line-strong hover:bg-surface"
+              <Link className="group flex h-full min-h-[90px] justify-between gap-3 rounded-xl border border-line bg-raised p-4 transition-colors hover:border-line-strong hover:bg-surface"
                 href={`/app/measure/${item.slug}`}>
                 <div className="min-w-0">
                   <span className="text-sm font-semibold text-ink">{item.name}</span>

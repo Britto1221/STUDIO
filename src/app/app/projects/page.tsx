@@ -74,12 +74,16 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/app/pro
                 const days = p.submission_date ? daysUntil(p.submission_date) : null;
                 return (
                   <li key={p.id}>
-                    <Link href={`/app/projects/${p.id}`} className="group flex h-full flex-col overflow-hidden rounded-lg border border-line bg-raised transition-colors duration-150 hover:border-line-strong">
+                    <Link href={`/app/projects/${p.id}`} className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-raised transition-colors duration-150 hover:border-line-strong">
                       <div className="aspect-[16/7] border-b border-line bg-surface">
                         {cover ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={cover} alt="" className="size-full object-cover" loading="lazy" />
-                        ) : null}
+                        ) : (
+                          <div className="drafting-grid flex size-full items-center justify-center" aria-hidden>
+                            <span className="font-display text-[36px] leading-none text-ink-faint/70">{p.name.trim().charAt(0).toUpperCase()}</span>
+                          </div>
+                        )}
                       </div>
                       <div className="flex flex-1 flex-col gap-3 p-4">
                         <div className="flex items-start justify-between gap-2">

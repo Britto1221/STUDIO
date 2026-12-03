@@ -5,14 +5,14 @@ import type { Priority, ProjectStatus } from "@/types/db";
 export const SECTIONS = [
   { id: "deadlines", label: "Upcoming deadlines" },
   { id: "tasks", label: "Pending tasks" },
-  { id: "projects", label: "Active projects" },
-  { id: "recent", label: "Recently opened" },
-  { id: "sessions", label: "Recent Vision sessions" },
-  { id: "favourites", label: "Favourite calculators" },
+  { id: "projects", label: "On your drawing board" },
+  { id: "recent", label: "Continue working: projects" },
+  { id: "sessions", label: "Continue working: Vision sessions" },
+  { id: "favourites", label: "Favourite calculators in quick tools" },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]["id"];
 
-type ProjectLite = { id: string; name: string; status: ProjectStatus; submission_date: string | null; last_opened_at: string | null };
+type ProjectLite = { id: string; name: string; status: ProjectStatus; submission_date: string | null; last_opened_at: string | null; cover_path: string | null };
 export type ActiveProject = ProjectLite & { done: number; total: number };
 export type OpenTask = { id: string; title: string; due_date: string | null; priority: Priority; project_id: string; project: string };
 export type Deadline = { key: string; kind: "task" | "milestone" | "submission"; title: string; date: string; project: string; projectId: string };
@@ -32,7 +32,7 @@ export async function getDashboard(sb: SupabaseClient, userId: string) {
 
   const [profile, projects, openTasks, milestones, favourites, sessions] = await Promise.all([
     sb.from("profiles").select("display_name,dashboard").eq("id", userId).maybeSingle(),
-    sb.from("projects").select("id,name,status,submission_date,last_opened_at").neq("status", "archived").order("updated_at", { ascending: false }).limit(100),
+    sb.from("projects").select("id,name,status,submission_date,last_opened_at,cover_path").neq("status", "archived").order("updated_at", { ascending: false }).limit(100),
     sb.from("project_tasks").select("id,title,due_date,priority,project_id").neq("status", "done")
       .order("due_date", { ascending: true, nullsFirst: false }).limit(80),
     sb.from("project_milestones").select("id,title,due_date,project_id").eq("done", false).not("due_date", "is", null).lte("due_date", horizon).order("due_date").limit(30),

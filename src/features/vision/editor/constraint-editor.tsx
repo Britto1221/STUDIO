@@ -35,13 +35,15 @@ export function ConstraintEditor({ imageUrl, width, height, annotations, element
   const suggested = elements.filter(({ id, region }) => region && region.w > 0 && region.h > 0 &&
     !annotations.some(({ elementId }) => elementId === id));
 
-  function commit(next: Annotation[]) {
-    setHistory(({ past }) => ({ past: [...past.slice(-49), annotations], future: [] }));
+  function commit(next: Annotation[], record = true) {
+    if (record) setHistory(({ past }) => ({ past: [...past.slice(-49), annotations], future: [] }));
     onChange(next);
   }
-  function patch(change: Partial<Annotation>) {
-    commit(annotations.map((annotation) => annotation.id === selectedId ? { ...annotation, ...change } : annotation));
+  function patch(change: Partial<Annotation>, record = true) {
+    commit(annotations.map((annotation) => annotation.id === selectedId ? { ...annotation, ...change } : annotation), record);
   }
+  // Text fields save as the user types; one undo step is recorded when the field gains focus.
+  const snapshot = () => setHistory(({ past }) => ({ past: [...past.slice(-49), annotations], future: [] }));
   function start(shape: Annotation["shape"]) {
     setPoints([]);
     setTool(shape);
@@ -157,17 +159,17 @@ export function ConstraintEditor({ imageUrl, width, height, annotations, element
       {selected && (
         <div className="grid gap-3 rounded-md border border-line p-3 sm:grid-cols-2">
           <label className="text-sm">Element label
-            <input key={`${selected.id}-${selected.label}`} className={fieldClass} defaultValue={selected.label} maxLength={120}
-              onBlur={(event) => { if (event.target.value !== selected.label) patch({ label: event.target.value }); }} />
+            <input className={fieldClass} value={selected.label} maxLength={120} onFocus={snapshot}
+              onChange={(event) => patch({ label: event.target.value }, false)} />
           </label>
           <label className="text-sm">Treatment
-            <select className={fieldClass} value={selected.intent} onChange={(event) => patch({ intent: event.target.value as ElementIntent })}>
+            <select aria-label="Treatment" className={fieldClass} value={selected.intent} onChange={(event) => patch({ intent: event.target.value as ElementIntent })}>
               {Object.entries(INTENT_LABELS).map(([intent, label]) => <option key={intent} value={intent}>{label}</option>)}
             </select>
           </label>
           <label className="text-sm">Notes
-            <textarea key={`${selected.id}-${selected.note}`} className={fieldClass} defaultValue={selected.note} maxLength={500}
-              onBlur={(event) => { if (event.target.value !== selected.note) patch({ note: event.target.value }); }} />
+            <textarea className={fieldClass} value={selected.note} maxLength={500} onFocus={snapshot}
+              onChange={(event) => patch({ note: event.target.value }, false)} />
           </label>
           <div className="flex items-start gap-1">
             <label className="min-w-0 flex-1 text-sm">Confirmed dimension
@@ -180,7 +182,7 @@ export function ConstraintEditor({ imageUrl, width, height, annotations, element
                 }} />
             </label>
             <label className="text-sm">Unit
-              <select className={fieldClass} disabled={!selected.dimension} value={selected.dimension?.unit ?? "m"}
+              <select aria-label="Unit" className={fieldClass} disabled={!selected.dimension} value={selected.dimension?.unit ?? "m"}
                 onChange={(event) => {
                   if (selected.dimension) patch({ dimension: { ...selected.dimension, unit: event.target.value as LengthUnit, source: "user" } });
                 }}>

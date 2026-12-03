@@ -38,9 +38,9 @@ const imageTypes = { floor_plan: "Floor plan", site_plan: "Site plan", elevation
 
 function StudioDetails({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="group rounded-md border border-line bg-raised">
+    <details className="group rounded-lg border border-line bg-raised">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-ink">
-        {title}<ChevronDown className="size-4 text-ink-muted group-open:rotate-180" aria-hidden />
+        {title}<ChevronDown className="size-4 text-ink-muted transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-180" aria-hidden />
       </summary>
       <div className="grid min-w-0 gap-3 border-t border-line p-3">{children}</div>
     </details>
@@ -297,7 +297,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
         <Panel className="min-w-0 overflow-hidden">
           <PanelHeader title="Source references" action={<span className="num text-xs text-ink-muted">{sources.length}/3</span>} />
-          <div className="grid gap-3 p-4">
+          <div className="grid gap-3 p-3 md:p-4">
             <input ref={sourceInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload source images" className="sr-only"
               tabIndex={-1} multiple onChange={(e) => {
                 const files = Array.from(e.currentTarget.files ?? []);
@@ -305,7 +305,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 if (files.length) addSources(files);
               }} />
             {reference && primary ? (
-              <div className="rounded-md border border-line bg-surface p-2 text-center"><ReferencePreview asset={primary} url={reference.url} /></div>
+              <div className="rounded-lg bg-surface p-1.5 text-center md:border md:border-line md:p-2"><ReferencePreview asset={primary} url={reference.url} /></div>
             ) : (
               <div className="grid min-h-40 place-content-center justify-items-center gap-2 rounded-md border border-dashed border-line-strong bg-surface p-5 text-center">
                 <FileImage className="size-6 text-accent" aria-hidden />
@@ -335,7 +335,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
           <PanelHeader title="Rendering request" />
           <div className="grid gap-4 p-4">
             <Field label="What do you want to change?" hint="Describe the result you want and anything that must stay in place.">
-              {(fieldId, hintId) => <Textarea id={fieldId} aria-describedby={hintId} className="min-h-32 resize-y"
+              {(fieldId, hintId) => <Textarea id={fieldId} aria-describedby={hintId} className="min-h-32 resize-y scroll-mt-24" data-instruction
                 placeholder="Render this elevation in soft morning light. Keep the roofline and window positions."
                 value={draft.instruction} maxLength={4000} disabled={Boolean(pending)} onChange={(e) => changeInstruction(e.target.value)} />}
             </Field>
@@ -443,13 +443,13 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             return src ? [{ id: asset.id, label: asset.name, src }] : [];
           })} />
       </StudioDetails></div> : null}
-      {compiled && spec ? <PromptDelivery id={id} spec={spec} prompt={compiled} initialVersions={versions}
+      {compiled && spec ? <div id="vision-prompt" className="scroll-mt-20"><PromptDelivery id={id} spec={spec} prompt={compiled} initialVersions={versions}
         onTarget={(next) => updateState({ target: next })} assets={sources} prepared={prepared}
         geometryCapture={geometryCapture} analysis={analysis ?? null} answers={answers} onVerify={(prompt) => {
           setVerificationPrompt(prompt);
           setVerifyOpen(true);
         }}
-        aiAvailable={aiAvailable} /> : null}
+        aiAvailable={aiAvailable} /></div> : null}
       {verifyOpen ? <Verification key={report?.assetId ?? "new"} saved={report} asset={assets.find((asset) => asset.id === report?.assetId)}
         canVerify={aiAvailable && Boolean(primary && compiled)} busy={Boolean(pending)} onVerify={verify}
         spec={spec ?? null} prompt={verificationPrompt ?? compiled?.detailed ?? ""} history={history} /> : null}
@@ -463,6 +463,45 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             }
           }}><Trash2 aria-hidden />Delete session</Button>
         </StudioDetails>
+      </div>
+      <MobileNextStep pending={pending} onCancel={pending ? () => abort.current?.abort() : undefined} step={
+        !sources.length ? { label: "Upload a drawing", icon: <Upload aria-hidden />, run: () => sourceInput.current?.click() }
+        : !draft.instruction.trim() ? { label: "Describe the change", run: () => {
+            const field = document.querySelector<HTMLTextAreaElement>("[data-instruction]");
+            field?.scrollIntoView({ behavior: scrollBehaviour(), block: "center" });
+            field?.focus({ preventScroll: true });
+          } }
+        : compiled ? { label: "Open the prompt", run: () => document.getElementById("vision-prompt")?.scrollIntoView({ behavior: scrollBehaviour() }) }
+        : aiAvailable && !analysis && canAnalyse ? { label: "Analyse with Gemini", icon: <ScanLine aria-hidden />, run: analyze }
+        : { label: aiAvailable && analysis ? "Resolve and build prompt" : "Build the prompt", after: <ArrowRight aria-hidden />, run: () => buildPrompt(Boolean(aiAvailable && analysis)) }
+      } />
+    </>
+  );
+}
+
+const scrollBehaviour = (): ScrollBehavior => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+/** Phones: the next step of the session, within thumb reach above the tab bar. */
+function MobileNextStep({ step, pending, onCancel }: {
+  step: { label: string; icon?: ReactNode; after?: ReactNode; run(): void };
+  pending: string;
+  onCancel?: () => void;
+}) {
+  return (
+    <>
+      <div aria-hidden className="h-20 md:hidden" />
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-line/70 bg-canvas/90 px-4 py-2.5 backdrop-blur-md md:hidden">
+        {pending ? (
+          <div className="flex h-12 items-center gap-3 text-sm text-ink-muted" role="status">
+            <Spinner /><span className="min-w-0 flex-1 truncate">{pending}</span>
+            {onCancel && (pending.startsWith("Reading") || pending.startsWith("Resolving") || pending.startsWith("Comparing"))
+              ? <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button> : null}
+          </div>
+        ) : (
+          <Button variant="primary" className="h-12 w-full rounded-full text-[15px]" onClick={step.run}>
+            {step.icon}{step.label}{step.after}
+          </Button>
+        )}
       </div>
     </>
   );

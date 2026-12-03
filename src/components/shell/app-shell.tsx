@@ -115,39 +115,40 @@ export function AppShell({ displayName, signOut, children }: {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-line bg-canvas/95 px-4 backdrop-blur md:hidden">
-          <div className="flex items-center gap-2">
-            <Mark className="size-5 text-ink" />
-            <span className="font-display text-[17px]">Studio K</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <button type="button" onClick={openCommandPalette} className="flex size-10 items-center justify-center rounded-md text-ink-muted" aria-label="Search and jump">
-              <Search className="size-[18px]" />
-            </button>
-            <Link href={SETTINGS_NAV.href} className="flex size-10 items-center justify-center rounded-md text-ink-muted" aria-label="Settings">
-              <SETTINGS_NAV.icon className="size-[18px]" />
+        {/* Mobile app bar */}
+        <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/90 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
+          <div className="flex h-14 items-center justify-between pl-4 pr-1.5">
+            <Link href="/app" className="flex items-center gap-2" aria-label="Studio K home">
+              <Mark className="size-6 text-ink" />
+              <span className="font-display text-[19px] tracking-[-0.01em]">Studio K</span>
             </Link>
-            <form action={signOut}>
-              <button type="submit" className="flex size-11 items-center justify-center rounded-md text-ink-muted" aria-label="Sign out">
-                <LogOut className="size-[18px]" aria-hidden />
+            <div className="flex items-center">
+              <button type="button" onClick={openCommandPalette} className="flex size-11 items-center justify-center rounded-full text-ink-muted active:bg-surface" aria-label="Search and jump">
+                <Search className="size-5" strokeWidth={1.75} />
               </button>
-            </form>
+              <Link href={SETTINGS_NAV.href} aria-current={isActive(pathname, SETTINGS_NAV.href, false) ? "page" : undefined}
+                className="flex size-11 items-center justify-center rounded-full text-ink-muted active:bg-surface aria-[current=page]:text-ink" aria-label="Settings">
+                <SETTINGS_NAV.icon className="size-5" strokeWidth={1.75} />
+              </Link>
+            </div>
           </div>
         </header>
 
-        <main id="main" className="flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-10 md:pt-7">
+        <main id="main" className="flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-10 md:pt-7">
           {children}
         </main>
 
-        {/* Mobile bottom navigation */}
-        <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {/* Mobile tab bar */}
+        <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line/70 bg-canvas/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
           {NAV.map(({ href, label, icon: Icon, ...rest }) => {
             const active = isActive(pathname, href, "exact" in rest ? rest.exact : false);
             return (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
-                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[11px]", active ? "text-ink" : "text-ink-faint")}>
-                <Icon className="size-5" strokeWidth={active ? 2 : 1.6} />
+                className={cn("group flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", active ? "text-ink" : "text-ink-faint")}>
+                <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ease-[var(--ease-out)]",
+                  active ? "bg-accent-soft text-accent" : "group-active:bg-surface")}>
+                  <Icon className="size-[21px]" strokeWidth={active ? 2 : 1.6} />
+                </span>
                 {label}
               </Link>
             );

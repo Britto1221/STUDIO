@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Notice } from "@/components/ui/misc";
@@ -5,6 +6,10 @@ import { FORMS, type Fields } from "@/features/calculators/forms";
 import { calculatorBySlug } from "@/features/calculators/registry";
 import { Workbench, type SavedCalculation } from "@/features/calculators/workbench";
 import { requireUser } from "@/lib/supabase/server";
+
+export async function generateMetadata({ params }: { params: Promise<{ calculator: string }> }): Promise<Metadata> {
+  return { title: calculatorBySlug((await params).calculator)?.name ?? "Measure" };
+}
 
 const uuid = z.uuid();
 const resultSchema = z.object({

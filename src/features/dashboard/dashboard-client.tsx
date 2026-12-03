@@ -36,7 +36,7 @@ export function Greeting({ name }: { name: string | null }) {
     : "";
   return (
     <div className="min-w-0">
-      <h1 className="font-display text-[28px] leading-tight tracking-[-0.01em] text-ink">
+      <h1 className="font-display text-[30px] leading-[1.1] tracking-[-0.015em] text-ink md:text-[32px]">
         {hello}
         {first ? `, ${first}` : ""}
       </h1>
@@ -47,8 +47,8 @@ export function Greeting({ name }: { name: string | null }) {
 
 export function SearchButton() {
   return (
-    <Button onClick={openCommandPalette} aria-label="Search and jump (Ctrl K)">
-      <Search /> Search <kbd className="rounded-sm border border-line px-1 text-[10px] text-ink-faint">Ctrl K</kbd>
+    <Button onClick={openCommandPalette} aria-label="Search and jump (Ctrl K)" className="rounded-full">
+      <Search /> Search <kbd className="hidden rounded-sm border border-line px-1 text-[10px] text-ink-faint md:inline">Ctrl K</kbd>
     </Button>
   );
 }
@@ -57,7 +57,7 @@ export function DeadlineList({ items }: { items: Deadline[] }) {
   const today = useLocalToday();
   const rows = today ? items.filter((d) => dayDiff(today, d.date) <= 14) : items;
   if (rows.length === 0) {
-    return <EmptyState title="Nothing due in the next 14 days" body="Task due dates, milestones and project submission dates appear here." />;
+    return <EmptyState title="Nothing due yet" body="Task due dates, milestones and project submission dates appear here." />;
   }
   const kind = { task: "Task", milestone: "Milestone", submission: "Submission" } as const;
   return (
@@ -145,12 +145,12 @@ export function Customise({ sections, hidden }: { sections: readonly { id: strin
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -166,11 +166,12 @@ export function Customise({ sections, hidden }: { sections: readonly { id: strin
 
   return (
     <div ref={ref} className="relative">
-      <Button variant="ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="customise-panel">
-        <SlidersHorizontal /> Customise
+      <Button variant="ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="customise-panel"
+        aria-label="Customise dashboard" className="max-md:size-11 max-md:rounded-full max-md:px-0">
+        <SlidersHorizontal /> <span className="hidden md:inline">Customise</span>
       </Button>
       {open && (
-        <div id="customise-panel" role="group" aria-label="Dashboard sections" className="rise-in absolute right-0 top-11 z-20 w-64 rounded-lg border border-line bg-raised p-2 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]">
+        <div id="customise-panel" role="group" aria-label="Dashboard sections" className="rise-in absolute right-0 top-12 z-20 w-72 rounded-lg border border-line bg-raised p-2 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)]">
           <p className="px-2 pb-1 pt-1 text-xs text-ink-muted">Show on this page</p>
           {sections.map((s) => (
             <label key={s.id} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm hover:bg-surface">

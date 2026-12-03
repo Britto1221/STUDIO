@@ -52,7 +52,7 @@ export function TransformControls({ transforms, onChange }: { transforms: Transf
         onChange([...transforms, transform]);
       }}>
         <label className="flex flex-wrap items-center gap-2 text-sm">Adjustment
-          <select className={field} value={operation} onChange={(event) => { setOperation(event.target.value as Operation); setError(""); }}>
+          <select aria-label="Adjustment" className={field} value={operation} onChange={(event) => { setOperation(event.target.value as Operation); setError(""); }}>
             {Object.entries(operations).filter(([op]) => op !== "perspective").map(([op, title]) => <option value={op} key={op}>{title}</option>)}
           </select>
         </label>

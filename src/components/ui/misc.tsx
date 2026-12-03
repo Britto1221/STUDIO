@@ -27,7 +27,7 @@ export function PageHeader({ title, description, actions, className }: {
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-6", className)}>
       <div className="min-w-0">
-        <h1 className="font-display text-[28px] leading-tight tracking-[-0.01em] text-ink">{title}</h1>
+        <h1 className="font-display text-[26px] leading-tight md:text-[28px] tracking-[-0.01em] text-ink">{title}</h1>
         {description ? <p className="mt-1 max-w-[65ch] text-sm text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -36,7 +36,7 @@ export function PageHeader({ title, description, actions, className }: {
 }
 
 export function Panel({ className, ...props }: React.ComponentProps<"section">) {
-  return <section className={cn("rounded-lg border border-line bg-raised", className)} {...props} />;
+  return <section className={cn("rounded-xl border border-line bg-raised", className)} {...props} />;
 }
 
 export function PanelHeader({ title, action, className }: { title: React.ReactNode; action?: React.ReactNode; className?: string }) {
