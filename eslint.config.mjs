@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party skill tools are tracked verbatim and are not application code.
+    ".claude/skills/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { aiConfig } from "@/lib/env";
+import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
+import { signedUrls } from "@/lib/storage";
+import { requireUser } from "@/lib/supabase/server";
+import { Depth, Geometry, SessionState, TaskMode, VerificationReport } from "@/lib/vision/schemas";
+import { VisionStudio } from "@/features/vision/studio";
+import { visionInput, type VisionAsset, type VisionVersion } from "@/features/vision/session";
+
+export const metadata: Metadata = { title: "Vision session" };
+
+export default async function VisionSessionPage({ params }: PageProps<"/app/vision/[sessionId]">) {
+  const { sessionId } = await params;
+  if (!z.uuid().safeParse(sessionId).success) notFound();
+  const { user, supabase } = await requireUser();
+  const [session, assets, projects, profile, versions, reports] = await Promise.all([
+    supabase.from("vision_sessions").select("*").eq("id", sessionId).eq("user_id", user.id).maybeSingle(),
+    supabase.from("vision_assets").select("id,role,storage_path,name,mime,size_bytes,width,height")
+      .eq("session_id", sessionId).in("role", ["source", "render"]).order("created_at"),
+    supabase.from("projects").select("id,name").order("name"),
+    supabase.from("profiles").select("ai_enabled,ai_consent_at").eq("id", user.id).maybeSingle(),
+    supabase.from("vision_prompt_versions").select("id,target,label,concise,detailed,constraints_text,negative,edited,created_at")
+      .eq("session_id", sessionId).order("created_at", { ascending: false }).limit(30),
+    supabase.from("vision_verifications").select("report,render_asset_id").eq("session_id", sessionId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (session.error || assets.error || projects.error || profile.error || versions.error || reports.error) throw new Error("Could not load this Vision session.");
+  if (!session.data) notFound();
+  const row = session.data;
+  const projectFacts = row.project_id
+    ? await supabase.from("project_specs").select("key,label,category,value,unit,source,protected,updated_at")
+      .eq("project_id", row.project_id).eq("provenance", "confirmed").order("protected", { ascending: false }).order("key").limit(80)
+    : null;
+  if (projectFacts?.error) throw new Error("Could not load the confirmed project specifications.");
+  const validPaths = assets.data.filter((asset) => asset.storage_path.startsWith(`${user.id}/vision/${sessionId}/`));
+  const urls = await signedUrls(supabase, validPaths.map((asset) => asset.storage_path));
+  const parsedReport = VerificationReport.safeParse(reports.data?.report);
+  const savedModel = projectFacts?.data.find((fact) => fact.key === PROJECT_GEOMETRY_KEY);
+  const projectModel = Geometry.safeParse(savedModel?.value);
+
+  return <VisionStudio
+    key={sessionId}
+    id={sessionId}
+    ownerId={user.id}
+    initial={visionInput.parse({
+      title: row.title, projectId: row.project_id, instruction: row.instruction,
+      mode: TaskMode.catch("custom").parse(row.task_mode), depth: Depth.catch("guided").parse(row.depth),
+      stage: row.stage, state: SessionState.catch({}).parse(row.state),
+    })}
+    updatedAt={row.updated_at}
+    assets={validPaths.map((asset) => ({ ...asset, url: urls.get(asset.storage_path) ?? null })) as VisionAsset[]}
+    projects={projects.data}
+    projectFacts={(projectFacts?.data ?? []).flatMap((fact) => {
+      if (fact.value == null || fact.key === PROJECT_GEOMETRY_KEY) return [];
+      return [{
+        key: String(fact.key).slice(0, 80), label: String(fact.label).slice(0, 120),
+        category: String(fact.category).slice(0, 40), value: (typeof fact.value === "string" ? fact.value : JSON.stringify(fact.value)).slice(0, 2000),
+        unit: fact.unit?.slice(0, 20) ?? null, source: fact.source?.slice(0, 200) ?? "Project specifications",
+        provenance: "confirmed" as const,
+      }];
+    })}
+    sharedModel={projectModel.success && savedModel ? { geometry: projectModel.data, updatedAt: savedModel.updated_at } : null}
+    aiAvailable={aiConfig().enabled && Boolean(profile.data?.ai_enabled && profile.data.ai_consent_at)}
+    versions={versions.data as VisionVersion[]}
+    initialReport={parsedReport.success ? { report: parsedReport.data, assetId: reports.data?.render_asset_id ?? null } : null}
+  />;
+}

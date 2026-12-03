@@ -24,23 +24,38 @@ Authentication → Sign In / Providers:
 Authentication → URL Configuration:
 - Site URL: `https://<your-vercel-domain>`
 - Redirect URLs: `https://<your-vercel-domain>/auth/callback`, `http://localhost:3000/auth/callback`
-Authentication → Emails → templates "Invite user" and "Reset password": keep the default `{{ .ConfirmationURL }}` links.
-(Free-plan email sending is rate-limited; for more than a few emails per hour configure custom SMTP.)
+For invitation and recovery email to normal app users, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+Supabase's default sender restricts delivery to project team addresses, and new Free projects that use it cannot
+[customise their auth templates](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier).
+Use SMTP you already have or confirm the sender's free allowance before enabling it.
+With custom SMTP, update "Invite user" and "Reset password" to use the token-hash callbacks below.
+These callbacks let users open the link on a different device:
+
+```html
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=invite">Accept invitation</a>
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a>
+```
+
+See the [Supabase email templates documentation](https://supabase.com/docs/guides/auth/auth-email-templates).
 
 ## 4. Provision the user (owner-only)
-Authentication → Users → **Invite user** → enter Zuhaira's email. She receives a link → `/auth/callback` →
-sets her password at `/reset-password` → lands in `/app`. A profile row is created automatically.
+With custom SMTP, Authentication → Users → **Invite user**. The recipient opens the link, sets a password at
+`/reset-password`, and lands in `/app`.
+For a Free project without SMTP, use administrator-created, confirmed email/password accounts and
+share an initial password through an approved secure channel. Have the user change it immediately in Settings.
+See [Supabase admin account creation](https://supabase.com/docs/reference/javascript/auth-admin-createuser).
+Keep public sign-up disabled in both cases. A profile row is created automatically.
 To remove the login itself later: Authentication → Users → … → Delete user (this also deletes all her rows
 through `on delete cascade`; empty her storage first from Settings → "Delete all my data", or Storage → studio → her folder).
 
 ## 5. Gemini API key (free tier)
 1. https://aistudio.google.com/apikey → Create API key (in a Google Cloud project **without** billing).
-2. Check the model list and free-tier rate limits for your key: https://ai.google.dev/gemini-api/docs/models and
-   https://ai.google.dev/gemini-api/docs/rate-limits. Pick a multimodal model with structured output on the free tier
-   and set it as `GEMINI_MODEL`.
-3. Read https://ai.google.dev/gemini-api/terms. On the unpaid tier Google may use submitted content to improve its
-   products and human reviewers may read it. Studio K shows this disclosure and requires consent before the first AI call;
-   the user can switch AI off in Settings at any time. Check that the Gemini API is available in the user's region.
+2. The example uses [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite),
+   which supports image input and structured output. Check the key's actual free-tier eligibility, limits, and regional availability
+   in [AI Studio](https://aistudio.google.com/docs/rate-limits) before setting `GEMINI_MODEL`.
+3. Review the [Gemini API terms](https://aistudio.google.com/docs/terms). Unpaid processing can involve use for product improvement
+   and human review. Use it only for non-confidential content without sensitive or personal data. Studio K asks for consent in Settings,
+   and the manual Vision workflow remains available with Gemini turned off.
 
 ## 6. Deploy to Vercel
 1. Push this repository to GitHub (private). Vercel → Add New → Project → import it (framework: Next.js, defaults).
@@ -57,18 +72,21 @@ through `on delete cascade`; empty her storage first from Settings → "Delete a
 | `AI_SESSION_REQUEST_LIMIT` | e.g. `8` |
 | `AI_TIMEOUT_MS` | `45000` |
 
-3. Deploy. Then update Supabase Site URL / Redirect URLs (step 3) with the final domain.
-The Vision API routes declare `maxDuration = 60` (within the Hobby plan limit).
+3. Deploy, then update Supabase Site URL and Redirect URLs with the final domain. Use Vercel Hobby for personal, non-commercial use.
+   The Vision API routes declare `maxDuration = 60` and cap requests at 4,400,000 bytes against Vercel's standard 4.5 MB limit.
+   Original images go directly to Supabase Storage. See [Vercel Hobby](https://vercel.com/docs/plans/hobby) and
+   [Function limits](https://vercel.com/docs/functions/limitations).
 
 ## 7. Production smoke test (5 minutes)
 1. Open `/app` signed out → redirected to `/login`. Try to sign up — there is no sign-up path; invite only.
-2. Accept the invite, set a password, sign in.
+2. Sign in with an administrator-provisioned user. If custom SMTP is configured, also verify invitation and password-reset delivery to an app user who is outside the project team.
 3. Measure → Staircase: 3000 mm floor-to-floor, 150 mm max riser → 20 risers × 150 mm. Save to history.
 4. Workspace → New project, add a confirmed spec (e.g. floor-to-ceiling height 3.0 m); attach the staircase result.
 5. Vision → New session with a floor-plan image, link the project, accept the AI disclosure, Analyse. Confirm the
    ceiling-height question is not asked (it is prefilled from the project). Clarify → Constraints → Prepare → Prompt → Export ZIP.
 6. Settings → Export data downloads JSON. Sign out.
-7. Supabase → Table editor: confirm rows exist only for this user; Storage → studio shows files under her user id only.
+7. With two disposable users, confirm user B sees none of user A's project data and cannot list or download A's private files.
+   Check the signed-out path as well. Confirm the `studio` bucket is private. The dashboard's administrator views do not test RLS.
 
 ## Local development
 ```
@@ -76,5 +94,19 @@ cp .env.example .env.local   # fill in values
 npm install
 npm run dev                  # http://localhost:3000
 npm test                     # unit + database policy tests (PGlite, no Docker needed)
-E2E_EMAIL=… E2E_PASSWORD=… npm run test:e2e   # browser journeys against a real Supabase project
+npm run build
+npm run test:e2e            # signed-out smoke checks
 ```
+
+Set `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` in the shell to add the authenticated journeys against a
+dedicated Supabase test project with an invited disposable user. Use synthetic drawings and explicitly opt in
+to the Gemini test with `E2E_GEMINI=1`. Use `npm run test:e2e -- --workers=1` for live runs. The three viewport
+journeys normally use nine Gemini requests in total, with possible additional retries. Confirm the project's quota before running all three.
+Leave production user credentials out of the Playwright environment.
+For the two-account live isolation check, add `E2E_TEST_SECOND_EMAIL`, `E2E_TEST_SECOND_PASSWORD` and
+`E2E_LIVE_ISOLATION=1`. Use distinct randomly generated passwords and a dedicated test project.
+Provision both users through Supabase Auth and keep their credentials outside application source and Vercel runtime configuration.
+
+On a Windows sandbox that blocks Turbopack's loader loopback, set `STUDIO_K_LOCAL_BUILD=1` only for the local build.
+This opts into the installed Next.js worker-thread runtime and serial prerendering. The default Node.js 24 build uses child processes because Next.js documents a worker teardown risk.
+Studio K uses Newsreader or Hanken Grotesk if present on the viewer's device, with Georgia and system sans-serif fallbacks. The build makes no font network requests.

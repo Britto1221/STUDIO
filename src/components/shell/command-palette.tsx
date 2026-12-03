@@ -2,7 +2,7 @@
 
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FolderKanban, Plus, Ruler, ScanEye } from "lucide-react";
 import { NAV, SETTINGS_NAV } from "./nav";
 import { CALCULATORS } from "@/features/calculators/registry";
@@ -16,7 +16,12 @@ type Recent = { projects: { id: string; name: string }[]; sessions: { id: string
 export function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [recent, setRecent] = useState<Recent>({ projects: [], sessions: [] });
+
+  useEffect(() => {
+    if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,12 +68,12 @@ export function CommandPalette() {
   const group = "px-1 pb-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-faint";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/20 px-4 pt-[12vh]" onMouseDown={() => setOpen(false)}>
+    <dialog ref={dialog} aria-label="Jump to" onClose={() => setOpen(false)}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
+      className="fixed inset-x-0 top-[12vh] mx-auto w-[calc(100%-2rem)] max-w-lg overflow-visible border-0 bg-transparent p-0 backdrop:bg-ink/30">
       <Command
         label="Jump to"
         className="rise-in w-full max-w-lg overflow-hidden rounded-lg border border-line bg-raised shadow-[0_16px_48px_-12px_rgb(0_0_0/0.25)]"
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
       >
         <Command.Input autoFocus placeholder="Search pages, calculators, projects…" className="h-12 w-full border-b border-line bg-transparent px-4 text-[15px] outline-none placeholder:text-ink-faint" />
         <Command.List className="max-h-[50vh] overflow-y-auto p-1">
@@ -114,6 +119,6 @@ export function CommandPalette() {
           </Command.Group>
         </Command.List>
       </Command>
-    </div>
+    </dialog>
   );
 }

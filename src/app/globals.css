@@ -8,6 +8,8 @@
   Components use the semantic names only (bg-canvas, text-ink, border-line ...).
 */
 :root {
+  --font-ui: "Hanken Grotesk", "Segoe UI", system-ui;
+  --font-display-face: "Newsreader", Georgia;
   --canvas: #f4f2eb;
   --surface: #ebe7dd;
   --raised: #fbfaf6;
@@ -15,7 +17,7 @@
   --line-strong: #b9b1a0;
   --ink: #22211e;
   --ink-muted: #5f5b52;
-  --ink-faint: #8a8578;
+  --ink-faint: #736e60;
   --accent: #4f5d43;
   --accent-ink: #f7f6f0;
   --accent-soft: #dfe3d4;
@@ -37,7 +39,7 @@
   --line-strong: #514e46;
   --ink: #e9e5db;
   --ink-muted: #a7a194;
-  --ink-faint: #7b766b;
+  --ink-faint: #8c877b;
   --accent: #a9b893;
   --accent-ink: #1b1a18;
   --accent-soft: #333a2b;

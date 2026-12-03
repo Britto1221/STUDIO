@@ -44,13 +44,17 @@ export type AiConfig =
 
 /** Server-only. Never import from a client component. */
 export function aiConfig(): AiConfig {
-  const e = aiSchema.parse({
+  const parsed = aiSchema.safeParse({
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
     AI_DAILY_REQUEST_LIMIT: process.env.AI_DAILY_REQUEST_LIMIT,
     AI_SESSION_REQUEST_LIMIT: process.env.AI_SESSION_REQUEST_LIMIT,
     AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS,
   });
+  if (!parsed.success) {
+    return { enabled: false, reason: "Invalid Gemini configuration", dailyLimit: 40, sessionLimit: 8, timeoutMs: 45_000 };
+  }
+  const e = parsed.data;
   const limits = { dailyLimit: e.AI_DAILY_REQUEST_LIMIT, sessionLimit: e.AI_SESSION_REQUEST_LIMIT, timeoutMs: e.AI_TIMEOUT_MS };
   if (!e.GEMINI_API_KEY) return { enabled: false, reason: "GEMINI_API_KEY is not set", ...limits };
   if (!e.GEMINI_MODEL) return { enabled: false, reason: "GEMINI_MODEL is not set", ...limits };

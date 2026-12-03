@@ -1,0 +1,42 @@
+/** @vitest-environment jsdom */
+
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+import { SheetStudio } from "@/features/vision/sheets/sheet-studio";
+import type { SpecFact } from "@/lib/vision/schemas";
+
+afterEach(cleanup);
+
+it("uses confirmed facts and lets users edit their title, copy, and image selection", () => {
+  const facts: SpecFact[] = [
+    { key: "site_context", label: "Site context", value: "Existing library courtyard", unit: null, category: "site", provenance: "confirmed", source: "Project" },
+    { key: "prevailing_wind", label: "Prevailing wind", value: "North east", unit: null, category: "climate", provenance: "inferred", source: "Image" },
+  ];
+  const assets = [
+    { id: "base", label: "Site plan", src: "/site-plan.png" },
+    { id: "revision", label: "Revised site plan", src: "/revised.png" },
+  ];
+  render(<SheetStudio kind="site_analysis_sheet" projectTitle="Library" initialSize="A2" initialOrientation="portrait" confirmedFacts={facts} assets={assets} />);
+  const board = within(screen.getByRole("article", { name: "Sheet preview" }));
+  expect(screen.getByText("A2 · 420 × 594 mm")).toBeTruthy();
+  expect(board.getByText("Site context — Existing library courtyard")).toBeTruthy();
+  expect(board.queryByText(/North east/)).toBeNull();
+
+  fireEvent.change(screen.getByLabelText("Project title"), { target: { value: "South Library" } });
+  fireEvent.change(screen.getByLabelText("Site context"), { target: { value: "Existing south courtyard" } });
+  fireEvent.change(screen.getByLabelText("Use a session image"), { target: { value: "base" } });
+  expect(board.getByRole("img", { name: "Site plan" }).getAttribute("src")).toBe("/site-plan.png");
+  fireEvent.change(screen.getByLabelText("Use a session image"), { target: { value: "revision" } });
+  expect(board.getByRole("img", { name: "Revised site plan" }).getAttribute("src")).toBe("/revised.png");
+
+  fireEvent.change(screen.getByLabelText("Sheet type"), { target: { value: "competition_sheet" } });
+  fireEvent.change(screen.getByLabelText("Paper size"), { target: { value: "A0" } });
+  fireEvent.change(screen.getByLabelText("Orientation"), { target: { value: "portrait" } });
+  expect(board.getByRole("heading", { name: "South Library" })).toBeTruthy();
+  expect(board.getByText("Existing south courtyard")).toBeTruthy();
+  expect(screen.getByText("A0 · 841 × 1189 mm")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Edit section"), { target: { value: "site_context" } });
+  fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
+  expect(board.queryByRole("img")).toBeNull();
+});

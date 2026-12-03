@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/env";
 
 const ALLOWED_NEXT = /^\/(app(\/[\w\-/]*)?|reset-password)$/;
 
 /** Handles invite, recovery and PKCE links from Supabase Auth emails. */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
+  if (!isSupabaseConfigured()) return NextResponse.redirect(new URL("/login?error=link", url));
   const nextParam = url.searchParams.get("next") ?? "/app";
   const next = ALLOWED_NEXT.test(nextParam) ? nextParam : "/app";
   const supabase = await supabaseServer();

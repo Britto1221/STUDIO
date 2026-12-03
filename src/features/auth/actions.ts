@@ -1,9 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { z } from "zod";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/env";
 
 export type AuthState = { error?: string; message?: string } | undefined;
 
@@ -21,6 +21,7 @@ function safeNext(value: FormDataEntryValue | null) {
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const parsed = credentials.safeParse({ email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { error: "Enter your email and a password of at least 8 characters." };
+  if (!isSupabaseConfigured()) return { error: "Sign-in is unavailable until Supabase is configured." };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   // One generic message: do not reveal whether the account exists.
@@ -31,9 +32,10 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
 export async function requestReset(_: AuthState, form: FormData): Promise<AuthState> {
   const email = z.email().safeParse(form.get("email"));
   if (!email.success) return { error: "Enter a valid email address." };
+  if (!isSupabaseConfigured()) return { error: "Password reset is unavailable until Supabase is configured." };
   const supabase = await supabaseServer();
-  const origin = process.env.NEXT_PUBLIC_APP_URL || `https://${(await headers()).get("host")}`;
-  await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${origin}/auth/callback?next=/reset-password` });
+  const origin = process.env.NEXT_PUBLIC_APP_URL;
+  await supabase.auth.resetPasswordForEmail(email.data, origin ? { redirectTo: new URL("/auth/callback?next=/reset-password", origin).href } : undefined);
   return { message: "If that address has an account, a reset link is on its way." };
 }
 

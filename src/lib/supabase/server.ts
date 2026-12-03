@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@supabase/ssr";
-import { publicEnv } from "@/lib/env";
+import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 
 /** Per-request server client bound to the caller's auth cookies (RLS applies). */
 export async function supabaseServer() {
@@ -27,6 +27,7 @@ export type SessionUser = { id: string; email: string | null };
 
 /** Verified identity for this request (JWT checked via getClaims), or null. */
 export const currentUser = cache(async (): Promise<SessionUser | null> => {
+  if (!isSupabaseConfigured()) return null;
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims?.sub) return null;

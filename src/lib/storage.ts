@@ -34,18 +34,25 @@ export async function signedUrls(sb: SupabaseClient, paths: string[], ttl = SIGN
 /** Removes objects in batches of 100 (Storage API limit per call). */
 export async function removeObjects(sb: SupabaseClient, paths: string[]) {
   for (let i = 0; i < paths.length; i += 100) {
-    await sb.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    const { error } = await sb.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) throw new Error("Could not remove objects from private storage.");
   }
 }
 
 /** Every object under a prefix (e.g. "<uid>/vision/<sessionId>"), recursing one folder level at a time. */
 export async function listAllObjects(sb: SupabaseClient, prefix: string): Promise<string[]> {
   const out: string[] = [];
-  const { data } = await sb.storage.from(BUCKET).list(prefix, { limit: 1000 });
-  for (const entry of data ?? []) {
-    const full = `${prefix}/${entry.name}`;
-    if (entry.id) out.push(full);
-    else out.push(...(await listAllObjects(sb, full)));
+  const limit = 100;
+  const bucket = sb.storage.from(BUCKET);
+  for (let offset = 0; ; offset += limit) {
+    const { data, error } = await bucket.list(prefix, { limit, offset, sortBy: { column: "name", order: "asc" } });
+    if (error || !data) throw new Error("Could not list private storage.");
+    for (const entry of data) {
+      const full = `${prefix}/${entry.name}`;
+      if (entry.id) out.push(full);
+      else out.push(...(await listAllObjects(sb, full)));
+    }
+    if (data.length < limit) break;
   }
   return out;
 }

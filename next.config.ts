@@ -11,11 +11,11 @@ const supabaseOrigin = (() => {
 const csp = [
   "default-src 'self'",
   // Next.js inlines bootstrap scripts; 'unsafe-eval' only in dev for React refresh.
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} blob:`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} blob:`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
   "font-src 'self' data:",
-  `connect-src 'self' ${supabaseOrigin} ${supabaseOrigin.replace("https://", "wss://")}`.trim(),
+  `connect-src 'self' ${supabaseOrigin} ${supabaseOrigin.replace("https://", "wss://")} https://huggingface.co https://*.hf.co https://cdn-lfs.huggingface.co https://cdn-lfs-us-1.huggingface.co https://cdn.jsdelivr.net`,
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -25,11 +25,22 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  ...(process.env.STUDIO_K_LOCAL_BUILD === "1" ? {
+    experimental: {
+      turbopackPluginRuntimeStrategy: "forceWorkerThreads" as const,
+      cpus: 1,
+      staticGenerationMaxConcurrency: 1,
+    },
+  } : {}),
   turbopack: {
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
+      },
+      "**/node_modules/@techstark/opencv-js/dist/opencv.js": {
+        loaders: [{ loader: require.resolve("./src/lib/image-processing/opencv-browser-loader.cjs"), options: { patchVersion: 1 } }],
+        as: "*.js",
       },
     },
   },

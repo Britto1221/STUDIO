@@ -9,7 +9,16 @@ import { createServerClient } from "@supabase/ssr";
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  const privatePage = path === "/app" || path.startsWith("/app/");
+  const loginRedirect = () => {
+    const to = request.nextUrl.clone();
+    to.pathname = "/login";
+    to.search = "";
+    to.searchParams.set("next", path);
+    return NextResponse.redirect(to);
+  };
+  if (!url || !key) return privatePage ? loginRedirect() : NextResponse.next();
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
@@ -26,15 +35,7 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
-  const path = request.nextUrl.pathname;
-
-  if (!signedIn && path.startsWith("/app")) {
-    const to = request.nextUrl.clone();
-    to.pathname = "/login";
-    to.search = "";
-    to.searchParams.set("next", path);
-    return NextResponse.redirect(to);
-  }
+  if (!signedIn && privatePage) return loginRedirect();
   if (signedIn && path === "/login") {
     const to = request.nextUrl.clone();
     to.pathname = "/app";

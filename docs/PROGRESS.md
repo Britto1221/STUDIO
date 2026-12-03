@@ -5,6 +5,18 @@
 - [x] Next 16.5 scaffold, deps, tokens, shell, auth (invite-only), proxy, Supabase clients
 - [x] Migration `20261203000001_init.sql`: all tables, composite-FK ownership, RLS, private bucket + policies
 - [x] Shared contracts: `src/lib/vision/schemas.ts`, calculator registry, storage + file-signature helpers, docs
-- [ ] Wave 1 (parallel agents C, D, E, F, A) — see docs/IMPLEMENTATION.md for ownership
-- [ ] Wave 2/3 integration
-- [ ] Wave 4: tests, typecheck, lint, build, browser QA, deployment guide
+- [x] Measure: 20 calculator routes, deterministic formulas, history, favourites and project attachments. Led by the computation agent.
+- [x] Workspace: project detail, tasks, milestones, deadline calendar, private files, confirmed design specifications, faculty corrections, and notes with revision history.
+- [x] Vision: session UI, browser drafts, protected constraints, manual compilation, prepared assets, 3D reference, ZIP, and external render verification. The intelligence agent delivered the Gemini adapter and budget/cache migration. The visual agent delivered local structural and depth workers and a browser smoke test. The lead integrated these with the private workspace.
+- [x] PostgreSQL verification asset ownership and transactional note revisions. PGlite tests exercise application migrations and private row and relationship policies.
+- [x] Deployment guide, synthetic browser journeys, research revisions, and manual rendering comparison protocol.
+- [x] Local verification. All 131 Vitest tests and 27 signed-out Playwright checks passed, along with TypeScript, ESLint, and the production build using the documented Windows sandbox settings. The production dependency audit returned zero advisories. Desktop and 375px dark-mode login screenshots were inspected. Login also passed keyboard focus and overflow checks in landscape and with reduced motion enabled.
+- [ ] Live Supabase Auth/Storage/PostgREST and Gemini account verification. A disposable invited Supabase account, project credentials, and an eligible Gemini key are needed.
+- [ ] Verify performance on physical mobile hardware and run the external-render A/B/C/D evaluation. Local worker timings and the comparison protocol are in [Vision evaluation](VISION-EVALUATION.md).
+
+## Production-readiness pass
+
+- Vision keeps the original request through AI resolution and checks it during AI wording refinement. Confirmed project measurements take precedence over conflicting extracted dimensions. Hidden questions no longer spend the normal question allowance, and resolution ignores inapplicable saved answers.
+- Multi-image analysis prepares each image in sequence. A failed Gemini correction no longer writes an image record or uses private storage. Account exports stream JSON, with a regression test above Vercel's fixed-response threshold.
+- The deployment guide covers Free-plan email restrictions and administrator-provisioned accounts. Live browser checks include all three viewport journeys when Gemini is explicitly enabled and a two-account isolation check when both disposable accounts are configured.
+- A single synthetic elevation comparison showed the same visible geometry outcomes for ordinary and manually compiled prompts. See [Vision evaluation](VISION-EVALUATION.md).

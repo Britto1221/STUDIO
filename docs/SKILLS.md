@@ -18,3 +18,14 @@ services); none of the copied skills ship hooks, and no plugin was installed.
 
 Not installed: Ponytail/Impeccable multi-editor copies, Superpowers hooks/plugin manifest, UI UX Pro Max CLI,
 taste-skill image/photo scripts, Anthropic document skills — out of scope.
+
+The Studio K upgrade uses the host installations of Ponytail and UI UX Pro Max. The UI UX Pro Max
+CLI was run against the Next.js workflow. Studio K's existing ivory, stone, and olive tokens remain
+the design source for the authenticated interface.
+
+| Additional skill | Verified revision | Installation and use |
+|---|---|---|
+| [Hugging Face Transformers.js skill](https://github.com/huggingface/skills/tree/b76dfd959d2b2efdd4ccd385df702a962b659cf2/skills/transformers-js) | `b76dfd959d2b2efdd4ccd385df702a962b659cf2` | Project-local `.claude/skills/transformers-js/` with references. Used for pinned model selection, worker inference, caching and release of model resources. |
+| [Transformers.js in-repository skill](https://github.com/huggingface/transformers.js/tree/367b140f273584c35c2c70aecc2c44c38aa33b9c/.ai/skills/transformers-js) | `367b140f273584c35c2c70aecc2c44c38aa33b9c` | Consulted for runtime configuration and model options. One project-local Transformers.js installation is enough. |
+
+The [Vision evaluation](VISION-EVALUATION.md) records the separate source clones, implementation choices, and model licenses.

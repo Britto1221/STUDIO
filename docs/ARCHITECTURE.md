@@ -41,7 +41,7 @@ supabase/migrations SQL
 
 ## Data model (supabase/migrations/20261203000001_init.sql)
 - `profiles` (preferences, AI consent, storage usage)
-- `projects` → `project_tasks`, `project_milestones`, `project_files`, `project_notes`, `project_feedback`, `project_specs`
+- `projects` → `project_tasks`, `project_milestones`, `project_files`, `project_notes` (with private revisions), `project_feedback`, `project_specs`
 - `calculator_entries` (history; optional `project_id` attaches a result to a project), `calculator_favourites`
 - `vision_sessions` (`state` JSONB validated by `SessionState`) → `vision_assets`, `vision_prompt_versions`, `vision_verifications`
 - `ai_requests` (budget ledger + per-user cache of validated responses; no prompts or images stored)
@@ -54,7 +54,7 @@ child can never point at another user's parent. RLS owner-only policies on every
 Private bucket `studio`, 25 MB per object, PNG/JPEG/WebP/PDF/text only. Paths:
 `<user_id>/projects/<project_id>/<uuid>-<safe-name>` and `<user_id>/vision/<session_id>/<role>-<uuid>.<ext>`.
 Policies require the first path segment to equal `auth.uid()`. Downloads use short-lived signed URLs (≤ 10 min).
-Deleting a project/session deletes its storage objects in the same server action, then the rows.
+Project and session deletion removes the scoped storage objects, then deletes the database row. A Storage API error is reported before deleting its database record. Storage and database operations use different APIs, so a partial deletion can require a retry.
 
 ## Security
 - Auth checked server-side in every page/action/route; RLS second; storage policies third.

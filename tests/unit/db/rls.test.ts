@@ -96,6 +96,28 @@ describe("schema + RLS", () => {
     await expect(as(A, () => q(`update public.project_specs set provenance = 'inferred' where project_id = $1`, [pid]))).rejects.toThrow(/cannot be downgraded/);
   });
 
+  it("keeps a verification's render in its own session", async () => {
+    const createSession = async (owner: string) =>
+      (await as(owner, () => q("insert into public.vision_sessions default values returning id"))).rows[0].id;
+    const original = await createSession(A);
+    const other = await createSession(A);
+    const unrelated = await createSession(B);
+    const asset = (await as(A, () => q(
+      "insert into public.vision_assets (session_id, role, storage_path, name, mime, size_bytes) values ($1, 'render', $2, 'result.png', 'image/png', 100) returning id",
+      [original, `${A}/vision/${original}/result.png`],
+    ))).rows[0].id;
+    const record = (owner: string, session: unknown) => as(owner, () => q(
+      "insert into public.vision_verifications (session_id, render_asset_id, report) values ($1, $2, '{}') returning id",
+      [session, asset],
+    ));
+    await expect(record(A, other)).rejects.toThrow(/vision_verifications_render_session_owner_fkey/);
+    await expect(record(B, unrelated)).rejects.toThrow(/vision_verifications_render_session_owner_fkey/);
+    const { rows } = await record(A, original);
+    await as(A, () => q("delete from public.vision_assets where id = $1", [asset]));
+    const report = await as(A, () => q("select render_asset_id from public.vision_verifications where id = $1", [rows[0].id]));
+    expect(report.rows).toEqual([{ render_asset_id: null }]);
+  });
+
   it("keeps storage objects private to their owner folder", async () => {
     await as(A, () => q(`insert into storage.objects (bucket_id, name, metadata) values ('studio', '${A}/projects/p/file.png', '{"size": 10}')`));
     await expect(as(B, () => q(`insert into storage.objects (bucket_id, name) values ('studio', '${A}/projects/p/evil.png')`))).rejects.toThrow();
@@ -114,18 +136,44 @@ describe("schema + RLS", () => {
     expect(Number(p.rows[0].storage_bytes)).toBe(10);
   });
 
-  it("AI ledger: own rows only, no deletes, identity fields immutable", async () => {
+  it("reserves AI quota only for consenting owners and completes each reservation once", async () => {
+    const s = await as(A, () => q("insert into public.vision_sessions (title) values ('Elevation') returning id"));
+    const sessionId = s.rows[0].id;
+    const token = "00000000-0000-4000-8000-000000000001";
     const hash = "a".repeat(64);
-    const r = await as(A, () => q(`insert into public.ai_requests (kind, request_hash, status) values ('analyze', '${hash}', 'pending') returning id, created_at`));
-    const id = r.rows[0].id;
-    await as(A, () => q(`update public.ai_requests set status = 'ok', created_at = '2000-01-01' where id = $1`, [id]));
-    const after = await q("select status, created_at from public.ai_requests where id = $1", [id]);
-    expect(after.rows[0].status).toBe("ok");
-    expect(String(after.rows[0].created_at)).toBe(String(r.rows[0].created_at));
-    const del = await as(A, () => q("delete from public.ai_requests where id = $1 returning id", [id]));
-    expect(del.rows).toHaveLength(0);
-    const seenByB = await as(B, () => q("select id from public.ai_requests"));
-    expect(seenByB.rows).toHaveLength(0);
+    const nextHash = "c".repeat(64);
+    const reserve = async (uid: string, requestHash = hash, dailyLimit = 5, sessionLimit = 1) =>
+      (await as(uid, () => q(`
+        select public.reserve_vision_request($1, 'analyze', $2, 'test-model', $3, $4, 60,
+          encode(sha256(convert_to($5, 'UTF8')), 'hex')) as claim`,
+      [sessionId, requestHash, dailyLimit, sessionLimit, token]))).rows[0].claim;
+    const complete = async (uid: string, id: unknown, completionToken: string) =>
+      (await as(uid, () => q("select public.finish_vision_request($1, $2, '{\"ok\":true}'::jsonb, null, 20, 5) as done",
+        [id, completionToken]))).rows[0].done;
+
+    expect(await reserve(A)).toEqual({ action: "ai_disabled" });
+    await q("update public.profiles set ai_enabled = true where id in ($1, $2)", [A, B]);
+    expect(await reserve(A)).toEqual({ action: "consent_required" });
+    await q("update public.profiles set ai_consent_at = now() where id in ($1, $2)", [A, B]);
+    expect(await reserve(B)).toEqual({ action: "bad_request" });
+    await expect(as(A, () => q(
+      "insert into public.ai_requests (kind, request_hash, status) values ('analyze', $1, 'pending')", [hash],
+    ))).rejects.toThrow();
+
+    const claim = await reserve(A);
+    expect(claim).toMatchObject({ action: "call", today: 1, session: 1 });
+    const requestId = (claim as { requestId: string }).requestId;
+    expect(await reserve(A)).toMatchObject({ action: "rate_limited", retryAfter: expect.any(Number) });
+    expect(await reserve(A, nextHash)).toMatchObject({ action: "budget_session" });
+    expect(await reserve(A, nextHash, 1)).toMatchObject({ action: "budget_daily", retryAfter: expect.any(Number) });
+    expect((await as(A, () => q("update public.ai_requests set status = 'ok' where id = $1 returning id", [requestId]))).rows).toHaveLength(0);
+    expect(await complete(B, requestId, token)).toBe(false);
+    expect(await complete(A, requestId, "00000000-0000-4000-8000-000000000002")).toBe(false);
+    expect(await complete(A, requestId, token)).toBe(true);
+    expect(await complete(A, requestId, token)).toBe(false);
+    expect(await reserve(A, hash, 1)).toMatchObject({ action: "cached", response: { ok: true }, today: 1, session: 1 });
+    expect((await as(A, () => q("delete from public.ai_requests where id = $1 returning id", [requestId]))).rows).toHaveLength(0);
+    expect((await as(B, () => q("select id from public.ai_requests"))).rows).toHaveLength(0);
   });
 
   it("anonymous visitors see nothing", async () => {
@@ -135,7 +183,8 @@ describe("schema + RLS", () => {
   it("deleting a session keeps the AI ledger consistent (session_id set null)", async () => {
     const s = await as(A, () => q("insert into public.vision_sessions (title) values ('Classroom') returning id"));
     const sid = s.rows[0].id;
-    await as(A, () => q(`insert into public.ai_requests (kind, request_hash, status, session_id) values ('analyze', '${"b".repeat(64)}', 'ok', $1)`, [sid]));
+    await q("insert into public.ai_requests (user_id, kind, request_hash, status, session_id) values ($1, 'analyze', $2, 'ok', $3)",
+      [A, "b".repeat(64), sid]);
     await as(A, () => q("delete from public.vision_sessions where id = $1", [sid]));
     const left = await q(`select session_id from public.ai_requests where request_hash = '${"b".repeat(64)}'`);
     expect(left.rows[0].session_id).toBeNull();

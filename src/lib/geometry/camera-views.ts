@@ -1,0 +1,93 @@
+import * as THREE from "three";
+
+const isometricElevation = THREE.MathUtils.radToDeg(Math.atan(1 / Math.SQRT2));
+
+export const referenceViews = {
+  perspective: { label: "Perspective", projection: "perspective", azimuth: 41, elevation: 27, orbit: true },
+  orthographic: { label: "Orthographic", projection: "orthographic", azimuth: 41, elevation: 27, orbit: true },
+  top: { label: "Top", projection: "orthographic", azimuth: 0, elevation: 90, orbit: false },
+  front: { label: "Front elevation", projection: "orthographic", azimuth: 0, elevation: 0, orbit: false },
+  rear: { label: "Rear elevation", projection: "orthographic", azimuth: 180, elevation: 0, orbit: false },
+  left: { label: "Left elevation", projection: "orthographic", azimuth: -90, elevation: 0, orbit: false },
+  right: { label: "Right elevation", projection: "orthographic", azimuth: 90, elevation: 0, orbit: false },
+  isometric: { label: "Isometric", projection: "orthographic", azimuth: 45, elevation: isometricElevation, orbit: false },
+  aerial: { label: "Aerial", projection: "perspective", azimuth: 45, elevation: 65, orbit: true },
+  "human-eye": { label: "Human-eye perspective", projection: "perspective", azimuth: 30, elevation: 0, orbit: true },
+  section: { label: "Section", projection: "orthographic", azimuth: 0, elevation: 0, orbit: false },
+  "sectional-perspective": { label: "Sectional perspective", projection: "perspective", azimuth: 22, elevation: 16, orbit: true },
+} as const;
+
+export type ReferenceView = keyof typeof referenceViews;
+export type Orientation = { azimuth: number; elevation: number };
+export type SectionPlane = { axis: "x" | "y" | "z"; position: number; flipped: boolean };
+const perspectiveFov = 42;
+
+export function defaultOrientation(view: ReferenceView, section: SectionPlane): Orientation {
+  if (view !== "section" && view !== "sectional-perspective") return referenceViews[view];
+
+  const offset = section.flipped ? 180 : 0;
+  if (section.axis === "y") {
+    const pitch = view === "section" ? 90 : 65;
+    return { azimuth: 0, elevation: section.flipped ? -pitch : pitch };
+  }
+  const base = referenceViews[view];
+  const axisAzimuth = section.axis === "x" ? -90 : 0;
+  const azimuth = THREE.MathUtils.euclideanModulo(base.azimuth + axisAzimuth + offset + 180, 360) - 180;
+  return { azimuth, elevation: base.elevation };
+}
+
+export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, orientation: Orientation, eyeHeight: number | null = null) {
+  const target = bounds.getCenter(new THREE.Vector3());
+  const halfFrame = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.25) * 1.12;
+  const distance = halfFrame / Math.sin(THREE.MathUtils.degToRad(perspectiveFov / 2));
+  const perspective = referenceViews[view].projection === "perspective";
+  const camera = perspective
+    ? new THREE.PerspectiveCamera(perspectiveFov, 1, halfFrame / 1000, halfFrame * 50)
+    : new THREE.OrthographicCamera(-halfFrame, halfFrame, halfFrame, -halfFrame, halfFrame / 1000, halfFrame * 50);
+  const yaw = THREE.MathUtils.degToRad(orientation.azimuth);
+  const pitch = THREE.MathUtils.degToRad(orientation.elevation);
+  const direction = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+
+  if (Math.abs(orientation.elevation) === 90) {
+    const sign = Math.sign(pitch);
+    camera.up.set(-sign * Math.sin(yaw), 0, -sign * Math.cos(yaw));
+    direction.set(0, sign, 0);
+  }
+  camera.position.copy(target).addScaledVector(direction, distance);
+  const defaultEyeHeight = view === "human-eye" && orientation.elevation === 0 ? 1.6 : null;
+  const height = eyeHeight ?? defaultEyeHeight;
+  if (perspective && height !== null && Math.abs(orientation.elevation) < 90) {
+    camera.position.y = bounds.min.y + height;
+    // Maintain a safe distance even for an eye height above or below the model.
+    camera.far = Math.max(camera.far, camera.position.distanceTo(target) + 2 * halfFrame);
+  }
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  return { camera, target, halfFrame };
+}
+
+export function sizeReferenceCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, aspect: number, halfFrame: number) {
+  if (camera instanceof THREE.PerspectiveCamera) {
+    camera.aspect = aspect;
+    const slope = Math.tan(THREE.MathUtils.degToRad(perspectiveFov / 2));
+    const halfAngle = Math.atan(slope / Math.min(1, aspect));
+    camera.fov = THREE.MathUtils.radToDeg(2 * halfAngle);
+  } else {
+    const vertical = halfFrame / Math.min(1, aspect);
+    camera.top = vertical;
+    camera.bottom = -vertical;
+    camera.left = -vertical * aspect;
+    camera.right = vertical * aspect;
+  }
+  camera.updateProjectionMatrix();
+}
+
+export function createSectionPlane(bounds: THREE.Box3, { axis, position, flipped }: SectionPlane) {
+  // The plan x axis is left to right. Its y axis is the negative scene z axis.
+  const from = axis === "x" ? bounds.min[axis] : bounds.max[axis];
+  const to = axis === "x" ? bounds.max[axis] : bounds.min[axis];
+  const coordinate = THREE.MathUtils.lerp(from, to, position / 100);
+  const normal = new THREE.Vector3();
+  normal[axis] = (axis === "x" ? 1 : -1) * (flipped ? -1 : 1);
+  return new THREE.Plane(normal, -normal[axis] * coordinate);
+}

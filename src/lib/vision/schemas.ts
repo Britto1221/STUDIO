@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { DELIVERABLES, SHEET_SECTIONS } from "./deliverables";
+
+export const DeliverableKinds = z.array(z.enum(DELIVERABLES)).max(DELIVERABLES.length);
+const sheetFields = Object.fromEntries(SHEET_SECTIONS.map((section) => [section, z.string().max(700).optional()])) as Record<typeof SHEET_SECTIONS[number], z.ZodOptional<z.ZodString>>;
+export const SheetContent = z.object({
+  sections: z.object(sheetFields),
+});
+export type SheetContent = z.infer<typeof SheetContent>;
 
 /**
  * Shared Vision contracts. Every document that crosses a boundary (Gemini -> server,
@@ -96,6 +104,8 @@ export const Element = z.object({
   evidence: z.string().max(300),
   confidence: Confidence,
   suggestedIntent: ElementIntent,
+  provenance: z.enum(["observed", "local", "inferred", "confirmed", "unknown"]).optional(),
+  imageIndex: z.number().int().min(0).max(2).optional(),
 });
 export type Element = z.infer<typeof Element>;
 
@@ -186,6 +196,7 @@ export type PrepOperation = z.infer<typeof PrepOperation>;
 /** Call 1 output: understanding + what to ask. */
 export const Analysis = z.object({
   imageKind: ImageKind,
+  deliverables: DeliverableKinds.optional(),
   drawingType: z.string().max(120),
   recommendedMode: TaskMode,
   designIntent: z.string().max(800),
@@ -321,7 +332,7 @@ export const SpecFact = z.object({
   key: z.string().regex(/^[a-z0-9_.-]{1,80}$/),
   label: z.string().max(120),
   category: z.string().max(40),
-  value: z.string().max(400),
+  value: z.string().max(2000),
   unit: z.string().max(20).nullable(),
   provenance: Provenance,
   source: z.string().max(200),
@@ -330,6 +341,7 @@ export type SpecFact = z.infer<typeof SpecFact>;
 
 export const DesignSpec = z.object({
   objective: z.string().max(600),
+  sourceInstruction: z.string().max(4000).optional(),
   typology: z.string().max(120),
   facts: z.array(SpecFact).max(80),
   preserve: z.array(z.object({ elementId: z.string().max(40).nullable(), text: z.string().max(300) })).max(40),
@@ -351,6 +363,10 @@ export const DesignSpec = z.object({
   }),
   geometry: Geometry.nullable(),
   geometryNote: z.string().max(300),
+  structuralReferences: z.array(z.string().max(200)).max(4).optional(),
+  tasteProfile: z.enum(["faithful", "editorial", "conceptual"]).optional(),
+  deliverables: DeliverableKinds.optional(),
+  sheetContent: SheetContent.optional(),
 });
 export type DesignSpec = z.infer<typeof DesignSpec>;
 
@@ -411,5 +427,6 @@ export const SessionState = z.object({
   spec: DesignSpec.optional(),
   geometry: Geometry.optional(),
   target: PromptTarget.optional(),
+  deliverableOverride: z.enum(DELIVERABLES).optional(),
 });
 export type SessionState = z.infer<typeof SessionState>;

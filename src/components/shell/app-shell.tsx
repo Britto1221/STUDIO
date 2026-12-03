@@ -128,6 +128,11 @@ export function AppShell({ displayName, signOut, children }: {
             <Link href={SETTINGS_NAV.href} className="flex size-10 items-center justify-center rounded-md text-ink-muted" aria-label="Settings">
               <SETTINGS_NAV.icon className="size-[18px]" />
             </Link>
+            <form action={signOut}>
+              <button type="submit" className="flex size-11 items-center justify-center rounded-md text-ink-muted" aria-label="Sign out">
+                <LogOut className="size-[18px]" aria-hidden />
+              </button>
+            </form>
           </div>
         </header>
 

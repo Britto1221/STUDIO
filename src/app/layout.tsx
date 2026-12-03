@@ -1,15 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
-
-const ui = Hanken_Grotesk({ variable: "--font-ui", subsets: ["latin"], display: "swap" });
-const display = Newsreader({
-  variable: "--font-display-face",
-  subsets: ["latin"],
-  display: "swap",
-  style: ["normal", "italic"],
-});
 
 export const metadata: Metadata = {
   title: { default: "Studio K", template: "%s · Studio K" },
@@ -29,7 +20,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('sk-theme');var 
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${ui.variable} ${display.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en-GB" className="h-full antialiased" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

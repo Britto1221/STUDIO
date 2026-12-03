@@ -1,0 +1,145 @@
+import type { Geometry } from "@/lib/vision/schemas";
+import { METRES_PER } from "./units";
+
+export type GeometryIssue = { path: string; message: string };
+export type GeometryValidation = { ok: boolean; errors: GeometryIssue[]; warnings: GeometryIssue[] };
+type P = [number, number];
+
+const EPS = 1e-9;
+export const segLength = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+export function polygonArea(pts: P[]): number {
+  let s = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) s += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+  return s / 2;
+}
+
+const cross = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+const onSeg = (p: P, a: P, b: P) =>
+  Math.min(a[0], b[0]) - EPS <= p[0] && p[0] <= Math.max(a[0], b[0]) + EPS &&
+  Math.min(a[1], b[1]) - EPS <= p[1] && p[1] <= Math.max(a[1], b[1]) + EPS;
+
+export function segmentsIntersect(a: P, b: P, c: P, d: P): boolean {
+  const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+  if (((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS)) && ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS))) return true;
+  return (Math.abs(d1) <= EPS && onSeg(a, c, d)) || (Math.abs(d2) <= EPS && onSeg(b, c, d)) ||
+    (Math.abs(d3) <= EPS && onSeg(c, a, b)) || (Math.abs(d4) <= EPS && onSeg(d, a, b));
+}
+
+/** True when two non-adjacent edges touch or cross. */
+export function isSelfIntersecting(pts: P[]): boolean {
+  const n = pts.length;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+      if (segmentsIntersect(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n])) return true;
+    }
+  return false;
+}
+
+export function pointInPolygon([x, y]: P, pts: P[]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export function distanceToSegment(p: P, a: P, b: P): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+const distanceToBoundary = (p: P, pts: P[]) =>
+  Math.min(...pts.map((a, i) => distanceToSegment(p, a, pts[(i + 1) % pts.length])));
+
+/** Corners of a furniture footprint (x,y = centre, rotation in degrees, counter-clockwise on plan). */
+export function furnitureCorners(f: Geometry["furniture"][number]): P[] {
+  const t = (f.rotation * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as P[]).map(([u, v]) => {
+    const dx = (u * f.w) / 2, dy = (v * f.d) / 2;
+    return [f.x + dx * c - dy * s, f.y + dx * s + dy * c];
+  });
+}
+
+const finite = (...v: number[]) => v.every(Number.isFinite);
+
+export function validateGeometry(g: Geometry): GeometryValidation {
+  const errors: GeometryIssue[] = [];
+  const warnings: GeometryIssue[] = [];
+  const err = (path: string, message: string) => errors.push({ path, message });
+  const warn = (path: string, message: string) => warnings.push({ path, message });
+  const tol = 0.05 / METRES_PER[g.units]; // 5 cm in plan units
+
+  // Floor
+  const floor = g.floor;
+  if (floor.length < 3) err("floor", "Floor outline needs at least 3 points.");
+  else if (!floor.every((p) => finite(p[0], p[1]))) err("floor", "Floor points must be numbers.");
+  else {
+    if (Math.abs(polygonArea(floor)) < tol * tol) err("floor", "Floor outline has no area.");
+    if (isSelfIntersecting(floor)) err("floor", "Floor outline crosses itself.");
+  }
+  const floorOk = !errors.some((e) => e.path === "floor");
+
+  // Duplicate ids within each collection
+  for (const key of ["walls", "openings", "furniture"] as const) {
+    const seen = new Set<string>();
+    g[key].forEach((item, i) => {
+      if (!item.id.trim()) err(`${key}[${i}].id`, "Id is required.");
+      else if (seen.has(item.id)) err(`${key}[${i}].id`, `Duplicate id "${item.id}".`);
+      seen.add(item.id);
+    });
+  }
+
+  // Walls
+  const walls = new Map<string, Geometry["walls"][number]>();
+  g.walls.forEach((w, i) => {
+    const p = `walls[${i}]`;
+    walls.set(w.id, w);
+    if (!finite(w.a[0], w.a[1], w.b[0], w.b[1])) return err(p, "Wall endpoints must be numbers.");
+    if (segLength(w.a, w.b) <= EPS) err(`${p}.b`, "Wall has zero length.");
+    if (!(w.thickness > 0)) err(`${p}.thickness`, "Thickness must be greater than zero.");
+    if (!(w.height > 0)) err(`${p}.height`, "Height must be greater than zero.");
+    if (floorOk) {
+      const far = Math.max(w.thickness || 0, tol);
+      if (distanceToBoundary(w.a, floor) > far || distanceToBoundary(w.b, floor) > far)
+        warn(p, "Wall endpoint is away from the floor outline.");
+    }
+  });
+
+  // Openings
+  g.openings.forEach((o, i) => {
+    const p = `openings[${i}]`;
+    const w = walls.get(o.wallId);
+    if (!w) return err(`${p}.wallId`, "Opening refers to a wall that does not exist.");
+    if (!(o.width > 0)) err(`${p}.width`, "Width must be greater than zero.");
+    if (!(o.height > 0)) err(`${p}.height`, "Height must be greater than zero.");
+    if (o.offset < 0) err(`${p}.offset`, "Offset cannot be negative.");
+    if (o.sill < 0) err(`${p}.sill`, "Sill cannot be negative.");
+    if (o.kind === "door" && o.sill !== 0) err(`${p}.sill`, "A door sill must be 0.");
+    const L = segLength(w.a, w.b);
+    if (o.offset + o.width > L + EPS) err(`${p}.width`, `Offset + width (${+(o.offset + o.width).toFixed(3)}) exceeds wall length (${+L.toFixed(3)}).`);
+    if (o.sill + o.height > w.height + EPS) err(`${p}.height`, `Sill + height (${+(o.sill + o.height).toFixed(3)}) exceeds wall height (${+w.height.toFixed(3)}).`);
+  });
+  // Overlapping openings on the same wall
+  const byWall = new Map<string, { i: number; a: number; b: number }[]>();
+  g.openings.forEach((o, i) => byWall.set(o.wallId, [...(byWall.get(o.wallId) ?? []), { i, a: o.offset, b: o.offset + o.width }]));
+  for (const list of byWall.values()) {
+    list.sort((x, y) => x.a - y.a);
+    for (let k = 1; k < list.length; k++)
+      if (list[k].a < list[k - 1].b - EPS) err(`openings[${list[k].i}].offset`, "Opening overlaps another opening on the same wall.");
+  }
+
+  // Furniture
+  g.furniture.forEach((f, i) => {
+    const p = `furniture[${i}]`;
+    if (!(f.w > 0 && f.d > 0 && f.h > 0)) err(p, "Furniture sizes must be greater than zero.");
+    else if (floorOk && !furnitureCorners(f).every((c) => pointInPolygon(c, floor)))
+      warn(p, `"${f.label || f.id}" extends outside the floor outline.`);
+  });
+
+  return { ok: errors.length === 0, errors, warnings };
+}

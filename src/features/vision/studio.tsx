@@ -1,0 +1,458 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, FileImage, ScanLine, Trash2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Notice, PageHeader, Panel, PanelHeader, Spinner } from "@/components/ui/misc";
+import { roomFromDimensions } from "@/lib/geometry/room";
+import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
+import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
+import { DELIVERABLES, DELIVERY_PROFILES, automaticPlanStyle, intendedDeliverables, isSheetDeliverable, sheetPaperFromInstruction, unseenGeometryNote, type Deliverable } from "@/lib/vision/deliverables";
+import { prefillAnswers, selectQuestions } from "@/lib/vision/questions";
+import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision/requests";
+import { ImageKind, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
+import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveVisionReport } from "./actions";
+import { encodeVisionImage, inspectVisionImage, loadVisionImage, saveVisionImage, visionRequest } from "./browser";
+import type { PreparedAsset } from "./prepare/prepare-panel";
+import { PromptDelivery } from "./prompt-delivery";
+import { ClarificationQuestion } from "./questions";
+import { ReferencePreview, useVisionAsset } from "./reference-preview";
+import { proposedAnnotations, Scope } from "./scope";
+import type { VisionAsset, VisionInput, VisionVersion } from "./session";
+import { useVisionSession } from "./use-session";
+import { Verification, type SavedReport } from "./verification";
+
+const PreparePanel = dynamic(() => import("./prepare/prepare-panel").then((module) => module.PreparePanel), { ssr: false });
+const ConstraintEditor = dynamic(() => import("./editor/constraint-editor").then((module) => module.ConstraintEditor), { ssr: false });
+const GeometryStudio = dynamic(() => import("./geometry3d/geometry-studio").then((module) => module.GeometryStudio), { ssr: false });
+const SheetStudio = dynamic(() => import("./sheets/sheet-studio").then((module) => module.SheetStudio), { ssr: false });
+const emptyAnnotations: NonNullable<VisionInput["state"]["annotations"]> = [];
+const emptyTransforms: NonNullable<VisionInput["state"]["transforms"]> = [];
+
+const imageTypes = { floor_plan: "Floor plan", site_plan: "Site plan", elevation: "Elevation", section: "Section", hand_sketch: "Hand sketch", concept_sketch: "Concept sketch", interior_photo: "Interior photograph", exterior_photo: "Exterior photograph", model_screenshot: "Model screenshot", render: "Render", furniture_sketch: "Furniture sketch", landscape_layout: "Landscape drawing", material_reference: "Material sample", colour_reference: "Colour sample", other: "Other or unknown" } as const;
+
+function StudioDetails({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-md border border-line bg-raised">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-ink">
+        {title}<ChevronDown className="size-4 text-ink-muted group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="grid min-w-0 gap-3 border-t border-line p-3">{children}</div>
+    </details>
+  );
+}
+
+function RoomSetup({ onCreate }: { onCreate(geometry: Geometry): void }) {
+  const [message, setMessage] = useState("");
+  return (
+    <form className="grid gap-3" onSubmit={(event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const [length, width, height, wallThickness] = ["length", "width", "height", "thickness"].map((key) => Number(data.get(key)));
+      if ([length, width, height, wallThickness].some((value) => !Number.isFinite(value) || value <= 0) || wallThickness >= Math.min(length, width)) {
+        setMessage("Enter four positive measurements and a wall thickness smaller than both plan dimensions.");
+        return;
+      }
+      setMessage("");
+      onCreate(roomFromDimensions({ length, width, height, wallThickness, units: "m" }));
+    }}>
+      <p className="text-sm text-ink-muted">Use confirmed dimensions to make a simple rectangular room reference. The lengths are measured between wall centrelines.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {([["length", "Length"], ["width", "Width"], ["height", "Height"], ["thickness", "Wall thickness"]] as const).map(([name, label]) =>
+          <Field key={name} label={`${label} (m)`}>{(inputId) => <Input id={inputId} name={name} type="number" step="any" min="0.001" max="1000" required />}</Field>
+        )}
+      </div>
+      {message ? <Notice tone="danger">{message}</Notice> : null}
+      <Button type="submit" className="justify-self-start">Create room reference</Button>
+    </form>
+  );
+}
+
+export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, versions, initialReport, sharedModel }: {
+  id: string;
+  ownerId: string;
+  initial: VisionInput;
+  updatedAt: string;
+  assets: VisionAsset[];
+  projects: { id: string; name: string }[];
+  projectFacts: SpecFact[];
+  aiAvailable: boolean;
+  versions: VisionVersion[];
+  initialReport: SavedReport | null;
+  sharedModel: { geometry: Geometry; updatedAt: string } | null;
+}) {
+  const { draft, flush, recover, recovery, status, update } = useVisionSession(id, ownerId, initial, updatedAt);
+  const [assets, setAssets] = useState(initialAssets);
+  const [prepared, setPrepared] = useState<PreparedAsset[]>([]);
+  const [geometryCapture, setGeometryCapture] = useState<Blob>();
+  const [projectModel, setProjectModel] = useState(sharedModel);
+  const [evidence, setEvidence] = useState<StructuralEvidence>();
+  const [shareEvidence, setShareEvidence] = useState(false);
+  const [manualKind, setManualKind] = useState<Analysis["imageKind"]>();
+  const [taste, setTaste] = useState<NonNullable<DesignSpec["tasteProfile"]> | "">(initial.state.spec?.tasteProfile ?? "");
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+  const [hint, setHint] = useState("");
+  const [report, setReport] = useState(initialReport);
+  const [verifyOpen, setVerifyOpen] = useState(Boolean(initialReport));
+  const [verificationPrompt, setVerificationPrompt] = useState<string>();
+  const abort = useRef<AbortController | null>(null);
+  const sourceInput = useRef<HTMLInputElement>(null);
+  const { state } = draft;
+  const sources = assets.filter((asset) => asset.role === "source");
+  const primary = sources[0];
+  const { reference, failed } = useVisionAsset(primary);
+  const analysis = state.analysis;
+  const deliverables = intendedDeliverables(draft.instruction, analysis?.deliverables, state.deliverableOverride);
+  const sheet = deliverables.find(isSheetDeliverable);
+  const sheetPaper = sheet ? sheetPaperFromInstruction(draft.instruction) : null;
+  const mode = draft.mode === "custom" && deliverables.includes("rendered_floor_plan") ? "render_floor_plan" : draft.mode;
+  const kind = manualKind ?? analysis?.imageKind ?? (draft.mode === "render_floor_plan" || /\b(?:this|the attached|my) floor plan\b/i.test(draft.instruction)
+    ? "floor_plan" : /\b(?:this|the attached|my) site plan\b/i.test(draft.instruction) ? "site_plan" : "other");
+  const planStyle = automaticPlanStyle(draft.instruction, deliverables, kind);
+  const geometryNote = unseenGeometryNote(deliverables, kind);
+  const recommendedView = deliverables.map((type) => DELIVERY_PROFILES[type].view).find(Boolean);
+  const annotations = state.annotations ?? emptyAnnotations;
+  const answers = state.answers ?? {};
+  const questions = analysis ? selectQuestions(analysis, draft.depth, projectFacts, answers, draft.instruction) : [];
+  const project = projects.find((p) => p.id === draft.projectId);
+  const target = state.target ?? "chatgpt";
+  const spec = state.spec;
+  const geometry = state.geometry ?? projectModel?.geometry ?? spec?.geometry ?? null;
+  const compiled = spec && compilePrompt(spec, target);
+  const canAnalyse = sources.length > 0 || Boolean(sheet && projectFacts.length);
+
+  const updateState = (patch: Partial<VisionInput["state"]>) =>
+    update((current) => ({ ...current, state: { ...current.state, ...patch } }));
+
+  function changeInstruction(instruction: string) {
+    update((current) => ({
+      ...current, instruction, stage: "input", state: {
+        ...current.state, analysis: undefined, answers: undefined, spec: undefined,
+        annotations: current.state.annotations?.filter((item) => !item.elementId),
+      },
+    }));
+  }
+
+  async function run(message: string, work: (signal: AbortSignal) => Promise<void>) {
+    if (abort.current) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    setError("");
+    setHint("");
+    setPending(message);
+    try {
+      await work(controller.signal);
+    } catch (reason) {
+      if (controller.signal.aborted) setHint("Cancelled.");
+      else setError(reason instanceof Error ? reason.message : "This action could not be completed.");
+    } finally {
+      abort.current = null;
+      setPending("");
+    }
+  }
+
+  function resetImageResults() {
+    setPrepared([]);
+    setEvidence(undefined);
+    setGeometryCapture(undefined);
+    update((current) => ({
+      ...current, stage: "input", state: {
+        target: current.state.target, deliverableOverride: current.state.deliverableOverride, geometry: current.state.geometry,
+        annotations: current.state.annotations?.filter((item) => item.id.startsWith("text-")),
+      },
+    }));
+  }
+
+  function addSources(files: File[]) {
+    void run("Saving references…", async () => {
+      if (sources.length + files.length > 3) throw new Error("A Vision session accepts up to three source images.");
+      for (const file of files) {
+        const asset = await saveVisionImage(ownerId, id, file, "source");
+        setAssets((current) => [...current, asset]);
+        resetImageResults();
+      }
+    });
+  }
+
+  function removeSource(asset: VisionAsset) {
+    void run("Removing reference…", async () => {
+      if (!await removeVisionAsset(id, asset.id)) throw new Error("Could not remove the reference.");
+      setAssets((current) => current.filter(({ id: assetId }) => assetId !== asset.id));
+      resetImageResults();
+    });
+  }
+
+  function analyze() {
+    void run("Reading your references…", async (signal) => {
+      if (!draft.instruction.trim() || !canAnalyse) throw new Error("Describe your request and add a reference or a project with confirmed sheet content.");
+      if (!await flush()) throw new Error("Save this session before analysing it.");
+      const images: AnalyzeRequest["images"] = [];
+      for (const asset of sources) {
+        signal.throwIfAborted();
+        images.push(await encodeVisionImage(reference?.id === asset.id ? reference.blob : await loadVisionImage(asset)));
+      }
+      const adapted = prepared.find((asset) => asset.role === "cleaned" || asset.role === "line_art");
+      const localEvidence: AnalyzeRequest["localEvidence"] = shareEvidence && (adapted || evidence)
+        ? { consent: true, structure: evidence, lines: evidence?.lines?.slice(0, 24), ...(adapted && images.length < 3 ? { cleaned: await encodeVisionImage(adapted.blob) } : {}) }
+        : undefined;
+      const request: AnalyzeRequest = {
+        sessionId: id, images, instruction: draft.instruction, taskMode: mode, depth: draft.depth, localEvidence,
+        deliverableOverride: state.deliverableOverride,
+      };
+      const result = await visionRequest<Analysis>("analyze", request, signal);
+      const prefilled = prefillAnswers(result, projectFacts);
+      update((current) => ({
+        ...current, stage: selectQuestions(result, current.depth, projectFacts, prefilled, current.instruction).length ? "clarify" : "constraints",
+        state: {
+          ...current.state, analysis: result, answers: prefilled,
+          annotations: [...proposedAnnotations(result), ...annotations.filter((item) => item.id.startsWith("text-"))],
+          spec: undefined,
+        },
+      }));
+      setHint("Analysis ready. Review protected elements and any important questions.");
+    });
+  }
+
+  function buildPrompt(useAi: boolean) {
+    void run(useAi ? "Resolving the rendering brief…" : "Compiling the rendering brief…", async (signal) => {
+      if (!draft.instruction.trim()) throw new Error("Describe the change you want before building a prompt.");
+      if (useAi && questions.some((question) => {
+        const answer = answers[question.id];
+        return question.required && (!answer || (answer.kind === "value" && (answer.value === "" || answer.value === "__custom" || Array.isArray(answer.value) && !answer.value.length)));
+      })) throw new Error("Answer the required questions or mark their values unspecified.");
+      if (!await flush()) throw new Error("Save this session before compiling it.");
+      const request: ResolveRequest | null = useAi && analysis
+        ? { sessionId: id, analysis, answers, annotations, deliverableOverride: state.deliverableOverride } : null;
+      const result = request
+        ? await visionRequest<DesignSpec>("resolve", request, signal)
+        : manualDesignSpec(draft.instruction, annotations.filter((item) => item.label.trim()), projectFacts, deliverables);
+      update((current) => ({
+        ...current, stage: "prompt", state: {
+          ...current.state, spec: { ...result, tasteProfile: taste || result.tasteProfile },
+        },
+      }));
+      setHint("Rendering brief ready.");
+    });
+  }
+
+  function shareReviewedGeometry() {
+    if (!geometry || !project) return;
+    const question = projectModel ? "Replace the reviewed model used by new Vision sessions for this project?"
+      : "Save this model as the reviewed geometry for other Vision sessions in this project?";
+    if (!window.confirm(question)) return;
+    void run("Saving the reviewed model…", async () => {
+      const saved = await saveReviewedProjectModel(id, geometry, projectModel?.updatedAt);
+      if (!saved.ok) throw new Error(saved.message);
+      setProjectModel({ geometry, updatedAt: saved.updatedAt });
+      setHint("Reviewed model saved to the project.");
+    });
+  }
+
+  function verify(file: File, issue: string) {
+    void run("Comparing the result with the original…", async (signal) => {
+      if (!primary || !spec || !compiled) throw new Error("Prepare a prompt with a source image before checking a result.");
+      if (!await flush()) throw new Error("Save this session before checking the result.");
+      const checked = await inspectVisionImage(file);
+      const original = reference?.blob ?? await loadVisionImage(primary);
+      const request: VerifyRequest = {
+        sessionId: id, images: [await encodeVisionImage(original), await encodeVisionImage(file)],
+        spec, prompt: verificationPrompt ?? compiled.detailed, issue: issue.trim() || undefined,
+      };
+      const next = await visionRequest<VerificationReport>("verify", request, signal);
+      setReport({ report: next, assetId: null });
+      const render = await saveVisionImage(ownerId, id, file, "render", checked);
+      setAssets((current) => [...current, render]);
+      setReport({ report: next, assetId: render.id });
+      if (!await saveVisionReport(id, render.id, next)) throw new Error("The comparison is ready but could not be saved.");
+      update((current) => ({ ...current, stage: "verify" }));
+    });
+  }
+
+  return (
+    <>
+      <Link href="/app/vision" className="mb-2 inline-flex min-h-10 items-center gap-2 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="size-4" aria-hidden />Vision sessions</Link>
+      <PageHeader title={draft.title || "Vision session"} description={project ? `Project · ${project.name}` : "Independent Vision session"}
+        actions={<span className="max-w-72 text-xs text-ink-muted" role="status">{status}</span>} />
+      {recovery ? (
+        <Notice tone="warn" className="mb-4" title="An unsaved browser draft is available">
+          <div className="mt-1 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => recover(true)}>Restore browser draft</Button>
+            <Button size="sm" variant="ghost" onClick={() => recover(false)}>Use saved session</Button>
+          </div>
+        </Notice>
+      ) : null}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
+        <Panel className="min-w-0 overflow-hidden">
+          <PanelHeader title="Source references" action={<span className="num text-xs text-ink-muted">{sources.length}/3</span>} />
+          <div className="grid gap-3 p-4">
+            <input ref={sourceInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload source images" className="sr-only"
+              tabIndex={-1} multiple onChange={(e) => {
+                const files = Array.from(e.currentTarget.files ?? []);
+                e.currentTarget.value = "";
+                if (files.length) addSources(files);
+              }} />
+            {reference && primary ? (
+              <div className="rounded-md border border-line bg-surface p-2 text-center"><ReferencePreview asset={primary} url={reference.url} /></div>
+            ) : (
+              <div className="grid min-h-40 place-content-center justify-items-center gap-2 rounded-md border border-dashed border-line-strong bg-surface p-5 text-center">
+                <FileImage className="size-6 text-accent" aria-hidden />
+                <p className="text-sm font-medium text-ink">{failed ? "Could not load the source preview" : primary ? "Loading your reference…" : "Add an architectural reference"}</p>
+                <p className="text-xs text-ink-muted">{primary ? "Your source stays in private storage." : "PNG, JPEG, or WebP · up to 25 MB each"}</p>
+              </div>
+            )}
+            {sources.length ? <ul className="divide-y divide-line rounded-md border border-line">
+              {sources.map((asset, index) => <li key={asset.id} className="flex min-h-11 items-center gap-2 px-3 py-1 text-sm">
+                <span className="min-w-0 grow break-all">{asset.name}</span>
+                {index === 0 ? <span className="text-xs text-ink-muted">Primary</span> : null}
+                <Button size="icon-sm" variant="ghost" disabled={Boolean(pending)} aria-label={`Remove ${asset.name}`} onClick={() => removeSource(asset)}><Trash2 aria-hidden /></Button>
+              </li>)}
+            </ul> : null}
+            <Button disabled={Boolean(pending) || sources.length >= 3} className="justify-self-start" onClick={() => sourceInput.current?.click()}><Upload aria-hidden /> {sources.length ? "Add reference" : "Upload image"}</Button>
+            {reference && primary ? <StudioDetails title="Prepare reference images">
+              <PreparePanel key={primary.id} imageUrl={reference.url} width={primary.width ?? 640}
+                height={primary.height ?? 480} imageBlob={reference.blob} imageKind={kind} mode={mode}
+                planStyle={planStyle} planMaterials={spec?.scene.materials}
+                transforms={state.transforms ?? emptyTransforms} annotations={annotations}
+                onTransformsChange={(transforms) => updateState({ transforms })}
+                onAssets={setPrepared} onEvidence={setEvidence} />
+            </StudioDetails> : null}
+          </div>
+        </Panel>
+        <Panel className="min-w-0">
+          <PanelHeader title="Rendering request" />
+          <div className="grid gap-4 p-4">
+            <Field label="What do you want to change?" hint="Describe the result you want and anything that must stay in place.">
+              {(fieldId, hintId) => <Textarea id={fieldId} aria-describedby={hintId} className="min-h-32 resize-y"
+                placeholder="Render this elevation in soft morning light. Keep the roofline and window positions."
+                value={draft.instruction} maxLength={4000} disabled={Boolean(pending)} onChange={(e) => changeInstruction(e.target.value)} />}
+            </Field>
+            {deliverables.length ? <p className="text-sm text-ink-muted" aria-live="polite">
+              {deliverables.map((type) => DELIVERY_PROFILES[type].label).join(" · ")}
+            </p> : null}
+            {geometryNote && !analysis?.limitations.includes(geometryNote) ? <Notice>{geometryNote}</Notice> : null}
+            {aiAvailable ? (
+              <>
+                <p className="text-xs text-ink-muted">Analyse sends your instruction and references to Gemini under your AI privacy settings.</p>
+                <Button variant="primary" disabled={Boolean(pending) || !canAnalyse || !draft.instruction.trim()} className="justify-self-start" onClick={analyze}><ScanLine aria-hidden />{sources.length ? "Analyse references" : "Analyse brief"}</Button>
+              </>
+            ) : (
+              <Notice>Manual preparation is available. <Link href="/app/settings" className="font-medium text-accent underline">Review AI settings</Link> to use Gemini when configured.</Notice>
+            )}
+            <StudioDetails title="Advanced settings">
+              <Field label="Deliverable">{(fieldId) => <Select id={fieldId} value={state.deliverableOverride ?? ""} disabled={Boolean(pending)}
+                onChange={(event) => {
+                  const override = event.target.value as Deliverable | "";
+                  updateState({ deliverableOverride: override || undefined, analysis: undefined, answers: undefined, spec: undefined });
+                }}>
+                <option value="">Detect from request</option>
+                {DELIVERABLES.map((type) => <option key={type} value={type}>{DELIVERY_PROFILES[type].label}</option>)}
+              </Select>}</Field>
+              <Field label="Session name">{(fieldId) => <Input id={fieldId} value={draft.title} maxLength={160} onChange={(e) => update((current) => ({ ...current, title: e.target.value }))} />}</Field>
+              <Field label="Workflow">{(fieldId) => <Select id={fieldId} value={draft.mode} disabled={Boolean(pending)} onChange={(e) => {
+                const mode = TaskMode.parse(e.target.value);
+                update((current) => ({ ...current, mode, state: { ...current.state, analysis: undefined, answers: undefined, spec: undefined } }));
+              }}>
+                {TaskMode.options.map((mode) => <option key={mode} value={mode}>{TASK_MODE_LABELS[mode]}</option>)}
+              </Select>}</Field>
+              <Field label="Question depth">{(fieldId) => <Select id={fieldId} value={draft.depth} disabled={Boolean(pending)} onChange={(e) => {
+                const depth = e.target.value as VisionInput["depth"];
+                update((current) => ({ ...current, depth, state: { ...current.state, spec: undefined } }));
+              }}><option value="quick">Quick</option><option value="guided">Guided</option><option value="precision">Precision</option></Select>}</Field>
+              <Field label="Reference type">{(fieldId) => <Select id={fieldId} value={kind} onChange={(e) => setManualKind(ImageKind.parse(e.target.value))}>
+                {ImageKind.options.map((item) => <option key={item} value={item}>{imageTypes[item]}</option>)}
+              </Select>}</Field>
+              <Field label="Creative direction">{(fieldId) => <Select id={fieldId} value={taste} onChange={(e) => {
+                const next = e.target.value as typeof taste;
+                setTaste(next);
+                if (spec) updateState({ spec: { ...spec, tasteProfile: next || undefined } });
+              }}><option value="">Follow the request</option><option value="faithful">Reference-faithful</option><option value="editorial">Editorial photography</option><option value="conceptual">Concept illustration</option></Select>}</Field>
+              {aiAvailable ? <label className="flex items-start gap-2 text-sm text-ink-muted">
+                <input type="checkbox" className="mt-1 size-4" checked={shareEvidence} onChange={(e) => setShareEvidence(e.target.checked)} />
+                Include prepared reference details on the next Gemini analysis.
+              </label> : null}
+            </StudioDetails>
+          </div>
+        </Panel>
+      </div>
+      {pending ? <div className="mt-4 flex items-center gap-3 text-sm text-ink-muted" role="status"><Spinner />{pending}{pending.startsWith("Reading") || pending.startsWith("Resolving") || pending.startsWith("Comparing") ? <Button variant="ghost" size="sm" onClick={() => abort.current?.abort()}>Cancel</Button> : null}</div> : null}
+      {error ? <Notice tone="danger" className="mt-4">{error}</Notice> : null}
+      {hint ? <div className="mt-3 flex items-center gap-2 text-sm text-accent" role="status"><Check aria-hidden className="size-4" />{hint}</div> : null}
+      {analysis ? <Panel className="mt-5">
+        <PanelHeader title="Analysis" />
+        <div className="grid gap-3 p-4">
+          <p className="text-sm text-ink">{analysis.designIntent}</p>
+          <p className="text-xs text-ink-muted">{imageTypes[analysis.imageKind]} · Suggested workflow {TASK_MODE_LABELS[analysis.recommendedMode].toLowerCase()}</p>
+          {analysis.conflicts.length || analysis.limitations.length || analysis.uncertainDimensions.length ? <StudioDetails title="Review evidence and uncertainties">
+            <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
+              {analysis.conflicts.map((item, index) => <li key={`conflict-${index}`}>{item.description}</li>)}
+              {analysis.uncertainDimensions.map((item, index) => <li key={`dimension-${index}`}>{item.label} · {item.reason}</li>)}
+              {analysis.limitations.map((item, index) => <li key={`limit-${index}`}>{item}</li>)}
+            </ul>
+          </StudioDetails> : null}
+          {questions.map((question) => (
+            <ClarificationQuestion key={question.id} question={question} answer={answers[question.id]}
+              onChange={(value) => updateState({ answers: { ...answers, [question.id]: value }, spec: undefined })} />
+          ))}
+        </div>
+      </Panel> : null}
+      <Panel className="mt-5">
+        <PanelHeader title="Protect and refine" />
+        <div className="grid gap-4 p-4">
+          <Scope key={analysis?.designIntent ?? "manual"} analysis={analysis} annotations={annotations} onChange={(items) => updateState({ annotations: items, spec: undefined })} />
+          {reference && primary ? <StudioDetails title="Mark regions on the drawing">
+            <ConstraintEditor key={primary.id} imageUrl={reference.url} width={primary.width ?? 640} height={primary.height ?? 480}
+              elements={analysis?.elements} annotations={annotations.filter((item) => item.points.some(([x, y]) => x || y))}
+              onChange={(items) => updateState({ annotations: [...annotations.filter((item) => !item.points.some(([x, y]) => x || y)), ...items], spec: undefined })} />
+          </StudioDetails> : null}
+          <StudioDetails title="3D reference">
+            {geometry ? <>
+              {geometry === projectModel?.geometry ? <p className="text-sm text-ink-muted">Using the project’s reviewed model.</p> :
+                geometry === spec?.geometry ? <Notice>Check the suggested model against the source before using or sharing it.</Notice> : null}
+              <GeometryStudio geometry={geometry} recommendedView={recommendedView} recommendationKey={draft.instruction}
+                onChange={(value) => { setGeometryCapture(undefined); updateState({ geometry: value }); }} onCapture={setGeometryCapture} />
+              {project && geometry !== projectModel?.geometry ? <Button disabled={Boolean(pending)} className="justify-self-start"
+                onClick={shareReviewedGeometry}>Save reviewed model to project</Button> : null}
+            </>
+              : <RoomSetup onCreate={(value) => updateState({ geometry: value })} />}
+          </StudioDetails>
+          <div className="flex flex-wrap gap-2">
+            {aiAvailable && analysis ? <Button variant="primary" disabled={Boolean(pending)} onClick={() => buildPrompt(true)}>Resolve and compile <ArrowRight aria-hidden /></Button> : null}
+            <Button variant={aiAvailable && analysis ? "secondary" : "primary"} disabled={Boolean(pending) || !draft.instruction.trim()} onClick={() => buildPrompt(false)}>Build prompt manually <ArrowRight aria-hidden /></Button>
+          </div>
+        </div>
+      </Panel>
+      {sheet ? <div className="mt-5"><StudioDetails title="Assemble presentation sheet">
+        <SheetStudio key={sheet} projectTitle={project?.name ?? draft.title} kind={sheet} spec={spec}
+          initialSize={sheetPaper?.size} initialOrientation={sheetPaper?.orientation}
+          confirmedFacts={projectFacts} assets={sources.flatMap((asset) => {
+            const src = reference?.id === asset.id ? reference.url : asset.url;
+            return src ? [{ id: asset.id, label: asset.name, src }] : [];
+          })} />
+      </StudioDetails></div> : null}
+      {compiled && spec ? <PromptDelivery id={id} spec={spec} prompt={compiled} initialVersions={versions}
+        onTarget={(next) => updateState({ target: next })} assets={sources} prepared={prepared}
+        geometryCapture={geometryCapture} analysis={analysis ?? null} answers={answers} onVerify={(prompt) => {
+          setVerificationPrompt(prompt);
+          setVerifyOpen(true);
+        }}
+        aiAvailable={aiAvailable} /> : null}
+      {verifyOpen ? <Verification key={report?.assetId ?? "new"} saved={report} asset={assets.find((asset) => asset.id === report?.assetId)}
+        canVerify={aiAvailable && Boolean(primary && compiled)} busy={Boolean(pending)} onVerify={verify} /> : null}
+      <div className="mt-6">
+        <StudioDetails title="Manage session">
+          <Button className="justify-self-start" variant="danger" disabled={Boolean(pending)} onClick={() => {
+            if (window.confirm("Permanently delete this Vision session and its private references?")) {
+              void deleteVisionSession(id).then((ok) => {
+                if (ok === false) setError("Could not delete this session.");
+              }).catch(() => setError("Could not delete this session."));
+            }
+          }}><Trash2 aria-hidden />Delete session</Button>
+        </StudioDetails>
+      </div>
+    </>
+  );
+}

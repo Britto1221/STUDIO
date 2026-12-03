@@ -1,0 +1,93 @@
+import type { DesignSpec, SpecFact } from "@/lib/vision/schemas";
+import type { SHEET_SECTIONS, SheetDeliverable } from "@/lib/vision/deliverables";
+
+export const sheetSizes = {
+  A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297],
+} as const;
+
+export type SheetSize = keyof typeof sheetSizes;
+export type SheetOrientation = "portrait" | "landscape";
+
+export function sheetDimensions(size: SheetSize, orientation: SheetOrientation) {
+  const [short, long] = sheetSizes[size];
+  return orientation === "portrait" ? { width: short, height: long } : { width: long, height: short };
+}
+
+export const sheetSections = {
+  concept: { label: "Concept statement", facts: /\b(concept|narrative)\b/ },
+  keywords: { label: "Keywords", facts: /\bkeywords?\b/ },
+  problem: { label: "Problem statement", facts: /\bproblem\b/ },
+  objectives: { label: "Design objectives", facts: /\b(objectives?|goals?)\b/ },
+  form_evolution: { label: "Form evolution", facts: /\b(form evolution|massing sequence)\b/, image: true },
+  climate: { label: "Climate response", facts: /\b(climate|sun path|prevailing wind|rainfall)\b/, image: true },
+  zoning: { label: "Zoning", facts: /\b(zoning|setback|land use)\b/, image: true },
+  spatial_intent: { label: "Spatial intent", facts: /\b(spatial intent|spatial programme|spatial program|circulation|adjacency)\b/ },
+  site_context: { label: "Site context", facts: /\b(site context|site location|site access|site condition|site orientation|landscap(?:e|ing)|topography|location)\b/, image: true },
+  plans: { label: "Architectural plans", facts: /\b(floor plan|site plan)\b/, image: true },
+  sections_elevations: { label: "Sections and elevations", facts: /\b(section|elevation)\b/, image: true },
+  exterior: { label: "Exterior visualisation", image: true },
+  interior: { label: "Interior visualisation", image: true },
+  materials: { label: "Material palette", facts: /\b(materials?|finishes?|cladding)\b/, image: true },
+  colours: { label: "Colour palette", facts: /\b(colou?rs?|palette)\b/ },
+  annotations: { label: "Technical annotations", facts: /\b(dimensions?|scale|floor (?:height|count)|storeys?|structur(?:e|al)|roofs?|openings?|walls?|doors?|windows?|columns?|beams?|technical)\b/ },
+} satisfies Record<SheetSectionId, { label: string; image?: true; facts?: RegExp }>;
+
+export type SheetSectionId = typeof SHEET_SECTIONS[number];
+type SheetRecipe = { label: string; sections: readonly SheetSectionId[]; main: SheetSectionId };
+
+export const sheetRecipes = {
+  concept_sheet: {
+    label: "Concept sheet", main: "form_evolution",
+    sections: ["concept", "form_evolution", "keywords", "problem", "objectives", "climate", "spatial_intent", "exterior", "colours"],
+  },
+  site_analysis_sheet: {
+    label: "Site analysis sheet", main: "site_context",
+    sections: ["site_context", "climate", "zoning", "plans", "spatial_intent", "objectives", "annotations"],
+  },
+  competition_sheet: {
+    label: "Competition sheet", main: "exterior",
+    sections: ["concept", "exterior", "plans", "sections_elevations", "site_context", "climate", "materials", "annotations"],
+  },
+  material_study_sheet: {
+    label: "Material study sheet", main: "materials",
+    sections: ["materials", "colours", "concept", "interior", "exterior", "annotations"],
+  },
+  portfolio_sheet: {
+    label: "Portfolio sheet", main: "exterior",
+    sections: ["exterior", "concept", "plans", "sections_elevations", "interior", "spatial_intent", "materials", "annotations"],
+  },
+} as const satisfies Record<SheetKind, SheetRecipe>;
+
+export type SheetKind = SheetDeliverable;
+export const sheetSectionIds = Object.keys(sheetSections) as SheetSectionId[];
+export const sheetTitleLimit = 120;
+export const sheetTextLimit = 700;
+
+/** Preserve confirmed values verbatim when no organised draft is available. */
+export function sheetDraft(spec?: DesignSpec | null, projectFacts: readonly SpecFact[] = []) {
+  const confirmed = new Map<string, SpecFact>();
+  for (const fact of [...projectFacts, ...(spec?.facts ?? [])]) {
+    if (fact.provenance === "confirmed" && fact.value.trim() && !confirmed.has(fact.key)) confirmed.set(fact.key, fact);
+  }
+
+  const sections: Partial<Record<SheetSectionId, string>> = {};
+  for (const id of sheetSectionIds) {
+    const suggestion = spec?.sheetContent?.sections[id]?.trim();
+    if (suggestion) {
+      sections[id] = suggestion;
+      continue;
+    }
+    const section = sheetSections[id];
+    if (!("facts" in section)) continue;
+    const matches = [...confirmed.values()].filter((fact) => section.facts.test(
+      `${fact.key} ${fact.label} ${fact.category}`.toLowerCase().replace(/[._-]/g, " "),
+    ));
+    const lines: string[] = [];
+    for (const fact of matches) {
+      const line = [fact.label, fact.value].filter(Boolean).join(" — ") + (fact.unit ? ` ${fact.unit}` : "");
+      if ([...lines, line].join("\n").length <= sheetTextLimit) lines.push(line);
+    }
+    if (lines.length) sections[id] = lines.join("\n");
+  }
+  return sections;
+}

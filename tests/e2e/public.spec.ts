@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test";
 
 // Runs without credentials: checks the private-by-default behaviour of the deployment.
 
-test("signed-out visitors are sent to the sign-in page", async ({ page }) => {
-  await page.goto("/app/projects");
-  await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fprojects/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByText(/invitation only/i)).toBeVisible();
-});
+for (const route of ["/app/projects", "/app/measure/scale-convert", "/app/vision", "/app/settings"]) {
+  test(`signed-out visitors to ${route} are sent to sign in`, async ({ page }) => {
+    await page.goto(route);
+    await expect(page).toHaveURL(`/login?next=${encodeURIComponent(route)}`);
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByText(/invitation only/i)).toBeVisible();
+  });
+}
 
 test("there is no public sign-up path", async ({ page }) => {
   await page.goto("/login");
@@ -19,7 +21,7 @@ test("sign-in form validates and does not reveal whether an account exists", asy
   await page.getByLabel("Email").fill("nobody@example.test");
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText(/email or password is incorrect|too many attempts/i)).toBeVisible();
+  await expect(page.getByText(/email or password is incorrect|too many attempts|supabase is configured/i)).toBeVisible();
 });
 
 test("password reset request gives a neutral confirmation", async ({ page }) => {
@@ -27,7 +29,7 @@ test("password reset request gives a neutral confirmation", async ({ page }) => 
   await page.getByRole("button", { name: /forgotten your password/i }).click();
   await page.getByLabel("Email").fill("nobody@example.test");
   await page.getByRole("button", { name: "Send reset link" }).click();
-  await expect(page.getByText(/if that address has an account/i)).toBeVisible();
+  await expect(page.getByText(/if that address has an account|supabase is configured/i)).toBeVisible();
 });
 
 test("vision API rejects unauthenticated calls", async ({ request }) => {

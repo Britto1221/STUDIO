@@ -1,0 +1,208 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Notice, Panel, PanelHeader } from "@/components/ui/misc";
+import type { DesignSpec, SpecFact } from "@/lib/vision/schemas";
+import { boardCss, SheetBoard, type SheetImage } from "./board";
+import { printSheet, sheetPrintDocument } from "./print";
+import {
+  sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
+  type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
+} from "./model";
+
+type SheetStudioProps = {
+  projectTitle: string;
+  kind?: SheetKind;
+  initialSize?: SheetSize;
+  initialOrientation?: SheetOrientation;
+  spec?: DesignSpec | null;
+  confirmedFacts?: readonly SpecFact[];
+  assets?: readonly (SheetImage & { id: string })[];
+};
+
+type SectionEdit = { text?: string; assetId?: string; upload?: SheetImage };
+
+export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [] }: SheetStudioProps) {
+  const [format, setFormat] = useState<SheetKind>();
+  const [selectedSize, setSize] = useState<SheetSize>();
+  const [selectedOrientation, setOrientation] = useState<SheetOrientation>();
+  const [editedTitle, setEditedTitle] = useState<string>();
+  const [selected, setSelected] = useState<SheetSectionId>();
+  const [edits, setEdits] = useState<Partial<Record<SheetSectionId, SectionEdit>>>({});
+  const [uploading, setUploading] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const preview = useRef<HTMLDivElement>(null);
+  const printFrame = useRef<HTMLIFrameElement>(null);
+  const uploads = useRef(new Map<SheetSectionId, string>());
+  const live = useRef(false);
+
+  useEffect(() => {
+    const registered = uploads.current;
+    live.current = true;
+    return () => {
+      live.current = false;
+      printFrame.current?.remove();
+      for (const url of registered.values()) URL.revokeObjectURL(url);
+      registered.clear();
+    };
+  }, []);
+
+  const activeFormat = format ?? kind ?? "concept_sheet";
+  const size = selectedSize ?? initialSize ?? "A3";
+  const orientation = selectedOrientation ?? initialOrientation ?? "landscape";
+  const recipe = sheetRecipes[activeFormat];
+  const sectionId = selected ?? recipe.sections[0];
+  const section = sheetSections[sectionId];
+  const remainingSections = sheetSectionIds.filter((id) => !recipe.sections.some((preferred) => preferred === id));
+  const draft = useMemo(() => sheetDraft(spec, confirmedFacts), [spec, confirmedFacts]);
+  const title = editedTitle ?? (projectTitle || "Untitled project").slice(0, sheetTitleLimit);
+  const getText = (id: SheetSectionId) => {
+    const proposed = recipe.sections.some((preferred) => preferred === id) || spec?.sheetContent?.sections[id]?.trim();
+    return edits[id]?.text ?? (proposed ? draft[id] ?? "" : "");
+  };
+  const getImage = (id: SheetSectionId) => edits[id]?.upload ?? assets.find((asset) => asset.id === edits[id]?.assetId);
+  const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id) }))
+    .filter(({ text, image }) => text || image);
+  const { width, height } = sheetDimensions(size, orientation);
+
+  function edit(id: SheetSectionId, patch: SectionEdit) {
+    setEdits((previous) => ({ ...previous, [id]: { ...previous[id], ...patch } }));
+  }
+
+  function setImage(id: SheetSectionId, assetId?: string, upload?: SheetImage) {
+    const previous = uploads.current.get(id);
+    if (previous) URL.revokeObjectURL(previous);
+    if (upload) uploads.current.set(id, upload.src);
+    else uploads.current.delete(id);
+    edit(id, { assetId, upload });
+  }
+
+  async function uploadImage(id: SheetSectionId, file: File) {
+    setError("");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setError("Choose a PNG, JPEG, or WebP image.");
+      return;
+    }
+    setUploading(true);
+    const src = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      if (!live.current) {
+        URL.revokeObjectURL(src);
+        return;
+      }
+      setImage(id, undefined, { src, label: file.name });
+    } catch {
+      URL.revokeObjectURL(src);
+      if (live.current) setError("This image could not be opened. Choose another file.");
+    } finally {
+      if (live.current) setUploading(false);
+    }
+  }
+
+  async function exportPdf() {
+    if (!preview.current || printing) return;
+    printFrame.current?.remove();
+    const frame = document.createElement("iframe");
+    printFrame.current = frame;
+    frame.title = "Presentation sheet print preview";
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+    frame.tabIndex = -1;
+    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0";
+    setPrinting(true);
+    setError("");
+    setStatus("Choose Save as PDF in the print dialog.");
+    try {
+      await printSheet(frame, sheetPrintDocument(preview.current.innerHTML, title, size, orientation), size, orientation);
+    } catch (reason) {
+      frame.remove();
+      if (live.current) {
+        setStatus("");
+        setError(reason instanceof Error ? reason.message : "The sheet could not be printed.");
+      }
+    } finally {
+      if (live.current) setPrinting(false);
+    }
+  }
+
+  return (
+    <Panel className="mt-5 min-w-0">
+      <PanelHeader title="Presentation sheet" />
+      <div className="grid gap-4 p-4">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <Field label="Sheet type">{(id) => <Select id={id} value={activeFormat} onChange={(event) => {
+            setFormat(event.target.value as SheetKind);
+            setSelected(undefined);
+          }}>
+            {Object.entries(sheetRecipes).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+          </Select>}</Field>
+          <Field label="Paper size">{(id) => <Select id={id} value={size} onChange={(event) => setSize(event.target.value as SheetSize)}>
+            {Object.keys(sheetSizes).map((paper) => <option key={paper}>{paper}</option>)}
+          </Select>}</Field>
+          <Field label="Orientation">{(id) => <Select id={id} value={orientation} onChange={(event) => setOrientation(event.target.value === "portrait" ? "portrait" : "landscape")}>
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </Select>}</Field>
+          <Button variant="primary" disabled={printing || uploading || !title.trim()} onClick={() => void exportPdf()}>
+            <Printer aria-hidden />{printing ? "Preparing PDF…" : "Print / Save as PDF"}
+          </Button>
+        </div>
+        {status ? <p className="text-sm text-ink-muted" role="status">{status}</p> : null}
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
+          <div className="grid min-w-0 content-start gap-3">
+            <Field label="Project title">{(id) => <Input id={id} value={title} maxLength={sheetTitleLimit}
+              onChange={(event) => setEditedTitle(event.target.value)} />}</Field>
+            <Field label="Edit section">{(id) => <Select id={id} value={sectionId} onChange={(event) => setSelected(event.target.value as SheetSectionId)}>
+              <optgroup label="Suggested for this sheet">
+                {recipe.sections.map((id) => <option key={id} value={id}>{sheetSections[id].label}</option>)}
+              </optgroup>
+              <optgroup label="Additional sections">
+                {remainingSections.map((id) => <option key={id} value={id}>{sheetSections[id].label}</option>)}
+              </optgroup>
+            </Select>}</Field>
+            <Field label={section.label} hint={sectionId === "form_evolution" ? "Use one confirmed stage per line for a sequence diagram." : undefined}>
+              {(id, describedBy) => <Textarea id={id} aria-describedby={describedBy} key={sectionId} value={getText(sectionId)} maxLength={sheetTextLimit}
+                onChange={(event) => edit(sectionId, { text: event.target.value })} />}
+            </Field>
+            {"image" in section ? (
+              <div className="grid min-w-0 gap-2">
+                {assets.length ? <Field label="Use a session image">{(id) => <Select id={id} value={edits[sectionId]?.assetId ?? ""} disabled={uploading}
+                  onChange={(event) => setImage(sectionId, event.target.value || undefined)}>
+                  <option value="">Choose a session image</option>
+                  {assets.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                </Select>}</Field> : null}
+                <Field label={getImage(sectionId) ? "Replace image" : "Add image"}>{(id) => <input id={id} type="file" key={sectionId}
+                  accept="image/png,image/jpeg,image/webp" disabled={uploading} className="w-full text-sm file:mr-2 file:min-h-10 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:text-ink"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void uploadImage(sectionId, file);
+                  }} />}</Field>
+                {getImage(sectionId) ? <Button className="justify-self-start" disabled={uploading} onClick={() => setImage(sectionId)}>Remove image</Button> : null}
+              </div>
+            ) : null}
+          </div>
+          <div className="min-w-0 rounded-md border border-line bg-surface p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm">
+              <span className="font-medium text-ink">Preview</span>
+              <span className="num text-ink-muted">{size} · {width} × {height} mm</span>
+            </div>
+            <style>{boardCss}</style>
+            <div ref={preview} className={`mx-auto w-full shadow-md ${orientation === "portrait" ? "max-w-lg" : ""}`}>
+              <SheetBoard title={title} kind={activeFormat} size={size} orientation={orientation} sections={sections} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Panel>
+  );
+}

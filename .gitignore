@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/test-results
+/playwright-report
 
 # next.js
 /.next/
@@ -26,6 +28,7 @@
 
 # debug
 npm-debug.log*
+debug.log
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*

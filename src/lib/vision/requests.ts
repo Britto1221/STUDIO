@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { DELIVERABLES, intendedDeliverables, isSheetDeliverable } from "./deliverables";
+import { Analysis, Annotation, Answers, CompiledPrompt, Depth, DesignSpec, Region, TaskMode } from "./schemas";
+import type { AiErrorCode } from "@/lib/gemini/policy";
+
+export const MAX_ANALYSIS_IMAGE_BYTES = 1.5 * 1024 * 1024;
+export const MAX_VISION_REQUEST_BYTES = 4_400_000;
+
+export const AnalysisImage = z.object({
+  mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  data: z.string().min(4).max(4 * Math.ceil(MAX_ANALYSIS_IMAGE_BYTES / 3))
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+    .refine((data) => data.length % 4 === 0),
+});
+export type AnalysisImage = z.infer<typeof AnalysisImage>;
+
+const percentage = z.number().min(0).max(1);
+const point = z.tuple([percentage, percentage]);
+export const LocalEvidence = z.object({
+  consent: z.literal(true),
+  cleaned: AnalysisImage.optional(),
+  objects: z.array(z.object({
+    label: z.string().trim().min(1).max(80),
+    confidence: percentage,
+    region: Region.nullable(),
+  })).max(24).optional(),
+  relativeDepth: z.object({ note: z.string().trim().min(1).max(240) }).optional(),
+  lines: z.array(z.object({ from: point, to: point })).max(24).optional(),
+  structure: z.object({
+    source: z.enum(["opencv", "canvas"]),
+    references: z.array(z.enum(["cleaned", "line_art", "edge_map", "straight_lines"])).max(4),
+    straightLineCount: z.number().int().min(0).max(10_000).optional(),
+    dominantLineDirection: z.enum(["horizontal", "vertical", "diagonal", "mixed"]).optional(),
+    relativeDepthAvailable: z.boolean().optional(),
+  }).optional(),
+});
+export type LocalEvidence = z.infer<typeof LocalEvidence>;
+
+const sessionId = z.uuid();
+const prompt = z.string().trim().min(1).max(40_000);
+const boundedLines = z.array(z.string().max(1000)).max(200);
+
+export const AnalyzeRequest = z.object({
+  sessionId,
+  images: z.array(AnalysisImage).max(3),
+  instruction: z.string().trim().min(1).max(4000),
+  taskMode: TaskMode,
+  depth: Depth,
+  localEvidence: LocalEvidence.optional(),
+  preferences: z.string().trim().max(600).optional(),
+  deliverableOverride: z.enum(DELIVERABLES).optional(),
+}).refine((request) => request.images.length + Number(Boolean(request.localEvidence?.cleaned)) <= 3
+  && (request.images.length > 0 || intendedDeliverables(request.instruction, [], request.deliverableOverride).some(isSheetDeliverable)));
+export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;
+
+export const ResolveRequest = z.object({
+  sessionId,
+  analysis: Analysis,
+  answers: Answers.refine((answers) => Object.keys(answers).length <= 30),
+  annotations: z.array(Annotation).max(200),
+  deliverableOverride: z.enum(DELIVERABLES).optional(),
+});
+export type ResolveRequest = z.infer<typeof ResolveRequest>;
+
+export const RefineRequest = z.object({
+  sessionId,
+  spec: DesignSpec,
+  compiled: CompiledPrompt.extend({
+    concise: prompt,
+    detailed: prompt,
+    constraints: z.string().max(40_000),
+    negative: z.string().max(10_000).nullable(),
+    assumptions: z.string().max(15_000),
+    missing: boundedLines,
+  }),
+  section: z.enum(["objective", "visual_direction", "wording"]).optional(),
+});
+export type RefineRequest = z.infer<typeof RefineRequest>;
+
+export const VerifyRequest = z.object({
+  sessionId,
+  images: z.tuple([AnalysisImage, AnalysisImage]),
+  spec: DesignSpec,
+  prompt,
+  issue: z.string().trim().max(1000).optional(),
+  region: Region.optional(),
+});
+export type VerifyRequest = z.infer<typeof VerifyRequest>;
+
+export type VisionUsage = { today: number; dailyLimit: number; session: number; sessionLimit: number };
+export type VisionResponse<T> =
+  | { ok: true; data: T; cached: boolean; usage: VisionUsage }
+  | { ok: false; code: AiErrorCode; message: string; retryAfter?: number };

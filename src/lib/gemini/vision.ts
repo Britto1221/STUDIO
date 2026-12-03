@@ -1,0 +1,330 @@
+import "server-only";
+import { createHmac, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import type { Part } from "@google/genai";
+import { z } from "zod";
+import { aiConfig, isSupabaseConfigured, type AiConfig } from "@/lib/env";
+import { sniffMime } from "@/lib/security/file-signature";
+import { currentUser, supabaseServer } from "@/lib/supabase/server";
+import { checkPromptConstraints, compileCorrection, compilePrompt } from "@/lib/vision/compiler";
+import { DELIVERABLES, PROJECT_GEOMETRY_KEY, deliveryDirections, intendedDeliverables, unseenGeometryNote } from "@/lib/vision/deliverables";
+import { currentAnswers } from "@/lib/vision/questions";
+import {
+  AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
+  type AnalysisImage, type VisionResponse,
+} from "@/lib/vision/requests";
+import { resolveDesignSpec } from "@/lib/vision/resolution";
+import { Analysis, CompiledPrompt, Depth, DesignSpec, SpecFact, VerificationReport } from "@/lib/vision/schemas";
+import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
+import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
+import { generateJson, ProviderAttemptError } from "./provider";
+
+type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
+type Config = Extract<AiConfig, { enabled: true }>;
+type LabeledImage = { name: string; image: AnalysisImage };
+type ModelInput<TModel, TResult> = {
+  text: unknown;
+  images?: LabeledImage[];
+  finish: (data: TModel) => TResult;
+};
+
+const reservation = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("call"), requestId: z.uuid(), today: z.number(), session: z.number() }),
+  z.object({ action: z.literal("cached"), response: z.unknown(), today: z.number(), session: z.number() }),
+  z.object({ action: z.enum(AI_ERROR_CODES), retryAfter: z.number().positive().optional() }),
+]);
+const sealedResponse = z.object({ data: z.unknown(), seal: z.string() });
+const dbError = () => new AiError("provider_error", "The AI request could not be recorded. Try again or continue manually.");
+const badRequest = () => new AiError("bad_request", "Check that your Vision session has valid inputs and images.");
+const invalidResult = () => new AiError("invalid_output", "The AI result failed validation. Try again or keep the original result.");
+
+async function readBoundedJson(request: Request): Promise<unknown> {
+  const declaredSize = Number(request.headers.get("content-length") ?? 0);
+  const origin = request.headers.get("origin");
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")
+    || declaredSize > MAX_VISION_REQUEST_BYTES || request.headers.get("sec-fetch-site") === "cross-site"
+    || (origin && origin !== new URL(request.url).origin) || !request.body) throw badRequest();
+  const reader = request.body.getReader();
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_VISION_REQUEST_BYTES) {
+        await reader.cancel();
+        throw badRequest();
+      }
+      pieces.push(value);
+    }
+    return JSON.parse(Buffer.concat(pieces, size).toString("utf8"));
+  } catch {
+    throw badRequest();
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function checkedImage(image: AnalysisImage) {
+  const bytes = Buffer.from(image.data, "base64");
+  if (bytes.length > MAX_ANALYSIS_IMAGE_BYTES || bytes.toString("base64") !== image.data || sniffMime(bytes) !== image.mime) {
+    throw new AiError("bad_request", "Use valid JPEG, PNG or WebP analysis copies up to 1.5 MB each.");
+  }
+  return bytes;
+}
+
+async function loadContext(sb: DbClient, userId: string, sessionId: string) {
+  const [profile, session] = await Promise.all([
+    sb.from("profiles").select("ai_enabled, ai_consent_at").eq("id", userId).maybeSingle(),
+    sb.from("vision_sessions").select("project_id,instruction,depth").eq("id", sessionId).eq("user_id", userId).maybeSingle(),
+  ]);
+  if (profile.error || session.error) throw dbError();
+  if (!profile.data?.ai_enabled) throw new AiError("ai_disabled", "Enable AI in Settings to use Gemini.");
+  if (!profile.data.ai_consent_at) throw new AiError("consent_required", "Review and accept Gemini data use before sending images.");
+  if (!session.data) throw badRequest();
+  const context = { instruction: String(session.data.instruction ?? ""), depth: Depth.catch("guided").parse(session.data.depth) };
+  if (!session.data.project_id) return { ...context, facts: [] as SpecFact[] };
+  const { data, error } = await sb.from("project_specs")
+    .select("key,label,category,value,unit,source")
+    .eq("project_id", session.data.project_id).eq("user_id", userId).eq("provenance", "confirmed")
+    .neq("key", PROJECT_GEOMETRY_KEY)
+    .order("protected", { ascending: false }).order("key").limit(80);
+  if (error) throw dbError();
+  const facts = (data ?? []).flatMap((row): SpecFact[] => {
+    const value = typeof row.value === "string" ? row.value : JSON.stringify(row.value);
+    const parsed = SpecFact.safeParse({ ...row, value, source: row.source?.slice(0, 200) || "Confirmed project specification", provenance: "confirmed" });
+    return parsed.success ? [parsed.data] : [];
+  });
+  return { ...context, facts };
+}
+
+function seal(apiKey: string, namespace: string, input: string) {
+  return createHmac("sha256", apiKey).update(`studio-k/vision/${namespace}\n${input}`).digest("hex");
+}
+
+async function finishRequest(
+  sb: DbClient, id: string, token: string,
+  options: { data?: { data: unknown; seal: string }; error?: string; tokensIn?: number | null; tokensOut?: number | null },
+) {
+  const completed = await sb.rpc("finish_vision_request", {
+    p_id: id,
+    p_token: token,
+    p_response: options.data ?? null,
+    p_error: options.error ?? null,
+    p_tokens_in: options.tokensIn ?? null,
+    p_tokens_out: options.tokensOut ?? null,
+  });
+  if (completed.error || completed.data !== true) throw dbError();
+}
+
+async function execute<TModel, TResult>(args: {
+  sb: DbClient; userId: string; sessionId: string; config: Config; kind: AiKind; system: string;
+  input: ModelInput<TModel, TResult>; schema: z.ZodType<TModel>; result: z.ZodType<TResult>;
+  maxOutputTokens: number; requestSignal: AbortSignal;
+}): Promise<VisionResponse<TResult>> {
+  const { sb, userId, config, sessionId, kind, input, schema, result } = args;
+  const images = input.images ?? [];
+  const timeoutMs = Math.min(config.timeoutMs, 50_000);
+  const signal = AbortSignal.any([args.requestSignal, AbortSignal.timeout(timeoutMs)]);
+  const signatureInput = requestHash(kind, config.model, {
+    system: args.system,
+    schemaVersion: 1,
+    text: input.text,
+    images: images.map(({ name, image }) => [name, image.mime]),
+  }, images.map(({ image }) => checkedImage(image)));
+  const hash = seal(config.apiKey, "request", `${userId}\n${signatureInput}`);
+  const responseSeal = (data: unknown) => seal(config.apiKey, "result", `${userId}\n${hash}\n${canonicalJson(data)}`);
+  const parts: Part[] = [{ text: JSON.stringify(input.text) }, ...images.flatMap(({ name, image }) => [
+    { text: name }, { inlineData: { mimeType: image.mime, data: image.data } },
+  ])];
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (signal.aborted) throw new ProviderAttemptError({ code: "timeout", retryable: false });
+    const token = randomUUID();
+    const { data, error } = await sb.rpc("reserve_vision_request", {
+      p_session_id: sessionId,
+      p_kind: kind,
+      p_hash: hash,
+      p_model: config.model,
+      p_daily_limit: config.dailyLimit,
+      p_session_limit: config.sessionLimit,
+      p_pending_seconds: Math.max(60, Math.ceil(timeoutMs / 1000) + 5),
+      p_completion_hash: sha256(token),
+    });
+    const parsed = reservation.safeParse(data);
+    if (error || !parsed.success) throw dbError();
+    const claim = parsed.data;
+    if (claim.action !== "call" && claim.action !== "cached") {
+      const messages: Partial<Record<typeof claim.action, string>> = {
+        rate_limited: "This AI request is already running. Give it a moment before retrying.",
+        budget_daily: "You’ve used today’s Studio K AI allowance. You can keep working manually.",
+        budget_session: "This session has used its Studio K AI allowance. You can keep working manually.",
+        ai_disabled: "Enable AI in Settings to use Gemini.",
+        consent_required: "Review and accept Gemini data use before sending images.",
+        unauthenticated: "Sign in to use Studio K Vision.",
+      };
+      throw new AiError(claim.action, messages[claim.action] ?? badRequest().message, claim.retryAfter);
+    }
+    const usage = { today: claim.today, session: claim.session, dailyLimit: config.dailyLimit, sessionLimit: config.sessionLimit };
+    if (claim.action === "cached") {
+      const saved = sealedResponse.safeParse(claim.response);
+      if (!saved.success || saved.data.seal !== responseSeal(saved.data.data)) throw invalidResult();
+      const valid = result.safeParse(saved.data.data);
+      if (!valid.success) throw invalidResult();
+      return { ok: true, data: valid.data, cached: true, usage };
+    }
+
+    let generated: Awaited<ReturnType<typeof generateJson<TModel>>>;
+    let valid: z.ZodSafeParseSuccess<TResult>;
+    try {
+      generated = await generateJson({
+        apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
+      });
+      const checked = result.safeParse(input.finish(generated.data));
+      if (!checked.success) throw invalidResult();
+      valid = checked;
+    } catch (failure) {
+      const code = failure instanceof AiError ? failure.code : "invalid_output";
+      await finishRequest(sb, claim.requestId, token, { error: code });
+      if (attempt === 0 && failure instanceof ProviderAttemptError && failure.retryable && !signal.aborted) {
+        await delay(1500, undefined, { signal }).catch(() => {});
+        continue;
+      }
+      throw failure instanceof AiError ? failure : invalidResult();
+    }
+    await finishRequest(sb, claim.requestId, token, {
+      data: { data: valid.data, seal: responseSeal(valid.data) },
+      tokensIn: generated.tokensIn, tokensOut: generated.tokensOut,
+    });
+    return { ok: true, data: valid.data, cached: false, usage };
+  }
+  throw dbError();
+}
+
+function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(config: {
+  kind: AiKind; system: string; request: z.ZodType<TRequest>; schema: z.ZodType<TModel>; result: z.ZodType<TResult>;
+  maxOutputTokens: number; prepare: (request: TRequest, facts: SpecFact[], context: { instruction: string; depth: Depth }) => ModelInput<TModel, TResult>;
+}) {
+  return async function POST(request: Request) {
+    const headers = new Headers({ "Cache-Control": "private, no-store" });
+    try {
+      const user = isSupabaseConfigured() ? await currentUser() : null;
+      if (!user) throw new AiError("unauthenticated", "Sign in to use Studio K Vision.");
+      const parsed = config.request.safeParse(await readBoundedJson(request));
+      if (!parsed.success) throw badRequest();
+      const ai = aiConfig();
+      if (!ai.enabled) throw new AiError("ai_disabled", "Gemini is unavailable. You can keep preparing your prompt manually.");
+      const sb = await supabaseServer();
+      const context = await loadContext(sb, user.id, parsed.data.sessionId);
+      const response = await execute({
+        ...config, sb, userId: user.id, sessionId: parsed.data.sessionId, config: ai,
+        input: config.prepare(parsed.data, context.facts, context), requestSignal: request.signal,
+      });
+      return Response.json(response, { headers });
+    } catch (failure) {
+      const error = failure instanceof AiError ? failure : dbError();
+      if (error.retryAfter) headers.set("Retry-After", String(error.retryAfter));
+      const response: VisionResponse<never> = { ok: false, code: error.code, message: error.message, retryAfter: error.retryAfter };
+      return Response.json(response, { status: HTTP_STATUS[error.code], headers });
+    }
+  };
+}
+
+export const analyzeVision = visionRoute({
+  kind: "analyze", system: ANALYZE_SYSTEM, request: AnalyzeRequest, schema: Analysis, result: Analysis, maxOutputTokens: 12_000,
+  prepare: ({ images, instruction, taskMode, depth, localEvidence, preferences, deliverableOverride }, projectFacts) => {
+    const requestedDeliverables = intendedDeliverables(instruction, [], deliverableOverride);
+    const floorPlan = taskMode === "render_floor_plan";
+    const evidence = localEvidence?.consent ? {
+      objects: localEvidence.objects,
+      lines: localEvidence.lines,
+      relativeDepth: floorPlan ? undefined : localEvidence.relativeDepth,
+      structure: floorPlan && localEvidence.structure
+        ? { ...localEvidence.structure, relativeDepthAvailable: false } : localEvidence.structure,
+    } : undefined;
+    const cleaned = localEvidence?.cleaned;
+    return {
+      text: {
+        instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence,
+        requestedDeliverables, supportedDeliverables: DELIVERABLES, deliverableRules: deliveryDirections(requestedDeliverables),
+      },
+      images: [
+        ...images.map((image, index) => ({ name: index ? `Source reference ${index + 1}` : "Primary original reference", image })),
+        ...(cleaned ? [{ name: "Cleaned supporting copy of the primary original", image: cleaned }] : []),
+      ],
+      finish: (data) => {
+        const deliverables = intendedDeliverables(instruction, data.deliverables, deliverableOverride);
+        const missing = unseenGeometryNote(deliverables, data.imageKind);
+        return { ...data, deliverables, limitations: [...new Set([missing, ...data.limitations].filter(Boolean))].slice(0, 15) };
+      },
+    };
+  },
+});
+
+export const resolveVision = visionRoute({
+  kind: "resolve", system: RESOLVE_SYSTEM, request: ResolveRequest, schema: DesignSpec, result: DesignSpec, maxOutputTokens: 10_000,
+  prepare: ({ analysis, answers, annotations, deliverableOverride }, projectFacts, { instruction, depth }) => {
+    const activeAnswers = currentAnswers(analysis, depth, projectFacts, answers, instruction);
+    const deliverables = intendedDeliverables(instruction, analysis.deliverables, deliverableOverride);
+    return {
+      text: {
+        instruction, analysis, answers: activeAnswers, projectFacts, deliverables, deliverableRules: deliveryDirections(deliverables),
+        annotations: annotations.filter((annotation) => annotation.label.trim() && annotation.intent !== "unspecified")
+          .map(({ label, elementId, intent, note, dimension }) => ({ label, elementId, intent, note, dimension })),
+      },
+      finish: (data) => resolveDesignSpec(data, analysis, activeAnswers, annotations, projectFacts, instruction, deliverableOverride),
+    };
+  },
+});
+
+const refinement = z.object({ concise: z.string().min(1).max(40_000), detailed: z.string().min(1).max(40_000) });
+
+function refinementTerms(text: string) {
+  return [...new Set(text.toLowerCase().match(/#[0-9a-f]{6}\b|\d+(?:[.:]\d+)*(?:\s*(?:mm|cm|m|in|ft)\b)?/g) ?? [])]
+    .map((term) => term.replace(/\s+/g, "")).sort().join("\n");
+}
+
+export const refineVision = visionRoute({
+  kind: "refine", system: REFINE_SYSTEM, request: RefineRequest, schema: refinement, result: CompiledPrompt, maxOutputTokens: 10_000,
+  prepare: ({ spec, compiled, section }, projectFacts) => {
+    const checkedSpec = addProjectFacts(spec, projectFacts);
+    const canonical = compilePrompt(checkedSpec, compiled.target);
+    if ([compiled.concise, compiled.detailed].some((text) => checkPromptConstraints(checkedSpec, text).length)) {
+      throw new AiError("bad_request", "Restore the confirmed constraints in both prompt versions before refining.");
+    }
+    return {
+      text: { compiled, section, constraints: canonical.constraints, materials: checkedSpec.scene.materials },
+      finish: (data) => {
+        for (const key of ["concise", "detailed"] as const) {
+          const next = data[key];
+          const previous = compiled[key];
+          const originalObjective = canonical[key].split("\n", 1)[0];
+          const flags = (text: string) => text.split("\n").filter((line) => /^\s*--\w/.test(line)).join("\n").trim();
+          const flagNames = (text: string) => (text.match(/(?:^|\s)--[a-z][a-z0-9-]*/gi) ?? []).map((flag) => flag.trim()).join(" ");
+          const materials = checkedSpec.scene.materials.filter((item) => previous.toLowerCase().includes(item.toLowerCase()));
+          if (!next.split(/\r?\n/).some((line) => line.trim() === originalObjective)
+            || checkPromptConstraints(checkedSpec, next).length || refinementTerms(previous) !== refinementTerms(next)
+            || flags(previous) !== flags(next) || flagNames(previous) !== flagNames(next)
+            || materials.some((item) => !next.toLowerCase().includes(item.toLowerCase()))) throw invalidResult();
+        }
+        return { ...compiled, ...data, constraints: canonical.constraints, missing: [] };
+      },
+    };
+  },
+});
+
+function addProjectFacts(spec: DesignSpec, projectFacts: SpecFact[]): DesignSpec {
+  const keys = new Set(projectFacts.map((fact) => fact.key));
+  return { ...spec, facts: [...projectFacts, ...spec.facts.filter((fact) => !keys.has(fact.key))].slice(0, 80) };
+}
+
+export const verifyVision = visionRoute({
+  kind: "verify", system: VERIFY_SYSTEM, request: VerifyRequest,
+  schema: VerificationReport.omit({ correctionPrompt: true }), result: VerificationReport, maxOutputTokens: 8500,
+  prepare: ({ images, spec, prompt, issue, region }, projectFacts) => ({
+    text: { spec: addProjectFacts(spec, projectFacts), prompt, issue, region },
+    images: [{ name: "Original architectural reference", image: images[0] }, { name: "Generated result to review", image: images[1] }],
+    finish: (report) => ({ ...report, correctionPrompt: compileCorrection(report, issue, region) }),
+  }),
+});
