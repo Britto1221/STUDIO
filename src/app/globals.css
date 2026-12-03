@@ -1,26 +1,138 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Studio K tokens. Warm ivory drafting paper, stone surfaces, charcoal ink,
+  olive as the working accent, terracotta reserved for highlights and alerts.
+  Components use the semantic names only (bg-canvas, text-ink, border-line ...).
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #f4f2eb;
+  --surface: #ebe7dd;
+  --raised: #fbfaf6;
+  --line: #d8d2c4;
+  --line-strong: #b9b1a0;
+  --ink: #22211e;
+  --ink-muted: #5f5b52;
+  --ink-faint: #8a8578;
+  --accent: #4f5d43;
+  --accent-ink: #f7f6f0;
+  --accent-soft: #dfe3d4;
+  --clay: #a24e36;
+  --clay-soft: #f1dfd6;
+  --warn: #8d6418;
+  --warn-soft: #f2e6c9;
+  --danger: #9b3527;
+  --focus: #4f5d43;
+  --grid: rgb(34 33 30 / 0.045);
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #1b1a18;
+  --surface: #23221f;
+  --raised: #2a2925;
+  --line: #3a3833;
+  --line-strong: #514e46;
+  --ink: #e9e5db;
+  --ink-muted: #a7a194;
+  --ink-faint: #7b766b;
+  --accent: #a9b893;
+  --accent-ink: #1b1a18;
+  --accent-soft: #333a2b;
+  --clay: #d48c70;
+  --clay-soft: #3d2a22;
+  --warn: #d6ad5c;
+  --warn-soft: #3a3020;
+  --danger: #e0806d;
+  --focus: #a9b893;
+  --grid: rgb(233 229 219 / 0.04);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-clay: var(--clay);
+  --color-clay-soft: var(--clay-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), ui-serif, Georgia, serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Measurements and any figure that is compared column-to-column. */
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* Faint drafting grid, used once on the auth screen and behind empty canvases. */
+.drafting-grid {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-in {
+  animation: rise-in 220ms var(--ease-out) both;
 }

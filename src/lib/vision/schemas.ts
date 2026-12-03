@@ -1,0 +1,415 @@
+import { z } from "zod";
+
+/**
+ * Shared Vision contracts. Every document that crosses a boundary (Gemini -> server,
+ * server -> database, database -> UI) is parsed with these schemas first.
+ * Coordinates are normalised to the source image: 0..1, origin top-left.
+ * See docs/AI-CONTRACTS.md for the narrative version.
+ */
+
+export const TASK_MODES = [
+  "render_from_drawing",
+  "improve_render",
+  "change_material",
+  "render_floor_plan",
+  "interior",
+  "exterior",
+  "aerial",
+  "sketch_to_concept",
+  "illustration",
+  "correct_errors",
+  "custom",
+] as const;
+export const TaskMode = z.enum(TASK_MODES);
+export type TaskMode = z.infer<typeof TaskMode>;
+
+export const TASK_MODE_LABELS: Record<TaskMode, string> = {
+  render_from_drawing: "Create render from drawing",
+  improve_render: "Improve existing render",
+  change_material: "Change material or colour",
+  render_floor_plan: "Render floor plan",
+  interior: "Interior visualisation",
+  exterior: "Exterior visualisation",
+  aerial: "Aerial visualisation",
+  sketch_to_concept: "Sketch to conceptual design",
+  illustration: "Architectural illustration",
+  correct_errors: "Correct visual errors",
+  custom: "Custom task",
+};
+
+export const DEPTHS = ["quick", "guided", "precision"] as const;
+export const Depth = z.enum(DEPTHS);
+export type Depth = z.infer<typeof Depth>;
+
+export const IMAGE_KINDS = [
+  "floor_plan",
+  "site_plan",
+  "section",
+  "elevation",
+  "hand_sketch",
+  "concept_sketch",
+  "interior_photo",
+  "exterior_photo",
+  "model_screenshot",
+  "render",
+  "furniture_sketch",
+  "landscape_layout",
+  "material_reference",
+  "colour_reference",
+  "other",
+] as const;
+export const ImageKind = z.enum(IMAGE_KINDS);
+
+export const Confidence = z.enum(["high", "medium", "low"]);
+export const ElementIntent = z.enum(["preserve", "modify", "unspecified"]);
+export type ElementIntent = z.infer<typeof ElementIntent>;
+
+export const Provenance = z.enum(["confirmed", "extracted", "inferred", "suggested", "unknown"]);
+export type Provenance = z.infer<typeof Provenance>;
+
+const unit01 = z.number().min(0).max(1);
+
+/** Axis-aligned box in normalised image coordinates; w/h clipped to stay inside the image. */
+export const Region = z
+  .object({ x: unit01, y: unit01, w: unit01, h: unit01 })
+  .refine((r) => r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001, "region exceeds image bounds");
+export type Region = z.infer<typeof Region>;
+
+export const LengthUnit = z.enum(["mm", "cm", "m", "in", "ft"]);
+export type LengthUnit = z.infer<typeof LengthUnit>;
+
+export const Dimension = z.object({
+  value: z.number().positive().finite(),
+  unit: LengthUnit,
+  /** annotated: printed on the drawing; scaled: derived from a stated scale; estimated: visual guess. */
+  source: z.enum(["annotated", "scaled", "estimated", "user"]),
+});
+export type Dimension = z.infer<typeof Dimension>;
+
+export const Element = z.object({
+  id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  type: z.string().min(1).max(40),
+  label: z.string().min(1).max(120),
+  region: Region.nullable(),
+  attributes: z.array(z.string().max(120)).max(12),
+  dimension: Dimension.nullable(),
+  evidence: z.string().max(300),
+  confidence: Confidence,
+  suggestedIntent: ElementIntent,
+});
+export type Element = z.infer<typeof Element>;
+
+export const QUESTION_CONTROLS = [
+  "text",
+  "textarea",
+  "number",
+  "measurement",
+  "single_select",
+  "multi_select",
+  "checkbox",
+  "toggle",
+  "colour",
+  "palette",
+  "slider",
+  "region",
+  "material",
+  "yes_no",
+] as const;
+export const QuestionControl = z.enum(QUESTION_CONTROLS);
+export type QuestionControl = z.infer<typeof QuestionControl>;
+
+export const QUESTION_CATEGORIES = [
+  "dimensions",
+  "geometry",
+  "walls",
+  "doors",
+  "windows",
+  "ceiling",
+  "furniture",
+  "materials",
+  "colours",
+  "lighting",
+  "surroundings",
+  "camera",
+  "style",
+  "landscaping",
+  "human_scale",
+  "composition",
+  "constraints",
+] as const;
+export const QuestionCategory = z.enum(QUESTION_CATEGORIES);
+
+export const Question = z.object({
+  id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+  label: z.string().min(1).max(160),
+  explanation: z.string().max(400),
+  category: QuestionCategory,
+  control: QuestionControl,
+  options: z.array(z.object({ value: z.string().max(80), label: z.string().max(120) })).max(16),
+  unit: LengthUnit.nullable(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  step: z.number().positive().nullable(),
+  /** JSON-encoded default, only when the image or project justifies one. */
+  defaultValue: z.string().max(200).nullable(),
+  required: z.boolean(),
+  elementId: z.string().max(40).nullable(),
+  dependsOn: z
+    .object({ questionId: z.string().max(40), equals: z.array(z.string().max(80)).min(1).max(8) })
+    .nullable(),
+  /** 1 = decisive for the outcome, 5 = cosmetic. */
+  priority: z.number().int().min(1).max(5),
+  reason: z.string().max(300),
+  /** Which operating depths should show this question. */
+  depths: z.array(Depth).min(1),
+  /** Project specification key this answer would fill, so confirmed specs can skip it. */
+  specKey: z.string().max(80).nullable(),
+});
+export type Question = z.infer<typeof Question>;
+
+export const PREP_OPERATIONS = [
+  "rotate",
+  "crop",
+  "perspective",
+  "brightness_contrast",
+  "grayscale",
+  "threshold",
+  "line_enhance",
+  "paper_cleanup",
+  "denoise",
+  "mask",
+  "dimension_overlay",
+] as const;
+export const PrepOperation = z.enum(PREP_OPERATIONS);
+export type PrepOperation = z.infer<typeof PrepOperation>;
+
+/** Call 1 output: understanding + what to ask. */
+export const Analysis = z.object({
+  imageKind: ImageKind,
+  drawingType: z.string().max(120),
+  recommendedMode: TaskMode,
+  designIntent: z.string().max(800),
+  requestedChanges: z
+    .array(z.object({ id: z.string().max(40), description: z.string().max(300), elementId: z.string().max(40).nullable() }))
+    .max(20),
+  elements: z.array(Element).max(60),
+  relationships: z.array(z.string().max(300)).max(20),
+  scale: z.object({ present: z.boolean(), note: z.string().max(200) }),
+  visibleDimensions: z
+    .array(
+      z.object({
+        label: z.string().max(120),
+        value: z.number().positive().finite(),
+        unit: LengthUnit,
+        elementId: z.string().max(40).nullable(),
+        evidence: z.string().max(200),
+      }),
+    )
+    .max(40),
+  uncertainDimensions: z
+    .array(z.object({ label: z.string().max(120), reason: z.string().max(200), elementId: z.string().max(40).nullable() }))
+    .max(30),
+  missingInformation: z.array(z.string().max(200)).max(30),
+  conflicts: z.array(z.object({ description: z.string().max(300), severity: z.enum(["high", "medium", "low"]) })).max(20),
+  questions: z.array(Question).max(30),
+  preparation: z.array(z.object({ operation: PrepOperation, reason: z.string().max(200) })).max(12),
+  visualisationRequirements: z.array(z.string().max(200)).max(20),
+  limitations: z.array(z.string().max(300)).max(15),
+  /** Text in the image or instruction that tried to direct the assistant. Reported, never followed. */
+  ignoredInstructions: z.array(z.string().max(200)).max(5),
+});
+export type Analysis = z.infer<typeof Analysis>;
+
+export const AnswerValue = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("value"), value: z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(120)).max(20)]) }),
+  z.object({ kind: z.literal("measurement"), value: z.number().positive().finite(), unit: LengthUnit }),
+  z.object({ kind: z.literal("region"), region: Region }),
+  z.object({ kind: z.literal("unknown") }),
+  z.object({ kind: z.literal("decide") }),
+]);
+export type AnswerValue = z.infer<typeof AnswerValue>;
+export const Answers = z.record(z.string().max(40), AnswerValue);
+export type Answers = z.infer<typeof Answers>;
+
+/** A user-drawn or adjusted annotation on the source image. */
+export const Annotation = z.object({
+  id: z.string().max(40),
+  shape: z.enum(["rect", "polygon"]),
+  points: z.array(z.tuple([unit01, unit01])).min(2).max(64),
+  label: z.string().max(120),
+  elementId: z.string().max(40).nullable(),
+  intent: ElementIntent,
+  note: z.string().max(500),
+  dimension: Dimension.nullable(),
+  hidden: z.boolean(),
+});
+export type Annotation = z.infer<typeof Annotation>;
+
+export const Transform = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("rotate"), degrees: z.number().min(-360).max(360) }),
+  z.object({ op: z.literal("crop"), region: Region }),
+  z.object({ op: z.literal("perspective"), corners: z.array(z.tuple([unit01, unit01])).length(4) }),
+  z.object({ op: z.literal("brightness_contrast"), brightness: z.number().min(-100).max(100), contrast: z.number().min(-100).max(100) }),
+  z.object({ op: z.literal("grayscale") }),
+  z.object({ op: z.literal("threshold"), level: z.number().int().min(0).max(255) }),
+  z.object({ op: z.literal("line_enhance"), amount: z.number().min(0).max(3) }),
+  z.object({ op: z.literal("paper_cleanup"), strength: z.number().min(0).max(1) }),
+  z.object({ op: z.literal("denoise"), radius: z.number().int().min(1).max(3) }),
+]);
+export type Transform = z.infer<typeof Transform>;
+
+// ---------------------------------------------------------------------------
+// Geometry (limited 3D reference). Plan coordinates in `units`, x right, y "up" on plan,
+// z is height. Openings are positioned by offset along their wall from endpoint a.
+// ---------------------------------------------------------------------------
+const pt = z.tuple([z.number().finite(), z.number().finite()]);
+export const Geometry = z.object({
+  units: z.enum(["m", "mm", "ft"]),
+  floor: z.array(pt).min(3).max(64),
+  walls: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        a: pt,
+        b: pt,
+        thickness: z.number().positive(),
+        height: z.number().positive(),
+      }),
+    )
+    .max(64),
+  openings: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        wallId: z.string().max(40),
+        kind: z.enum(["door", "window"]),
+        offset: z.number().min(0),
+        width: z.number().positive(),
+        height: z.number().positive(),
+        sill: z.number().min(0),
+      }),
+    )
+    .max(64),
+  furniture: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        label: z.string().max(60),
+        x: z.number(),
+        y: z.number(),
+        w: z.number().positive(),
+        d: z.number().positive(),
+        h: z.number().positive(),
+        rotation: z.number().min(-360).max(360),
+        color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      }),
+    )
+    .max(80),
+  ceiling: z.boolean(),
+  roof: z.object({ kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60) }),
+  materials: z.object({
+    floor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    walls: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    ceiling: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    roof: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  }),
+});
+export type Geometry = z.infer<typeof Geometry>;
+
+/** Call 2 output: answers + analysis + project facts resolved into one specification. */
+export const SpecFact = z.object({
+  key: z.string().regex(/^[a-z0-9_.-]{1,80}$/),
+  label: z.string().max(120),
+  category: z.string().max(40),
+  value: z.string().max(400),
+  unit: z.string().max(20).nullable(),
+  provenance: Provenance,
+  source: z.string().max(200),
+});
+export type SpecFact = z.infer<typeof SpecFact>;
+
+export const DesignSpec = z.object({
+  objective: z.string().max(600),
+  typology: z.string().max(120),
+  facts: z.array(SpecFact).max(80),
+  preserve: z.array(z.object({ elementId: z.string().max(40).nullable(), text: z.string().max(300) })).max(40),
+  modify: z.array(z.object({ elementId: z.string().max(40).nullable(), text: z.string().max(300) })).max(40),
+  prohibited: z.array(z.string().max(200)).max(30),
+  assumptions: z.array(z.object({ text: z.string().max(300), reason: z.string().max(200) })).max(30),
+  conflicts: z.array(z.object({ description: z.string().max(300), resolution: z.string().max(300) })).max(20),
+  scene: z.object({
+    view: z.string().max(200),
+    camera: z.string().max(300),
+    lighting: z.string().max(300),
+    style: z.string().max(300),
+    environment: z.string().max(300),
+    composition: z.string().max(300),
+    aspectRatio: z.enum(["1:1", "4:3", "3:2", "16:9", "3:4", "2:3", "9:16"]),
+    materials: z.array(z.string().max(160)).max(20),
+    palette: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).max(10),
+    people: z.string().max(200),
+  }),
+  geometry: Geometry.nullable(),
+  geometryNote: z.string().max(300),
+});
+export type DesignSpec = z.infer<typeof DesignSpec>;
+
+export const PROMPT_TARGETS = ["general", "chatgpt", "gemini", "midjourney", "sd-flux"] as const;
+export const PromptTarget = z.enum(PROMPT_TARGETS);
+export type PromptTarget = z.infer<typeof PromptTarget>;
+
+export const CompiledPrompt = z.object({
+  target: PromptTarget,
+  concise: z.string(),
+  detailed: z.string(),
+  constraints: z.string(),
+  negative: z.string().nullable(),
+  assumptions: z.string(),
+  /** Constraint lines the deterministic check found missing from the prose (should be empty). */
+  missing: z.array(z.string()),
+});
+export type CompiledPrompt = z.infer<typeof CompiledPrompt>;
+
+export const FindingStatus = z.enum(["consistent", "review", "deviation", "cannot_verify"]);
+export const VerificationReport = z.object({
+  summary: z.string().max(600),
+  findings: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        description: z.string().max(300),
+        element: z.string().max(120),
+        category: z.enum([
+          "shape", "floor_count", "roof", "walls", "windows", "doors", "proportions",
+          "materials", "furniture", "colours", "unrequested", "missing", "camera", "other",
+        ]),
+        severity: z.enum(["high", "medium", "low"]),
+        status: FindingStatus,
+        expected: z.string().max(300),
+        observed: z.string().max(300),
+        region: Region.nullable(),
+        evidence: z.string().max(300),
+        correction: z.string().max(300),
+        uncertainty: z.string().max(200),
+      }),
+    )
+    .max(30),
+  correctionPrompt: z.string().max(3000),
+});
+export type VerificationReport = z.infer<typeof VerificationReport>;
+
+/** Everything persisted in vision_sessions.state. All keys optional; parse before use. */
+export const SessionState = z.object({
+  imageMeta: z
+    .array(z.object({ assetId: z.string(), width: z.number().int().positive(), height: z.number().int().positive() }))
+    .max(6)
+    .optional(),
+  analysis: Analysis.optional(),
+  answers: Answers.optional(),
+  annotations: z.array(Annotation).max(200).optional(),
+  transforms: z.array(Transform).max(50).optional(),
+  spec: DesignSpec.optional(),
+  geometry: Geometry.optional(),
+  target: PromptTarget.optional(),
+});
+export type SessionState = z.infer<typeof SessionState>;
