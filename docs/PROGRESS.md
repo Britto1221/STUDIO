@@ -14,6 +14,8 @@
 - [ ] Live Supabase Auth/Storage/PostgREST and Gemini account verification. A disposable invited Supabase account, project credentials, and an eligible Gemini key are needed.
 - [ ] Verify performance on physical mobile hardware and run the external-render A/B/C/D evaluation. Local worker timings and the comparison protocol are in [Vision evaluation](VISION-EVALUATION.md).
 
+- [x] Hybrid rendering: per-request method routing (plan styling, 3D reference, sheet, prompt) and deterministic failure diagnosis with a method switch after repeated geometry failures. 182 unit tests, lint, typecheck and build pass. Signed-in UI not browser-checked here (no live Supabase).
+
 ## Production-readiness pass
 
 - Vision keeps the original request through AI resolution and checks it during AI wording refinement. Confirmed project measurements take precedence over conflicting extracted dimensions. Hidden questions no longer spend the normal question allowance, and resolution ignores inapplicable saved answers.

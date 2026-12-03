@@ -154,10 +154,12 @@ export function compileCorrection(report: Omit<VerificationReport, "correctionPr
     .sort((a, b) => severity[b.severity] - severity[a.severity])
     .slice(0, 6);
   if (!corrections.length) return "";
+  const matching = [...new Set(report.findings.filter((f) => f.status === "consistent" && f.element.trim()).map((f) => tidy(f.element)))].slice(0, 8);
   return [
     "Edit the generated render using the original reference and the confirmed project requirements.",
     issue?.trim() ? finish(`Address the reported issue — ${tidy(issue)}`) : "",
     ...corrections.map((finding) => finish(tidy(finding.correction))),
+    matching.length ? finish(`These elements already match and must not change: ${matching.join(", ")}`) : "",
     "Keep all unrelated geometry, openings, materials, lighting, camera framing, and composition as they appear in the current render.",
   ].filter(Boolean).join("\n");
 }

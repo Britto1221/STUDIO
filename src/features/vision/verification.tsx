@@ -5,25 +5,33 @@ import { Clipboard, Download, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Badge, Notice, Panel, PanelHeader } from "@/components/ui/misc";
-import type { VerificationReport } from "@/lib/vision/schemas";
+import type { DesignSpec, VerificationReport } from "@/lib/vision/schemas";
+import { diagnoseReport, FAILURE_CAUSES } from "@/lib/vision/failure";
+import { RENDER_METHODS } from "@/lib/vision/render-method";
 import { downloadFile } from "./browser";
 import { ReferencePreview, useVisionAsset } from "./reference-preview";
 import type { VisionAsset } from "./session";
 
 export type SavedReport = { report: VerificationReport; assetId: string | null };
 
-export function Verification({ saved, asset, canVerify, busy, onVerify }: {
+export function Verification({ saved, asset, canVerify, busy, onVerify, spec, prompt, history }: {
   saved: SavedReport | null;
   asset?: VisionAsset;
   canVerify: boolean;
   busy: boolean;
   onVerify(file: File, issue: string): void;
+  spec: DesignSpec | null;
+  /** The prompt text used for the checked render. */
+  prompt: string;
+  /** Earlier reports for this session, newest first. */
+  history: VerificationReport[];
 }) {
   const { reference } = useVisionAsset(asset);
   const [file, setFile] = useState<File>();
   const [issue, setIssue] = useState("");
   const [status, setStatus] = useState("");
   const report = saved?.report;
+  const diagnosis = report && spec ? diagnoseReport(report, { spec, prompt, history }) : null;
   const regions = report?.findings.flatMap((item) => item.region && item.status === "deviation" ? [{ id: item.id, region: item.region, label: item.element }] : []);
   return (
     <Panel className="mt-5">
@@ -42,6 +50,12 @@ export function Verification({ saved, asset, canVerify, busy, onVerify }: {
         {report ? (
           <div className="grid gap-3 border-t border-line pt-4">
             <p className="text-sm text-ink">{report.summary}</p>
+            {diagnosis?.recommendation ? (
+              <Notice tone="warn" title={`Try a different method: ${RENDER_METHODS[diagnosis.recommendation.method].label.toLowerCase()}`}>
+                {diagnosis.recommendation.message}
+              </Notice>
+            ) : null}
+            {diagnosis?.preserved.length ? <p className="text-sm text-ink-muted">Already correct, kept in the correction: {diagnosis.preserved.join(", ")}.</p> : null}
             {reference && asset ? <div className="justify-self-start"><ReferencePreview asset={asset} url={reference.url} regions={regions} /></div> : null}
             {report.findings.length ? <ul className="divide-y divide-line rounded border border-line">
               {report.findings.map((item) => <li key={item.id} className="grid gap-1 p-3">
@@ -49,11 +63,21 @@ export function Verification({ saved, asset, canVerify, busy, onVerify }: {
                   <p className="text-sm font-medium text-ink">{item.element || item.description}</p>
                   <Badge tone={item.status === "deviation" ? "clay" : "neutral"}>{item.status.replaceAll("_", " ")}</Badge>
                   <Badge>{item.severity}</Badge>
+                  {(() => {
+                    const d = diagnosis?.diagnoses.find((x) => x.id === item.id);
+                    return d ? <Badge tone={d.cause === "model_limitation" ? "warn" : "outline"} title={FAILURE_CAUSES[d.cause].hint}>
+                      {FAILURE_CAUSES[d.cause].label}{d.attempts > 1 ? ` · ${d.attempts} results` : ""}
+                    </Badge> : null;
+                  })()}
                 </div>
                 <p className="text-sm text-ink-muted">{item.description}</p>
                 {item.expected ? <p className="text-sm text-ink-muted">Expected · {item.expected}</p> : null}
                 {item.observed ? <p className="text-sm text-ink-muted">Observed · {item.observed}</p> : null}
                 {item.uncertainty ? <p className="text-sm text-ink-muted">{item.uncertainty}</p> : null}
+                {(() => {
+                  const d = diagnosis?.diagnoses.find((x) => x.id === item.id);
+                  return d ? <p className="text-xs text-ink-muted">{FAILURE_CAUSES[d.cause].hint}</p> : null;
+                })()}
               </li>)}
             </ul> : null}
             {report.correctionPrompt ? (

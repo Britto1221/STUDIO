@@ -24,7 +24,7 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
     supabase.from("vision_prompt_versions").select("id,target,label,concise,detailed,constraints_text,negative,edited,created_at")
       .eq("session_id", sessionId).order("created_at", { ascending: false }).limit(30),
     supabase.from("vision_verifications").select("report,render_asset_id").eq("session_id", sessionId)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      .order("created_at", { ascending: false }).limit(6),
   ]);
   if (session.error || assets.error || projects.error || profile.error || versions.error || reports.error) throw new Error("Could not load this Vision session.");
   if (!session.data) notFound();
@@ -36,7 +36,10 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
   if (projectFacts?.error) throw new Error("Could not load the confirmed project specifications.");
   const validPaths = assets.data.filter((asset) => asset.storage_path.startsWith(`${user.id}/vision/${sessionId}/`));
   const urls = await signedUrls(supabase, validPaths.map((asset) => asset.storage_path));
-  const parsedReport = VerificationReport.safeParse(reports.data?.report);
+  const parsedReports = reports.data.flatMap((row) => {
+    const parsed = VerificationReport.safeParse(row.report);
+    return parsed.success ? [{ report: parsed.data, assetId: row.render_asset_id ?? null }] : [];
+  });
   const savedModel = projectFacts?.data.find((fact) => fact.key === PROJECT_GEOMETRY_KEY);
   const projectModel = Geometry.safeParse(savedModel?.value);
 
@@ -64,6 +67,7 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
     sharedModel={projectModel.success && savedModel ? { geometry: projectModel.data, updatedAt: savedModel.updated_at } : null}
     aiAvailable={aiConfig().enabled && Boolean(profile.data?.ai_enabled && profile.data.ai_consent_at)}
     versions={versions.data as VisionVersion[]}
-    initialReport={parsedReport.success ? { report: parsedReport.data, assetId: reports.data?.render_asset_id ?? null } : null}
+    initialReport={parsedReports[0] ?? null}
+    reportHistory={parsedReports.slice(1).map(({ report }) => report)}
   />;
 }

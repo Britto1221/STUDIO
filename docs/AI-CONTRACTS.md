@@ -47,3 +47,17 @@ reported in `ignoredInstructions` and never followed. Output is schema-constrain
 `general`, `chatgpt`, `gemini` — natural-language paragraphs, constraints as explicit "Keep / Do not" sentences, no negative-prompt field.
 `midjourney` — concise prose + `--ar W:H` and `--no a, b` (documented parameters only).
 `sd-flux` — positive prompt + separate negative prompt (for SD-family UIs; FLUX ignores negatives, which the export notes).
+
+## Hybrid rendering and failure diagnosis
+`planRendering` (`src/lib/vision/render-method.ts`) picks the method for each request, deterministically:
+presentation sheets → HTML/SVG sheet engine; plan drawings asking for a rendered plan → Canvas plan styling on the
+original linework; orthographic, section and parallel views → the Three.js reference when a valid model exists
+(otherwise the user is asked to confirm dimensions); perspective pictures → the enhanced prompt, with a 3D capture as
+support when geometry exists. The prompt stays available as an optional finishing step everywhere.
+
+`diagnoseReport` (`src/lib/vision/failure.ts`) labels every non-matching finding of a verification as
+missing information (nothing confirmed covers it), prompt ambiguity (the spec covers it, the prompt used did not say it),
+conflicting requirements (a recorded spec conflict mentions it) or image-model limitation (the prompt stated it and the
+model still changed it). When the same geometry finding fails in two or more results despite an explicit prompt, the UI
+recommends producing that view with the 3D reference or coloured drawing instead of another rewrite. Correction prompts
+list elements that already match so they are kept. No extra Gemini call is used; the last five reports per session are read.

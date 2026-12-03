@@ -12,6 +12,8 @@ import type { StructuralEvidence } from "@/lib/image-processing/structural-plan"
 import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
 import { DELIVERABLES, DELIVERY_PROFILES, automaticPlanStyle, intendedDeliverables, isSheetDeliverable, sheetPaperFromInstruction, unseenGeometryNote, type Deliverable } from "@/lib/vision/deliverables";
 import { prefillAnswers, selectQuestions } from "@/lib/vision/questions";
+import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
+import { validateGeometry } from "@/lib/geometry/validate";
 import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision/requests";
 import { ImageKind, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
 import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveVisionReport } from "./actions";
@@ -71,7 +73,7 @@ function RoomSetup({ onCreate }: { onCreate(geometry: Geometry): void }) {
   );
 }
 
-export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, versions, initialReport, sharedModel }: {
+export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, versions, initialReport, reportHistory, sharedModel }: {
   id: string;
   ownerId: string;
   initial: VisionInput;
@@ -82,6 +84,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   aiAvailable: boolean;
   versions: VisionVersion[];
   initialReport: SavedReport | null;
+  reportHistory: VerificationReport[];
   sharedModel: { geometry: Geometry; updatedAt: string } | null;
 }) {
   const { draft, flush, recover, recovery, status, update } = useVisionSession(id, ownerId, initial, updatedAt);
@@ -97,6 +100,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const [error, setError] = useState("");
   const [hint, setHint] = useState("");
   const [report, setReport] = useState(initialReport);
+  const [history, setHistory] = useState(reportHistory);
   const [verifyOpen, setVerifyOpen] = useState(Boolean(initialReport));
   const [verificationPrompt, setVerificationPrompt] = useState<string>();
   const abort = useRef<AbortController | null>(null);
@@ -123,6 +127,10 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const spec = state.spec;
   const geometry = state.geometry ?? projectModel?.geometry ?? spec?.geometry ?? null;
   const compiled = spec && compilePrompt(spec, target);
+  const rendering = planRendering({
+    deliverables, imageKind: kind, planStyleAvailable: Boolean(planStyle),
+    geometryReady: Boolean(geometry && validateGeometry(geometry).ok),
+  });
   const canAnalyse = sources.length > 0 || Boolean(sheet && projectFacts.length);
 
   const updateState = (patch: Partial<VisionInput["state"]>) =>
@@ -263,6 +271,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         spec, prompt: verificationPrompt ?? compiled.detailed, issue: issue.trim() || undefined,
       };
       const next = await visionRequest<VerificationReport>("verify", request, signal);
+      if (report) setHistory((previous) => [report.report, ...previous].slice(0, 5));
       setReport({ report: next, assetId: null });
       const render = await saveVisionImage(ownerId, id, file, "render", checked);
       setAssets((current) => [...current, render]);
@@ -334,6 +343,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               {deliverables.map((type) => DELIVERY_PROFILES[type].label).join(" · ")}
             </p> : null}
             {geometryNote && !analysis?.limitations.includes(geometryNote) ? <Notice>{geometryNote}</Notice> : null}
+            {deliverables.length ? <RenderingApproach plan={rendering} /> : null}
             {aiAvailable ? (
               <>
                 <p className="text-xs text-ink-muted">Analyse sends your instruction and references to Gemini under your AI privacy settings.</p>
@@ -441,7 +451,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         }}
         aiAvailable={aiAvailable} /> : null}
       {verifyOpen ? <Verification key={report?.assetId ?? "new"} saved={report} asset={assets.find((asset) => asset.id === report?.assetId)}
-        canVerify={aiAvailable && Boolean(primary && compiled)} busy={Boolean(pending)} onVerify={verify} /> : null}
+        canVerify={aiAvailable && Boolean(primary && compiled)} busy={Boolean(pending)} onVerify={verify}
+        spec={spec ?? null} prompt={verificationPrompt ?? compiled?.detailed ?? ""} history={history} /> : null}
       <div className="mt-6">
         <StudioDetails title="Manage session">
           <Button className="justify-self-start" variant="danger" disabled={Boolean(pending)} onClick={() => {
@@ -454,5 +465,25 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         </StudioDetails>
       </div>
     </>
+  );
+}
+
+/** How each part of the request will be produced: deterministic engines first where they fit. */
+function RenderingApproach({ plan }: { plan: ReturnType<typeof planRendering> }) {
+  return (
+    <div className="grid gap-2 rounded-md border border-line bg-surface p-3">
+      <p className="text-[13px] font-medium text-ink">How this will be produced</p>
+      <ol className="grid gap-2">
+        {plan.steps.map((step) => (
+          <li key={step.method} className="grid gap-0.5 text-sm">
+            <span className={step.role === "primary" ? "font-medium text-ink" : "text-ink-muted"}>
+              {step.role === "primary" ? "" : "Then, optionally: "}{RENDER_METHODS[step.method].label}
+            </span>
+            <span className="text-xs text-ink-muted">{step.reason} {RENDER_METHODS[step.method].detail}</span>
+          </li>
+        ))}
+      </ol>
+      {plan.note ? <p className="text-xs text-warn">{plan.note}</p> : null}
+    </div>
   );
 }
