@@ -66,6 +66,7 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
     })}
     sharedModel={projectModel.success && savedModel ? { geometry: projectModel.data, updatedAt: savedModel.updated_at } : null}
     aiAvailable={aiConfig().enabled && Boolean(profile.data?.ai_enabled && profile.data.ai_consent_at)}
+    aiBlocked={!aiConfig().enabled ? "server" : !profile.data?.ai_enabled ? "off" : !profile.data.ai_consent_at ? "consent" : null}
     versions={versions.data as VisionVersion[]}
     initialReport={parsedReports[0] ?? null}
     reportHistory={parsedReports.slice(1).map(({ report }) => report)}

@@ -121,11 +121,12 @@ function EditablePrompt({ id, spec, prompt, assets, prepared, geometryCapture, a
             if (structural) downloadFile(structural.blob, localImageName(structural));
             else downloadFile(await loadVisionImage(primary), primary.name);
           })}><Download aria-hidden />{structural ? "Download prepared reference" : "Download original reference"}</Button> : null}
+          {geometryCapture ? <Button onClick={() => downloadFile(geometryCapture, "model-view.png")}><Download aria-hidden />Download model view</Button> : null}
           <Button asChild><a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT <ArrowUpRight aria-hidden /></a></Button>
           {primary ? <Button disabled={!valid || !aiAvailable} onClick={() => onVerify(current)}><ScanLine aria-hidden />Check generated result</Button> : null}
         </div>
         {primary ? <p className="text-sm text-ink-muted">
-          Attach {structural ? `the original and the ${structural.role.replaceAll("_", " ")}` : "the original"} when pasting the prompt into ChatGPT. These images guide composition and do not guarantee geometry.
+          Attach {structural ? `the original and the ${structural.role.replaceAll("_", " ")}` : "the original"}{geometryCapture ? " and the model view" : ""} when pasting the prompt into ChatGPT. These images guide composition and do not guarantee geometry.
         </p> : null}
         {message ? <p className="text-sm text-accent" role="status">{message}</p> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}

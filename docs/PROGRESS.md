@@ -35,3 +35,17 @@
 - [x] Signed-in browser check on the local Supabase stand-in at 390 px (`tests/mock-supabase/sketch-upload-check.mjs`): four uploads, the "Same drawing as 1" notice, the "Cleaned sketch" asset, and no overflow.
 - [ ] **Not verified: live Gemini analysis of the sketches.** No API key was available. Label reading, room identification, curved-shape extraction, multi-view association, clarification efficiency and rendering fidelity are untested against the model. The sketch-model tests use a hand-written analysis fixture, not model output. The Sketch model panel appears only after an analysis, so it has not been seen in a browser.
 - [ ] More diverse real sketches beyond these four (one school project, one hand) to check for overfitting.
+
+## Drawing-to-model (2026-12-04)
+
+- [x] `buildingFromSketch` turns the sketch model into a Three.js building model: curved and irregular rooms, shared walls, slabs, stairs on drawn paths, pergolas, columns, doors on walls, levels, multi-reference alignment, proportional or one-length calibration, and an assumptions/left-out report.
+- [x] Two notebook drawings were hand-traced into fixtures (`tests/fixtures/sketches/*.trace.json`; traced by Claude, **not Gemini output**). The opt-in overlay (`VITEST_EVAL=1 SKETCH_OUT=… npx vitest run tests/eval/building-overlay.test.ts`) draws the model back over each photo.
+  - School plan: 21 elements traced. The model's top view lines up with the drawing: both L-shaped toilet blocks, the circular art room inside the oval circulation, the classroom rows, four straight stairs, the curved stair and the staff room.
+  - Known deviations in the school plan: the top of the circulation ring merges into the classroom wall it touches. The east stair block overlaps the end classroom because it is traced that way. There is no upper floor (none is drawn), so the stairs rise one assumed storey.
+  - Pergola plan: the notched block keeps its curved edge (13 walls), and the curved stair and the pergola follow their drawn rails.
+- [x] Browser check on the stand-in (desktop and 375 px). The traced school model was injected into a session in place of an analysis. Views checked: top, isometric and human-eye. Calibration (art room = 12 m) rescales the model. Capture → manual prompt carries the room shapes and positions. A mobile overflow from the canvas was found and fixed.
+- [x] Vision first screen: references, instruction and Analyse. Review panels appear after analysis, or on "Continue without analysis". The rendering approach moved into Advanced settings. An explicit notice names why analysis is unavailable.
+- [ ] **Not verified: Gemini producing these outlines from the photos.** The pipeline from outlines onwards is tested. Extraction quality is not, because no API key was available.
+- [ ] Not done: deterministic reconstruction questions beyond "Known dimensions" (the questions shown are still Gemini's), multi-storey upper plans from real drawings, and a production run with the user's account.
+- [ ] Found, not fixed: the CSP `connect-src` has no `data:`, so OpenCV.js cannot load its embedded WebAssembly and structural preparation always uses the plain-JS fallback.
+

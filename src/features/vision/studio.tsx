@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FileImage, ScanLine, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, PageHeader, Panel, PanelHeader, Spinner } from "@/components/ui/misc";
+import { buildingFromSketch } from "@/lib/geometry/building";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
 import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
@@ -18,6 +19,7 @@ import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision
 import { ImageKind, MAX_SOURCES, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
 import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveVisionReport } from "./actions";
 import { encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
+import { BuildingPanel } from "./building-panel";
 import { SketchModelPanel } from "./sketch-model-panel";
 import { applySketchModel, buildSketchModel } from "@/lib/vision/sketch-model";
 import { findDuplicates, type DuplicateMatch } from "@/lib/image-processing/sketch";
@@ -40,9 +42,9 @@ const emptyTransforms: NonNullable<VisionInput["state"]["transforms"]> = [];
 
 const imageTypes = { floor_plan: "Floor plan", site_plan: "Site plan", elevation: "Elevation", section: "Section", hand_sketch: "Hand sketch", concept_sketch: "Concept sketch", interior_photo: "Interior photograph", exterior_photo: "Exterior photograph", model_screenshot: "Model screenshot", render: "Render", furniture_sketch: "Furniture sketch", landscape_layout: "Landscape drawing", material_reference: "Material sample", colour_reference: "Colour sample", other: "Other or unknown" } as const;
 
-function StudioDetails({ title, children }: { title: string; children: ReactNode }) {
+function StudioDetails({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
   return (
-    <details className="group rounded-lg border border-line bg-raised">
+    <details className="group min-w-0 rounded-lg border border-line bg-raised" open={open}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-ink">
         {title}<ChevronDown className="size-4 text-ink-muted transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-180" aria-hidden />
       </summary>
@@ -77,7 +79,7 @@ function RoomSetup({ onCreate }: { onCreate(geometry: Geometry): void }) {
   );
 }
 
-export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, versions, initialReport, reportHistory, sharedModel }: {
+export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, aiBlocked, versions, initialReport, reportHistory, sharedModel }: {
   id: string;
   ownerId: string;
   initial: VisionInput;
@@ -86,6 +88,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   projects: { id: string; name: string }[];
   projectFacts: SpecFact[];
   aiAvailable: boolean;
+  /** Why drawing analysis is unavailable, when it is. */
+  aiBlocked?: "server" | "off" | "consent" | null;
   versions: VisionVersion[];
   initialReport: SavedReport | null;
   reportHistory: VerificationReport[];
@@ -152,13 +156,21 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const project = projects.find((p) => p.id === draft.projectId);
   const target = state.target ?? "chatgpt";
   const spec = state.spec;
-  const geometry = state.geometry ?? projectModel?.geometry ?? spec?.geometry ?? null;
+  // Plan outlines read from the drawings become a building model; aspect ratios place them in plan.
+  const aspectKey = sources.map((asset) => asset.width && asset.height ? asset.width / asset.height : 4 / 3).join(",");
+  const building = useMemo(() => state.sketchModel ? buildingFromSketch(state.sketchModel, aspectKey.split(",").map(Number)) : null,
+    [state.sketchModel, aspectKey]);
+  const geometry = state.geometry ?? projectModel?.geometry ?? building?.geometry ?? spec?.geometry ?? null;
+  const fromDrawings = Boolean(building?.geometry && geometry === building.geometry);
   const compiled = spec && compilePrompt(spec, target);
   const rendering = planRendering({
     deliverables, imageKind: kind, planStyleAvailable: Boolean(planStyle),
     geometryReady: Boolean(geometry && validateGeometry(geometry).ok),
   });
   const canAnalyse = sources.length > 0 || Boolean(sheet && projectFacts.length);
+  // Before analysis the page asks for three things: references, an instruction and Analyse.
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const showReview = reviewOpen || !aiAvailable || Boolean(analysis || state.sketchModel || state.geometry || spec || projectModel || annotations.length);
 
   const updateState = (patch: Partial<VisionInput["state"]>) =>
     update((current) => ({ ...current, state: { ...current.state, ...patch } }));
@@ -244,7 +256,11 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         sessionId: id, images, instruction: draft.instruction, taskMode: mode, depth: draft.depth, localEvidence,
         deliverableOverride: state.deliverableOverride,
       };
-      const result = await visionRequest<Analysis>("analyze", request, signal);
+      const result = await visionRequest<Analysis>("analyze", request, signal).catch((reason: unknown) => {
+        if (signal.aborted) throw reason;
+        const message = reason instanceof Error ? reason.message : "The analysis could not be completed.";
+        throw new Error(`${message} Your references and instruction are kept: try Analyse again.`);
+      });
       const prefilled = prefillAnswers(result, projectFacts);
       update((current) => ({
         ...current, stage: selectQuestions(result, current.depth, projectFacts, prefilled, current.instruction).length ? "clarify" : "constraints",
@@ -386,16 +402,24 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               {deliverables.map((type) => DELIVERY_PROFILES[type].label).join(" · ")}
             </p> : null}
             {geometryNote && !analysis?.limitations.includes(geometryNote) ? <Notice>{geometryNote}</Notice> : null}
-            {deliverables.length ? <RenderingApproach plan={rendering} /> : null}
             {aiAvailable ? (
               <>
                 <p className="text-xs text-ink-muted">Analyse sends your instruction and references to Gemini under your AI privacy settings.</p>
                 <Button variant="primary" disabled={Boolean(pending) || !canAnalyse || !draft.instruction.trim()} className="justify-self-start" onClick={analyze}><ScanLine aria-hidden />{sources.length ? "Analyse references" : "Analyse brief"}</Button>
+                {!showReview ? <Button variant="ghost" size="sm" className="justify-self-start" disabled={Boolean(pending) || !draft.instruction.trim()}
+                  onClick={() => setReviewOpen(true)}>Continue without analysis</Button> : null}
               </>
             ) : (
-              <Notice>Manual preparation is available. <Link href="/app/settings" className="font-medium text-accent underline">Review AI settings</Link> to use Gemini when configured.</Notice>
+              <Notice tone="warn" title="Your drawings will not be analysed">
+                {aiBlocked === "server" ? "Drawing analysis is not set up on this server (no Gemini key), so rooms, shapes and questions cannot be read from your sketches. "
+                  : aiBlocked === "consent" ? "Drawing analysis needs your consent to send references to Google Gemini. "
+                  : "Drawing analysis is turned off in your AI settings. "}
+                A prompt built now contains only your instruction and what you mark yourself.{" "}
+                {aiBlocked !== "server" ? <Link href="/app/settings" className="font-medium text-accent underline">Open AI settings</Link> : null}
+              </Notice>
             )}
             <StudioDetails title="Advanced settings">
+              {deliverables.length ? <RenderingApproach plan={rendering} /> : null}
               <Field label="Deliverable">{(fieldId) => <Select id={fieldId} value={state.deliverableOverride ?? ""} disabled={Boolean(pending)}
                 onChange={(event) => {
                   const override = event.target.value as Deliverable | "";
@@ -452,10 +476,12 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
           ))}
         </div>
       </Panel> : null}
-      <Panel className="mt-5">
-        <PanelHeader title="Protect and refine" />
+      {showReview ? <Panel className="mt-5">
+        <PanelHeader title={analysis || state.sketchModel ? "Review and model" : "Protect and refine"} />
         <div className="grid gap-4 p-4">
-          <Scope key={analysis?.designIntent ?? "manual"} analysis={analysis} annotations={annotations} onChange={(items) => updateState({ annotations: items, spec: undefined })} />
+          <StudioDetails title="What to keep or change" open={Boolean(analysis) || undefined}>
+            <Scope key={analysis?.designIntent ?? "manual"} analysis={analysis} annotations={annotations} onChange={(items) => updateState({ annotations: items, spec: undefined })} />
+          </StudioDetails>
           {reference && primary ? <StudioDetails title="Mark regions on the drawing">
             <ConstraintEditor key={primary.id} imageUrl={reference.url} width={primary.width ?? 640} height={primary.height ?? 480}
               elements={analysis?.elements} annotations={annotations.filter((item) => item.points.some(([x, y]) => x || y))}
@@ -465,15 +491,22 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             <SketchModelPanel model={state.sketchModel} onChange={(sketchModel) => updateState({ sketchModel, spec: undefined })}
               sources={sources.map((asset, index) => ({ index, name: `Reference ${index + 1}`, url: (reference?.id === asset.id ? reference.url : asset.url) ?? undefined }))} />
           </StudioDetails> : null}
-          <StudioDetails title="3D reference">
+          <StudioDetails title={fromDrawings ? "3D model from the drawings" : "3D reference"} open={fromDrawings || undefined}>
+            {building && state.sketchModel && (fromDrawings || !building.geometry) ?
+              <BuildingPanel model={state.sketchModel} report={building.report} onChange={(sketchModel) => updateState({ sketchModel, spec: undefined })} /> : null}
+            {building?.geometry && !fromDrawings ? <Button size="sm" variant="secondary" className="justify-self-start" disabled={Boolean(pending)}
+              onClick={() => { setGeometryCapture(undefined); updateState({ geometry: building.geometry }); }}>Use the model built from these drawings</Button> : null}
             {geometry ? <>
               {geometry === projectModel?.geometry ? <p className="text-sm text-ink-muted">Using the project’s reviewed model.</p> :
-                geometry === spec?.geometry ? <Notice>Check the suggested model against the source before using or sharing it.</Notice> : null}
-              <GeometryStudio geometry={geometry} recommendedView={recommendedView} recommendationKey={draft.instruction}
+                geometry === spec?.geometry ? <Notice>Check the suggested model against the source before using or sharing it.</Notice> :
+                fromDrawings ? <p className="text-sm text-ink-muted">Built from the outlines in the sketch model. Correct a room there and the model follows.</p> : null}
+              <GeometryStudio geometry={geometry} recommendationKey={draft.instruction}
+                recommendedView={fromDrawings && (!recommendedView || recommendedView === "human-eye" || recommendedView === "perspective") ? "isometric" : recommendedView}
                 onChange={(value) => { setGeometryCapture(undefined); updateState({ geometry: value }); }} onCapture={setGeometryCapture} />
               {project && geometry !== projectModel?.geometry ? <Button disabled={Boolean(pending)} className="justify-self-start"
                 onClick={shareReviewedGeometry}>Save reviewed model to project</Button> : null}
             </>
+              : state.sketchModel ? <Notice>No room outline could be placed in plan yet, so there is no model. Analyse a plan view, or correct the sketch model.</Notice>
               : <RoomSetup onCreate={(value) => updateState({ geometry: value })} />}
           </StudioDetails>
           <div className="flex flex-wrap gap-2">
@@ -481,7 +514,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             <Button variant={aiAvailable && analysis ? "secondary" : "primary"} disabled={Boolean(pending) || !draft.instruction.trim()} onClick={() => buildPrompt(false)}>Build prompt manually <ArrowRight aria-hidden /></Button>
           </div>
         </div>
-      </Panel>
+      </Panel> : null}
       {sheet ? <div className="mt-5"><StudioDetails title="Assemble presentation sheet">
         <SheetStudio key={sheet} projectTitle={project?.name ?? draft.title} kind={sheet} spec={spec}
           initialSize={sheetPaper?.size} initialOrientation={sheetPaper?.orientation}
@@ -490,6 +523,9 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             return src ? [{ id: asset.id, label: asset.name, src }] : [];
           })} />
       </StudioDetails></div> : null}
+      {compiled && spec && !analysis && !state.sketchModel ? <Notice className="mt-5" title="Built without drawing analysis">
+        This prompt contains your instruction and what you marked yourself. Nothing was read from the drawings, so it does not describe their rooms or shapes.
+      </Notice> : null}
       {compiled && spec ? <div id="vision-prompt" className="scroll-mt-20"><PromptDelivery id={id} spec={spec} prompt={compiled} initialVersions={versions}
         onTarget={(next) => updateState({ target: next })} assets={sources} prepared={prepared}
         geometryCapture={geometryCapture} analysis={analysis ?? null} answers={answers} onVerify={(prompt) => {
