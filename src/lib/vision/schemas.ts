@@ -405,6 +405,12 @@ export const Geometry = z.object({
         /** The space this wall encloses, for selection and corrections. */
         spaceId: z.string().max(40).optional(),
         provenance: geometryProvenance.optional(),
+        /** The storey this wall stands on (an id in `levels`). */
+        levelId: geometryId.optional(),
+        /** Walls sampled from one drawn curve share an id, so the curve can be edited as one element. */
+        curveId: geometryId.optional(),
+        /** A fully glazed wall: a curtain wall or a curved glass front. */
+        glazed: z.boolean().optional(),
       }),
     )
     .max(1200),
@@ -418,6 +424,8 @@ export const Geometry = z.object({
         width: z.number().positive(),
         height: z.number().positive(),
         sill: z.number().min(0),
+        levelId: geometryId.optional(),
+        provenance: geometryProvenance.optional(),
       }),
     )
     .max(200),
@@ -452,19 +460,29 @@ export const Geometry = z.object({
   slabs: z.array(z.object({
     id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(128),
     base: z.number().min(0), thickness: z.number().positive(), provenance: geometryProvenance,
+    levelId: geometryId.optional(),
+  })).max(160).optional(),
+  /** Architectural rooms: one space on one storey, its floor slab and the walls around it. */
+  rooms: z.array(z.object({
+    id: geometryId, label: z.string().max(120), levelId: geometryId, slabId: geometryId.optional(),
+    wallIds: z.array(geometryId).max(160), provenance: geometryProvenance,
   })).max(160).optional(),
   /** Flight of steps along a straight or curved path, rising from base to top. */
   stairs: z.array(z.object({
     id: geometryId, label: z.string().max(120), path: z.array(pt).min(2).max(48), width: z.number().positive(),
     base: z.number().min(0), top: z.number().positive(), provenance: geometryProvenance,
+    /** The storeys this stair connects; absent when the upper storey is not modelled. */
+    fromLevelId: geometryId.optional(), toLevelId: geometryId.optional(),
   })).max(24).optional(),
   /** Open frame of posts and beams along a path. */
   pergolas: z.array(z.object({
     id: geometryId, label: z.string().max(120), path: z.array(pt).min(2).max(48), width: z.number().positive(),
     height: z.number().positive(), base: z.number().min(0), provenance: geometryProvenance,
+    levelId: geometryId.optional(),
   })).max(12).optional(),
   columns: z.array(z.object({
     id: geometryId, at: pt, radius: z.number().positive(), base: z.number().min(0), height: z.number().positive(), provenance: geometryProvenance,
+    levelId: geometryId.optional(),
   })).max(160).optional(),
   /** Façade description per side, what the drawing or a confirmed answer establishes. */
   facades: z.array(z.object({
@@ -478,11 +496,11 @@ export const Geometry = z.object({
   /** Which reference each element came from, so a correction can point back to the drawing. */
   sourceLinks: z.array(z.object({
     elementId: geometryId, source: z.number().int().min(0).max(MAX_SOURCES - 1), note: z.string().max(200).optional(),
-  })).max(400).optional(),
+  })).max(2400).optional(),
   /** Geometry uncertainty per element: low when measured or confirmed, high when inferred or assumed. */
   uncertainty: z.array(z.object({
     elementId: geometryId, level: z.enum(["low", "medium", "high"]), reason: z.string().max(200),
-  })).max(400).optional(),
+  })).max(2400).optional(),
   /** Increments on every saved revision of the canonical model. */
   revision: z.number().int().min(0).optional(),
 });

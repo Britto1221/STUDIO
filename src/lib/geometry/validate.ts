@@ -143,6 +143,36 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     if (Math.abs(polygonArea(s.outline)) < tol * tol) err(`slabs[${i}].outline`, "Slab outline has no area.");
   });
 
+  // Storeys and what stands on them. An element that names a storey must name one that exists.
+  const levels = new Map((g.levels ?? []).map((level) => [level.id, level]));
+  if (levels.size !== (g.levels?.length ?? 0)) err("levels", "Two storeys share an id.");
+  const sorted = [...(g.levels ?? [])].sort((x, y) => x.base - y.base);
+  for (let k = 1; k < sorted.length; k++) {
+    if (sorted[k].base < sorted[k - 1].base + sorted[k - 1].height - 1e-6) err("levels", `${sorted[k].name} starts inside ${sorted[k - 1].name}.`);
+  }
+  const onLevel = (path: string, id: string | undefined, base?: number) => {
+    if (id === undefined) return;
+    const level = levels.get(id);
+    if (!level) return err(path, `Unknown storey "${id}".`);
+    if (base !== undefined && Math.abs(level.base - base) > 1e-6) err(path, `Stands on ${level.name} but not at its height.`);
+  };
+  g.walls.forEach((w, i) => onLevel(`walls[${i}].levelId`, w.levelId, w.base ?? 0));
+  g.openings.forEach((o, i) => onLevel(`openings[${i}].levelId`, o.levelId));
+  g.slabs?.forEach((s, i) => onLevel(`slabs[${i}].levelId`, s.levelId, s.base));
+  g.pergolas?.forEach((s, i) => onLevel(`pergolas[${i}].levelId`, s.levelId, s.base));
+  g.columns?.forEach((s, i) => onLevel(`columns[${i}].levelId`, s.levelId, s.base));
+  g.stairs?.forEach((s, i) => {
+    onLevel(`stairs[${i}].fromLevelId`, s.fromLevelId, s.base);
+    onLevel(`stairs[${i}].toLevelId`, s.toLevelId, s.top);
+  });
+  const slabIds = new Set((g.slabs ?? []).map((s) => s.id));
+  g.rooms?.forEach((room, i) => {
+    onLevel(`rooms[${i}].levelId`, room.levelId);
+    if (room.slabId && !slabIds.has(room.slabId)) err(`rooms[${i}].slabId`, `Room ${room.label} refers to a slab that does not exist.`);
+    const missing = room.wallIds.filter((id) => !walls.has(id));
+    if (missing.length) warn(`rooms[${i}].wallIds`, `Room ${room.label} refers to walls that do not exist: ${missing.slice(0, 3).join(", ")}.`);
+  });
+
   // Furniture
   g.furniture.forEach((f, i) => {
     const p = `furniture[${i}]`;

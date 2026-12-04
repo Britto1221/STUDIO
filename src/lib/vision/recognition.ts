@@ -294,6 +294,11 @@ export type RecognitionOptions = {
   maxShapeItems?: number;
   /** Calls kept back for the outline pass, so tiles can never starve it. */
   reserveCalls?: number;
+  /**
+   * Skips the per-reference understanding pass. Used on a tight allowance for a supplementary reference, whose
+   * classification already comes from the header and the joint pass.
+   */
+  skipUnderstand?: boolean;
 };
 
 export type RecognisedElement = Item & { id: string };
@@ -340,8 +345,8 @@ export async function recognise(options: RecognitionOptions): Promise<Recognitio
     }
   };
 
-  const understanding = await attempt("understand", UnderstandingSchema, { pass: "understand" });
-  if (!understanding) limitations.push("The drawing could not be characterised; recognition continued without it.");
+  const understanding = options.skipUnderstand ? null : await attempt("understand", UnderstandingSchema, { pass: "understand" });
+  if (!understanding && !options.skipUnderstand) limitations.push("The drawing could not be characterised; recognition continued without it.");
 
   const items: Item[] = [];
   const addInventory = (raw: InventoryRaw, source: Item["source"], tile: number | null, tileRect: Rect | null, pass: string) => {
@@ -364,11 +369,14 @@ export async function recognise(options: RecognitionOptions): Promise<Recognitio
   const inventory = await attempt("inventory", InventorySchema, { pass: "inventory", tile: null, hints: understanding });
   if (inventory) addInventory(inventory, "inventory", null, null, "inventory");
 
-  const coverage = await attempt("coverage", CoverageSchema, {
+  // Early stop: on a tight allowance the coverage pass gives way to the outline pass.
+  const coverageFits = !options.reserveCalls || options.maxCalls - calls > options.reserveCalls;
+  if (!coverageFits) corrections.push({ kind: "budget_stop", pass: "coverage", detail: "coverage skipped to keep the outline pass" });
+  const coverage = coverageFits ? await attempt("coverage", CoverageSchema, {
     pass: "coverage",
     known: items.map((item) => ({ label: item.label, kind: item.kind })),
     hints: understanding,
-  });
+  }) : null;
   const missing = coverage?.missing ?? [];
   for (const entry of missing) {
     const region = normaliseRegion(entry.region, options.size, corrections, "coverage");

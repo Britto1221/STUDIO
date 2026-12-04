@@ -192,11 +192,12 @@ export function withRetries(call: ModelCall, options: { attempts: number; delays
 }
 
 /** Runs the whole recognition against one source image. The whole-analysis header call is the first of the budget. */
-export function recogniseDrawing(source: Source, call: ModelCall, maxCalls = RECOGNITION_BUDGET.maxCalls - 1): Promise<RecognitionResult> {
+export function recogniseDrawing(source: Source, call: ModelCall, maxCalls = RECOGNITION_BUDGET.maxCalls - 1, skipUnderstand = false): Promise<RecognitionResult> {
   return recognise({
     size: source.size,
     run: geminiRunner(source, withRetries(call, { attempts: 2, delaysMs: [4000, 12000] })),
     maxCalls,
+    skipUnderstand,
     reserveCalls: 1,
     maxTiles: RECOGNITION_BUDGET.maxTiles,
     tileGrid: RECOGNITION_BUDGET.tileGrid,

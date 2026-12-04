@@ -97,6 +97,10 @@ export function applyEdit(model: Geometry, edit: Edit): EditResult {
       if (next.pergolas) next.pergolas = next.pergolas.filter((p) => p.id !== edit.elementId);
       if (next.columns) next.columns = next.columns.filter((c) => c.id !== edit.elementId);
       next.elementMaterials = (next.elementMaterials ?? []).filter((item) => item.elementId !== edit.elementId);
+      if (next.uncertainty) next.uncertainty = next.uncertainty.filter((item) => item.elementId !== edit.elementId);
+      if (next.sourceLinks) next.sourceLinks = next.sourceLinks.filter((item) => item.elementId !== edit.elementId);
+      // A room keeps its own id; it only stops listing the removed wall.
+      if (next.rooms) next.rooms = next.rooms.map((room) => (room.wallIds.includes(edit.elementId) ? { ...room, wallIds: room.wallIds.filter((id) => id !== edit.elementId) } : room));
       break;
     }
   }

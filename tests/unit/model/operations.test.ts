@@ -40,7 +40,9 @@ describe("a plan changes only its own targets", () => {
     const changed = changedTargets(before, result.model);
     expect(changed).toContain(opening.wallId);
     expect(changed).toContain(opening.id);
-    expect(changed.every((id) => id === opening.wallId || before.openings.some((o) => o.id === id && o.wallId === opening.wallId) || before.walls.some((w) => w.id === id))).toBe(true);
+    // The room that listed the wall stops listing it; nothing else changes.
+    expect(changed.every((id) => id === opening.wallId || before.openings.some((o) => o.id === id && o.wallId === opening.wallId) || before.walls.some((w) => w.id === id)
+      || (before.rooms ?? []).some((room) => room.id === id && room.wallIds.includes(opening.wallId)))).toBe(true);
   });
 });
 

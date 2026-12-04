@@ -39,3 +39,29 @@ describe("geometric uncertainty of a built model", () => {
     expect(out.uncertainty!.some((item) => item.elementId === "art_room.slab")).toBe(false);
   });
 });
+
+describe("evidence and associations of walls and openings", () => {
+  it("gives every unconfirmed wall and opening an uncertainty that names what is assumed", () => {
+    const listed = new Map(g.uncertainty!.map((item) => [item.elementId, item]));
+    for (const wall of g.walls.filter((w) => w.provenance !== "confirmed")) expect(listed.get(wall.id)?.reason).toMatch(/thickness and height are assumed/);
+    for (const opening of g.openings) expect(listed.get(opening.id)?.reason).toMatch(/height and sill are assumed/);
+  });
+
+  it("links every wall, slab and opening to the reference its outline came from", () => {
+    const linked = new Set(g.sourceLinks!.map((item) => item.elementId));
+    for (const id of [...g.walls.map((w) => w.id), ...g.slabs!.map((s) => s.id), ...g.openings.map((o) => o.id)]) expect(linked.has(id)).toBe(true);
+  });
+
+  it("puts every wall, slab and opening on a storey, and lists each room with its walls", () => {
+    const levels = new Set(g.levels!.map((level) => level.id));
+    for (const item of [...g.walls, ...g.slabs!, ...g.openings]) expect(levels.has(item.levelId!)).toBe(true);
+    const art = g.rooms!.find((room) => room.id === "art_room")!;
+    expect(art.slabId).toBe("art_room.slab");
+    expect(art.wallIds.length).toBeGreaterThanOrEqual(24);
+  });
+
+  it("groups the walls of a curved room into one curve", () => {
+    const curve = g.walls.filter((w) => w.spaceId === "art_room").map((w) => w.curveId);
+    expect(new Set(curve)).toEqual(new Set(["art_room.curve"]));
+  });
+});

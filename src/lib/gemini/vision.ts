@@ -12,6 +12,8 @@ import {
   AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
   type AnalysisImage, type VisionResponse,
 } from "@/lib/vision/requests";
+import { analysisAllowance, callsFor, FULL_RECOGNITION_CALLS, planRecognition } from "@/lib/vision/allocation";
+import { applyJointReading } from "@/lib/vision/joint";
 import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { reconcileAnalysis } from "@/lib/vision/reconcile";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
@@ -21,6 +23,7 @@ import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError } from "./provider";
+import { readJointly } from "./joint";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
@@ -30,7 +33,7 @@ type ModelInput<TModel, TResult> = {
   text: unknown;
   images?: LabeledImage[];
   /** `pass` runs one recognition model call with budget, cache and seal; null when recognition is off. */
-  finish: (data: TModel, pass: ModelCall | null) => TResult | Promise<TResult>;
+  finish: (data: TModel, pass: ModelCall | null, usage: { session: number; sessionLimit: number }) => TResult | Promise<TResult>;
 };
 
 const reservation = z.discriminatedUnion("action", [
@@ -214,19 +217,31 @@ function recognitionSources(analysis: AnalysisData, count: number): number[] {
 }
 
 /**
- * Replaces the single call's elements of each plan reference with its recognised elements. The header call is outside
- * the recognition allowance, which the plan references share. A failed reference keeps the single call's elements and says so.
+ * Replaces the single call's elements of each plan reference with its recognised elements, then reads all references
+ * together. Calls come from one allowance: the per-analysis maximum, less the header, and never the calls the session
+ * keeps for corrections. Duplicate photographs reuse the recognition of their drawing. A failed reference keeps the
+ * single call's elements and says so.
  */
-async function withRecognition(analysis: AnalysisData, images: AnalysisImage[], pass: ModelCall | null): Promise<AnalysisData> {
+async function withRecognition(
+  analysis: AnalysisData, images: AnalysisImage[], pass: ModelCall | null,
+  options: { usage: { session: number; sessionLimit: number }; duplicates: { a: number; b: number }[] },
+): Promise<AnalysisData> {
   if (!pass || images.length === 0) return analysis;
-  const indexes = recognitionSources(analysis, images.length);
-  const share = Math.max(2, Math.floor((RECOGNITION_BUDGET.maxCalls - 1) / indexes.length));
-  const limitations: string[] = [];
+  const allowance = analysisAllowance({ perAnalysis: RECOGNITION_BUDGET.maxCalls, sessionUsed: options.usage.session, sessionLimit: options.usage.sessionLimit });
+  const plan = planRecognition({ indexes: recognitionSources(analysis, images.length), duplicates: options.duplicates, referenceCount: images.length, allowance });
+  const limitations: string[] = [...plan.notes];
   const replaced = new Set<number>();
   const recognised: Element[] = [];
-  for (const index of indexes) {
+  let remaining = allowance;
+  for (const [position, index] of plan.jobs.entries()) {
+    const calls = callsFor({ remaining, laterJobs: plan.jobs.length - position - 1, jointCalls: plan.jointCalls, perReference: RECOGNITION_BUDGET.maxCalls - 1 });
+    if (calls < 2) {
+      limitations.push(`Reference ${index + 1} kept the single analysis elements: no calls were left for it.`);
+      continue;
+    }
     try {
-      const result = await recogniseDrawing(await sourceFromBase64(images[index].data), pass, share);
+      const result = await recogniseDrawing(await sourceFromBase64(images[index].data), pass, calls, calls < FULL_RECOGNITION_CALLS);
+      remaining -= result.calls;
       limitations.push(...result.limitations);
       if (result.elements.length === 0) {
         limitations.push(`Recognition found no elements in reference ${index + 1}, so the single analysis elements are shown.`);
@@ -235,16 +250,33 @@ async function withRecognition(analysis: AnalysisData, images: AnalysisImage[], 
       replaced.add(index);
       recognised.push(...elementsFromRecognition(result, index));
     } catch {
+      remaining -= 1;
       limitations.push(`Multipass recognition could not complete for reference ${index + 1}, so the single analysis elements are shown.`);
     }
   }
-  if (replaced.size === 0) return { ...analysis, limitations: [...analysis.limitations, ...limitations] };
+  // A duplicate photograph keeps no elements of its own once its drawing is recognised: they would be the same elements twice.
+  for (const { index, of } of plan.reused) if (replaced.has(of)) replaced.add(index);
+  const joined = replaced.size === 0 ? analysis : mergeRecognised(analysis, recognised, replaced);
+  const withLimits = { ...joined, limitations: [...analysis.limitations, ...limitations] };
+  if (!plan.jointCalls || remaining < 1) return withLimits;
+  try {
+    const reading = await readJointly(withLimits, images, pass);
+    if (!reading) return { ...withLimits, limitations: [...withLimits.limitations, "The joint reading of the references did not validate, so each reference is read on its own."] };
+    const joint = applyJointReading(withLimits, reading);
+    const note = joint.linked ? `Read together: ${joint.linked} element${joint.linked > 1 ? "s" : ""} linked across references.` : "Read together: no element was linked across references.";
+    return { ...joint.analysis, limitations: [...joint.analysis.limitations, note] };
+  } catch {
+    return { ...withLimits, limitations: [...withLimits.limitations, "The joint reading of the references could not complete, so each reference is read on its own."] };
+  }
+}
+
+function mergeRecognised(analysis: AnalysisData, recognised: Element[], replaced: Set<number>): AnalysisData {
   // Ids from the single call that now collide with a recognised id get their reference appended, so they stay distinct.
   const taken = new Set(recognised.map((element) => element.id));
   const kept = analysis.elements
     .filter((element) => !replaced.has(element.imageIndex ?? 0))
     .map((element) => (taken.has(element.id) ? { ...element, id: `${element.id}-s${(element.imageIndex ?? 0) + 1}`.slice(0, 40) } : element));
-  return { ...attachRecognisedElements(analysis, [...recognised, ...kept]), limitations: [...analysis.limitations, ...limitations] };
+  return attachRecognisedElements(analysis, [...recognised, ...kept]);
 }
 
 async function execute<TModel, TResult>(args: {
@@ -289,7 +321,7 @@ async function execute<TModel, TResult>(args: {
       generated = await generateJson({
         apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
       });
-      const checked = result.safeParse(await input.finish(generated.data, pass));
+      const checked = result.safeParse(await input.finish(generated.data, pass, { session: claim.session, sessionLimit: config.sessionLimit }));
       if (!checked.success) throw invalidResult();
       valid = checked;
     } catch (failure) {
@@ -363,10 +395,10 @@ export const analyzeVision = visionRoute({
         ...images.map((image, index) => ({ name: index ? `Source reference ${index + 1}` : "Primary original reference", image })),
         ...(cleaned ? [{ name: "Cleaned supporting copy of the primary original", image: cleaned }] : []),
       ],
-      finish: async (data, pass) => {
-        const read = await withRecognition(data, images, pass);
-        // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
+      finish: async (data, pass, usage) => {
         const duplicates = (localEvidence?.duplicates ?? []).filter((item) => item.verdict === "same_drawing").map((item) => ({ a: item.index, b: item.of }));
+        const read = await withRecognition(data, images, pass, { usage, duplicates });
+        // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
         const recognised = reconcileAnalysis(read, { duplicates });
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);
         const missing = unseenGeometryNote(deliverables, recognised.imageKind);

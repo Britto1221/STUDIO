@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   sessionLimit: 12,
   calls: [] as string[],
   header: null as unknown,
+  joint: null as unknown,
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -73,10 +74,12 @@ function passAnswer(kind: string) {
   if (kind === "understand") return { typology: "school", referenceType: "plan", levels: ["ground"], handwrittenAnnotations: ["Classroom"], configuration: "A plan.", curvedElements: [] };
   if (kind === "inventory") return { items: [{ label: "Classroom", kind: "classroom", labelSource: "written", level: "ground", box_2d: [100, 100, 500, 500] }] };
   if (kind === "coverage") return { missing: [] };
+  if (kind === "joint") return state.joint ?? { references: [], correspondences: [], levels: [], summary: "" };
   return { shapes: [{ id: "classroom-1", kind: "polygon", points: square }] };
 }
 
 function passKind(prompt: string) {
+  if (prompt.startsWith("These references show one building")) return "joint";
   if (prompt.startsWith("Classify this reference")) return "understand";
   if (prompt.includes("List every visible architectural element")) return "inventory";
   if (prompt.includes("The inventory so far lists")) return "coverage";
@@ -131,6 +134,7 @@ beforeEach(async () => {
   state.sessionLimit = 12;
   state.calls = [];
   state.header = headerAnswer();
+  state.joint = null;
   const provider = await import("@/lib/gemini/provider");
   vi.mocked(provider.generateJson).mockReset();
   vi.mocked(provider.generateJson).mockImplementation(model as never);
@@ -151,10 +155,49 @@ describe("analyze route across several references", () => {
     expect(elements.some((e) => e.id === "r1-classroom-1" && e.imageIndex === 1)).toBe(true);
   });
 
-  it("keeps every element id unique across references", async () => {
+  it("keeps element ids unique within each reference, and distinct across references the joint pass does not link", async () => {
     const { json } = await analyse();
     const ids = json.data!.elements.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("reads all references together after recognition and links only what it can check", async () => {
+    state.joint = {
+      references: [
+        { imageIndex: 0, view: "plan", level: "ground", side: null, role: "primary", evidence: "plan" },
+        { imageIndex: 1, view: "plan", level: "ground", side: null, role: "supplementary", evidence: "plan" },
+        { imageIndex: 2, view: "elevation", level: null, side: "front", role: "supplementary", evidence: "elevation" },
+      ],
+      correspondences: [
+        { a: "classroom-1", b: "r1-classroom-1", relation: "same_element", evidence: "same room" },
+        { a: "classroom-1", b: "pergola-1", relation: "same_element", evidence: "wrong kind" },
+      ],
+      levels: ["ground"],
+      summary: "One school.",
+    };
+    const { json } = await analyse();
+    expect(state.calls).toContain("joint");
+    const linked = json.data!.elements.filter((e) => e.id === "classroom-1");
+    // One room, seen in both plans: one id, two references, so its uncertainty drops.
+    expect(linked.map((e) => e.imageIndex).sort()).toEqual([0, 1]);
+    expect(linked.every((e) => e.uncertainty?.level === "low")).toBe(true);
+    // The classroom and the pergola are different kinds: refused, reported, not merged.
+    expect(json.data!.elements.find((e) => e.id === "pergola-1")?.imageIndex).toBe(2);
+    expect(json.data!.conflicts.some((c) => JSON.stringify(c).includes("not linked"))).toBe(true);
+  });
+
+  it("keeps calls for corrections: a small session allowance recognises fewer references and skips the joint pass", async () => {
+    state.sessionLimit = 6;
+    const { status } = await analyse();
+    expect(status).toBe(200);
+    // header + two recognition calls; three of six stay for clarification, prompt and corrections.
+    expect(state.reservations).toBeLessThanOrEqual(3);
+    expect(state.calls).not.toContain("joint");
+  });
+
+  it("reuses the recognition of a drawing for its duplicate photograph", async () => {
+    await analyse([{ index: 1, of: 0, verdict: "same_drawing" }]);
+    expect(state.calls.filter((c) => c === "inventory").length).toBe(1);
   });
 
   it("shares the recognition allowance between plan references and stays within the per-analysis budget", async () => {

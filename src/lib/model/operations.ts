@@ -137,7 +137,8 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const blocked = refuseConfirmed(origin, op.wallId, op.acknowledge);
       if (blocked) return blocked;
       const openings = model.openings.filter((item) => item.wallId === op.wallId).map((item) => item.id);
-      return viaEdit(model, { kind: "remove_element", elementId: op.wallId, acknowledge: true }, [op.wallId, ...openings], `Removed wall ${op.wallId}.`);
+      const rooms = (model.rooms ?? []).filter((room) => room.wallIds.includes(op.wallId)).map((room) => room.id);
+      return viaEdit(model, { kind: "remove_element", elementId: op.wallId, acknowledge: true }, [op.wallId, ...openings, ...rooms], `Removed wall ${op.wallId}.`);
     }
     case "add_opening": {
       const wall = model.walls.find((item) => item.id === op.wallId);
