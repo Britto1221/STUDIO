@@ -115,3 +115,39 @@ The single-call baseline ran through `tests/eval/experiments/baseline.ts`. Its e
 - [ ] BimDown and aedifex: not read in depth. Only floorplay's trace prompt was reviewed.
 
 **Limits.** Contradiction detection depends on Gemini's declared metadata. The planner's intent reading is unvalidated on live output. The answer-to-model path is client-side and not persisted.
+
+## Architectural integration: answers, model, views, corrections (2026-12-04)
+
+Commits on `poc/architectural-engine`: `c316a7c` (answers shape the reconstruction; canonical model in 3D and Pascal), `4487aa0` (targeted corrections; bottom, axonometric and interior views). Nothing is pushed or merged. This section replaces the "Partial" items above on the two question pipelines and on the preview source.
+
+**Done and verified locally.**
+- [x] One clarification system. The legacy selector is removed from `questions.ts` (only alias helpers remain). The planner's `askedQuestions` is the only source. Unresolved questions take the three slots first, dependent questions activate from answers, and vertical questions are gated on their own fact. `tests/unit/vision/answers.test.ts` (10 tests).
+- [x] Answers persist with the session (`state.answers`) and to the project (`project_specs`, upsert with `ignoreDuplicates`, so an existing value is not overwritten). A second session does not ask a question that is already answered.
+- [x] Storey height from answers reaches the reconstruction (`sketchWithAnswers`, metres and imperial, accepted range 1.8–8 m). `tests/unit/vision/answer-geometry.test.ts` (6 tests).
+- [x] The canonical model drives the 3D studio and the Pascal preview. Element materials are drawn in 3D. Fields a viewer does not draw are named ("Saved but not drawn in 3D yet"). The Pascal preview falls back to 3D on error.
+- [x] Undo and redo in the studio (50 steps). The revision number is set on the server at save.
+- [x] Views: bottom, axonometric and interior (eye-level perspective) added. `tests/unit/visual/camera-views.test.ts` (10 tests) covers finite cameras, one shared centre, top and bottom, distinct axonometric and isometric angles, and the interior camera inside the bounds at 1.6 m looking horizontally.
+- [x] Targeted corrections. `applyCorrection` (`src/lib/model/correction.ts`) handles height up, down and absolute, a material from a fixed table, one end moved, remove and confirm. The studio lists walls by number and applies corrections through `changeModel`, so undo covers them. A confirmed wall changes only with "anyway". `tests/unit/model/correction.test.ts` (10 tests) checks that only the named wall changes.
+- [x] Full unit suite: 37 files, 333 tests, passing on the second run. The first run had one 5 s timeout in `tests/unit/vision/analyze-route.test.ts` (multipass test). That test passes alone in about 1.2 s. The timeout appears under parallel load and has not been fixed.
+- [x] `npx tsc --noEmit -p .` clean. ESLint clean on the changed files. This also fixed a pre-existing lint error in `studio.tsx`.
+
+**Partial.**
+- [ ] Interior and section views are checked for camera placement only. Nothing has been rendered in a browser.
+- [ ] A floor-count answer does not create that many levels. Only the storey height is applied.
+- [ ] The undo and redo stack lives in component memory and clears on reload. Revisions are stored only for project saves.
+- [ ] The correction grammar covers a fixed set of sentences. Anything else is refused with a message. It is not connected to Gemini.
+- [ ] `src/features/architecture-lab/pascal-lab.tsx` still has its own viewer copy. It has not been switched to `PascalPreview`.
+- [ ] Gemini's `analysis.questions` is still in the schema and the prompt, but the UI ignores it.
+
+**Not done.**
+- [ ] Revision restoration (a server action and a UI entry).
+- [ ] A progressive-development test across sessions and corrections.
+- [ ] Direct tests: the server save guard at action level, the analyze route with `hasModel: true`, cross-account isolation for saved models and revisions, multi-reference association (`sameDrawingAs`, `sameBuildingAs`), and contradictory references at route level.
+- [ ] Verification overlays and a deterministic discrepancy check against the sketch model and the reference.
+- [ ] Recognition: joint multi-image understanding, exhaustive inventory, localisation, duplicate detection, geometry verification, and adaptive regional analysis.
+- [ ] Open-source investigation of BimDown, aedifex and floorplay, with reuse decisions and licences in `docs/LICENSES.md`. That file does not exist yet.
+- [ ] Opt-in benchmark script. Pricing and free-tier eligibility are not verified. No paid call has been made or approved.
+- [ ] Chrome end-to-end testing. No browser is connected, so nothing has been tested in a browser.
+- [ ] Live Gemini evaluation. Not run, and no spending limit has been approved.
+- [ ] Acceptance workflows A–J on the school photos as one building.
+- [ ] `npm run build` and `npm audit --omit=dev` were not run for this section.
