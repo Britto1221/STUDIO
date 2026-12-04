@@ -1,0 +1,35 @@
+# Licences and attribution
+
+Status of every third-party component that the architectural engine touches. Read from each
+repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check before any release.
+
+## Adopted
+
+| Component | Use in Studio | Licence | Copyright / notice | Notes |
+|---|---|---|---|---|
+| `@pascal-app/core`, `@pascal-app/viewer`, `@pascal-app/nodes` 1.1.6 (npm) | Architectural scene schema, node geometry, viewer | MIT | Copyright (c) 2026 Pascal Group Inc. | Source read from `pascalorg/editor`, the same MIT licence. Pinned exact versions. |
+| `three` 0.187.0 | Existing WebGL viewer and the shared geometry renderer | MIT | Three.js authors | Already a dependency. |
+| `@techstark/opencv-js` 4.12 | Sketch line and contour processing | Apache-2.0 | OpenCV authors | Already a dependency. |
+| `@huggingface/transformers`, `onnxruntime-web` | Existing browser inference | MIT | Hugging Face, Microsoft | Already a dependency. |
+| Gemini API (`@google/genai`) | Architectural understanding and verification | Service terms | Google | Server-side only. |
+
+## Studied, not copied
+
+| Repository | Licence | Decision |
+|---|---|---|
+| `thatguywhodoestecheverysatnight/FloorPlanNet` | MIT (code, copyright 2026 FloorPlanNet contributors) | Benchmarked only. The shipped ONNX model is **not** used and **not** redistributed: no licence for the model weights was found in the repository, and it was trained on synthetic plans only. Benchmark results are in `docs/PROGRESS.md`. |
+| `R-zin/FloorPlanParser` | CC BY-NC 4.0 (`LICENSE` states CubiCasa5K licence) | No code, weights or assets copied. Non-commercial licence, and its model is CubiCasa5K-trained. Only the general method (compare extracted geometry against original references with a multimodal model) was reimplemented independently. |
+| `rivu-nyu/BreakingCAD` | MIT (copyright 2025 PaperCAD Edge Team) | Integration discontinued. Its vision module is a mock, and the real path needs Qualcomm NPU and PaddleOCR code. Nothing taken. |
+| `vercel-labs/gemini-chatbot` | Apache-2.0 (copyright 2023 Vercel, Inc.) | Used as a pattern only: messages with inline tool-style controls. No code copied. If any code is later copied, keep the Apache-2.0 notice and mark the change. |
+| `pascalorg/editor` (full app) | MIT | Only the packages above are used. The full editor is not the default Vision interface. |
+
+## Models and datasets
+
+- FloorPlanNet's `floorplannet_lite.onnx`: **not redistributed.** Weights licence unknown.
+- CubiCasa5K (the dataset behind FloorPlanParser and FloorPlanNet's training configs): CC BY-NC 4.0. Not used.
+- No pretrained weight is bundled in this repository.
+
+## Attribution required in the product
+
+- Pascal Group Inc. MIT notice for the `@pascal-app/*` packages (included in `node_modules` licence files; repeat in the About page before release).
+- Three.js, OpenCV.js and onnxruntime notices, as already required by their licences.
