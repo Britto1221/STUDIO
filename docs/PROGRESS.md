@@ -88,3 +88,30 @@ The single-call baseline ran through `tests/eval/experiments/baseline.ts`. Its e
 - [ ] **Intent is not read by Gemini.** Scope comes from deterministic wording and deliverable rules. Gemini does not yet identify the objective, so the planner misses intent it has no cue for.
 - [ ] Not wired into the analyze route or the Vision UI. Chrome testing of these flows is not possible until they are.
 - [ ] Not built: six consistent views from one model, Pascal and Three.js integration for complete buildings, conversational controls, supplementary uploads in the UI, text-only conceptual geometry, and live generalisation tests on unseen drawings.
+
+## Continuation: planner UI, canonical model guards, checks (2026-12-04)
+
+**Done and verified locally (commit `6a2de24`).**
+- [x] Contradiction detection (`src/lib/vision/contradictions.ts`): duplicate side, view mismatch, same drawing at different levels, type conflict. It reads only Gemini's declared `sources` metadata. It does not compare drawing content.
+- [x] Planner (`src/lib/vision/plan.ts`): precedence explicit wording > requested deliverables > Gemini intent > default. Pure, with 18 tests, and a mutation check on the precedence guard.
+- [x] Analyze route returns `plan`. A `hasModel` flag is loaded from the project's saved model. Route test asserts the plan fields. The `hasModel: true` branch is not exercised at route level (the test fake returns one row for every table).
+- [x] Plan panel in the Vision studio (`src/features/vision/plan-panel.tsx`): scope and its source, readiness, conflicts, up to three questions with number, measurement, yes/no, choice or text controls, and Skip / Suggest. Re-planned on the client, so answering makes no Gemini call. Answers are held in component state only: they are lost on reload and are not sent to the legacy resolve step.
+- [x] Canonical model (`src/lib/model/canonical.ts`): five edit kinds, confirmed-element guards, undo/redo with 50-step history. 13 tests.
+- [x] `project_model_revisions` migration with a trigger that records the previous reviewed model on change. 7 PGlite tests cover owner read, cross-user isolation, no client writes, and cascade on project delete.
+- [x] `saveReviewedProjectModel` refuses to remove confirmed elements unless the user confirms. It sets `revision` on the server. The studio asks once and retries with the listed ids. The guard itself has no direct action test; only `preserveConfirmed` is unit tested.
+- [x] Pascal scene and 3D studio name the canonical fields they do not draw (façades, element materials, medium/high uncertainty). Pascal has a test for this.
+- [x] Full unit suite: 32 files, 296 tests passing. Typecheck clean. ESLint clean on changed directories. `npm run build` passes. `npm audit --omit=dev`: 0 vulnerabilities. No service-role key in source.
+
+**Partial.**
+- [ ] The legacy question pipeline (`selectQuestions`, `ClarificationQuestion`) still runs alongside the new plan panel. Two question sets are shown. Consolidating them is not done.
+- [ ] The canonical model is saved as the project's reviewed geometry, but the 3D and Pascal previews still build from the sketch-derived geometry. They are not rendered from a canonical model store.
+- [ ] Verification overlays and natural-language correction routing: the existing verification component is unchanged. No new overlays were built.
+
+**Not done.**
+- [ ] Live Gemini evaluation of the new header prompt (intent and side). Not run in this session, because no evaluation script exists and the calls would be paid.
+- [ ] Chrome end-to-end testing. No Chrome browser is connected (`list_connected_browsers` returned none). Nothing was tested in a browser, and no browser result is claimed.
+- [ ] Acceptance workflows A–J on the school photos as one building, and on unseen drawings. Unseen drawings have not been supplied.
+- [ ] Six orthographic and perspective views, interior and section views generated from one canonical model.
+- [ ] BimDown and aedifex: not read in depth. Only floorplay's trace prompt was reviewed.
+
+**Limits.** Contradiction detection depends on Gemini's declared metadata. The planner's intent reading is unvalidated on live output. The answer-to-model path is client-side and not persisted.
