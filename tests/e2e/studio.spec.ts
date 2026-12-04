@@ -198,7 +198,9 @@ test.describe("disposable Studio account", () => {
       await expect(page).toHaveURL(/\/app\/projects\/?$/);
     });
 
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    // Sign-out lives in Settings on every screen size (the phone shell has no sign-out button).
+    await page.goto("/app/settings");
+    await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL(/\/login\/?$/);
     await page.goto(projectPath);
     await expect(page).toHaveURL(/\/login\?next=/);
