@@ -222,7 +222,7 @@ Continues `598b17d`. Commits: `57127f9` (edits, check, overlay, revisions in the
 - Image input and structured-output support for gemini-3.5-flash-lite.
 - Overlay and restore behaviour in the browser.
 
-## Phase 1: recognition and uncertainty (this phase)
+## Phase 1: recognition and uncertainty (2026-12-04)
 
 **Done and connected to the analyze route.**
 - [x] Each plan reference is recognised, not only the primary. `recognitionSources` takes the primary and every reference the header call reads as a plan; the plan references share the recognition allowance (`src/lib/gemini/vision.ts`). Elevations, sections and photographs keep the single call's elements. Ids from a non-primary reference are prefixed `r{n}-`, so they cannot collide.
@@ -241,3 +241,32 @@ Continues `598b17d`. Commits: `57127f9` (edits, check, overlay, revisions in the
 - [ ] Live model behaviour of the new recognition passes is unverified. No paid or live call has been made.
 
 **Phase 2 and Phase 3 are not started in this change.** Floor and level operations, curved glazing, pergola extension and room geometry edits are still unsupported. Visualisation changes (materials, glazing, lighting, shadows, section clipping) are not made, and no browser test has been run.
+
+## Phases 1–3 completed and integration checks (2026-12-05)
+
+Commits on `poc/architectural-engine`: `dbe37b8` (joint reading, call allocation, wall and opening evidence), `75a1d23` (storey, room, glazing, opening, pergola and stair operations, selection scope), `3e9ad76` (visualisation and native Pascal openings). Nothing pushed, merged or deployed.
+
+**Phase 1, done.**
+- [x] Joint reading across references (`src/lib/vision/joint.ts`, `src/lib/gemini/joint.ts`). One call sees every reference together, downscaled to 1024 px. It returns each reference's view, level and side, plus correspondences between elements. A same-element link is accepted only when it is one-to-one, between different references, of the same kind and on compatible floors. Accepted links give both elements one id. Refused links are recorded as low conflicts, never merged.
+- [x] Call allocation (`src/lib/vision/allocation.ts`). Within the existing per-analysis allowance, 3 calls of the session limit are held back for corrections. Duplicate references reuse their twin's recognition. Recognition stops early when only the reserve is left, and the joint pass is skipped when it cannot be afforded. The request limits are unchanged.
+- [x] Walls and openings carry uncertainty and source links. Each wall and opening also has a level.
+
+**Phase 2, done.** Canonical operations, validated and atomic, for storeys (add, rename, height), room vertices, glazing (wall or curve), openings, pergola extension and stair connection. A selection in the change assistant limits an edit to the chosen storeys, rooms, curves, stairs or pergolas. Confirmed elements, openings included, are refused. The geometry has explicit `rooms`, plus level ids on walls, slabs, openings, stairs, pergolas and columns.
+
+**Phase 3, done.**
+- [x] PBR surfaces with world-scale textures and transparent physical glass (`src/lib/geometry/pbr.ts`).
+- [x] Lighting (`src/lib/geometry/lighting.ts`): environment light, a sun with soft shadows fitted to the building, and interior lights placed inside the largest rooms.
+- [x] GTAO ambient occlusion on the high tier, slab cuts in section, and adaptive quality (auto, low, medium, high).
+- [x] Pascal draws doors and windows as nodes, glazed walls as curtain walls, columns, and wall materials. No new rendering engine was added.
+
+**Checks (2026-12-05):**
+- `npx vitest run`: 51 files, 487 tests passing.
+- `npx tsc --noEmit -p .` clean, `npx eslint .` clean, `npm run build` passes.
+- `npm audit --omit=dev`: 0 vulnerabilities. No service-role key in the code.
+- Playwright on the production build, local Chromium: `public.spec.ts` 18/18 (desktop and mobile) and `presentation-sheets.spec.ts` 1/1 passed.
+
+**Not verified, and why.**
+- [ ] The signed-in journey Upload → Understand → Clarify → Reconstruct → Visualise → Verify → Correct → Save → Export, in a browser. `tests/e2e/studio.spec.ts` skips without `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD`. No disposable test account is configured. This is an external blocker.
+- [ ] Rendering itself. Materials, shadows, AO and Pascal's new nodes have not been seen in a browser. The tests check scene content (meshes, materials, light positions, view frustums), not pixels.
+- [ ] Live model behaviour of the joint and recognition passes, and the four school photographs. No live or paid call was made: free-tier structured-output support and quotas are still unverified (see above).
+- Scene and reconstruction tests use hand-traced fixtures (`tests/fixtures/sketches/*.trace.json`). They show that the pipeline handles a traced model. They are not evidence of automatic architectural reconstruction from photographs.
