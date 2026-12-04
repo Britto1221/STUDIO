@@ -77,9 +77,6 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   // Canonical fields this preview does not draw are reported here, never dropped silently.
   for (const facade of g.facades ?? []) unsupported.push({ id: `facade-${facade.side}`, kind: "facade", reason: "Façade description is kept in the model; the Pascal preview does not draw façades yet." });
   for (const item of g.elementMaterials ?? []) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is saved; the Pascal preview uses building materials.` });
-  for (const item of g.uncertainty ?? []) {
-    if (item.level !== "low") unsupported.push({ id: item.elementId, kind: "uncertainty", reason: `Uncertain (${item.level}): ${item.reason}` });
-  }
 
   for (const [level, ids] of childrenOf) {
     const parent = nodes[level];

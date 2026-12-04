@@ -309,6 +309,13 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
 
   report.assumptions = [...new Set(report.assumptions)];
   const ground = rooms.filter((r) => levelOf(r.level).base === 0).flatMap((r) => r.points);
+  // Geometric uncertainty, kept apart from what a viewer draws. Confirmed elements carry no uncertainty entry.
+  const uncertainty = [
+    ...slabs.map((item) => ({ id: item.id, label: item.label, provenance: item.provenance })),
+    ...stairs.map((item) => ({ id: item.id, label: item.label, provenance: item.provenance })),
+    ...pergolas.map((item) => ({ id: item.id, label: item.label, provenance: item.provenance })),
+    ...columns.map((item) => ({ id: item.id, label: "Column", provenance: item.provenance })),
+  ].flatMap((item) => uncertaintyEntry(item.id, item.provenance, item.label));
   return {
     geometry: {
       units: "m",
@@ -320,9 +327,20 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
         ? { kind: "calibrated", note: `Scaled from ${model.calibration!.metres} m along the ${model.calibration!.axis} side of ${calibrated.space.label}. Every other size follows the sketch's proportions, so it is not measured.` }
         : { kind: "proportional", note: "Plan proportions follow the drawing. Give one known length to scale it." },
       levels, slabs, stairs, pergolas, columns,
+      uncertainty,
     },
     report,
   };
+}
+
+/**
+ * One element's geometric uncertainty. Observed outlines are medium: traced from a drawing, sized by its proportions.
+ * Inferred ones are high. Confirmed ones have no entry. This describes the geometry only; it says nothing about support.
+ */
+function uncertaintyEntry(elementId: string, provenance: string, label: string): { elementId: string; level: "medium" | "high"; reason: string }[] {
+  if (provenance === "confirmed") return [];
+  if (provenance === "observed") return [{ elementId, level: "medium", reason: `${label} is traced from the drawing; its size follows the sketch's proportions.` }];
+  return [{ elementId, level: "high", reason: `${label} is inferred from the references, not shown directly.` }];
 }
 
 /** Outline around every ground-floor point (Andrew's monotone chain). */

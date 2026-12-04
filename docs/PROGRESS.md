@@ -221,3 +221,23 @@ Continues `598b17d`. Commits: `57127f9` (edits, check, overlay, revisions in the
 - Free-tier RPM and RPD for gemini-3.5-flash-lite (the rate-limits page did not print them for that model).
 - Image input and structured-output support for gemini-3.5-flash-lite.
 - Overlay and restore behaviour in the browser.
+
+## Phase 1: recognition and uncertainty (this phase)
+
+**Done and connected to the analyze route.**
+- [x] Each plan reference is recognised, not only the primary. `recognitionSources` takes the primary and every reference the header call reads as a plan; the plan references share the recognition allowance (`src/lib/gemini/vision.ts`). Elevations, sections and photographs keep the single call's elements. Ids from a non-primary reference are prefixed `r{n}-`, so they cannot collide.
+- [x] Cross-reference reconciliation (`src/lib/vision/reconcile.ts`, pure). It makes same-drawing links symmetric, adds fingerprint duplicates, records conflicts (one id naming two kinds or two labels), reports labelled kinds that the elements of a reference do not account for, and reports kinds shown only in a non-plan reference. It never merges elements that the references do not link. Runs in the analyze route after recognition.
+- [x] Uncertainty is stored per element (`Element.uncertainty`, separate from `provenance`) and per geometry element (`Geometry.uncertainty`, built from slab, stair, pergola and column provenance in `buildingFromSketch`). Confirmed elements carry no entry. Observed outlines are medium; inferred ones are high, with the reason "inferred from the references, not shown directly".
+- [x] Renderer support is separate from uncertainty. The Pascal preview and the 3D viewer no longer list uncertainty as "unsupported" or "not drawn". Tests: `tests/unit/pascal/scene.test.ts`, `tests/unit/geometry/uncertainty.test.ts`.
+- [x] The studio's Uncertainties list shows conflicts, missing information, limitations, high-uncertainty elements and a count of medium ones.
+
+**Tests:** `tests/unit/vision/reconcile.test.ts` (14), `tests/unit/vision/multi-reference-route.test.ts` (6, with mocked header and pass answers), `tests/unit/geometry/uncertainty.test.ts` (4). Full run: 48 files, 432 tests passing. `npx tsc --noEmit -p .` clean. `npx eslint src tests` no output.
+
+**Partial or not done.**
+- [ ] Joint multi-image understanding pass. Not built. The header call is the only pass that sees all references together.
+- [ ] Adaptive regional analysis beyond the primary tiles. Not built.
+- [ ] Walls and openings carry provenance but get no separate uncertainty entry; uncertainty is listed for slabs, stairs, pergolas and columns only.
+- [ ] Budget. A multi-reference analysis can use the whole 10-call per-analysis allowance, and the default session limit is 12. Raising `AI_SESSION_REQUEST_LIMIT` is a spending decision that needs approval.
+- [ ] Live model behaviour of the new recognition passes is unverified. No paid or live call has been made.
+
+**Phase 2 and Phase 3 are not started in this change.** Floor and level operations, curved glazing, pergola extension and room geometry edits are still unsupported. Visualisation changes (materials, glazing, lighting, shadows, section clipping) are not made, and no browser test has been run.

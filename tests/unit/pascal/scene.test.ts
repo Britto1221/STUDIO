@@ -45,8 +45,8 @@ describe("Pascal scene from Studio geometry", () => {
     const kinds = extended.unsupported.map((u) => u.kind);
     expect(kinds).toContain("facade");
     expect(kinds).toContain("material");
-    // Only medium and high uncertainty is listed; low is a measured value, not a caveat.
-    expect(kinds.filter((k) => k === "uncertainty")).toHaveLength(1);
+    // Uncertainty is geometric and is not a renderer gap: it never appears among the unsupported items.
+    expect(kinds).not.toContain("uncertainty");
   });
 
   it("keeps curved rooms as many straight walls, not a box", () => {

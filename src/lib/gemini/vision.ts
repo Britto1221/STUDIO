@@ -13,14 +13,15 @@ import {
   type AnalysisImage, type VisionResponse,
 } from "@/lib/vision/requests";
 import { attachRecognisedElements } from "@/lib/vision/recognition";
+import { reconcileAnalysis } from "@/lib/vision/reconcile";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
 import { buildVisionPlan } from "@/lib/vision/plan";
-import { Analysis, CompiledPrompt, Depth, DesignSpec, Geometry, SpecFact, VerificationReport } from "@/lib/vision/schemas";
+import { Analysis, CompiledPrompt, Depth, DesignSpec, Element, Geometry, SpecFact, VerificationReport } from "@/lib/vision/schemas";
 import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError } from "./provider";
-import { elementsFromRecognition, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
+import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
 type Config = Extract<AiConfig, { enabled: true }>;
@@ -200,21 +201,50 @@ function passModelCall(args: { sb: DbClient; userId: string; sessionId: string; 
   };
 }
 
-/** Replaces the single call's elements with the recognised ones. A failed recognition keeps the single call's result and says so. */
-async function withRecognition(analysis: AnalysisData, primary: AnalysisImage | undefined, pass: ModelCall | null): Promise<AnalysisData> {
-  if (!pass || !primary) return analysis;
-  try {
-    const result = await recogniseDrawing(await sourceFromBase64(primary.data), pass);
-    if (result.elements.length === 0) {
-      return {
-        ...analysis,
-        limitations: [...analysis.limitations, ...result.limitations, "Recognition found no elements, so the single analysis elements are shown."],
-      };
-    }
-    return { ...attachRecognisedElements(analysis, elementsFromRecognition(result)), limitations: [...analysis.limitations, ...result.limitations] };
-  } catch {
-    return { ...analysis, limitations: [...analysis.limitations, "Multipass recognition could not complete, so the single analysis elements are shown."] };
+/**
+ * The references recognition reads in full: the primary, and every other reference the single call reads as a plan.
+ * Elevations, sections and photographs keep the single call's elements; their outlines are not traced.
+ */
+function recognitionSources(analysis: AnalysisData, count: number): number[] {
+  const indexes = new Set<number>([0]);
+  for (const source of analysis.sources ?? []) {
+    if (source.view === "plan" && source.imageIndex < count) indexes.add(source.imageIndex);
   }
+  return [...indexes].filter((index) => index < count).sort((a, b) => a - b);
+}
+
+/**
+ * Replaces the single call's elements of each plan reference with its recognised elements. The header call is outside
+ * the recognition allowance, which the plan references share. A failed reference keeps the single call's elements and says so.
+ */
+async function withRecognition(analysis: AnalysisData, images: AnalysisImage[], pass: ModelCall | null): Promise<AnalysisData> {
+  if (!pass || images.length === 0) return analysis;
+  const indexes = recognitionSources(analysis, images.length);
+  const share = Math.max(2, Math.floor((RECOGNITION_BUDGET.maxCalls - 1) / indexes.length));
+  const limitations: string[] = [];
+  const replaced = new Set<number>();
+  const recognised: Element[] = [];
+  for (const index of indexes) {
+    try {
+      const result = await recogniseDrawing(await sourceFromBase64(images[index].data), pass, share);
+      limitations.push(...result.limitations);
+      if (result.elements.length === 0) {
+        limitations.push(`Recognition found no elements in reference ${index + 1}, so the single analysis elements are shown.`);
+        continue;
+      }
+      replaced.add(index);
+      recognised.push(...elementsFromRecognition(result, index));
+    } catch {
+      limitations.push(`Multipass recognition could not complete for reference ${index + 1}, so the single analysis elements are shown.`);
+    }
+  }
+  if (replaced.size === 0) return { ...analysis, limitations: [...analysis.limitations, ...limitations] };
+  // Ids from the single call that now collide with a recognised id get their reference appended, so they stay distinct.
+  const taken = new Set(recognised.map((element) => element.id));
+  const kept = analysis.elements
+    .filter((element) => !replaced.has(element.imageIndex ?? 0))
+    .map((element) => (taken.has(element.id) ? { ...element, id: `${element.id}-s${(element.imageIndex ?? 0) + 1}`.slice(0, 40) } : element));
+  return { ...attachRecognisedElements(analysis, [...recognised, ...kept]), limitations: [...analysis.limitations, ...limitations] };
 }
 
 async function execute<TModel, TResult>(args: {
@@ -334,7 +364,10 @@ export const analyzeVision = visionRoute({
         ...(cleaned ? [{ name: "Cleaned supporting copy of the primary original", image: cleaned }] : []),
       ],
       finish: async (data, pass) => {
-        const recognised = await withRecognition(data, images[0], pass);
+        const read = await withRecognition(data, images, pass);
+        // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
+        const duplicates = (localEvidence?.duplicates ?? []).filter((item) => item.verdict === "same_drawing").map((item) => ({ a: item.index, b: item.of }));
+        const recognised = reconcileAnalysis(read, { duplicates });
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);
         const missing = unseenGeometryNote(deliverables, recognised.imageKind);
         // Analysis plans from the request alone. Answers arrive later and re-plan on the client, from the same store.

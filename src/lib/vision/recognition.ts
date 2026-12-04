@@ -257,6 +257,11 @@ const ANNOTATION_KINDS: [RegExp, RecogKind][] = [
   [/stair/i, "stair"], [/pergola/i, "pergola"], [/column|pillar/i, "column"], [/corridor|hall/i, "corridor"],
 ];
 
+/** The element kind a written label names, or null when it names none this pipeline counts. */
+export function kindOfLabel(text: string): RecogKind | null {
+  return ANNOTATION_KINDS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+}
+
 /** Kinds the handwritten labels name more often than the inventory lists them. A label count is a deterministic check, not the model's own judgement. */
 export function labelledShortfall(understanding: Understanding | null, items: Pick<Item, "kind">[]): RecogKind[] {
   if (!understanding) return [];

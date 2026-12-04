@@ -129,6 +129,8 @@ export const Element = z.object({
   shape: ElementShape.nullable().optional(),
   /** Floor or level the element belongs to, as written or inferred ("ground floor", "first floor"). */
   level: z.string().max(60).optional(),
+  /** How sure the geometry is and why. Separate from whether a viewer can draw the element. */
+  uncertainty: z.object({ level: z.enum(["low", "medium", "high"]), reason: z.string().max(200) }).optional(),
 });
 export type Element = z.infer<typeof Element>;
 

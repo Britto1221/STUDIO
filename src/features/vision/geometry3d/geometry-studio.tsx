@@ -44,8 +44,6 @@ function notDrawnFields(geometry: Geometry): string[] {
   const wallIds = new Set(geometry.walls.map((wall) => wall.id));
   const undrawnMaterials = geometry.elementMaterials?.filter((item) => !wallIds.has(item.elementId)).length ?? 0;
   if (undrawnMaterials) out.push(`${undrawnMaterials} element material${undrawnMaterials > 1 ? "s" : ""}`);
-  const uncertain = geometry.uncertainty?.filter((item) => item.level !== "low").length ?? 0;
-  if (uncertain) out.push(`${uncertain} uncertainty note${uncertain > 1 ? "s" : ""}`);
   return out;
 }
 

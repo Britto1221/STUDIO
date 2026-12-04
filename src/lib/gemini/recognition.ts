@@ -192,11 +192,11 @@ export function withRetries(call: ModelCall, options: { attempts: number; delays
 }
 
 /** Runs the whole recognition against one source image. The whole-analysis header call is the first of the budget. */
-export function recogniseDrawing(source: Source, call: ModelCall): Promise<RecognitionResult> {
+export function recogniseDrawing(source: Source, call: ModelCall, maxCalls = RECOGNITION_BUDGET.maxCalls - 1): Promise<RecognitionResult> {
   return recognise({
     size: source.size,
     run: geminiRunner(source, withRetries(call, { attempts: 2, delaysMs: [4000, 12000] })),
-    maxCalls: RECOGNITION_BUDGET.maxCalls - 1,
+    maxCalls,
     reserveCalls: 1,
     maxTiles: RECOGNITION_BUDGET.maxTiles,
     tileGrid: RECOGNITION_BUDGET.tileGrid,
@@ -205,11 +205,14 @@ export function recogniseDrawing(source: Source, call: ModelCall): Promise<Recog
 }
 
 /** Converts recognised elements to the Element contract the rest of Vision reads. */
-export function elementsFromRecognition(result: RecognitionResult): Element[] {
+export function elementsFromRecognition(result: RecognitionResult, source = 0): Element[] {
+  // The first reference keeps the plain ids the single-reference path always used. Any other reference gets a
+  // prefix, so its "classroom-1" cannot be mistaken for the first reference's "classroom-1".
+  const prefix = source === 0 ? "" : `r${source}-`;
   return result.elements.slice(0, 60).map((element) => {
     const written = element.labelSource === "written";
     return {
-      id: element.id,
+      id: `${prefix}${element.id}`.slice(0, 40),
       type: element.kind,
       label: element.label.slice(0, 120),
       region: element.region,
@@ -219,7 +222,7 @@ export function elementsFromRecognition(result: RecognitionResult): Element[] {
       confidence: written ? "high" : "medium",
       suggestedIntent: "unspecified",
       provenance: written ? "observed" : "inferred",
-      imageIndex: 0,
+      imageIndex: source,
       shape: element.shape,
       level: element.level ?? undefined,
     } satisfies Element;

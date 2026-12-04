@@ -535,11 +535,14 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             <p className="text-sm text-ink">{analysis.designIntent}</p>
             <p className="text-xs text-ink-muted">{imageTypes[analysis.imageKind]}{sources.length > 1 ? ` · ${sources.length} references of one building` : ""}</p>
             <PlanPanel plan={plan} answers={answers} onAnswer={setAnswer} />
-            {analysis.conflicts.length || analysis.limitations.length || analysis.uncertainDimensions.length ? <StudioDetails title="Uncertainties">
+            {analysis.conflicts.length || analysis.limitations.length || analysis.uncertainDimensions.length || analysis.missingInformation.length || analysis.elements.some((element) => element.uncertainty?.level === "high" || element.uncertainty?.level === "medium") ? <StudioDetails title="Uncertainties">
               <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
                 {analysis.conflicts.map((item, index) => <li key={`conflict-${index}`}>{item.description}</li>)}
                 {analysis.uncertainDimensions.map((item, index) => <li key={`dimension-${index}`}>{item.label} · {item.reason}</li>)}
                 {analysis.limitations.map((item, index) => <li key={`limit-${index}`}>{item}</li>)}
+                {analysis.missingInformation.map((item, index) => <li key={`missing-${index}`}>{item}</li>)}
+                {analysis.elements.filter((element) => element.uncertainty?.level === "high").map((element) => <li key={`uncertain-${element.id}`}>{element.label} · {element.uncertainty?.reason}</li>)}
+                {analysis.elements.some((element) => element.uncertainty?.level === "medium") ? <li key="uncertain-medium">{analysis.elements.filter((element) => element.uncertainty?.level === "medium").length} elements are traced from the drawing; their sizes are not checked against a printed dimension.</li> : null}
               </ul>
             </StudioDetails> : null}
           </section>
