@@ -52,6 +52,16 @@ export function confirmedFromFacts(facts: SpecFact[]): Set<string> {
   return confirmed;
 }
 
+/**
+ * The key the project already uses for a canonical fact, so an answer is compared with that value and not
+ * stored beside it under a second name.
+ */
+export function projectKeyFor(canonical: string, facts: SpecFact[]): string {
+  const aliases = [canonical, ...(FACT_ALIASES[canonical] ?? [])];
+  const match = facts.find((fact) => fact.provenance === "confirmed" && aliases.includes(normalise(fact.key)));
+  return match?.key ?? canonical;
+}
+
 export function referencesFrom(analysis: Analysis, imageCount: number): Reference[] {
   if (analysis.sources?.length) {
     return analysis.sources.map((source) => ({ view: source.view as ViewKind, side: source.side ?? null }));
@@ -82,20 +92,34 @@ function decide(input: PlanInput, confirmed: Set<string>) {
   return { references, deliverables, scope, scopeSource, hasModel, confirmed };
 }
 
-export function buildVisionPlan(input: PlanInput): VisionPlan {
-  const facts = confirmedFromFacts(input.facts);
-  const first = decide(input, facts);
+function planContext(input: PlanInput) {
+  const first = decide(input, confirmedFromFacts(input.facts));
   const common = {
     instruction: input.instruction, deliverables: first.deliverables, references: first.references,
     hasModel: first.hasModel, scopeOverride: first.scope,
     evidenceText: input.analysis.elements.map((element) => `${element.type} ${element.label}`).join("\n"),
   };
+  return { first, common };
+}
+
+/**
+ * Every question this request asks, answered or not, before those answers confirm anything. A question that
+ * an answer has confirmed drops out of the plan, but its answer still maps to a fact, so mapping reads this list.
+ */
+export function askedQuestions(input: PlanInput): Question[] {
+  const { first, common } = planContext(input);
+  const pass1 = clarify({ ...common, confirmed: first.confirmed, answers: input.answers });
+  return [...pass1.initial, ...pass1.later];
+}
+
+export function buildVisionPlan(input: PlanInput): VisionPlan {
+  const { first, common } = planContext(input);
   // Pass one finds the questions; the answers then confirm what they establish; pass two plans with that.
-  const pass1 = clarify({ ...common, confirmed: first.confirmed });
+  const pass1 = clarify({ ...common, confirmed: first.confirmed, answers: input.answers });
   const asked: Question[] = [...pass1.initial, ...pass1.later];
   const fromAnswers = confirmedFromAnswers(input.answers ?? {}, asked);
   const confirmed = new Set([...first.confirmed, ...fromAnswers]);
-  const second = clarify({ ...common, confirmed });
+  const second = clarify({ ...common, confirmed, answers: input.answers });
   const { completeness: state } = second;
   const modelling = state.scope === "concept_text" ? "conceptual"
     : state.scope === "complete_building" ? "complete_geometry"

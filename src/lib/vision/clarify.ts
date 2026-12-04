@@ -9,6 +9,8 @@ export type Question = ClarifyQuestion;
 export type ClarificationInput = WorkflowInput & {
   /** Text describing what the references show: element labels and types from the analysis. */
   evidenceText?: string;
+  /** Answers given so far, keyed by question id. A dependent question is asked once its parent answer matches. */
+  answers?: Record<string, string>;
 };
 
 export type Clarification = {
@@ -70,13 +72,14 @@ export function clarify(input: ClarificationInput): Clarification {
   }
 
   if (scope === "complete_building" || scope === "section") {
-    if (missing("verticalGeometry")) {
-      ordered.push(
-        { id: "vertical.floors", stage: "verticalGeometry", text: "How many floors does the building have?", reason: "Levels are needed to stack the model.",
-          control: "number", choices: ["provide", "upload", "suggest", "skip"], upload: { view: "section", side: null } },
-        { id: "vertical.height", stage: "verticalGeometry", text: "What is the floor-to-floor height?", reason: "Storey height sets every vertical dimension.",
-          control: "measurement", choices: ["provide", "suggest", "skip"] },
-      );
+    // Each vertical question is asked only while its own fact is missing, so a value held from an earlier session is not asked again.
+    if (missing("verticalGeometry") && !input.confirmed.has("building_floor_count")) {
+      ordered.push({ id: "vertical.floors", stage: "verticalGeometry", text: "How many floors does the building have?", reason: "Levels are needed to stack the model.",
+        control: "number", choices: ["provide", "upload", "suggest", "skip"], upload: { view: "section", side: null } });
+    }
+    if (missing("verticalGeometry") && !input.confirmed.has("floor_floor_to_ceiling_height")) {
+      ordered.push({ id: "vertical.height", stage: "verticalGeometry", text: "What is the floor-to-floor height?", reason: "Storey height sets every vertical dimension.",
+        control: "measurement", choices: ["provide", "suggest", "skip"] });
     }
   }
 
@@ -137,9 +140,13 @@ export function clarify(input: ClarificationInput): Clarification {
     ordered.push(...featureQuestions(evidence, input.confirmed));
   }
 
-  // Zero to three questions first. Questions that depend on another answer wait for it.
-  const first = ordered.filter((question) => !question.dependsOn);
-  const initial = first.slice(0, 3);
+  // Zero to three questions first. A dependent question is active only once the answer it depends on matches.
+  // Unresolved questions take the three places before answered ones, so a skipped answer never hides the next question.
+  const answered = input.answers ?? {};
+  const active = ordered.filter((question) => !question.dependsOn || answered[question.dependsOn.questionId] === question.dependsOn.equals);
+  const unresolved = active.filter((question) => answered[question.id] === undefined);
+  const resolved = active.filter((question) => answered[question.id] !== undefined);
+  const initial = [...unresolved, ...resolved].slice(0, 3);
   const later = ordered.filter((question) => !initial.includes(question));
   return { completeness: state, initial, later };
 }
@@ -151,7 +158,7 @@ export function clarify(input: ClarificationInput): Clarification {
 export function confirmedFromAnswers(answers: Record<string, string>, questions: Question[]): Set<string> {
   const given = (id: string) => {
     const value = answers[id]?.trim();
-    return value && value !== "skip" ? value : undefined;
+    return value && value !== "skip" && value !== "decide" ? value : undefined;
   };
   const confirmed = new Set<string>();
   if (given("vertical.floors") && Number.isFinite(Number(given("vertical.floors")))) confirmed.add("building_floor_count");

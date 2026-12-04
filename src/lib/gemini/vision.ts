@@ -8,7 +8,6 @@ import { sniffMime } from "@/lib/security/file-signature";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { checkPromptConstraints, compileCorrection, compilePrompt } from "@/lib/vision/compiler";
 import { DELIVERABLES, PROJECT_GEOMETRY_KEY, deliveryDirections, intendedDeliverables, unseenGeometryNote } from "@/lib/vision/deliverables";
-import { currentAnswers } from "@/lib/vision/questions";
 import {
   AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
   type AnalysisImage, type VisionResponse,
@@ -311,7 +310,7 @@ function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(co
 
 export const analyzeVision = visionRoute({
   kind: "analyze", system: ANALYZE_SYSTEM, request: AnalyzeRequest, schema: Analysis, result: Analysis, maxOutputTokens: 12_000,
-  prepare: ({ images, instruction, taskMode, depth, localEvidence, preferences, deliverableOverride, planAnswers }, projectFacts, context) => {
+  prepare: ({ images, instruction, taskMode, depth, localEvidence, preferences, deliverableOverride }, projectFacts, context) => {
     const hasModel = Boolean(context.hasModel);
     const requestedDeliverables = intendedDeliverables(instruction, [], deliverableOverride);
     const floorPlan = taskMode === "render_floor_plan";
@@ -337,7 +336,8 @@ export const analyzeVision = visionRoute({
         const recognised = await withRecognition(data, images[0], pass);
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);
         const missing = unseenGeometryNote(deliverables, recognised.imageKind);
-        const plan = buildVisionPlan({ instruction, analysis: recognised, imageCount: images.length, facts: projectFacts, answers: planAnswers, hasModel });
+        // Analysis plans from the request alone. Answers arrive later and re-plan on the client, from the same store.
+        const plan = buildVisionPlan({ instruction, analysis: recognised, imageCount: images.length, facts: projectFacts, hasModel });
         return { ...recognised, deliverables, plan, limitations: [...new Set([missing, ...recognised.limitations].filter(Boolean))].slice(0, 15) };
       },
     };
@@ -346,8 +346,9 @@ export const analyzeVision = visionRoute({
 
 export const resolveVision = visionRoute({
   kind: "resolve", system: RESOLVE_SYSTEM, request: ResolveRequest, schema: DesignSpec, result: DesignSpec, maxOutputTokens: 10_000,
-  prepare: ({ analysis, answers, annotations, deliverableOverride }, projectFacts, { instruction, depth }) => {
-    const activeAnswers = currentAnswers(analysis, depth, projectFacts, answers, instruction);
+  prepare: ({ analysis, answers, annotations, deliverableOverride }, projectFacts, { instruction }) => {
+    // One answer store: the planner's answers, mapped to canonical facts by resolveDesignSpec.
+    const activeAnswers = answers;
     const deliverables = intendedDeliverables(instruction, analysis.deliverables, deliverableOverride);
     return {
       text: {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { checkPromptConstraints, compileCorrection, compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
-import { currentAnswers, prefillAnswers, selectQuestions } from "@/lib/vision/questions";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
 import type { Analysis, Annotation, Question, SpecFact, VerificationReport } from "@/lib/vision/schemas";
 
@@ -28,20 +27,6 @@ const analysis = (questions: Question[] = []): Analysis => ({
   scale: { present: false, note: "" }, visibleDimensions: [], uncertainDimensions: [],
   missingInformation: [], conflicts: [], questions, preparation: [], visualisationRequirements: [],
   limitations: [], ignoredInstructions: [],
-});
-
-it("keeps hidden follow-ups out of the question quota and ignores stale answers", () => {
-  const input = analysis([
-    question("roof-detail", { priority: 1, dependsOn: { questionId: "has-roof", equals: ["true"] } }),
-    question("has-roof", { control: "yes_no" }),
-    question("openings"),
-    question("wall-layout"),
-  ]);
-  const roofOff = { "has-roof": { kind: "value" as const, value: false }, "roof-detail": { kind: "value" as const, value: "gable" } };
-  expect(selectQuestions(input, "guided", [], roofOff).map(({ id }) => id)).toEqual(["has-roof", "openings", "wall-layout"]);
-  expect(currentAnswers(input, "guided", [], roofOff, "")).toEqual({ "has-roof": roofOff["has-roof"] });
-  const roofOn = { ...roofOff, "has-roof": { kind: "value" as const, value: true } };
-  expect(currentAnswers(input, "guided", [], roofOn, "")).toEqual(roofOn);
 });
 
 it("keeps the user's request and confirmed geometry above a conflicting model summary or drawing dimension", () => {
@@ -82,23 +67,6 @@ describe("Vision intelligence", () => {
     expect(compilePrompt(spec, "sd-flux").negative).toBe("new windows, cars");
   });
 
-  it("uses project memory, skips delegated aesthetics and asks at most three questions in normal modes", () => {
-    const input = analysis([
-      question("ceiling", { specKey: "floor.floor_to_ceiling_height", control: "measurement", category: "dimensions" }),
-      question("lighting", { category: "lighting", priority: 1 }),
-      question("roof", { priority: 1 }),
-      question("walls"),
-      question("opening"),
-      question("position"),
-    ]);
-    expect(prefillAnswers(input, [height])).toEqual({ ceiling: { kind: "measurement", value: 3.2, unit: "m" } });
-    expect(selectQuestions(input, "guided", [height], {}, "You can choose the finishes. Decide for me.").map((q) => q.id))
-      .toEqual(["roof", "walls", "opening"]);
-    expect(selectQuestions(input, "precision", [height]).length).toBe(5);
-    expect(selectQuestions(input, "guided", [height], { roof: { kind: "value", value: "gable" } }).some((q) => q.id === "roof"))
-      .toBe(true);
-    expect(selectQuestions(analysis(), "guided")).toEqual([]);
-  });
 
   it("preserves visible relationships, retains project authority and leaves invented dimensions unspecified", () => {
     const input = analysis([question("height", {
@@ -110,7 +78,7 @@ describe("Vision intelligence", () => {
     ]);
     proposal.modify = [{ elementId: "window", text: "move the window" }];
     input.requestedChanges = [{ id: "move-window", elementId: "window", description: "move the window" }];
-    const result = resolveDesignSpec(proposal, input, { height: { kind: "measurement", value: 6, unit: "m" } }, [annotation], [height]);
+    const result = resolveDesignSpec(proposal, input, { "vertical.height": { kind: "measurement", value: 6, unit: "m" } }, [annotation], [height]);
     expect(result.facts.find((item) => item.key === height.key)).toEqual(height);
     expect(result.facts.some((item) => item.key === "floor.floor_to_ceiling_height")).toBe(false);
     expect(result.facts.find((item) => item.key === "room.width")).toMatchObject({ provenance: "unknown", value: "" });

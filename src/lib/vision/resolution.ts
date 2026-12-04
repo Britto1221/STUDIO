@@ -3,31 +3,12 @@ import { METRES_PER } from "@/lib/geometry/units";
 import { confirmedAnnotationFacts } from "./compiler";
 import { intendedDeliverables, isSheetDeliverable, type Deliverable } from "./deliverables";
 import { projectAnswerFact } from "./questions";
+import { askedQuestionsFor, factsFromPlanAnswers } from "./answers";
 import { DesignSpec, LengthUnit, type Analysis, type Annotation, type Answers, type SheetContent, type SpecFact } from "./schemas";
 
 const physical = /\b(?:dimension|dimensions|width|length|height|depth|area|distance|thickness|spacing|clearance)\b/i;
 const isPhysical = (category: string, key: string, unit: string | null) =>
   physical.test(`${category} ${key.replaceAll("_", " ")}`) || /^(?:mm|cm|m|in|ft|m²|m2|sq ft)$/i.test(unit ?? "");
-
-function factsFromAnswers(analysis: Analysis, answers: Answers, projectFacts: SpecFact[]): SpecFact[] {
-  return analysis.questions.flatMap((question): SpecFact[] => {
-    const answer = answers[question.id];
-    if (!answer || answer.kind === "region" || answer.kind === "decide") return [];
-    const project = projectAnswerFact(question, projectFacts);
-    const key = project?.key ?? (question.specKey && /^[a-z0-9_.-]+$/.test(question.specKey)
-      ? question.specKey
-      : `answer.${question.id}`);
-    const counts = /\bcount\b|number of/i.test(`${key.replaceAll("_", " ")} ${question.label}`);
-    const numeric = question.control === "measurement" || (!counts && isPhysical(question.category, key, question.unit));
-    const confirmed = answer.kind === "measurement" || (answer.kind === "value" && !numeric);
-    const value = answer.kind === "measurement" ? String(answer.value) : answer.kind === "value" ? String(answer.value) : "";
-    return [{
-      key, label: question.label.slice(0, 120), category: question.category, value: confirmed ? value.trim().slice(0, 2000) : "",
-      unit: answer.kind === "measurement" ? answer.unit : null,
-      provenance: confirmed && value.trim() ? "confirmed" : "unknown", source: "Clarification answer",
-    }];
-  });
-}
 
 /** Reapply authoritative data after the model chooses language and visual direction. */
 export function resolveDesignSpec(
@@ -44,7 +25,7 @@ export function resolveDesignSpec(
     annotation.elementId ? [[annotation.elementId, annotation.intent] as const] : []));
   const known = new Map(projectFacts.map((fact) => [fact.key, fact]));
   const conflicts = [...proposal.conflicts];
-  const choices = factsFromAnswers(analysis, answers, projectFacts);
+  const choices = factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, sourceInstruction ?? ""), answers, projectFacts);
 
   for (const fact of choices) {
     const saved = known.get(fact.key);

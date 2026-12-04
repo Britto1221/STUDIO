@@ -1,90 +1,67 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
-import { buildVisionPlan } from "@/lib/vision/plan";
-import type { Analysis, ClarifyQuestion, SpecFact } from "@/lib/vision/schemas";
+import type { AnswerValue, Answers, ClarifyQuestion, VisionPlan } from "@/lib/vision/schemas";
 
+// Plain-language labels. The planner's vocabulary (scope, stage, source) stays internal.
 const SCOPE_LABEL: Record<string, string> = {
-  concept_text: "Concept from text",
-  base_model: "Base model",
-  plan_drawing: "Plan drawing",
-  elevation: "Elevation",
-  section: "Section",
-  interior: "Interior",
-  complete_building: "Complete building",
-  element_edit: "Element edit",
+  concept_text: "a conceptual model from your description",
+  base_model: "a base model of the building",
+  plan_drawing: "a model from the plan",
+  elevation: "a model from the elevations",
+  section: "a model from the section",
+  interior: "an interior view",
+  complete_building: "a complete building model",
+  element_edit: "a change to an existing element",
 };
 const STAGE_LABEL: Record<string, string> = {
-  footprint: "Outline",
-  floorLayout: "Floor layout",
-  verticalGeometry: "Heights",
-  openings: "Doors and windows",
-  facades: "Façades",
-  roof: "Roof",
-  materials: "Materials",
-  reviewed: "Review",
+  footprint: "the outline",
+  floorLayout: "the floor layout",
+  verticalGeometry: "the heights",
+  openings: "doors and windows",
+  facades: "the façades",
+  roof: "the roof",
+  materials: "the materials",
+  reviewed: "a final review",
 };
-const SOURCE_LABEL = { explicit: "from your wording", deliverable: "from the outputs you asked for", model: "read from the drawings", default: "default" } as const;
 
-/** Answers that are not a value: the user chose to skip, or asked the app to decide. */
-const SKIP = "unspecified";
-const SUGGEST = "decide";
+/** Skip and Suggest are answers in their own right. Anything else is a value. */
+const SKIP: AnswerValue = { kind: "unknown" };
+const SUGGEST: AnswerValue = { kind: "decide" };
 
 /**
- * The planner's view of the request: what will be built, what is missing, and up to three questions
- * specific to this building. Re-planned on the client as answers arrive, so no further Gemini call is made.
+ * The conversation's questions. The state is the answer store: an answer is written once, persisted with the
+ * session and mapped to canonical facts on reconstruction. Re-planned on every change, with no Gemini call.
  */
-export function PlanPanel({ analysis, instruction, imageCount, facts }: {
-  analysis: Analysis;
-  instruction: string;
-  imageCount: number;
-  facts: SpecFact[];
+export function PlanPanel({ plan, answers, onAnswer }: {
+  plan: VisionPlan;
+  answers: Answers;
+  onAnswer(id: string, value: AnswerValue | undefined): void;
 }) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const plan = useMemo(
-    () => buildVisionPlan({ instruction, analysis, imageCount, facts, answers }),
-    [analysis, instruction, imageCount, facts, answers],
-  );
-  const set = (id: string, value: string) => setAnswers((current) => ({ ...current, [id]: value }));
+  const missing = plan.blocking.map((stage) => STAGE_LABEL[stage] ?? stage);
 
   return (
-    <section aria-labelledby="plan-heading" className="mt-5 grid gap-4 rounded-lg border border-line bg-raised p-4">
-      <header className="grid gap-1">
-        <h2 id="plan-heading" className="text-sm font-medium text-ink">What Studio will build</h2>
+    <section aria-labelledby="understanding-heading" className="grid gap-4">
+      <div className="grid gap-1">
+        <h2 id="understanding-heading" className="text-sm font-medium text-ink">Understanding</h2>
         <p className="text-sm text-ink">
-          <span className="font-medium">{SCOPE_LABEL[plan.scope] ?? plan.scope}</span>
-          <span className="text-ink-muted"> · {SOURCE_LABEL[plan.scopeSource]}</span>
+          I can build {SCOPE_LABEL[plan.scope] ?? plan.scope}.
+          {plan.ready ? " The references are enough to start." : missing.length ? ` I still need ${missing.join(", ")}.` : ""}
         </p>
-        {plan.note ? <p className="text-sm text-ink-muted">{plan.note}</p> : null}
-      </header>
-
-      <div className="grid gap-1 text-sm">
-        {plan.ready ? (
-          <p className="text-ink">Enough evidence to start.</p>
-        ) : (
-          <p className="text-ink">
-            Still needed: <span className="text-clay">{plan.blocking.map((stage) => STAGE_LABEL[stage] ?? stage).join(", ")}</span>
-          </p>
-        )}
-        {!plan.proportional ? <p className="text-ink-muted">Proportions are not established from the drawing.</p> : null}
-      </div>
-
-      {plan.contradictions.length ? (
-        <div className="grid gap-1 text-sm">
-          <h3 className="font-medium text-clay">Conflicts in the references</h3>
-          <ul className="grid list-disc gap-1 pl-5 text-ink">
+        {plan.contradictions.length ? (
+          <ul className="grid list-disc gap-1 pl-5 text-sm text-clay">
             {plan.contradictions.map((item, index) => <li key={`${item.kind}-${index}`}>{item.message}</li>)}
           </ul>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {plan.questions.length ? (
-        <div className="grid gap-3">
-          <h3 className="text-sm font-medium text-ink">Before I build it</h3>
+        <div className="grid gap-3" aria-label="Questions">
           {plan.questions.map((question) => (
-            <PlanQuestion key={question.id} question={question} answer={answers[question.id]} onChange={(value) => set(question.id, value)} />
+            <PlanQuestion key={question.id} question={question} answer={answers[question.id]}
+              onChange={(value) => onAnswer(question.id, value)} />
           ))}
         </div>
       ) : null}
@@ -94,45 +71,51 @@ export function PlanPanel({ analysis, instruction, imageCount, facts }: {
 
 function PlanQuestion({ question, answer, onChange }: {
   question: ClarifyQuestion;
-  answer?: string;
-  onChange: (value: string) => void;
+  answer?: AnswerValue;
+  onChange: (value: AnswerValue | undefined) => void;
 }) {
   const id = useId();
-  const answered = answer !== undefined && answer !== "";
   const offers = (choice: ClarifyQuestion["choices"][number]) => question.choices.includes(choice);
+  const text = answer?.kind === "value" && typeof answer.value === "string" ? answer.value : "";
+  const number = answer?.kind === "measurement" ? String(answer.value) : answer?.kind === "value" && typeof answer.value === "number" ? String(answer.value) : "";
+  const isYes = answer?.kind === "value" && answer.value === true;
+  const isNo = answer?.kind === "value" && answer.value === false;
+
   return (
-    <fieldset className="grid gap-2 rounded-md border border-line p-3">
+    <fieldset className="grid gap-2 rounded-lg border border-line bg-raised p-3">
       <legend id={id} className="max-w-full px-1 text-sm font-medium text-ink">{question.text}</legend>
       <p className="text-sm text-ink-muted">{question.reason}</p>
 
       {question.control === "yes_no" ? (
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby={id}>
-          {["Yes", "No"].map((label) => (
-            <Button key={label} size="sm" aria-pressed={answer === label.toLowerCase()} onClick={() => onChange(label.toLowerCase())}>{label}</Button>
-          ))}
+          <Button size="sm" aria-pressed={isYes} onClick={() => onChange({ kind: "value", value: true })}>Yes</Button>
+          <Button size="sm" aria-pressed={isNo} onClick={() => onChange({ kind: "value", value: false })}>No</Button>
         </div>
       ) : question.control === "choice" && question.options?.length ? (
-        <Select aria-labelledby={id} value={answer ?? ""} onChange={(e) => onChange(e.target.value)}>
+        <Select aria-labelledby={id} value={text} onChange={(e) => onChange(e.target.value ? { kind: "value", value: e.target.value } : undefined)}>
           <option value="">Choose an option</option>
           {question.options.map((option) => <option key={option} value={option}>{option}</option>)}
         </Select>
       ) : question.control === "measurement" ? (
         <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-          <Input aria-labelledby={id} type="number" min="0" step="any" value={answered && answer !== SKIP && answer !== SUGGEST ? answer.split(" ")[0] : ""}
-            onChange={(e) => onChange(e.target.value ? `${e.target.value} m` : "")} />
+          <Input aria-labelledby={id} type="number" min="0" step="any" value={number}
+            onChange={(e) => {
+              const value = e.target.valueAsNumber;
+              onChange(Number.isFinite(value) && value > 0 ? { kind: "measurement", value, unit: "m" } : undefined);
+            }} />
           <span className="text-sm text-ink-muted">m</span>
         </div>
       ) : question.control === "number" ? (
-        <Input aria-labelledby={id} type="number" step="any" value={answered && answer !== SKIP && answer !== SUGGEST ? answer : ""}
-          onChange={(e) => onChange(e.target.value)} />
+        <Input aria-labelledby={id} type="number" step="any" value={number}
+          onChange={(e) => onChange(Number.isFinite(e.target.valueAsNumber) ? { kind: "value", value: e.target.valueAsNumber } : undefined)} />
       ) : (
-        <Input aria-labelledby={id} type="text" maxLength={300} value={answered && answer !== SKIP && answer !== SUGGEST ? answer : ""}
-          onChange={(e) => onChange(e.target.value)} />
+        <Input aria-labelledby={id} type="text" maxLength={300} value={text}
+          onChange={(e) => onChange(e.target.value.trim() ? { kind: "value", value: e.target.value } : undefined)} />
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {offers("skip") ? <Button size="sm" aria-pressed={answer === SKIP} onClick={() => onChange(SKIP)}>Skip</Button> : null}
-        {offers("suggest") ? <Button size="sm" aria-pressed={answer === SUGGEST} onClick={() => onChange(SUGGEST)}>Suggest one</Button> : null}
+        {offers("skip") ? <Button size="sm" variant="ghost" aria-pressed={answer?.kind === "unknown"} onClick={() => onChange(SKIP)}>Skip</Button> : null}
+        {offers("suggest") ? <Button size="sm" variant="ghost" aria-pressed={answer?.kind === "decide"} onClick={() => onChange(SUGGEST)}>Suggest one</Button> : null}
         {offers("upload") && question.upload ? (
           <p className="text-sm text-ink-muted">
             A {question.upload.view} drawing{question.upload.side ? ` of the ${question.upload.side} side` : ""} would answer this. Add it to the references above.

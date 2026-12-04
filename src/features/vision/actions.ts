@@ -9,6 +9,8 @@ import { BUCKET, listAllObjects, removeObjects, signedUrl } from "@/lib/storage"
 import { ALLOWED_UPLOADS } from "@/lib/security/file-signature";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { preserveConfirmed } from "@/lib/model/canonical";
+import { projectSpecRows } from "@/lib/vision/answers";
+import type { Analysis, Answers } from "@/lib/vision/schemas";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
 import { Geometry, MAX_SOURCES, VerificationReport } from "@/lib/vision/schemas";
 import { assetInput, versionInput, visionInput, type VisionAsset, type VisionVersion } from "./session";
@@ -80,6 +82,26 @@ export async function createVisionSession(form: FormData) {
   redirect(`/app/vision/${id}`);
 }
 
+/**
+ * Answers given in a project's session become project facts, so a later session does not ask again. Only keys
+ * the project does not hold yet are written; an existing confirmed value is never overwritten here.
+ */
+async function keepAnswersInProject(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  userId: string,
+  projectId: string,
+  analysis: Analysis,
+  answers: Answers,
+  instruction: string,
+) {
+  const { data, error } = await supabase.from("project_specs").select("key,value,unit,provenance,source").eq("project_id", projectId).eq("user_id", userId);
+  if (error) return;
+  const rows = projectSpecRows(analysis, answers, instruction, (data ?? []).map((row) => ({
+    key: String(row.key), value: row.value, unit: row.unit ?? null, provenance: String(row.provenance), source: row.source ?? null,
+  })));
+  if (rows.length) await supabase.from("project_specs").upsert(rows.map((row) => ({ ...row, user_id: userId, project_id: projectId })), { onConflict: "project_id,key", ignoreDuplicates: true });
+}
+
 export async function saveVisionSession(id: string, input: unknown, updatedAt: string) {
   const { user, supabase } = await ownedSession(id);
   const parsed = visionInput.safeParse(input);
@@ -93,6 +115,9 @@ export async function saveVisionSession(id: string, input: unknown, updatedAt: s
   }).eq("id", id).eq("user_id", user.id).eq("updated_at", updatedAt).select("updated_at").maybeSingle();
   if (error) return { ok: false as const, message: "Could not save this session. Your browser draft is still available." };
   if (!data) return { ok: false as const, message: "This session changed in another tab. Reload to review the saved version." };
+  if (d.projectId && d.state.analysis && d.state.answers && Object.keys(d.state.answers).length) {
+    await keepAnswersInProject(supabase, user.id, d.projectId, d.state.analysis, d.state.answers, d.instruction);
+  }
   return { ok: true as const, updatedAt: data.updated_at as string };
 }
 
