@@ -190,3 +190,34 @@ Continues `4487aa0` and `fa48b09` on `poc/architectural-engine`. Nothing is push
 - Geometry verification on real drawings. It has been checked only on the reference trace and synthetic changes.
 
 **Limits.** Gemini's `analysis.questions` is still ignored by the UI. The operation layer and verifier are not called from any route. The benchmark runner has not been executed live.
+
+## Integration: conversational edits, model check, revisions in the studio (2026-12-04, continued)
+
+Continues `598b17d`. Commits: `57127f9` (edits, check, overlay, revisions in the studio) and the Pascal consistency test. Nothing pushed, merged or deployed. No paid Gemini call has been made.
+
+**Done and verified locally.**
+- [x] Conversational edits (Priority 6, supported operations only). `POST /api/vision/edit` is a budgeted, cached and logged request of kind `edit` (migration `20261204000026`). The model returns a plan against the ids it is shown. The server drops any operation that does not validate, names it in `unsupported`, and strips any acknowledgement the model wrote. The studio previews the plan with `applyOperations`, applies it as one atomic change, and needs an explicit tick for confirmed architecture. Tests: `tests/unit/model/edit-plan.test.ts` (sanitising, a described change end to end, a refused confirmed change, the roof-only change), `tests/unit/vision/edit-route.test.ts` (auth, budget, validation, invalid output). The model call itself is mocked, so the real model's plans are not verified.
+- [x] Model check (Priority 3). `checkReviewedModel` is an owner-only, deterministic action. It is not an AI request, so it uses no budget. It runs `verifyAgainstReference` against the session's reference sketch. The studio shows metrics, the findings with their basis, and the proposed wall removals. Apply is explicit, and confirmed walls need their own tick. Tests: `tests/unit/vision/model-actions.test.ts` (check, isolation, stale-free result) and `tests/unit/geometry/overlay.test.ts`.
+- [x] Reference overlay and discrepancy highlighting. `overlayFor` draws the reference outlines and model walls in one image frame, fitted to the same bounds the verifier compares. Flagged walls and rooms are drawn in red. Visual placement is not checked in a browser.
+- [x] Revision history and restore (Priority 3). Restore is a guarded save on the server. Its result now returns the restored geometry, so the studio shows it. Tests: restore returns the geometry stored, and cross-account isolation is covered.
+- [x] Migration tests. The new `edit` request kind is accepted, and an unknown kind is refused (`tests/unit/db/rls.test.ts`, PGlite).
+- [x] Renderer consistency (Priority 7, partial). `tests/unit/pascal/consistency.test.ts` checks that every canonical wall is a Pascal wall with the same ends and height. After a change through the operation layer, only the changed wall differs in Pascal. The 3D studio receives the same geometry object as a prop. Rendering itself is not checked.
+- [x] Full checks: `npx vitest run` 45 files, 408 tests, all passing. `npx tsc --noEmit -p .` clean. `npx eslint .` clean. `npm run build` passes. `npm audit --omit=dev`: 0 vulnerabilities.
+
+**Partial.**
+- [ ] Priority 1, recognition. No new recognition stage was built in this phase. The existing deterministic pieces remain: fingerprint duplicates, contradiction metadata, the verifier, and provenance per element. `Geometry.uncertainty` exists in the schema but the reconstruction does not populate it. Populating it would mark every inferred element as "not drawn" in both viewers, so it is left for a design decision.
+- [ ] Priority 4, canonical model. Rooms are represented by slabs labelled by space, and levels exist, but no level is attached to walls, slabs or openings. Operations on floors or levels, such as "increase the first-floor height", are therefore reported as unsupported.
+- [ ] Priority 6, conversational scope. Supported: wall height, wall ends, openings, roof, element and surface materials, with the room or space named in the model. Not supported: adding a floor, curved glazing, extending a pergola, and selected-element requests (the `selection` field exists but the studio does not yet send it).
+- [ ] Priority 7, direct tests. Not added: the analyze route with an existing project model (`hasModel: true`), joint multi-reference recognition, contradictory references at route level, and progressive modelling across corrections (the cross-session case is covered at action level).
+
+**Not done.**
+- [ ] Priority 2, unified model and benchmark. A Gemini pricing and capabilities read was done (2026-12-04, partly truncated). Results: gemini-3.5-flash-lite is priced at $0.30 input and $2.50 output per 1M, with its free tier listed as free of charge. No page printed structured-output support for any model, so no candidate is verified for the full workflow. The Gemini 4 model names read from the pages were not added: prices are printed for them, but capabilities and free-tier quotas are not. The benchmark runner is unchanged. No live run and no paid request have been made.
+- [ ] Priority 5, visualisation. Materials, glazing, lighting, shadows, ambient occlusion, section clipping and adaptive mobile quality are not changed in this phase.
+- [ ] Chrome testing. `list_connected_browsers` returned no browser. Nothing has been tested in a browser, and no browser result is claimed.
+- [ ] Live Gemini calls. The edit route, the recognition passes and the benchmark have not been run against the real model.
+
+**Unverified.**
+- Whether the real model returns valid operation plans for the edit route.
+- Free-tier RPM and RPD for gemini-3.5-flash-lite (the rate-limits page did not print them for that model).
+- Image input and structured-output support for gemini-3.5-flash-lite.
+- Overlay and restore behaviour in the browser.
