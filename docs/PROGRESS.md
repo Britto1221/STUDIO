@@ -49,3 +49,30 @@
 - [ ] Not done: deterministic reconstruction questions beyond "Known dimensions" (the questions shown are still Gemini's), multi-storey upper plans from real drawings, and a production run with the user's account.
 - [ ] Found, not fixed: the CSP `connect-src` has no `data:`, so OpenCV.js cannot load its embedded WebAssembly and structural preparation always uses the plain-JS fallback.
 
+
+## Recognition bottleneck (2026-12-04)
+
+**Diagnosis.** The single analysis call returned complete JSON (finish reason STOP, about 2,000 to 3,000 output tokens) with only 2 to 9 elements. Three response-format faults were measured: placeholder regions (1, 1, 0, 0) when the region was requested in the same item list as the labels; pixel coordinates where normalised ones were asked for; and out-of-range values (`elements.0.region.y`) that failed validation. A lightweight inventory-only pass recovered 13 to 15 items on plan A. The fix is structural, not a model change: separate passes with small schemas, box answers on a 0 to 1000 grid, deterministic validation, and budgets.
+
+**Measured results** (gemini-3.5-flash-lite, one run each for the table; scored by element kind against developer-reviewed expectations):
+
+| Photo | Single call: recall / precision (found) | Multipass: recall / precision (calls, seconds) |
+|---|---|---|
+| school-plan-a | 0.41 / 1.00 (7) | 0.71 / 1.00 (4 calls, 15 s) |
+| school-plan-b | 0.29 / 1.00 (5) | 0.82 / 0.88 (9 calls, 30 s) |
+| school-pergola-plan | 1.00 / 1.00 (3) | 1.00 / 0.75 (9 calls, 38 s) |
+| school-curved-elevation | 0.67 / 0.67 (3); one run failed schema validation | 1.00 / 1.00 (4 calls, 10 s) |
+
+The single-call baseline ran through `tests/eval/experiments/baseline.ts`. Its elements were labelled by their text when scored, because the baseline gives every element the type `room`. An earlier multipass run gave plan A recall 0.94 and plan B 0.76, so **run-to-run variance is large**.
+
+**Limits, stated plainly.**
+- One run per photo in the table. Expectations come from one developer's visual review, not an independent annotator.
+- Element counts vary between runs. Precision on the pergola plan is 0.75 (one extra element).
+- The free-tier quota ("current request limit") interrupted repeated runs. A pass that hits it is retried.
+- Outlines were attached to every element on three of four photos, and to three of four elements on the pergola plan.
+- Not tested: unseen drawings, phone photographs with EXIF rotation, and the coverage pass (its self-report is weak; the deterministic labelled-count check carries it).
+- Not done: model comparison (gemini-2.5-pro, gemini-3.5-flash, gemini-3.8-flash) on the same photos, and OpenCV boundary refinement.
+
+**Built.** Recognition runs inside the analyze route behind `AI_RECOGNITION=multipass`. Each pass is reserved in the budget, and references to replaced elements are cleared. Verified by unit tests (`tests/unit/vision/recognition.test.ts`, `analyze-route.test.ts`, a fake model and database), and the full suite. The default stays `single` until the owner decides.
+
+**Dependencies.** `zustand` removed from direct dependencies (the Pascal packages still install it). `sharp` 0.35.6 declared exactly. `tests/eval/replay-debug.test.ts` deleted.

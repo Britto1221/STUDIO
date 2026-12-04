@@ -13,11 +13,13 @@ import {
   AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
   type AnalysisImage, type VisionResponse,
 } from "@/lib/vision/requests";
+import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
 import { Analysis, CompiledPrompt, Depth, DesignSpec, SpecFact, VerificationReport } from "@/lib/vision/schemas";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError } from "./provider";
+import { elementsFromRecognition, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
 type Config = Extract<AiConfig, { enabled: true }>;
@@ -25,7 +27,8 @@ type LabeledImage = { name: string; image: AnalysisImage };
 type ModelInput<TModel, TResult> = {
   text: unknown;
   images?: LabeledImage[];
-  finish: (data: TModel) => TResult;
+  /** `pass` runs one recognition model call with budget, cache and seal; null when recognition is off. */
+  finish: (data: TModel, pass: ModelCall | null) => TResult | Promise<TResult>;
 };
 
 const reservation = z.discriminatedUnion("action", [
@@ -118,6 +121,97 @@ async function finishRequest(
   if (completed.error || completed.data !== true) throw dbError();
 }
 
+type Claim = Extract<z.infer<typeof reservation>, { action: "call" | "cached" }>;
+type AnalysisData = z.infer<typeof Analysis>;
+const PASS_MAX_OUTPUT_TOKENS = 8_000;
+
+/** Reserves one model call against the daily and session budgets, or throws the budget's own error. */
+async function reserve(sb: DbClient, config: Config, sessionId: string, kind: AiKind, hash: string, token: string, timeoutMs: number): Promise<Claim> {
+  const { data, error } = await sb.rpc("reserve_vision_request", {
+    p_session_id: sessionId,
+    p_kind: kind,
+    p_hash: hash,
+    p_model: config.model,
+    p_daily_limit: config.dailyLimit,
+    p_session_limit: config.sessionLimit,
+    p_pending_seconds: Math.max(60, Math.ceil(timeoutMs / 1000) + 5),
+    p_completion_hash: sha256(token),
+  });
+  const parsed = reservation.safeParse(data);
+  if (error || !parsed.success) throw dbError();
+  const claim = parsed.data;
+  if (claim.action !== "call" && claim.action !== "cached") {
+    const messages: Partial<Record<typeof claim.action, string>> = {
+      rate_limited: "This AI request is already running. Give it a moment before retrying.",
+      budget_daily: "You’ve used today’s Studio AI allowance. You can keep working manually.",
+      budget_session: "This session has used its Studio AI allowance. You can keep working manually.",
+      ai_disabled: "Enable AI in Settings to use Gemini.",
+      consent_required: "Review and accept Gemini data use before sending images.",
+      unauthenticated: "Sign in to use Studio Vision.",
+    };
+    throw new AiError(claim.action, messages[claim.action] ?? badRequest().message, claim.retryAfter);
+  }
+  return claim;
+}
+
+/**
+ * One recognition pass as its own reserved, cached and sealed request. Each pass is a model call, so each
+ * one counts against the budget exactly like the single analysis call does.
+ */
+function passModelCall(args: { sb: DbClient; userId: string; sessionId: string; config: Config; requestSignal: AbortSignal }): ModelCall {
+  const { sb, userId, sessionId, config } = args;
+  return async ({ system, prompt, schema, images }) => {
+    const timeoutMs = Math.min(config.timeoutMs, 50_000);
+    const hash = seal(config.apiKey, "pass", `${userId}\n${requestHash("analyze", config.model, {
+      system, schemaVersion: 2, prompt, images: images.map((image) => image.label),
+    }, images.map((image) => image.bytes))}`);
+    const responseSeal = (data: unknown) => seal(config.apiKey, "pass-result", `${userId}\n${hash}\n${canonicalJson(data)}`);
+    const token = randomUUID();
+    const claim = await reserve(sb, config, sessionId, "analyze", hash, token, timeoutMs);
+    if (claim.action === "cached") {
+      const saved = sealedResponse.safeParse(claim.response);
+      if (!saved.success || saved.data.seal !== responseSeal(saved.data.data)) throw invalidResult();
+      const valid = schema.safeParse(saved.data.data);
+      if (!valid.success) throw invalidResult();
+      return valid.data;
+    }
+    const signal = AbortSignal.any([args.requestSignal, AbortSignal.timeout(timeoutMs)]);
+    const parts: Part[] = [{ text: prompt }, ...images.flatMap((image) => [
+      { text: image.label }, { inlineData: { mimeType: "image/jpeg", data: image.bytes.toString("base64") } },
+    ])];
+    try {
+      const generated = await generateJson({
+        apiKey: config.apiKey, model: config.model, system, parts, schema, maxOutputTokens: PASS_MAX_OUTPUT_TOKENS, signal,
+      });
+      await finishRequest(sb, claim.requestId, token, {
+        data: { data: generated.data, seal: responseSeal(generated.data) },
+        tokensIn: generated.tokensIn, tokensOut: generated.tokensOut,
+      });
+      return generated.data;
+    } catch (failure) {
+      await finishRequest(sb, claim.requestId, token, { error: failure instanceof AiError ? failure.code : "invalid_output" });
+      throw failure;
+    }
+  };
+}
+
+/** Replaces the single call's elements with the recognised ones. A failed recognition keeps the single call's result and says so. */
+async function withRecognition(analysis: AnalysisData, primary: AnalysisImage | undefined, pass: ModelCall | null): Promise<AnalysisData> {
+  if (!pass || !primary) return analysis;
+  try {
+    const result = await recogniseDrawing(await sourceFromBase64(primary.data), pass);
+    if (result.elements.length === 0) {
+      return {
+        ...analysis,
+        limitations: [...analysis.limitations, ...result.limitations, "Recognition found no elements, so the single analysis elements are shown."],
+      };
+    }
+    return { ...attachRecognisedElements(analysis, elementsFromRecognition(result)), limitations: [...analysis.limitations, ...result.limitations] };
+  } catch {
+    return { ...analysis, limitations: [...analysis.limitations, "Multipass recognition could not complete, so the single analysis elements are shown."] };
+  }
+}
+
 async function execute<TModel, TResult>(args: {
   sb: DbClient; userId: string; sessionId: string; config: Config; kind: AiKind; system: string;
   input: ModelInput<TModel, TResult>; schema: z.ZodType<TModel>; result: z.ZodType<TResult>;
@@ -138,34 +232,13 @@ async function execute<TModel, TResult>(args: {
   const parts: Part[] = [{ text: JSON.stringify(input.text) }, ...images.flatMap(({ name, image }) => [
     { text: name }, { inlineData: { mimeType: image.mime, data: image.data } },
   ])];
+  const pass = config.recognition === "multipass"
+    ? passModelCall({ sb, userId, sessionId, config, requestSignal: args.requestSignal }) : null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal.aborted) throw new ProviderAttemptError({ code: "timeout", retryable: false });
     const token = randomUUID();
-    const { data, error } = await sb.rpc("reserve_vision_request", {
-      p_session_id: sessionId,
-      p_kind: kind,
-      p_hash: hash,
-      p_model: config.model,
-      p_daily_limit: config.dailyLimit,
-      p_session_limit: config.sessionLimit,
-      p_pending_seconds: Math.max(60, Math.ceil(timeoutMs / 1000) + 5),
-      p_completion_hash: sha256(token),
-    });
-    const parsed = reservation.safeParse(data);
-    if (error || !parsed.success) throw dbError();
-    const claim = parsed.data;
-    if (claim.action !== "call" && claim.action !== "cached") {
-      const messages: Partial<Record<typeof claim.action, string>> = {
-        rate_limited: "This AI request is already running. Give it a moment before retrying.",
-        budget_daily: "You’ve used today’s Studio AI allowance. You can keep working manually.",
-        budget_session: "This session has used its Studio AI allowance. You can keep working manually.",
-        ai_disabled: "Enable AI in Settings to use Gemini.",
-        consent_required: "Review and accept Gemini data use before sending images.",
-        unauthenticated: "Sign in to use Studio Vision.",
-      };
-      throw new AiError(claim.action, messages[claim.action] ?? badRequest().message, claim.retryAfter);
-    }
+    const claim = await reserve(sb, config, sessionId, kind, hash, token, timeoutMs);
     const usage = { today: claim.today, session: claim.session, dailyLimit: config.dailyLimit, sessionLimit: config.sessionLimit };
     if (claim.action === "cached") {
       const saved = sealedResponse.safeParse(claim.response);
@@ -181,7 +254,7 @@ async function execute<TModel, TResult>(args: {
       generated = await generateJson({
         apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
       });
-      const checked = result.safeParse(input.finish(generated.data));
+      const checked = result.safeParse(await input.finish(generated.data, pass));
       if (!checked.success) throw invalidResult();
       valid = checked;
     } catch (failure) {
@@ -254,10 +327,11 @@ export const analyzeVision = visionRoute({
         ...images.map((image, index) => ({ name: index ? `Source reference ${index + 1}` : "Primary original reference", image })),
         ...(cleaned ? [{ name: "Cleaned supporting copy of the primary original", image: cleaned }] : []),
       ],
-      finish: (data) => {
-        const deliverables = intendedDeliverables(instruction, data.deliverables, deliverableOverride);
-        const missing = unseenGeometryNote(deliverables, data.imageKind);
-        return { ...data, deliverables, limitations: [...new Set([missing, ...data.limitations].filter(Boolean))].slice(0, 15) };
+      finish: async (data, pass) => {
+        const recognised = await withRecognition(data, images[0], pass);
+        const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);
+        const missing = unseenGeometryNote(deliverables, recognised.imageKind);
+        return { ...recognised, deliverables, limitations: [...new Set([missing, ...recognised.limitations].filter(Boolean))].slice(0, 15) };
       },
     };
   },

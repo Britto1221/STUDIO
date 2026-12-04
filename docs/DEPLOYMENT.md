@@ -69,7 +69,8 @@ through `on delete cascade`; empty her storage first from Settings → "Delete a
 | `GEMINI_API_KEY` | key from step 5 (leave empty to run without AI) |
 | `GEMINI_MODEL` | model id from step 5 |
 | `AI_DAILY_REQUEST_LIMIT` | e.g. `40` (keep below your key's daily free quota) |
-| `AI_SESSION_REQUEST_LIMIT` | e.g. `8` |
+| `AI_SESSION_REQUEST_LIMIT` | e.g. `12` (multipass recognition makes up to 10 calls per analysis) |
+| `AI_RECOGNITION` | `single` (default) or `multipass` |
 | `AI_TIMEOUT_MS` | `45000` |
 
 3. Deploy, then update Supabase Site URL and Redirect URLs with the final domain. Use Vercel Hobby for personal, non-commercial use.

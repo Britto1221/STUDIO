@@ -34,13 +34,17 @@ const aiSchema = z.object({
   GEMINI_API_KEY: z.string().min(10).optional(),
   GEMINI_MODEL: z.string().min(3).optional(),
   AI_DAILY_REQUEST_LIMIT: int(40),
-  AI_SESSION_REQUEST_LIMIT: int(8),
+  AI_SESSION_REQUEST_LIMIT: int(12),
   AI_TIMEOUT_MS: int(45_000),
+  AI_RECOGNITION: z.enum(["single", "multipass"]).catch("single"),
 });
 
 export type AiConfig =
-  | { enabled: true; apiKey: string; model: string; dailyLimit: number; sessionLimit: number; timeoutMs: number }
-  | { enabled: false; reason: string; dailyLimit: number; sessionLimit: number; timeoutMs: number };
+  | { enabled: true; apiKey: string; model: string; dailyLimit: number; sessionLimit: number; timeoutMs: number; recognition: Recognition }
+  | { enabled: false; reason: string; dailyLimit: number; sessionLimit: number; timeoutMs: number; recognition: Recognition };
+
+/** "multipass" runs the focused recognition passes (up to 9 calls after the header call); "single" keeps one call. */
+export type Recognition = "single" | "multipass";
 
 /** Server-only. Never import from a client component. */
 export function aiConfig(): AiConfig {
@@ -50,12 +54,15 @@ export function aiConfig(): AiConfig {
     AI_DAILY_REQUEST_LIMIT: process.env.AI_DAILY_REQUEST_LIMIT,
     AI_SESSION_REQUEST_LIMIT: process.env.AI_SESSION_REQUEST_LIMIT,
     AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS,
+    AI_RECOGNITION: process.env.AI_RECOGNITION || undefined,
   });
   if (!parsed.success) {
-    return { enabled: false, reason: "Invalid Gemini configuration", dailyLimit: 40, sessionLimit: 8, timeoutMs: 45_000 };
+    return { enabled: false, reason: "Invalid Gemini configuration", dailyLimit: 40, sessionLimit: 12, timeoutMs: 45_000, recognition: "single" };
   }
   const e = parsed.data;
-  const limits = { dailyLimit: e.AI_DAILY_REQUEST_LIMIT, sessionLimit: e.AI_SESSION_REQUEST_LIMIT, timeoutMs: e.AI_TIMEOUT_MS };
+  const limits = {
+    dailyLimit: e.AI_DAILY_REQUEST_LIMIT, sessionLimit: e.AI_SESSION_REQUEST_LIMIT, timeoutMs: e.AI_TIMEOUT_MS, recognition: e.AI_RECOGNITION,
+  };
   if (!e.GEMINI_API_KEY) return { enabled: false, reason: "GEMINI_API_KEY is not set", ...limits };
   if (!e.GEMINI_MODEL) return { enabled: false, reason: "GEMINI_MODEL is not set", ...limits };
   return { enabled: true, apiKey: e.GEMINI_API_KEY, model: e.GEMINI_MODEL, ...limits };

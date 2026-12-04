@@ -31,7 +31,7 @@ HTTP status: 401, 403, 429, 504, 502, 400 respectively. Messages are safe to sho
 An owner-scoped PostgreSQL transaction serialises reservations, daily (UTC) and session quota checks, and cache lookups.
 Each provider attempt reserves its own ledger row. The server signs the request hash and cached response and keeps the Gemini key on the server.
 A matching recent pending request returns `rate_limited`. Provider 429 errors return without an automatic retry.
-A transient network or 5xx error permits one additional reserved attempt after 1.5 seconds. `AI_TIMEOUT_MS` is capped at 50 seconds to leave room for the route's database operations.
+A transient network or 5xx error permits one additional reserved attempt after 1.5 seconds. Each recognition pass (below) is its own reserved, cached and sealed request. `AI_TIMEOUT_MS` is capped at 50 seconds to leave room for the route's database operations.
 
 ## Consent
 `profiles.ai_enabled` and `ai_consent_at` must be set (Settings / first-use dialog) before any call. The dialog states that
@@ -79,3 +79,17 @@ list elements that already match so they are kept. No extra Gemini call is used;
   - **Gemini's own `geometry`** is used only for a single rectangular room with stated dimensions. Multi-room and curved buildings come from the outlines.
 - **No analysis, no pretence.** When Gemini is unavailable (no server key, AI off, or no consent), the page says which, and a prompt built without analysis is labelled "Built without drawing analysis".
 
+
+## Multipass recognition (2026-12-04)
+
+Enabled by `AI_RECOGNITION=multipass`. The default is `single`, the original one-call analysis, until the owner decides (see PROGRESS.md).
+
+- **Header call** (the existing analysis, `ANALYZE_SYSTEM`) keeps the summary fields. Its elements are replaced when recognition returns elements.
+- **Passes** (`src/lib/gemini/recognition.ts`, orchestrated by `src/lib/vision/recognition.ts`): understanding, exhaustive inventory, coverage check, outlines. Locations come back as `box_2d` on a 0 to 1000 grid. Crowded plans add up to four overlapping tiles (2 by 2, 25% overlap). Tile results map back to full-image coordinates.
+- **Deterministic code** validates everything: regions are clamped and pixel answers rescaled, self-intersecting outlines are dropped, duplicates of the same kind merge at IoU 0.2 or centre distance 0.1, and every correction is recorded.
+- **Budget.** The orchestrator plans at most 10 calls per analysis, the header included, counting passes rather than retries. Every attempt reserves its own row in `ai_requests` (kind `analyze`, told apart by its hash), so the daily and session limits count retries too. The session limit (`AI_SESSION_REQUEST_LIMIT`, default 12) is the hard ceiling. Recognition stops at the budget and keeps what it has.
+- **Retries.** A rate-limit or 503 response retries a pass after 4 s and once more after 12 s. Each retry is a new reservation, so it is counted against the limits.
+- **Failure.** A failed recognition keeps the single call's elements and adds a limitation saying so. References to replaced element ids are cleared.
+- **Route.** `maxDuration` is 300 s on `/api/vision/analyze`.
+
+Measured on the four school photos: see PROGRESS.md. These are indicative, not independent.

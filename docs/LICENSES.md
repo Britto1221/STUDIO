@@ -9,6 +9,7 @@ repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check befo
 |---|---|---|---|---|
 | `@pascal-app/core`, `@pascal-app/viewer`, `@pascal-app/nodes` 1.1.6 (npm) | Architectural scene schema, node geometry, viewer | MIT | Copyright (c) 2026 Pascal Group Inc. | Source read from `pascalorg/editor`, the same MIT licence. Pinned exact versions. |
 | `three` 0.187.0 | Existing WebGL viewer and the shared geometry renderer | MIT | Three.js authors | Already a dependency. |
+| `sharp` 0.35.6 | Server-side crops of drawings and EXIF rotation for the recognition passes | Apache-2.0 (its prebuilt binaries bundle libvips, LGPL-3.0) | Lovell Fernandez and sharp contributors | Was already installed as a transitive dependency; now declared exactly. Repeat the libvips notice in the About page before release. |
 | `@techstark/opencv-js` 4.12 | Sketch line and contour processing | Apache-2.0 | OpenCV authors | Already a dependency. |
 | `@huggingface/transformers`, `onnxruntime-web` | Existing browser inference | MIT | Hugging Face, Microsoft | Already a dependency. |
 | Gemini API (`@google/genai`) | Architectural understanding and verification | Service terms | Google | Server-side only. |
