@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FileImage, Redo2, ScanLine, Trash2, Undo2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -11,7 +11,7 @@ import { buildingFromSketch } from "@/lib/geometry/building";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
 import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
-import { answerTexts, askedQuestionsFor, factsFromPlanAnswers } from "@/lib/vision/answers";
+import { answerTexts, askedQuestionsFor, factsFromPlanAnswers, sketchWithAnswers } from "@/lib/vision/answers";
 import { DELIVERABLES, DELIVERY_PROFILES, automaticPlanStyle, intendedDeliverables, isSheetDeliverable, sheetPaperFromInstruction, unseenGeometryNote, type Deliverable } from "@/lib/vision/deliverables";
 import { buildVisionPlan } from "@/lib/vision/plan";
 import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
@@ -39,6 +39,7 @@ const PreparePanel = dynamic(() => import("./prepare/prepare-panel").then((modul
 const ConstraintEditor = dynamic(() => import("./editor/constraint-editor").then((module) => module.ConstraintEditor), { ssr: false });
 const GeometryStudio = dynamic(() => import("./geometry3d/geometry-studio").then((module) => module.GeometryStudio), { ssr: false });
 const SheetStudio = dynamic(() => import("./sheets/sheet-studio").then((module) => module.SheetStudio), { ssr: false });
+const PascalPreview = dynamic(() => import("./pascal/pascal-preview").then((module) => module.PascalPreview), { ssr: false });
 const emptyAnnotations: NonNullable<VisionInput["state"]["annotations"]> = [];
 const emptyTransforms: NonNullable<VisionInput["state"]["transforms"]> = [];
 
@@ -115,6 +116,9 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const [verificationPrompt, setVerificationPrompt] = useState<string>();
   // Undo and redo over the canonical model. Kept for this page visit; the saved model itself is in the session.
   const [modelLog, setModelLog] = useState<History | null>(null);
+  const [viewer, setViewer] = useState<"three" | "pascal">("three");
+  const [pascalError, setPascalError] = useState("");
+  const onPascalError = useCallback((message: string) => setPascalError(message), []);
   const abort = useRef<AbortController | null>(null);
   const sourceInput = useRef<HTMLInputElement>(null);
   const { state } = draft;
@@ -164,8 +168,13 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }) : null, [analysis, draft.instruction, sources.length, projectFacts, answers]);
   // Plan outlines read from the drawings become a building model; aspect ratios place them in plan.
   const aspectKey = sources.map((asset) => asset.width && asset.height ? asset.width / asset.height : 4 / 3).join(",");
-  const building = useMemo(() => state.sketchModel ? buildingFromSketch(state.sketchModel, aspectKey.split(",").map(Number)) : null,
-    [state.sketchModel, aspectKey]);
+  // Confirmed answers and project facts shape the reconstruction (the storey height), so it reacts to them.
+  const confirmedFacts = useMemo(() => analysis
+    ? [...projectFacts, ...factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts)]
+    : projectFacts, [analysis, projectFacts, answers, draft.instruction]);
+  const building = useMemo(() => state.sketchModel
+    ? buildingFromSketch(sketchWithAnswers(state.sketchModel, confirmedFacts), aspectKey.split(",").map(Number)) : null,
+    [state.sketchModel, aspectKey, confirmedFacts]);
   // The canonical model is the only geometry the viewers draw. A sketch outline becomes canonical only on Build.
   const canonical = state.geometry ?? projectModel?.geometry ?? null;
   const log = canonical ? (modelLog && modelLog.present === canonical ? modelLog : createHistory(canonical)) : null;
@@ -543,9 +552,17 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                   {project && canonical !== projectModel?.geometry ? <Button size="sm" disabled={Boolean(pending)} onClick={shareReviewedGeometry}>Save to project</Button> : null}
                   {projectModel?.geometry === canonical ? <span className="text-xs text-ink-muted">Saved to the project</span> : null}
                 </div>
-                <GeometryStudio geometry={canonical} recommendationKey={draft.instruction}
+                <div role="tablist" aria-label="Viewer" className="flex flex-wrap gap-2">
+                  <Button role="tab" size="sm" variant={viewer === "three" ? "primary" : "secondary"} aria-selected={viewer === "three"} onClick={() => setViewer("three")}>3D studio</Button>
+                  <Button role="tab" size="sm" variant={viewer === "pascal" ? "primary" : "secondary"} aria-selected={viewer === "pascal"} onClick={() => setViewer("pascal")}>Pascal preview</Button>
+                </div>
+                {viewer === "three" ? <GeometryStudio geometry={canonical} recommendationKey={draft.instruction}
                   recommendedView={deliverables.map((type) => DELIVERY_PROFILES[type].view).find(Boolean) ?? "perspective"}
-                  onChange={changeModel} onCapture={setGeometryCapture} />
+                  onChange={changeModel} onCapture={setGeometryCapture} /> : pascalError ? (
+                  <Notice tone="warn" title="Pascal's viewer is not available on this device">
+                    {pascalError} The 3D studio shows the same model.
+                  </Notice>
+                ) : <PascalPreview geometry={canonical} onError={onPascalError} />}
               </>
             ) : state.sketchModel ? (
               <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building's size.</Notice>

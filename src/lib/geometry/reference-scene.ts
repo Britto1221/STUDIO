@@ -17,6 +17,19 @@ export function buildReferenceScene(input: Geometry) {
   // A building from drawings has a slab per space instead of one floor outline.
   if (!geometry.slabs?.length) object.add(new THREE.Mesh(cap, floorMaterial));
 
+  // A wall with its own material in the canonical model is drawn in that colour; the rest share the building's.
+  const elementColour = new Map((geometry.elementMaterials ?? []).map((item) => [item.elementId, item.color]));
+  const wallColourMaterials = new Map<string, THREE.Material>();
+  const wallMaterialFor = (id: string): THREE.Material => {
+    const colour = elementColour.get(id);
+    if (!colour) return wallMaterial;
+    const existing = wallColourMaterials.get(colour);
+    if (existing) return existing;
+    const created = material(colour);
+    wallColourMaterials.set(colour, created);
+    return created;
+  };
+
   for (const wall of geometry.walls) {
     const [x, y] = wall.a;
     const dx = wall.b[0] - x;
@@ -30,7 +43,7 @@ export function buildReferenceScene(input: Geometry) {
 
     function panel(from: number, to: number, bottom: number, top: number) {
       if (to - from <= 1e-8 || top - bottom <= 1e-8) return;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, top - bottom, wall.thickness), wallMaterial);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, top - bottom, wall.thickness), wallMaterialFor(wall.id));
       mesh.position.set((from + to) / 2, (bottom + top) / 2, 0);
       assembly.add(mesh);
     }
@@ -87,7 +100,7 @@ export function buildReferenceScene(input: Geometry) {
     object.add(roof);
   }
 
-  return { object, ceiling, roof, wallTop, materials: [floorMaterial, wallMaterial, ceilingMaterial, roofMaterial] };
+  return { object, ceiling, roof, wallTop, materials: [floorMaterial, wallMaterial, ceilingMaterial, roofMaterial, ...wallColourMaterials.values()] };
 }
 
 type Materials = { floor: THREE.Material; wall: THREE.Material; roof: THREE.Material };

@@ -1,5 +1,5 @@
 import { askedQuestions, projectKeyFor } from "./plan";
-import { SpecFact, type Analysis, type AnswerValue, type Answers, type ClarifyQuestion } from "./schemas";
+import { SpecFact, type Analysis, type AnswerValue, type Answers, type ClarifyQuestion, type SketchModel } from "./schemas";
 
 // The one question system. Questions come from the planner (plan.ts). Their answers are stored once,
 // as AnswerValue in the session state, and mapped here to canonical architectural facts. The resolve step,
@@ -72,6 +72,21 @@ export function projectSpecRows(analysis: Analysis, answers: Answers, instructio
     value: fact.value, unit: fact.unit, provenance: "confirmed" as const, source: fact.source.slice(0, 300),
   }]));
   return [...rows.values()];
+}
+
+const TO_METRES: Record<string, number> = { m: 1, cm: 0.01, mm: 0.001, ft: 0.3048, in: 0.0254 };
+
+/**
+ * The sketch model with the storey height the user confirmed (an answer, or a project fact), in metres. The
+ * reconstruction then uses that height instead of assuming one. A value outside a plausible storey is ignored.
+ */
+export function sketchWithAnswers(model: SketchModel, facts: SpecFact[]): SketchModel {
+  const height = facts.find((fact) => fact.provenance === "confirmed"
+    && /(?:^|[._])floor_to_ceiling_height$|^floor_floor_to_ceiling_height$/.test(fact.key));
+  const factor = height?.unit ? TO_METRES[height.unit] : undefined;
+  const metres = height && factor !== undefined ? Number(height.value) * factor : NaN;
+  if (!Number.isFinite(metres) || metres < 1.8 || metres > 8) return model;
+  return { ...model, storeyHeight: Math.round(metres * 100) / 100 };
 }
 
 /**
