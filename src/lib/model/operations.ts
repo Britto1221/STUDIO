@@ -25,6 +25,16 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material }),
   z.object({ kind: z.literal("set_surface_material"), surface: Surface, material: Material }),
+  // Storeys
+  z.object({ kind: z.literal("set_level_height"), levelId: Id, height: Length, acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("add_level"), name: z.string().trim().min(1).max(60), height: Length.optional(), copyFromLevelId: Id.optional() }),
+  z.object({ kind: z.literal("rename_level"), levelId: Id, name: z.string().trim().min(1).max(60) }),
+  // Rooms, curves, openings, pergolas and stairs
+  z.object({ kind: z.literal("move_room_vertex"), roomId: Id, index: z.number().int().min(0).max(127), to: Point, acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("set_glazing"), wallId: Id.optional(), curveId: Id.optional(), glazed: z.boolean(), acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("set_opening"), openingId: Id, openingKind: z.enum(["door", "window"]).optional(), offset: z.number().min(0).optional(), width: Length.optional(), height: Length.optional(), sill: z.number().min(0).optional(), acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
 ]);
 export type ModelOperation = z.infer<typeof ModelOperation>;
 
@@ -55,6 +65,18 @@ export const WireOperation = z.object({
   pitchDeg: z.number().nullable().optional(),
   material: z.enum(MATERIAL_NAMES as [string, ...string[]]).nullable().optional(),
   surface: Surface.nullable().optional(),
+  levelId: z.string().nullable().optional(),
+  name: z.string().nullable().optional(),
+  copyFromLevelId: z.string().nullable().optional(),
+  roomId: z.string().nullable().optional(),
+  index: z.number().nullable().optional(),
+  curveId: z.string().nullable().optional(),
+  glazed: z.boolean().nullable().optional(),
+  pergolaId: z.string().nullable().optional(),
+  by: z.number().nullable().optional(),
+  stairId: z.string().nullable().optional(),
+  fromLevelId: z.string().nullable().optional(),
+  toLevelId: z.string().nullable().optional(),
   acknowledge: z.boolean().nullable().optional(),
 });
 export type WireOperation = z.infer<typeof WireOperation>;
@@ -85,6 +107,26 @@ type Step =
   | { ok: false; message: string; needsConfirmation?: boolean; elementIds?: string[] };
 
 const ELEMENT_LISTS = ["walls", "slabs", "stairs", "pergolas", "columns"] as const;
+type P = [number, number];
+const near = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+
+/** A changed model whose targets are exactly what changed: used by operations that move many elements by rule. */
+function changed(model: Geometry, next: Geometry, summary: string): Step {
+  return { ok: true, model: next, targets: changedTargets(model, next), summary };
+}
+
+/** Refuses when any of these elements was confirmed before the plan started, unless the user agreed. */
+function refuseAnyConfirmed(origin: Geometry, ids: string[], acknowledge: boolean | undefined): Step | null {
+  const hit = ids.filter((id) => isConfirmed(origin, id));
+  if (hit.length && !acknowledge) {
+    return { ok: false, message: `This changes confirmed architecture (${hit.slice(0, 3).join(", ")}${hit.length > 3 ? "…" : ""}). Confirm the change.`, needsConfirmation: true, elementIds: hit };
+  }
+  return null;
+}
+
+const wallOn = (wall: Geometry["walls"][number], level: { id: string; base: number }) =>
+  wall.levelId ? wall.levelId === level.id : same(wall.base ?? 0, level.base);
 
 function elementIds(model: Geometry): string[] {
   return ELEMENT_LISTS.flatMap((key) => ((model[key] as { id: string }[] | undefined) ?? []).map((item) => item.id));
@@ -176,7 +218,174 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       next.materials = { ...next.materials, [op.surface]: materialColour(op.material) };
       return { ok: true, model: next, targets: [`surface:${op.surface}`], summary: `Set the ${op.surface} to ${op.material}.` };
     }
+    case "set_level_height": {
+      const level = model.levels?.find((item) => item.id === op.levelId);
+      if (!level) return { ok: false, message: `No storey ${op.levelId}.` };
+      const delta = op.height - level.height;
+      if (same(delta, 0)) return { ok: false, message: `${level.name} is already ${op.height} high.` };
+      // Walls of the full storey height follow the storey; shorter walls (parapets, screens) keep their own height.
+      const resized = model.walls.filter((wall) => wallOn(wall, level) && same(wall.height, level.height));
+      const blocked = refuseAnyConfirmed(origin, resized.map((wall) => wall.id), op.acknowledge);
+      if (blocked) return blocked;
+      const above = (base: number) => base > level.base + 1e-6;
+      const next = structuredClone(model);
+      next.levels = next.levels!.map((item) => (item.id === level.id ? { ...item, height: op.height } : above(item.base) ? { ...item, base: item.base + delta } : item));
+      const resizedIds = new Set(resized.map((wall) => wall.id));
+      next.walls = next.walls.map((wall) => resizedIds.has(wall.id) ? { ...wall, height: op.height }
+        : above(wall.base ?? 0) ? { ...wall, base: (wall.base ?? 0) + delta } : wall);
+      next.slabs = next.slabs?.map((slab) => (above(slab.base) ? { ...slab, base: slab.base + delta } : slab));
+      next.pergolas = next.pergolas?.map((item) => (above(item.base) ? { ...item, base: item.base + delta } : item));
+      next.columns = next.columns?.map((item) => (above(item.base) ? { ...item, base: item.base + delta }
+        : same(item.base, level.base) && same(item.height, level.height) ? { ...item, height: op.height } : item));
+      // A stair rising from this storey to the next keeps reaching it; a stair higher up moves with its storey.
+      next.stairs = next.stairs?.map((stair) => above(stair.base) ? { ...stair, base: stair.base + delta, top: stair.top + delta }
+        : same(stair.base, level.base) && stair.top >= level.base + level.height - 1e-6 ? { ...stair, top: stair.top + delta } : stair);
+      return changed(model, next, `Set ${level.name} to ${op.height} high; the storeys above move with it.`);
+    }
+    case "add_level": {
+      const levels = [...(model.levels ?? [])].sort((a, b) => a.base - b.base);
+      if (!levels.length) return { ok: false, message: "This model has no storeys to build on." };
+      if (levels.length >= 8) return { ok: false, message: "A model holds at most eight storeys." };
+      const top = levels[levels.length - 1];
+      const height = op.height ?? top.height;
+      const id = nextId(levels.map((level) => level.id), "level");
+      const base = top.base + top.height;
+      const next = structuredClone(model);
+      next.levels = [...levels, { id, name: op.name, base, height }];
+      let summary = `Added ${op.name} above ${top.name}.`;
+      if (op.copyFromLevelId) {
+        const from = levels.find((level) => level.id === op.copyFromLevelId);
+        if (!from) return { ok: false, message: `No storey ${op.copyFromLevelId}.` };
+        const copyId = (old: string, max = 60) => `${id}.${old}`.slice(0, max);
+        const walls = model.walls.filter((wall) => wallOn(wall, from));
+        if (model.walls.length + walls.length > 1200) return { ok: false, message: "Copying that storey would exceed the model's wall limit." };
+        next.walls.push(...walls.map((wall) => ({
+          ...wall, id: copyId(wall.id), base, height: same(wall.height, from.height) ? height : wall.height, levelId: id,
+          spaceId: wall.spaceId ? copyId(wall.spaceId, 40) : undefined, curveId: wall.curveId ? copyId(wall.curveId) : undefined, provenance: "assumed" as const,
+        })));
+        const slabs = (model.slabs ?? []).filter((slab) => (slab.levelId ? slab.levelId === from.id : same(slab.base, from.base)));
+        next.slabs = [...(next.slabs ?? []), ...slabs.map((slab) => ({ ...slab, id: copyId(slab.id), spaceId: copyId(slab.spaceId, 40), base, levelId: id, provenance: "assumed" as const }))];
+        const rooms = (model.rooms ?? []).filter((room) => room.levelId === from.id);
+        next.rooms = [...(next.rooms ?? []), ...rooms.map((room) => ({
+          ...room, id: copyId(room.id), levelId: id, slabId: room.slabId ? copyId(room.slabId) : undefined, wallIds: room.wallIds.map((wallId) => copyId(wallId)), provenance: "assumed" as const,
+        }))];
+        const reason = `Copied from ${from.name}; the references do not show this storey.`.slice(0, 200);
+        next.uncertainty = [...(next.uncertainty ?? []), ...[...walls.map((wall) => copyId(wall.id)), ...slabs.map((slab) => copyId(slab.id))].map((elementId) => ({ elementId, level: "high" as const, reason }))].slice(0, 2400);
+        summary = `Added ${op.name} above ${top.name}, laid out as a copy of ${from.name} (assumed).`;
+      }
+      // Stairs drawn on the old top storey now arrive at the new one.
+      next.stairs = next.stairs?.map((stair) => (same(stair.base, top.base) && !stair.toLevelId ? { ...stair, top: base, toLevelId: id } : stair));
+      return changed(model, next, summary);
+    }
+    case "rename_level": {
+      if (!model.levels?.some((level) => level.id === op.levelId)) return { ok: false, message: `No storey ${op.levelId}.` };
+      const next = structuredClone(model);
+      next.levels = next.levels!.map((level) => (level.id === op.levelId ? { ...level, name: op.name } : level));
+      return { ok: true, model: next, targets: [op.levelId], summary: `Renamed the storey to ${op.name}.` };
+    }
+    case "move_room_vertex": {
+      const room = model.rooms?.find((item) => item.id === op.roomId);
+      const slab = room?.slabId ? model.slabs?.find((item) => item.id === room.slabId) : undefined;
+      if (!room || !slab) return { ok: false, message: `No room ${op.roomId} with a floor outline.` };
+      const old = slab.outline[op.index];
+      if (!old) return { ok: false, message: `Room ${room.label} has no corner ${op.index + 1}.` };
+      const level = model.levels?.find((item) => item.id === room.levelId) ?? { id: room.levelId, base: slab.base };
+      // Neighbouring rooms share corners: the corner moves wherever it is, on this storey only.
+      const walls = model.walls.filter((wall) => wallOn(wall, level) && (near(wall.a, old) || near(wall.b, old)));
+      const slabs = (model.slabs ?? []).filter((item) => same(item.base, slab.base) && item.outline.some((p) => near(p, old)));
+      const blocked = refuseAnyConfirmed(origin, [...walls.map((wall) => wall.id), ...slabs.map((item) => item.id)], op.acknowledge);
+      if (blocked) return blocked;
+      const next = structuredClone(model);
+      const moved = new Set(walls.map((wall) => wall.id));
+      next.walls = next.walls.map((wall) => (moved.has(wall.id) ? { ...wall, a: near(wall.a, old) ? op.to : wall.a, b: near(wall.b, old) ? op.to : wall.b } : wall));
+      const movedSlabs = new Set(slabs.map((item) => item.id));
+      next.slabs = next.slabs!.map((item) => (movedSlabs.has(item.id) ? { ...item, outline: item.outline.map((p) => (near(p, old) ? op.to : p)) } : item));
+      return changed(model, next, `Moved corner ${op.index + 1} of ${room.label}.`);
+    }
+    case "set_glazing": {
+      const walls = op.curveId ? model.walls.filter((wall) => wall.curveId === op.curveId) : model.walls.filter((wall) => wall.id === op.wallId);
+      if (!walls.length) return { ok: false, message: op.curveId ? `No curve ${op.curveId}.` : `No wall ${op.wallId}.` };
+      const blocked = refuseAnyConfirmed(origin, walls.map((wall) => wall.id), op.acknowledge);
+      if (blocked) return blocked;
+      const ids = new Set(walls.map((wall) => wall.id));
+      const next = structuredClone(model);
+      next.walls = next.walls.map((wall) => (ids.has(wall.id) ? { ...wall, glazed: op.glazed } : wall));
+      return changed(model, next, `${op.glazed ? "Glazed" : "Made solid"} ${op.curveId ? `the curve ${op.curveId} (${walls.length} walls)` : `wall ${op.wallId}`}.`);
+    }
+    case "set_opening": {
+      const opening = model.openings.find((item) => item.id === op.openingId);
+      if (!opening) return { ok: false, message: `No opening ${op.openingId}.` };
+      const blocked = refuseConfirmed(origin, op.openingId, op.acknowledge);
+      if (blocked) return blocked;
+      const kind = op.openingKind ?? opening.kind;
+      const next = structuredClone(model);
+      next.openings = next.openings.map((item) => (item.id === op.openingId ? {
+        ...item, kind, offset: op.offset ?? item.offset, width: op.width ?? item.width, height: op.height ?? item.height,
+        sill: kind === "door" ? 0 : op.sill ?? item.sill,
+      } : item));
+      const clash = next.openings.some((item) => {
+        const self = next.openings.find((o) => o.id === op.openingId)!;
+        return item.id !== self.id && item.wallId === self.wallId && self.offset < item.offset + item.width && item.offset < self.offset + self.width;
+      });
+      if (clash) return { ok: false, message: `The changed opening would overlap another opening on wall ${opening.wallId}.` };
+      return { ok: true, model: next, targets: [op.openingId], summary: `Changed opening ${op.openingId}.` };
+    }
+    case "extend_pergola": {
+      const pergola = model.pergolas?.find((item) => item.id === op.pergolaId);
+      if (!pergola) return { ok: false, message: `No pergola ${op.pergolaId}.` };
+      const blocked = refuseConfirmed(origin, op.pergolaId, op.acknowledge);
+      if (blocked) return blocked;
+      const path = op.end === "b" ? pergola.path : [...pergola.path].reverse();
+      const [p, q] = [path[path.length - 2], path[path.length - 1]];
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (length < 1e-9 || length + op.by < 0.3) return { ok: false, message: `The pergola's end section is too short to shorten by ${-op.by}.` };
+      const end: P = [q[0] + ((q[0] - p[0]) / length) * op.by, q[1] + ((q[1] - p[1]) / length) * op.by];
+      const extended = [...path.slice(0, -1), end];
+      const next = structuredClone(model);
+      next.pergolas = next.pergolas!.map((item) => (item.id === op.pergolaId ? { ...item, path: op.end === "b" ? extended : extended.reverse() } : item));
+      return { ok: true, model: next, targets: [op.pergolaId], summary: `${op.by >= 0 ? "Extended" : "Shortened"} ${pergola.label} by ${Math.abs(op.by)} at its ${op.end === "a" ? "start" : "end"}.` };
+    }
+    case "connect_stair": {
+      const stair = model.stairs?.find((item) => item.id === op.stairId);
+      const from = model.levels?.find((level) => level.id === op.fromLevelId);
+      const to = model.levels?.find((level) => level.id === op.toLevelId);
+      if (!stair) return { ok: false, message: `No stair ${op.stairId}.` };
+      if (!from || !to) return { ok: false, message: "Name two storeys of the model." };
+      if (!(to.base > from.base)) return { ok: false, message: `${to.name} is not above ${from.name}.` };
+      const blocked = refuseConfirmed(origin, op.stairId, op.acknowledge);
+      if (blocked) return blocked;
+      const next = structuredClone(model);
+      next.stairs = next.stairs!.map((item) => (item.id === op.stairId ? { ...item, base: from.base, top: to.base, fromLevelId: from.id, toLevelId: to.id } : item));
+      return { ok: true, model: next, targets: [op.stairId], summary: `${stair.label} now rises from ${from.name} to ${to.name}.` };
+    }
   }
+}
+
+/**
+ * Everything a selection covers. A storey covers what stands on it; a room covers its slab, walls and their openings;
+ * a curve covers its walls. Anything else is covered only by its own id.
+ */
+export function selectionScope(model: Geometry, selection: readonly string[]): Set<string> {
+  const scope = new Set(selection);
+  for (const id of selection) {
+    const level = model.levels?.find((item) => item.id === id);
+    if (level) {
+      for (const wall of model.walls) if (wallOn(wall, level)) scope.add(wall.id);
+      for (const list of [model.slabs, model.pergolas, model.columns] as ({ id: string; base: number; levelId?: string }[] | undefined)[]) {
+        for (const item of list ?? []) if (item.levelId ? item.levelId === id : same(item.base, level.base)) scope.add(item.id);
+      }
+      for (const stair of model.stairs ?? []) if (stair.fromLevelId === id || same(stair.base, level.base)) scope.add(stair.id);
+      for (const room of model.rooms ?? []) if (room.levelId === id) scope.add(room.id);
+    }
+    const room = model.rooms?.find((item) => item.id === id);
+    if (room) {
+      if (room.slabId) scope.add(room.slabId);
+      for (const wallId of room.wallIds) scope.add(wallId);
+    }
+    for (const wall of model.walls) if (wall.curveId === id) scope.add(wall.id);
+  }
+  for (const opening of model.openings) if (scope.has(opening.wallId)) scope.add(opening.id);
+  return scope;
 }
 
 /** Ids of every element whose value differs between two models. Surfaces are reported as `surface:<name>`. */
@@ -209,8 +418,9 @@ export function changedTargets(before: Geometry, after: Geometry): string[] {
  * Applies operations in order. The plan is atomic: if any operation is refused, or the change would touch an
  * element outside that operation's targets, or the result is invalid, the model is returned unchanged.
  */
-export function applyOperations(model: Geometry, operations: ModelOperation[]): OperationResult {
+export function applyOperations(model: Geometry, operations: ModelOperation[], options: { selection?: readonly string[] } = {}): OperationResult {
   let current = model;
+  const scope = options.selection?.length ? selectionScope(model, options.selection) : null;
   const applied: AppliedOperation[] = [];
   const refusals: OperationRefusal[] = [];
 
@@ -219,6 +429,15 @@ export function applyOperations(model: Geometry, operations: ModelOperation[]): 
     if (!step.ok) {
       refusals.push({ index, message: step.message, needsConfirmation: step.needsConfirmation ?? false, elementIds: step.elementIds ?? [] });
       return;
+    }
+    if (scope) {
+      // Selected-element editing: a change may only touch what the selection covers (and new elements it creates).
+      const existing = new Set([...elementIds(model), ...model.openings.map((item) => item.id), ...(model.levels ?? []).map((item) => item.id), ...(model.rooms ?? []).map((item) => item.id)]);
+      const outside = step.targets.filter((id) => existing.has(id) && !scope.has(id));
+      if (outside.length) {
+        refusals.push({ index, message: `Outside the selection: ${outside.slice(0, 4).join(", ")}${outside.length > 4 ? "…" : ""}.`, needsConfirmation: false, elementIds: outside });
+        return;
+      }
     }
     const allowed = new Set(step.targets);
     const stray = changedTargets(current, step.model).filter((id) => !allowed.has(id));
@@ -240,18 +459,25 @@ export function applyOperations(model: Geometry, operations: ModelOperation[]): 
 
 /** A compact, id-keyed description of the model for the language model to refer to. Rooms are the slabs, labelled by space. */
 export function describeModel(model: Geometry): string {
-  const walls = model.walls.map((wall) => `wall ${wall.id}${wall.spaceId ? ` (space ${wall.spaceId})` : ""}: (${wall.a[0]}, ${wall.a[1]}) to (${wall.b[0]}, ${wall.b[1]}), height ${wall.height}${wall.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const walls = model.walls.map((wall) => `wall ${wall.id}${wall.spaceId ? ` (space ${wall.spaceId})` : ""}${wall.levelId ? ` on ${wall.levelId}` : ""}: (${wall.a[0]}, ${wall.a[1]}) to (${wall.b[0]}, ${wall.b[1]}), height ${wall.height}${wall.glazed ? ", glazed" : ""}${wall.provenance === "confirmed" ? ", confirmed" : ""}`);
   const openings = model.openings.map((item) => `opening ${item.id}: ${item.kind} on wall ${item.wallId}, offset ${item.offset}, width ${item.width}, height ${item.height}, sill ${item.sill}`);
   const rooms = (model.slabs ?? []).map((slab) => `room slab ${slab.id}: "${slab.label}" (space ${slab.spaceId}), base ${slab.base}${slab.provenance === "confirmed" ? ", confirmed" : ""}`);
-  const stairs = (model.stairs ?? []).map((stair) => `stair ${stair.id}: "${stair.label}"${stair.provenance === "confirmed" ? ", confirmed" : ""}`);
-  const pergolas = (model.pergolas ?? []).map((item) => `pergola ${item.id}: "${item.label}", height ${item.height}`);
+  const stairs = (model.stairs ?? []).map((stair) => `stair ${stair.id}: "${stair.label}" from ${stair.fromLevelId ?? `base ${stair.base}`} to ${stair.toLevelId ?? `top ${stair.top}`}${stair.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const pergolas = (model.pergolas ?? []).map((item) => `pergola ${item.id}: "${item.label}", height ${item.height}, ends a (${item.path[0].map((v) => +v.toFixed(2)).join(", ")}) and b (${item.path[item.path.length - 1].map((v) => +v.toFixed(2)).join(", ")})`);
   const levels = (model.levels ?? []).map((level) => `level ${level.id}: "${level.name}", base ${level.base}, height ${level.height}`);
+  const roomList = (model.rooms ?? []).map((room) => `room ${room.id}: "${room.label}" on ${room.levelId}, ${room.wallIds.length} walls${room.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const curves = [...new Set(model.walls.flatMap((wall) => (wall.curveId ? [wall.curveId] : [])))].map((id) => {
+    const walls = model.walls.filter((wall) => wall.curveId === id);
+    return `curve ${id}: ${walls.length} walls${walls.every((wall) => wall.glazed) ? ", glazed" : ""}`;
+  });
   return [
     `units: ${model.units}`,
     `roof: ${model.roof.kind}, pitch ${model.roof.pitchDeg} degrees`,
     `materials: floor ${model.materials.floor}, walls ${model.materials.walls}, ceiling ${model.materials.ceiling}, roof ${model.materials.roof}`,
     `surfaces you can change with set_surface_material: floor, walls, ceiling, roof`,
     ...levels,
+    ...roomList,
+    ...curves,
     ...rooms,
     ...walls,
     ...openings,
@@ -286,7 +512,9 @@ export const INTERPRETER_SYSTEM = [
   "Output JSON only: {\"operations\": [...], \"summary\": \"...\", \"unsupported\": [...]}.",
   "Use only the ids listed in the model. Never invent an id. Lengths are in the model's units.",
   "Each operation has a kind from the allowed list and only the fields that kind needs.",
-  "Put in \"unsupported\" any part of the request no operation can express, such as a new room name or a new floor.",
+  "Storeys: set_level_height, add_level (copyFromLevelId to repeat a storey's layout), rename_level. Rooms: move_room_vertex moves one corner by index. Curved or straight glazing: set_glazing with a curveId or a wallId. Openings: set_opening. Pergolas: extend_pergola by a length at end a or b. Stairs: connect_stair between two storeys.",
+  "When a selection is given, change only the selected elements and what they contain.",
+  "Put in \"unsupported\" any part of the request no operation can express.",
   "Set acknowledge to true only when the user explicitly asked to change a confirmed element.",
 ].join(" ");
 

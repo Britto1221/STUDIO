@@ -71,6 +71,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   for (const stair of g.stairs ?? []) {
     unsupported.push({ id: stair.id, kind: "stair", reason: stair.path.length > 2 ? "Drawn stair path: Pascal stairs are parametric (straight, curved, spiral)." : "Stair path." });
   }
+  for (const wall of g.walls) if (wall.glazed) unsupported.push({ id: wall.id, kind: "glazing", reason: "Pascal walls are opaque in this preview; the 3D studio draws this wall as glass." });
   for (const column of g.columns ?? []) unsupported.push({ id: column.id, kind: "column", reason: "Column in Studio geometry only." });
   for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension." });
   for (const opening of g.openings) unsupported.push({ id: opening.id, kind: opening.kind, reason: "Openings are kept on walls in Studio geometry; Pascal door and window nodes are not generated yet." });

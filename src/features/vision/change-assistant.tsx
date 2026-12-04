@@ -13,7 +13,20 @@ type Preview = {
   plan: OperationPlan;
   operations: ModelOperation[];
   result: OperationResult;
+  selection: string[];
 };
+
+/** What a change can be limited to: storeys, rooms, curves, stairs and pergolas, by name. */
+function selectable(model: Geometry) {
+  const curves = [...new Set(model.walls.flatMap((wall) => (wall.curveId ? [wall.curveId] : [])))];
+  return [
+    ...(model.levels ?? []).map((level) => ({ id: level.id, label: `Storey · ${level.name}` })),
+    ...(model.rooms ?? []).map((room) => ({ id: room.id, label: `Room · ${room.label}${(model.levels?.length ?? 0) > 1 ? ` (${model.levels!.find((level) => level.id === room.levelId)?.name ?? room.levelId})` : ""}` })),
+    ...curves.map((id) => ({ id, label: `Curve · ${id.replace(/.curve$/, "").replace(/[._-]/g, " ")}` })),
+    ...(model.stairs ?? []).map((stair) => ({ id: stair.id, label: `Stair · ${stair.label}` })),
+    ...(model.pergolas ?? []).map((item) => ({ id: item.id, label: `Pergola · ${item.label}` })),
+  ].slice(0, 200);
+}
 
 /**
  * Plain-language changes to the reviewed model. The model proposes operations; they are validated, previewed here,
@@ -30,6 +43,8 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirmProtected, setConfirmProtected] = useState(false);
+  const [selection, setSelection] = useState<string[]>([]);
+  const options = selectable(model);
 
   async function propose() {
     const request = text.trim();
@@ -38,14 +53,15 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
     setError("");
     setConfirmProtected(false);
     try {
-      const plan = await visionRequest<OperationPlan>("edit", { sessionId, model, request });
+      const chosen = selection.filter((id) => options.some((option) => option.id === id)).slice(0, 12);
+      const plan = await visionRequest<OperationPlan>("edit", { sessionId, model, request, ...(chosen.length ? { selection: chosen } : {}) });
       const interpreted = await interpretRequest(model, request, async () => plan);
       if (!interpreted.ok) {
         setPreview(null);
         setError(interpreted.message);
         return;
       }
-      setPreview({ request, plan, operations: interpreted.operations, result: applyOperations(model, interpreted.operations) });
+      setPreview({ request, plan, operations: interpreted.operations, result: applyOperations(model, interpreted.operations, { selection: chosen }), selection: chosen });
     } catch (failure) {
       setPreview(null);
       setError(failure instanceof Error ? failure.message : "The change could not be prepared. Nothing was changed.");
@@ -64,7 +80,7 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
     if (!preview) return;
     const acknowledged = preview.operations.map((op, index) =>
       protectedIndexes.includes(index) ? ({ ...op, acknowledge: true } as ModelOperation) : op);
-    const result = applyOperations(model, acknowledged);
+    const result = applyOperations(model, acknowledged, { selection: preview.selection });
     if (!result.ok) {
       setError(result.refusals[0]?.message ?? "The change could not be applied. Nothing was changed.");
       return;
@@ -84,6 +100,16 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
         Say what to change in your own words, for example “make the first floor 0.3 m higher” or “change the classroom walls to brick”.
         You see the change before it is made, and nothing else in the model moves.
       </p>
+      {options.length ? (
+        <label className="grid gap-1 text-xs text-ink-muted">
+          Limit the change to (optional, up to 12)
+          <select multiple size={Math.min(6, options.length)} aria-label="Limit the change to" disabled={busy}
+            className="rounded-md border border-line bg-raised px-2 py-1 text-sm text-ink" value={selection}
+            onChange={(event) => { setSelection([...event.target.selectedOptions].map((option) => option.value).slice(0, 12)); setPreview(null); }}>
+            {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select>
+        </label>
+      ) : null}
       <Textarea aria-label="Describe the change" value={text} maxLength={600} rows={2} disabled={busy}
         onChange={(event) => { setText(event.target.value); setPreview(null); }} />
       <Button size="sm" className="justify-self-start" disabled={busy || !text.trim()} onClick={() => void propose()}>

@@ -10,7 +10,7 @@ type Confirmable = { id: string; provenance?: string };
 /** Every element that carries provenance, across the element kinds the model holds. */
 function elements(model: Geometry): Confirmable[] {
   return [
-    ...model.walls, ...(model.slabs ?? []), ...(model.stairs ?? []), ...(model.pergolas ?? []), ...(model.columns ?? []),
+    ...model.walls, ...model.openings, ...(model.slabs ?? []), ...(model.stairs ?? []), ...(model.pergolas ?? []), ...(model.columns ?? []),
   ];
 }
 
