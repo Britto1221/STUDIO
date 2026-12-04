@@ -1,0 +1,9 @@
+{
+  "reviewer": "Developer visual review of the photo, not an independent reviewer.",
+  "reviewedAt": "2026-12-04",
+  "items": [
+    { "kind": "glazing", "label": "Glass" },
+    { "kind": "block", "label": "Curved portion of primary block" },
+    { "kind": "stair", "label": "Curved stairs" }
+  ]
+}

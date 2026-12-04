@@ -1,0 +1,23 @@
+{
+  "reviewer": "Developer visual review of the photo, not an independent reviewer. Counts are approximate and recorded before any model run.",
+  "reviewedAt": "2026-12-04",
+  "items": [
+    { "kind": "toilet", "label": "Toilet block" },
+    { "kind": "toilet", "label": "Toilet block" },
+    { "kind": "art_room", "label": "Art room" },
+    { "kind": "classroom", "label": "classroom" },
+    { "kind": "classroom", "label": "Classroom C" },
+    { "kind": "classroom", "label": "classroom" },
+    { "kind": "classroom", "label": "classroom" },
+    { "kind": "classroom", "label": "classroom" },
+    { "kind": "classroom", "label": "classroom" },
+    { "kind": "classroom", "label": "classroom" },
+    { "kind": "staff_room", "label": "Staff room" },
+    { "kind": "staff_room", "label": "staff" },
+    { "kind": "stair", "label": "stair" },
+    { "kind": "stair", "label": "stairs" },
+    { "kind": "stair", "label": "stairs" },
+    { "kind": "stair", "label": "stair" },
+    { "kind": "circulation", "label": "curved circulation arcs" }
+  ]
+}

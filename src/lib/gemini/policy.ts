@@ -128,7 +128,12 @@ export function classifyProviderError(err: unknown, timedOut: boolean): Provider
 // ------------------------------------------------------------------ schemas
 
 type Json = Record<string, unknown>;
-const KEEP = new Set(["type", "properties", "required", "items", "minItems", "maxItems", "minimum", "maximum", "enum", "anyOf", "description"]);
+// Gemini rejects schemas with too many possible states ("too many states for serving"). Array length
+// limits, numeric bounds and string length limits multiply those states: measured on the Analysis schema
+// against the school photos, keeping types, enums and descriptions while dropping those limits is
+// accepted. The strict Zod schema still validates every response, so the limits are enforced after
+// generation.
+const KEEP = new Set(["type", "properties", "required", "items", "enum", "anyOf", "description"]);
 
 /**
  * Converts a Zod schema to the JSON Schema subset Gemini's `responseJsonSchema` accepts:
@@ -145,8 +150,6 @@ function sanitize(node: Json): Json {
     const items = node.prefixItems as Json[];
     out.type = "array";
     out.items = sanitize(items[0] ?? {});
-    out.minItems = items.length;
-    out.maxItems = items.length;
     return out;
   }
   for (const [k, v] of Object.entries(node)) {
@@ -157,7 +160,6 @@ function sanitize(node: Json): Json {
     } else if (k === "anyOf") out[k] = (v as Json[]).map(sanitize);
     else out[k] = v;
   }
-  if (typeof node.exclusiveMinimum === "number" && out.minimum === undefined) out.minimum = node.exclusiveMinimum;
   return out;
 }
 
@@ -209,10 +211,10 @@ function walk(v: unknown, s: Json | undefined, key: string): unknown {
 function clipRegion(o: Record<string, unknown>) {
   const { x, y, w, h } = o;
   if ([x, y, w, h].every((n) => typeof n === "number") && Object.keys(o).length === 4) {
-    const [nx, ny, nw, nh] = [x, y, w, h] as number[];
-    if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1 && nw >= 0 && nh >= 0) {
-      return { x: nx, y: ny, w: Math.min(nw, 1 - nx), h: Math.min(nh, 1 - ny) };
-    }
+    // Model regions a few pixels outside the image are clipped to it rather than rejected.
+    const clamp = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+    const nx = clamp(x as number), ny = clamp(y as number);
+    return { x: nx, y: ny, w: Math.min(clamp(w as number), 1 - nx), h: Math.min(clamp(h as number), 1 - ny) };
   }
   return o;
 }
