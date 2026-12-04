@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FileImage, Redo2, ScanLine, Trash2, Undo2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { Notice, PageHeader, Panel, PanelHeader, Spinner } from "@/components/ui/misc";
+import { Notice, PageHeader, Panel, Spinner } from "@/components/ui/misc";
 import { buildingFromSketch } from "@/lib/geometry/building";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
@@ -17,6 +17,7 @@ import { buildVisionPlan } from "@/lib/vision/plan";
 import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { commit, createHistory, redo, undo, type History } from "@/lib/model/canonical";
+import { applyCorrection } from "@/lib/model/correction";
 import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision/requests";
 import { AnswerValue, Answers, ImageKind, MAX_SOURCES, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
 import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveVisionReport } from "./actions";
@@ -158,7 +159,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const planStyle = automaticPlanStyle(draft.instruction, deliverables, kind);
   const geometryNote = unseenGeometryNote(deliverables, kind);
   const annotations = state.annotations ?? emptyAnnotations;
-  const answers: Answers = state.answers ?? {};
+  const answers: Answers = useMemo(() => state.answers ?? {}, [state.answers]);
   const project = projects.find((p) => p.id === draft.projectId);
   const target = state.target ?? "chatgpt";
   const spec = state.spec;
@@ -565,8 +566,10 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 ) : <PascalPreview geometry={canonical} onError={onPascalError} />}
               </>
             ) : state.sketchModel ? (
-              <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building's size.</Notice>
+              <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building’s size.</Notice>
             ) : null}
+
+            {canonical ? <CorrectionForm model={canonical} onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
 
             {!canonical && building?.geometry ? (
               <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">
@@ -652,6 +655,43 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         : { label: "Build the brief", after: <ArrowRight aria-hidden />, run: () => buildPrompt(Boolean(aiAvailable && analysis)) }
       } />
     </>
+  );
+}
+
+/**
+ * Corrections in plain words. Walls are numbered as listed, so the user names the one they mean. A change to
+ * confirmed architecture is refused until the sentence says so; nothing else in the model moves.
+ */
+function CorrectionForm({ model, onApply }: { model: Geometry; onApply(next: Geometry, summary: string): void }) {
+  const [text, setText] = useState("");
+  const [message, setMessage] = useState("");
+  return (
+    <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">
+      <StudioDetails title={`Walls (${model.walls.length})`}>
+        <ol className="grid list-decimal gap-0.5 pl-5 text-xs text-ink-muted">
+          {model.walls.slice(0, 60).map((item) => (
+            <li key={item.id}>{item.id} · {item.height.toFixed(2)} m high{item.provenance === "confirmed" ? " · confirmed" : ""}</li>
+          ))}
+        </ol>
+      </StudioDetails>
+      <form className="grid gap-2" onSubmit={(event) => {
+        event.preventDefault();
+        const result = applyCorrection(model, text);
+        if (!result.ok) {
+          setMessage(result.message);
+          return;
+        }
+        setMessage("");
+        setText("");
+        onApply(result.model, result.summary);
+      }}>
+        <Field label="Correct the model" hint="Name the wall by its number and say what to change, for example “make wall 3 0.3 m higher”. Only that wall changes.">
+          {(fieldId, hintId) => <Input id={fieldId} aria-describedby={hintId} value={text} maxLength={300} onChange={(e) => setText(e.target.value)} />}
+        </Field>
+        {message ? <Notice tone="warn">{message}</Notice> : null}
+        <Button type="submit" size="sm" className="justify-self-start" disabled={!text.trim()}>Apply the correction</Button>
+      </form>
+    </div>
   );
 }
 

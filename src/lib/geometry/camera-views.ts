@@ -6,6 +6,9 @@ export const referenceViews = {
   perspective: { label: "Perspective", projection: "perspective", azimuth: 41, elevation: 27, orbit: true },
   orthographic: { label: "Orthographic", projection: "orthographic", azimuth: 41, elevation: 27, orbit: true },
   top: { label: "Top", projection: "orthographic", azimuth: 0, elevation: 90, orbit: false },
+  bottom: { label: "Bottom", projection: "orthographic", azimuth: 0, elevation: -90, orbit: false },
+  axonometric: { label: "Axonometric", projection: "orthographic", azimuth: 30, elevation: 30, orbit: false },
+  interior: { label: "Interior", projection: "perspective", azimuth: 0, elevation: 0, orbit: false },
   front: { label: "Front elevation", projection: "orthographic", azimuth: 0, elevation: 0, orbit: false },
   rear: { label: "Rear elevation", projection: "orthographic", azimuth: 180, elevation: 0, orbit: false },
   left: { label: "Left elevation", projection: "orthographic", azimuth: -90, elevation: 0, orbit: false },
@@ -36,9 +39,23 @@ export function defaultOrientation(view: ReferenceView, section: SectionPlane): 
   return { azimuth, elevation: base.elevation };
 }
 
+/** A camera inside the building at eye height, looking along the azimuth. Its target is the look point. */
+function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, halfFrame: number) {
+  const centre = bounds.getCenter(new THREE.Vector3());
+  const eye = bounds.min.y + eyeHeight;
+  const yaw = THREE.MathUtils.degToRad(azimuth);
+  const camera = new THREE.PerspectiveCamera(perspectiveFov, 1, halfFrame / 1000, halfFrame * 50);
+  camera.position.set(centre.x, eye, centre.z);
+  const look = new THREE.Vector3(centre.x + Math.sin(yaw) * halfFrame, eye, centre.z + Math.cos(yaw) * halfFrame);
+  camera.lookAt(look);
+  camera.updateMatrixWorld();
+  return { camera, target: look, halfFrame, extent: undefined };
+}
+
 export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, orientation: Orientation, eyeHeight: number | null = null) {
   const target = bounds.getCenter(new THREE.Vector3());
   const halfFrame = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.25) * 1.12;
+  if (view === "interior") return interiorCamera(bounds, orientation.azimuth, eyeHeight ?? 1.6, halfFrame);
   const distance = halfFrame / Math.sin(THREE.MathUtils.degToRad(perspectiveFov / 2));
   const perspective = referenceViews[view].projection === "perspective";
   const camera = perspective
