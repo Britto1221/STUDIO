@@ -1,0 +1,168 @@
+{
+ "_comment": "Hand-traced by Claude from tests/fixtures/sketches/school-pergola-plan.jpg (1152x1536) to test the deterministic drawing-to-model path on a second drawing. Not Gemini output.",
+ "aspect": 0.75,
+ "model": {
+  "spaces": [
+   {
+    "id": "primary_block",
+    "label": "Primary block",
+    "type": "block",
+    "level": "ground floor",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.226,
+       0.423
+      ],
+      [
+       0.369,
+       0.423
+      ],
+      [
+       0.369,
+       0.355
+      ],
+      [
+       0.499,
+       0.352
+      ],
+      [
+       0.502,
+       0.426
+      ],
+      [
+       0.538,
+       0.433
+      ],
+      [
+       0.573,
+       0.449
+      ],
+      [
+       0.599,
+       0.475
+      ],
+      [
+       0.615,
+       0.501
+      ],
+      [
+       0.618,
+       0.514
+      ],
+      [
+       0.751,
+       0.512
+      ],
+      [
+       0.773,
+       0.713
+      ],
+      [
+       0.227,
+       0.716
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": ""
+   },
+   {
+    "id": "stairs",
+    "label": "Stairs",
+    "type": "stair",
+    "level": "ground floor",
+    "shape": {
+     "kind": "arc",
+     "points": [
+      [
+       0.508,
+       0.397
+      ],
+      [
+       0.573,
+       0.41
+      ],
+      [
+       0.625,
+       0.436
+      ],
+      [
+       0.66,
+       0.469
+      ],
+      [
+       0.677,
+       0.505
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": ""
+   },
+   {
+    "id": "pergola",
+    "label": "Pergola",
+    "type": "pergola",
+    "level": "ground floor",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.512,
+       0.374
+      ],
+      [
+       0.773,
+       0.299
+      ],
+      [
+       0.894,
+       0.417
+      ],
+      [
+       0.686,
+       0.508
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": ""
+   }
+  ],
+  "sources": [
+   {
+    "index": 0,
+    "view": "plan",
+    "level": "ground floor",
+    "sameDrawingAs": null
+   }
+  ],
+  "levels": [
+   "ground floor"
+  ],
+  "hasScale": false,
+  "unresolved": [
+   "No scale or written dimension",
+   "Storey heights",
+   "Pergola height"
+  ],
+  "reviewed": false
+ }
+}

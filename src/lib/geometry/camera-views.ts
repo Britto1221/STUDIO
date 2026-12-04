@@ -63,17 +63,30 @@ export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, o
   }
   camera.lookAt(target);
   camera.updateMatrixWorld();
-  return { camera, target, halfFrame };
+  // Orthographic views fit the box as projected, so a wide, low building fills the frame.
+  let extent: { x: number; y: number } | undefined;
+  if (!perspective) {
+    const inverse = camera.matrixWorldInverse;
+    let x = 0, y = 0;
+    for (const cx of [bounds.min.x, bounds.max.x]) for (const cy of [bounds.min.y, bounds.max.y]) for (const cz of [bounds.min.z, bounds.max.z]) {
+      const p = new THREE.Vector3(cx, cy, cz).applyMatrix4(inverse);
+      const c = target.clone().applyMatrix4(inverse);
+      x = Math.max(x, Math.abs(p.x - c.x));
+      y = Math.max(y, Math.abs(p.y - c.y));
+    }
+    extent = { x: Math.max(x, 0.25) * 1.08, y: Math.max(y, 0.25) * 1.08 };
+  }
+  return { camera, target, halfFrame, extent };
 }
 
-export function sizeReferenceCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, aspect: number, halfFrame: number) {
+export function sizeReferenceCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, aspect: number, halfFrame: number, extent?: { x: number; y: number }) {
   if (camera instanceof THREE.PerspectiveCamera) {
     camera.aspect = aspect;
     const slope = Math.tan(THREE.MathUtils.degToRad(perspectiveFov / 2));
     const halfAngle = Math.atan(slope / Math.min(1, aspect));
     camera.fov = THREE.MathUtils.radToDeg(2 * halfAngle);
   } else {
-    const vertical = halfFrame / Math.min(1, aspect);
+    const vertical = extent ? Math.max(extent.y, extent.x / aspect) : halfFrame / Math.min(1, aspect);
     camera.top = vertical;
     camera.bottom = -vertical;
     camera.left = -vertical * aspect;

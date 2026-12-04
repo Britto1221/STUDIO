@@ -321,25 +321,35 @@ export type Transform = z.infer<typeof Transform>;
 // z is height. Openings are positioned by offset along their wall from endpoint a.
 // ---------------------------------------------------------------------------
 const pt = z.tuple([z.number().finite(), z.number().finite()]);
+/** Where a reconstructed element came from: what the drawing shows, what was reasoned, or what was assumed. */
+export const GEOMETRY_PROVENANCE = ["confirmed", "observed", "inferred", "assumed"] as const;
+const geometryProvenance = z.enum(GEOMETRY_PROVENANCE);
+const geometryId = z.string().max(60);
+
 export const Geometry = z.object({
   units: z.enum(["m", "mm", "ft"]),
-  floor: z.array(pt).min(3).max(64),
+  floor: z.array(pt).min(3).max(128),
   walls: z
     .array(
       z.object({
-        id: z.string().max(40),
+        id: geometryId,
         a: pt,
         b: pt,
         thickness: z.number().positive(),
         height: z.number().positive(),
+        /** Height of the wall's base above ground (upper storeys). */
+        base: z.number().min(0).optional(),
+        /** The space this wall encloses, for selection and corrections. */
+        spaceId: z.string().max(40).optional(),
+        provenance: geometryProvenance.optional(),
       }),
     )
-    .max(64),
+    .max(1200),
   openings: z
     .array(
       z.object({
-        id: z.string().max(40),
-        wallId: z.string().max(40),
+        id: geometryId,
+        wallId: geometryId,
         kind: z.enum(["door", "window"]),
         offset: z.number().min(0),
         width: z.number().positive(),
@@ -347,7 +357,7 @@ export const Geometry = z.object({
         sill: z.number().min(0),
       }),
     )
-    .max(64),
+    .max(200),
   furniture: z
     .array(
       z.object({
@@ -371,6 +381,28 @@ export const Geometry = z.object({
     ceiling: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     roof: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
+  // A whole building reconstructed from drawings. Absent on a single-room model.
+  /** proportional: plan proportions only, heights a display assumption; calibrated: scaled from a known dimension. */
+  basis: z.object({ kind: z.enum(["proportional", "calibrated"]), note: z.string().max(300) }).optional(),
+  levels: z.array(z.object({ id: geometryId, name: z.string().max(60), base: z.number().min(0), height: z.number().positive() })).max(8).optional(),
+  /** Floor slab of one space on one level (curves sampled into the outline). */
+  slabs: z.array(z.object({
+    id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(128),
+    base: z.number().min(0), thickness: z.number().positive(), provenance: geometryProvenance,
+  })).max(160).optional(),
+  /** Flight of steps along a straight or curved path, rising from base to top. */
+  stairs: z.array(z.object({
+    id: geometryId, label: z.string().max(120), path: z.array(pt).min(2).max(48), width: z.number().positive(),
+    base: z.number().min(0), top: z.number().positive(), provenance: geometryProvenance,
+  })).max(24).optional(),
+  /** Open frame of posts and beams along a path. */
+  pergolas: z.array(z.object({
+    id: geometryId, label: z.string().max(120), path: z.array(pt).min(2).max(48), width: z.number().positive(),
+    height: z.number().positive(), base: z.number().min(0), provenance: geometryProvenance,
+  })).max(12).optional(),
+  columns: z.array(z.object({
+    id: geometryId, at: pt, radius: z.number().positive(), base: z.number().min(0), height: z.number().positive(), provenance: geometryProvenance,
+  })).max(160).optional(),
 });
 export type Geometry = z.infer<typeof Geometry>;
 
@@ -476,13 +508,15 @@ export const SketchSpace = z.object({
   /** The source whose outline is used; others are where the same element also appears. */
   source: sourceIndex,
   alsoIn: z.array(sourceIndex).max(MAX_SOURCES),
+  /** The same element's outline in the other references, used to place those references in one plan. */
+  views: z.array(z.object({ source: sourceIndex, shape: ElementShape })).max(MAX_SOURCES).optional(),
   provenance: SketchProvenance,
   note: z.string().max(300),
 });
 export type SketchSpace = z.infer<typeof SketchSpace>;
 
 export const SketchModel = z.object({
-  spaces: z.array(SketchSpace).max(80),
+  spaces: z.array(SketchSpace).max(120),
   sources: z.array(z.object({
     index: sourceIndex,
     view: z.string().max(40),
@@ -494,6 +528,10 @@ export const SketchModel = z.object({
   hasScale: z.boolean(),
   unresolved: z.array(z.string().max(200)).max(30),
   reviewed: z.boolean(),
+  /** A real length the student gave for one element, which scales the whole plan. */
+  calibration: z.object({ spaceId: z.string().max(40), axis: z.enum(["long", "short"]), metres: z.number().positive().max(2000) }).optional(),
+  /** Floor-to-floor height in metres, when given. */
+  storeyHeight: z.number().positive().max(20).optional(),
 });
 export type SketchModel = z.infer<typeof SketchModel>;
 

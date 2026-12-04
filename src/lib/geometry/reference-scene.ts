@@ -14,7 +14,8 @@ export function buildReferenceScene(input: Geometry) {
   const shape = new THREE.Shape(contour);
   const cap = new THREE.ShapeGeometry(shape);
   cap.rotateX(-Math.PI / 2);
-  object.add(new THREE.Mesh(cap, floorMaterial));
+  // A building from drawings has a slab per space instead of one floor outline.
+  if (!geometry.slabs?.length) object.add(new THREE.Mesh(cap, floorMaterial));
 
   for (const wall of geometry.walls) {
     const [x, y] = wall.a;
@@ -23,7 +24,7 @@ export function buildReferenceScene(input: Geometry) {
     const length = Math.hypot(dx, dy);
     const angle = Math.atan2(dy, dx);
     const assembly = new THREE.Group();
-    assembly.position.set(x, 0, -y);
+    assembly.position.set(x, wall.base ?? 0, -y);
     assembly.rotation.y = angle;
     object.add(assembly);
 
@@ -51,7 +52,9 @@ export function buildReferenceScene(input: Geometry) {
     object.add(mesh);
   }
 
-  const wallTop = Math.max(0, ...geometry.walls.map(({ height }) => height));
+  addBuildingParts(object, geometry, { floor: floorMaterial, wall: wallMaterial, roof: roofMaterial });
+
+  const wallTop = Math.max(0, ...geometry.walls.map(({ height, base }) => (base ?? 0) + height));
   const ceiling = new THREE.Mesh(cap, ceilingMaterial);
   ceiling.position.y = wallTop;
   const roof = new THREE.Group();
@@ -85,6 +88,88 @@ export function buildReferenceScene(input: Geometry) {
   }
 
   return { object, ceiling, roof, wallTop, materials: [floorMaterial, wallMaterial, ceilingMaterial, roofMaterial] };
+}
+
+type Materials = { floor: THREE.Material; wall: THREE.Material; roof: THREE.Material };
+
+/** Slabs, stairs, pergolas and columns of a building reconstructed from drawings. */
+function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Materials) {
+  const box = (w: number, h: number, d: number, material: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const along = (path: [number, number][], t: number) => {
+    // Point and heading at fraction t of a polyline's length.
+    const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+    const total = lengths.reduce((a, b) => a + b, 0) || 1;
+    let distance = t * total;
+    for (let i = 0; i < lengths.length; i++) {
+      if (distance <= lengths[i] || i === lengths.length - 1) {
+        const k = lengths[i] ? Math.min(1, distance / lengths[i]) : 0;
+        const [ax, ay] = path[i], [bx, by] = path[i + 1];
+        return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, angle: Math.atan2(by - ay, bx - ax), total };
+      }
+      distance -= lengths[i];
+    }
+    return { x: path[0][0], y: path[0][1], angle: 0, total };
+  };
+
+  for (const slab of geometry.slabs ?? []) {
+    const shape = new THREE.Shape(slab.outline.map(([x, y]) => new THREE.Vector2(x, y)));
+    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), materials.floor);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = slab.base - slab.thickness;
+    mesh.userData = { id: slab.spaceId };
+    object.add(mesh);
+  }
+
+  for (const stair of geometry.stairs ?? []) {
+    const rise = stair.top - stair.base;
+    const steps = Math.max(3, Math.min(40, Math.round(rise / 0.17)));
+    const run = along(stair.path, 0).total / steps;
+    for (let i = 0; i < steps; i++) {
+      const { x, y, angle } = along(stair.path, (i + 0.5) / steps);
+      const height = (rise * (i + 1)) / steps;
+      const step = box(run * 1.02, height, stair.width, materials.wall);
+      step.position.set(x, stair.base + height / 2, -y);
+      step.rotation.y = angle;
+      object.add(step);
+    }
+  }
+
+  for (const pergola of geometry.pergolas ?? []) {
+    const { total } = along(pergola.path, 0);
+    const bays = Math.max(1, Math.round(total / 3));
+    const post = 0.2, beam = 0.25;
+    for (let i = 0; i <= bays; i++) {
+      const { x, y, angle } = along(pergola.path, i / bays);
+      const across = new THREE.Vector2(-Math.sin(angle), Math.cos(angle)).multiplyScalar(pergola.width / 2);
+      for (const side of [-1, 1]) {
+        const p = box(post, pergola.height, post, materials.wall);
+        p.position.set(x + across.x * side, pergola.base + pergola.height / 2, -(y + across.y * side));
+        object.add(p);
+      }
+      const cross = box(pergola.width + post, beam, beam, materials.roof);
+      cross.position.set(x, pergola.base + pergola.height + beam / 2, -y);
+      cross.rotation.y = angle + Math.PI / 2;
+      object.add(cross);
+    }
+    for (let i = 0; i < bays; i++) {
+      const a = along(pergola.path, i / bays), b = along(pergola.path, (i + 1) / bays);
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      for (const side of [-1, 1]) {
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const off = new THREE.Vector2(-Math.sin(angle), Math.cos(angle)).multiplyScalar((pergola.width / 2) * side);
+        const rail = box(length, beam, beam, materials.roof);
+        rail.position.set((a.x + b.x) / 2 + off.x, pergola.base + pergola.height - beam / 2, -((a.y + b.y) / 2 + off.y));
+        rail.rotation.y = angle;
+        object.add(rail);
+      }
+    }
+  }
+
+  for (const column of geometry.columns ?? []) {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(column.radius, column.radius, column.height, 20), materials.wall);
+    mesh.position.set(column.at[0], column.base + column.height / 2, -column.at[1]);
+    object.add(mesh);
+  }
 }
 
 export function buildSectionFaces(model: THREE.Group, plane: THREE.Plane, offset: number) {

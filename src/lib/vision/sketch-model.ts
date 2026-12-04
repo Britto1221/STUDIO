@@ -17,7 +17,7 @@ export const PROVENANCE_LABELS: Record<SketchProvenance, string> = {
   unknown: "Unknown",
 };
 
-const LAYOUT_TYPES = /room|space|block|wing|hall|court|stair|pergola|wall|corridor|toilet|classroom|lobby|atrium|terrace|garden|zone|kitchen|bed|bath|office|studio|library|canopy|ramp|core|plaza|deck/i;
+const LAYOUT_TYPES = /room|space|block|wing|hall|court|stair|step|pergola|wall|corridor|toilet|classroom|lobby|atrium|terrace|garden|zone|kitchen|bed|bath|office|studio|library|canopy|ramp|core|plaza|deck|door|window|opening|column|pillar|glazing/i;
 
 const elementProvenance = (element: Element): SketchProvenance => {
   switch (element.provenance) {
@@ -40,7 +40,10 @@ export function buildSketchModel(analysis: Analysis): SketchModel | null {
     const source = element.imageIndex ?? 0;
     const existing = byId.get(element.id);
     if (existing) {
-      if (existing.source !== source && !existing.alsoIn.includes(source)) existing.alsoIn.push(source);
+      if (existing.source !== source && !existing.alsoIn.includes(source)) {
+        existing.alsoIn.push(source);
+        existing.views = [...(existing.views ?? []), { source, shape: shape.data }];
+      }
       continue;
     }
     byId.set(element.id, {
@@ -52,7 +55,7 @@ export function buildSketchModel(analysis: Analysis): SketchModel | null {
   const sources = (analysis.sources ?? []).map(({ imageIndex, view, level, sameDrawingAs }) => ({ index: imageIndex, view, level, sameDrawingAs }));
   const levels = [...new Set([...byId.values()].map((space) => space.level).concat(sources.map((s) => s.level)).filter(Boolean))].slice(0, 8);
   return {
-    spaces: [...byId.values()].slice(0, 80),
+    spaces: [...byId.values()].slice(0, 120),
     sources,
     levels,
     hasScale: analysis.scale.present || analysis.visibleDimensions.length > 0,
@@ -142,17 +145,25 @@ export function sketchConstraints(model: SketchModel): { preserve: { text: strin
     const level = space.level ? ` on the ${space.level}` : "";
     const name = space.label;
     let text: string;
-    if (/pergola/i.test(`${space.type} ${name}`)) text = `Keep the ${name}${level} as an open pergola of beams on posts, ${describeShape(space.shape)} as drawn, at the ${where}; do not enclose it`;
+    const text0 = `${space.type} ${name}`;
+    if (/(door|window|glazing|opening)/i.test(space.type)) text = `Keep the ${name.toLowerCase()}${level} where it is drawn, at the ${where}`;
+    else if (/column|pillar/i.test(text0)) text = `Keep the ${name}${level} as drawn at the ${where}`;
+    else if (/pergola/i.test(text0)) text = `Keep the ${name}${level} as an open pergola of beams on posts, ${describeShape(space.shape)} as drawn, at the ${where}; do not enclose it`;
     else if (/stair/i.test(`${space.type} ${name}`) && (space.shape.kind === "arc" || space.shape.kind === "polyline" || space.shape.kind === "circle" || space.shape.kind === "ellipse"))
       text = `Keep the ${name}${level} curved, following the arc drawn at the ${where}; do not straighten it`;
     else if (space.shape.kind === "circle" || space.shape.kind === "ellipse" || space.shape.kind === "arc")
       text = `Keep the ${name}${level} ${describeShape(space.shape)} in plan at the ${where}; do not square off or straighten its curved walls`;
+    else if (/stair/i.test(text0)) text = `Keep the ${name}${level} where drawn at the ${where}`;
     else text = `Keep the ${name}${level} ${describeShape(space.shape)} footprint as drawn at the ${where}`;
     return { text, elementId: space.id };
   });
   const notes: string[] = [];
   if (model.levels.length > 1) notes.push(`The sketches show ${model.levels.length} levels: ${model.levels.join(", ")}.`);
-  if (!model.hasScale) notes.push("No scale or dimension is given: keep the sketch's proportions and do not invent measurements.");
+  const known = model.calibration && model.spaces.find((s) => s.id === model.calibration!.spaceId);
+  if (known) notes.push(`The ${known.label} is ${model.calibration!.metres} m along its ${model.calibration!.axis}er side; other sizes follow the sketch's proportions.`);
+  else if (!model.hasScale) notes.push("No scale or dimension is given: keep the sketch's proportions and do not invent measurements.");
+  const flights = model.spaces.some((s) => /stair/i.test(`${s.type} ${s.label}`) && !/block|core/i.test(s.label));
+  if (flights && model.levels.length < 2) notes.push("Stairs are drawn, so there is an upper floor the sketches do not show: keep its extent to the drawn plan and do not invent its layout.");
   const open = model.spaces.filter((s) => s.provenance === "inferred" || s.provenance === "suggested").map((s) => s.label);
   if (open.length) notes.push(`Interpretation not yet confirmed: ${open.slice(0, 10).join(", ")}.`.slice(0, 200));
   return { preserve: preserve.map((item) => ({ ...item, text: item.text.slice(0, 300) })), notes };

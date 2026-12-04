@@ -30,6 +30,12 @@ type Viewport = Pick<ReturnType<typeof buildReferenceScene>, "object" | "ceiling
 };
 const field = "rounded-md border border-line bg-raised px-2 py-1.5 text-sm";
 
+/** Shows the parts of a model that start below a height (metres); the section surface is left alone. */
+function showBelow(object: THREE.Object3D, keep: THREE.Object3D, cutoff: number) {
+  const box = new THREE.Box3();
+  for (const child of object.children) if (child !== keep) child.visible = box.setFromObject(child).min.y < cutoff;
+}
+
 export function GeometryStudio({ geometry, recommendedView = "perspective", recommendationKey, onChange, onCapture }: Props) {
   const [settings, setSettings] = useState<ViewSettings>();
   const [showCoverOverride, setShowCoverOverride] = useState<boolean>();
@@ -57,6 +63,10 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const heightInMetres = Number(eyeHeight) * METRES_PER[geometry.units];
   const preferredHeight = perspective && Math.abs(elevation) < 90 && Number.isFinite(heightInMetres) && heightInMetres > 0 ? heightInMetres : null;
   const { axis, position, flipped } = section;
+  const levels = [...(geometry.levels ?? [])].sort((a, b) => a.base - b.base);
+  const [shownLevels, setShownLevels] = useState(levels.length);
+  const upTo = Math.min(shownLevels, levels.length);
+  const proportional = geometry.basis?.kind === "proportional";
 
   function updateSettings(patch: Partial<Omit<ViewSettings, "context">>) {
     setSettings((current) => ({ ...(current?.context === context ? current : undefined), ...patch, context }));
@@ -75,8 +85,11 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     queueMicrotask(() => setRendererMessage(""));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor("#ede9e1", 1);
-    renderer.domElement.setAttribute("aria-label", "Dimension-controlled architectural geometry");
+    renderer.domElement.setAttribute("aria-label", geometry.basis?.kind === "proportional"
+      ? "Proportional 3D model from the drawing, not to scale" : "Architectural 3D reference model");
     renderer.domElement.setAttribute("role", "img");
+    // The canvas follows its container through CSS, so it never holds a narrow layout open.
+    renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     container.replaceChildren(renderer.domElement);
 
     const { object, ceiling, roof, wallTop, materials } = buildReferenceScene(geometry);
@@ -117,7 +130,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     const container = holder.current;
     if (!active || !container) return;
     const { renderer, scene, bounds } = active;
-    const { camera, target, halfFrame } = createReferenceCamera(bounds, view, { azimuth, elevation }, preferredHeight);
+    const { camera, target, halfFrame, extent } = createReferenceCamera(bounds, view, { azimuth, elevation }, preferredHeight);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(target);
     controls.enableRotate = orbit;
@@ -131,8 +144,8 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       if (!container) return;
       const width = Math.max(container.clientWidth, 1);
       const height = Math.max(container.clientHeight, 1);
-      sizeReferenceCamera(camera, width / height, halfFrame);
-      renderer.setSize(width, height);
+      sizeReferenceCamera(camera, width / height, halfFrame, extent);
+      renderer.setSize(width, height, false);
       draw();
     }
     controls.addEventListener("change", draw);
@@ -167,6 +180,17 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     active.draw?.();
   }, [geometry, showCover, sectionEnabled, axis, position, flipped]);
 
+  useEffect(() => {
+    // Hide storeys above the chosen one so lower floors can be read from above.
+    const active = viewport.current;
+    const ordered = [...(geometry.levels ?? [])].sort((x, y) => x.base - y.base);
+    if (!active || !ordered.length) return;
+    const next = ordered[upTo];
+    const cutoff = next ? next.base * METRES_PER[geometry.units] - 0.2 : Infinity;
+    showBelow(active.object, active.sectionSurface, cutoff);
+    active.draw?.();
+  }, [geometry, upTo]);
+
   function applyGeometry() {
     try {
       const parsed = GeometrySchema.safeParse(JSON.parse(geometryEditor.current?.value ?? ""));
@@ -181,7 +205,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   }
 
   return (
-    <section className="space-y-3" aria-label="3D reference">
+    <section className="min-w-0 space-y-3" aria-label="3D reference">
       <div className="flex flex-wrap gap-2">
         <label className="text-sm">View{" "}
           <select aria-label="View" className={field} value={view}
@@ -199,6 +223,13 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
             if (blob) onCapture(blob);
           })}>Capture reference</Button>
       </div>
+      {geometry.basis ? <p className="rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink-muted">
+        <span className="font-medium text-ink">{proportional ? "Proportional model, not to scale. " : "Approximate scale. "}</span>{geometry.basis.note}
+      </p> : null}
+      {levels.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label="Storeys shown">
+        {levels.map((level, i) => <Button key={level.id} size="sm" variant={upTo === i + 1 ? "primary" : "secondary"} aria-pressed={upTo === i + 1}
+          onClick={() => setShownLevels(i + 1)}>{i + 1 === levels.length ? "All storeys" : `Up to ${level.name}`}</Button>)}
+      </div>}
       {validation.ok && <div ref={holder} className="aspect-video w-full overflow-hidden rounded-md border border-line bg-surface" />}
       {(rendererMessage || captureMessage) && <p className="text-sm text-ink-muted" role="status">{rendererMessage || captureMessage}</p>}
       {[...validation.errors, ...validation.warnings].map(({ path, message }, i) => (

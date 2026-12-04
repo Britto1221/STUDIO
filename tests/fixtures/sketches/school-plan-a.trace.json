@@ -1,0 +1,700 @@
+{
+ "_comment": "Hand-traced by Claude from tests/fixtures/sketches/school-plan-a.jpg (1080x1440, normalised 0..1). Test reference for the deterministic geometry path and for scoring model extraction. Not Gemini output.",
+ "aspect": 0.75,
+ "model": {
+  "spaces": [
+   {
+    "id": "toilet_north",
+    "label": "Toilet block",
+    "type": "toilet block",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.1,
+       0.118
+      ],
+      [
+       0.435,
+       0.115
+      ],
+      [
+       0.435,
+       0.193
+      ],
+      [
+       0.225,
+       0.195
+      ],
+      [
+       0.225,
+       0.259
+      ],
+      [
+       0.095,
+       0.259
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "L-shaped, labelled 'Toilet block'"
+   },
+   {
+    "id": "classroom_north",
+    "label": "Classroom",
+    "type": "classroom",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.435,
+       0.191
+      ],
+      [
+       0.58,
+       0.191
+      ],
+      [
+       0.58,
+       0.281
+      ],
+      [
+       0.435,
+       0.281
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Desks drawn; labelled 'classroom' with an arrow"
+   },
+   {
+    "id": "stair_north",
+    "label": "Stairs",
+    "type": "stair",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.345,
+       0.239
+      ],
+      [
+       0.435,
+       0.239
+      ],
+      [
+       0.435,
+       0.281
+      ],
+      [
+       0.345,
+       0.281
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'Stairs'"
+   },
+   {
+    "id": "classroom_c",
+    "label": "Classroom C",
+    "type": "classroom",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.21,
+       0.284
+      ],
+      [
+       0.345,
+       0.284
+      ],
+      [
+       0.345,
+       0.349
+      ],
+      [
+       0.21,
+       0.349
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'Classroom C'"
+   },
+   {
+    "id": "classroom_west",
+    "label": "Classroom",
+    "type": "classroom",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.205,
+       0.349
+      ],
+      [
+       0.345,
+       0.349
+      ],
+      [
+       0.345,
+       0.428
+      ],
+      [
+       0.205,
+       0.428
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": ""
+   },
+   {
+    "id": "circulation_ring",
+    "label": "Circulation around the art room",
+    "type": "circulation hall",
+    "level": "",
+    "shape": {
+     "kind": "ellipse",
+     "points": [],
+     "center": [
+      0.493,
+      0.362
+     ],
+     "radiusX": 0.147,
+     "radiusY": 0.088
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Oval drawn around the art room"
+   },
+   {
+    "id": "art_room",
+    "label": "Art room",
+    "type": "room",
+    "level": "",
+    "shape": {
+     "kind": "circle",
+     "points": [],
+     "center": [
+      0.49,
+      0.353
+     ],
+     "radiusX": 0.095,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Circle labelled 'Art room'"
+   },
+   {
+    "id": "stair_west",
+    "label": "Stairs",
+    "type": "stair",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.27,
+       0.428
+      ],
+      [
+       0.34,
+       0.428
+      ],
+      [
+       0.34,
+       0.48
+      ],
+      [
+       0.27,
+       0.48
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Small flight labelled 'Stairs'"
+   },
+   {
+    "id": "classroom_s1",
+    "label": "Classroom",
+    "type": "classroom",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.325,
+       0.48
+      ],
+      [
+       0.475,
+       0.48
+      ],
+      [
+       0.475,
+       0.585
+      ],
+      [
+       0.325,
+       0.585
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": ""
+   },
+   {
+    "id": "classroom_s2",
+    "label": "Classroom",
+    "type": "classroom",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.475,
+       0.48
+      ],
+      [
+       0.63,
+       0.48
+      ],
+      [
+       0.63,
+       0.585
+      ],
+      [
+       0.475,
+       0.585
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'classroom' below"
+   },
+   {
+    "id": "classroom_s3",
+    "label": "Classroom",
+    "type": "classroom",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.63,
+       0.48
+      ],
+      [
+       0.8,
+       0.48
+      ],
+      [
+       0.8,
+       0.585
+      ],
+      [
+       0.63,
+       0.585
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'classroom' with an arrow"
+   },
+   {
+    "id": "toilet_south",
+    "label": "Toilet block",
+    "type": "toilet block",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.04,
+       0.473
+      ],
+      [
+       0.185,
+       0.473
+      ],
+      [
+       0.185,
+       0.592
+      ],
+      [
+       0.34,
+       0.592
+      ],
+      [
+       0.34,
+       0.686
+      ],
+      [
+       0.03,
+       0.686
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "L-shaped, labelled 'Toilet block'"
+   },
+   {
+    "id": "staff_room",
+    "label": "Staff room",
+    "type": "room",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.615,
+       0.36
+      ],
+      [
+       0.7,
+       0.36
+      ],
+      [
+       0.7,
+       0.435
+      ],
+      [
+       0.615,
+       0.435
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'Staff room'"
+   },
+   {
+    "id": "stair_east",
+    "label": "Stairs",
+    "type": "stair",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.7,
+       0.36
+      ],
+      [
+       0.785,
+       0.36
+      ],
+      [
+       0.785,
+       0.44
+      ],
+      [
+       0.7,
+       0.44
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'Stairs'"
+   },
+   {
+    "id": "stair_far_east",
+    "label": "Stairs",
+    "type": "stair",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.795,
+       0.424
+      ],
+      [
+       0.86,
+       0.424
+      ],
+      [
+       0.86,
+       0.476
+      ],
+      [
+       0.795,
+       0.476
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Labelled 'Stairs'"
+   },
+   {
+    "id": "east_block",
+    "label": "Stair block",
+    "type": "block",
+    "level": "",
+    "shape": {
+     "kind": "polygon",
+     "points": [
+      [
+       0.7,
+       0.355
+      ],
+      [
+       0.8,
+       0.355
+      ],
+      [
+       0.8,
+       0.585
+      ],
+      [
+       0.7,
+       0.585
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "inferred",
+    "note": "Enclosure drawn around the east stairs"
+   },
+   {
+    "id": "stair_curved",
+    "label": "Curved stairs",
+    "type": "stair",
+    "level": "",
+    "shape": {
+     "kind": "arc",
+     "points": [
+      [
+       0.585,
+       0.232
+      ],
+      [
+       0.645,
+       0.248
+      ],
+      [
+       0.695,
+       0.278
+      ],
+      [
+       0.728,
+       0.318
+      ],
+      [
+       0.745,
+       0.355
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "observed",
+    "note": "Double curved line labelled 'Stairs'"
+   },
+   {
+    "id": "door_classroom_c",
+    "label": "Door",
+    "type": "door",
+    "level": "",
+    "shape": {
+     "kind": "polyline",
+     "points": [
+      [
+       0.345,
+       0.33
+      ],
+      [
+       0.345,
+       0.357
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "inferred",
+    "note": "Door swing drawn"
+   },
+   {
+    "id": "door_s1",
+    "label": "Door",
+    "type": "door",
+    "level": "",
+    "shape": {
+     "kind": "polyline",
+     "points": [
+      [
+       0.44,
+       0.48
+      ],
+      [
+       0.47,
+       0.48
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "inferred",
+    "note": "Door swing drawn"
+   },
+   {
+    "id": "door_s2",
+    "label": "Door",
+    "type": "door",
+    "level": "",
+    "shape": {
+     "kind": "polyline",
+     "points": [
+      [
+       0.59,
+       0.48
+      ],
+      [
+       0.625,
+       0.48
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "inferred",
+    "note": "Door swing drawn"
+   },
+   {
+    "id": "door_s3",
+    "label": "Door",
+    "type": "door",
+    "level": "",
+    "shape": {
+     "kind": "polyline",
+     "points": [
+      [
+       0.635,
+       0.48
+      ],
+      [
+       0.665,
+       0.48
+      ]
+     ],
+     "center": null,
+     "radiusX": null,
+     "radiusY": null
+    },
+    "source": 0,
+    "alsoIn": [],
+    "provenance": "inferred",
+    "note": "Door swing drawn"
+   }
+  ],
+  "sources": [
+   {
+    "index": 0,
+    "view": "plan",
+    "level": "ground floor",
+    "sameDrawingAs": null
+   }
+  ],
+  "levels": [
+   "ground floor"
+  ],
+  "hasScale": false,
+  "unresolved": [
+   "No scale or written dimension",
+   "Storey heights",
+   "Upper floor plan"
+  ],
+  "reviewed": false
+ }
+}

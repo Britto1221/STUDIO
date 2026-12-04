@@ -103,7 +103,8 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     if (segLength(w.a, w.b) <= EPS) err(`${p}.b`, "Wall has zero length.");
     if (!(w.thickness > 0)) err(`${p}.thickness`, "Thickness must be greater than zero.");
     if (!(w.height > 0)) err(`${p}.height`, "Height must be greater than zero.");
-    if (floorOk) {
+    // A building has interior walls by design; the floor outline is only its overall footprint.
+    if (floorOk && !g.levels?.length) {
       const far = Math.max(w.thickness || 0, tol);
       if (distanceToBoundary(w.a, floor) > far || distanceToBoundary(w.b, floor) > far)
         warn(p, "Wall endpoint is away from the floor outline.");
@@ -132,6 +133,15 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     for (let k = 1; k < list.length; k++)
       if (list[k].a < list[k - 1].b - EPS) err(`openings[${list[k].i}].offset`, "Opening overlaps another opening on the same wall.");
   }
+
+  // Building parts
+  g.stairs?.forEach((s, i) => {
+    if (!(s.width > 0)) err(`stairs[${i}].width`, "Stair width must be greater than zero.");
+    if (!(s.top > s.base)) err(`stairs[${i}].top`, "A stair must rise.");
+  });
+  g.slabs?.forEach((s, i) => {
+    if (Math.abs(polygonArea(s.outline)) < tol * tol) err(`slabs[${i}].outline`, "Slab outline has no area.");
+  });
 
   // Furniture
   g.furniture.forEach((f, i) => {
