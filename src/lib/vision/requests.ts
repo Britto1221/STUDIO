@@ -59,6 +59,8 @@ export const AnalyzeRequest = z.object({
   localEvidence: LocalEvidence.optional(),
   preferences: z.string().trim().max(600).optional(),
   deliverableOverride: z.enum(DELIVERABLES).optional(),
+  /** Answers to the clarification questions from an earlier analysis, keyed by question id. */
+  planAnswers: z.record(z.string().max(60), z.string().max(300)).refine((value) => Object.keys(value).length <= 40).optional(),
 }).refine((request) => request.images.length + Number(Boolean(request.localEvidence?.cleaned)) <= MAX_SOURCES
   && (request.images.length > 0 || intendedDeliverables(request.instruction, [], request.deliverableOverride).some(isSheetDeliverable)));
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;

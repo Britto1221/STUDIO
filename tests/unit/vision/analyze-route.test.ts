@@ -121,7 +121,7 @@ async function analyse() {
     body,
   });
   const response = await analyzeVision(request);
-  return { status: response.status, json: await response.json() as Record<string, unknown> & { data?: { elements: { id: string; label: string }[]; limitations: string[] } } };
+  return { status: response.status, json: await response.json() as Record<string, unknown> & { data?: { elements: { id: string; label: string }[]; limitations: string[]; plan?: { scope: string; scopeSource: string; modelling: string; rendering: string; questions: unknown[]; hasModel?: boolean } } } };
 }
 
 beforeEach(async () => {
@@ -142,6 +142,13 @@ describe("analyze route with multipass recognition", () => {
     expect(json.ok).toBe(true);
     expect(json.data?.elements.map((e) => e.id)).toEqual(["classroom-1"]);
     expect(json.data?.elements[0].label).toBe("Classroom");
+    // The planner runs on the route output: a scope, at most three initial questions, and no model without a project.
+    expect(json.data?.plan).toBeDefined();
+    expect(json.data?.plan?.questions.length).toBeLessThanOrEqual(3);
+    expect(json.data?.plan?.scope).toBeDefined();
+    expect(json.data?.plan?.scopeSource).toBeDefined();
+    expect(json.data?.plan?.modelling).toBeDefined();
+    expect(json.data?.plan?.rendering).toBeDefined();
     expect(state.calls[0]).toBe("header");
     expect(state.calls).toEqual(expect.arrayContaining(["understand", "inventory", "coverage", "shapes"]));
     expect(state.reservations).toBe(state.calls.length);

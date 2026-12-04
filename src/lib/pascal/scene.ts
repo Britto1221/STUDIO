@@ -74,6 +74,12 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   for (const column of g.columns ?? []) unsupported.push({ id: column.id, kind: "column", reason: "Column in Studio geometry only." });
   for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension." });
   for (const opening of g.openings) unsupported.push({ id: opening.id, kind: opening.kind, reason: "Openings are kept on walls in Studio geometry; Pascal door and window nodes are not generated yet." });
+  // Canonical fields this preview does not draw are reported here, never dropped silently.
+  for (const facade of g.facades ?? []) unsupported.push({ id: `facade-${facade.side}`, kind: "facade", reason: "Façade description is kept in the model; the Pascal preview does not draw façades yet." });
+  for (const item of g.elementMaterials ?? []) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is saved; the Pascal preview uses building materials.` });
+  for (const item of g.uncertainty ?? []) {
+    if (item.level !== "low") unsupported.push({ id: item.elementId, kind: "uncertainty", reason: `Uncertain (${item.level}): ${item.reason}` });
+  }
 
   for (const [level, ids] of childrenOf) {
     const parent = nodes[level];

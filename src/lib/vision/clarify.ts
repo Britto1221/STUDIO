@@ -1,26 +1,10 @@
 import { completeness, requiredSides, sideEstablished, type Completeness, type Side, type Stage, type WorkflowInput } from "./workflow";
+import type { ClarifyQuestion } from "./schemas";
 
 // Builds the questions a request actually needs. Every question comes from the requested scope and the
 // evidence that is missing, never from a fixed questionnaire. Pure code.
 
-export const CHOICES = ["provide", "upload", "suggest", "skip"] as const;
-export type Choice = (typeof CHOICES)[number];
-
-export type Question = {
-  id: string;
-  stage: Stage;
-  text: string;
-  /** Why this is asked, grounded in the request or the references. */
-  reason: string;
-  control: "number" | "measurement" | "yes_no" | "choice" | "text";
-  options?: string[];
-  sides?: Side[];
-  choices: Choice[];
-  /** The reference to request when the user chooses "upload". */
-  upload?: { view: "elevation" | "section" | "plan"; side: Side | null };
-  /** Shown only when the parent group question is answered "no". */
-  dependsOn?: string;
-};
+export type Question = ClarifyQuestion;
 
 export type ClarificationInput = WorkflowInput & {
   /** Text describing what the references show: element labels and types from the analysis. */
@@ -29,9 +13,9 @@ export type ClarificationInput = WorkflowInput & {
 
 export type Clarification = {
   completeness: Completeness;
-  /** At most three questions, asked first. */
+  /** At most three questions, asked first. Questions that depend on another answer are never in this list. */
   initial: Question[];
-  /** Asked only when the answer to an initial question requires them. */
+  /** Asked only when the answer they depend on requires them. */
   later: Question[];
 };
 
@@ -44,6 +28,8 @@ const FEATURES: { id: string; label: string; pattern: RegExp }[] = [
   { id: "shading", label: "shading devices", pattern: /\bshading\b|louvre|brise/i },
 ];
 
+const FACADE_CHOICES: Question["choices"] = ["provide", "upload", "suggest", "skip"];
+
 function listSides(sides: Side[]) {
   return sides.length <= 1 ? sides.join("") : `${sides.slice(0, -1).join(", ")} and ${sides[sides.length - 1]}`;
 }
@@ -55,7 +41,7 @@ function featureQuestions(evidence: string, confirmed: ReadonlySet<string>): Que
     text: `The drawing or request shows ${feature.label}. Which façade do they belong to, and how many are there?`,
     reason: `${feature.label[0].toUpperCase()}${feature.label.slice(1)} appear in the references or request, so their position matters.`,
     control: "text" as const,
-    choices: ["provide", "skip"] as Choice[],
+    choices: ["provide", "skip"] as Question["choices"],
   }));
 }
 
@@ -98,20 +84,26 @@ export function clarify(input: ClarificationInput): Clarification {
     const needed = requiredSides(scope, input.deliverables);
     const missingSides = needed.filter((side) => !sideEstablished(side, { references: input.references, confirmed: input.confirmed }));
     if (missingSides.length >= 2) {
+      // One question for the whole group, then a shared description or one per side. Never one per side up front.
       ordered.push({
         id: "facade.group", stage: "facades",
         text: `Do the ${listSides(missingSides)} façades share the same openings and wall treatment?`,
         reason: "Several façades are not shown. Asking once avoids repeating the same question for each side.",
-        control: "yes_no", sides: missingSides, choices: ["provide", "upload", "suggest", "skip"],
-        upload: { view: "elevation", side: null },
+        control: "yes_no", sides: missingSides, choices: FACADE_CHOICES, upload: { view: "elevation", side: null },
+      });
+      ordered.push({
+        id: "facade.shared.openings", stage: "facades",
+        text: `Describe the openings and entrances that the ${listSides(missingSides)} façades share.`,
+        reason: "You said the façades are alike, so one description covers them.",
+        control: "text", sides: missingSides, dependsOn: { questionId: "facade.group", equals: "yes" }, choices: FACADE_CHOICES,
       });
       for (const side of missingSides) {
         ordered.push({
           id: `facade.${side}.openings`, stage: "facades",
           text: `Describe the openings and entrances on the ${side} façade.`,
           reason: `The ${side} façade is not shown in any reference.`,
-          control: "text", sides: [side], dependsOn: "facade.group",
-          choices: ["provide", "upload", "suggest", "skip"], upload: { view: "elevation", side },
+          control: "text", sides: [side], dependsOn: { questionId: "facade.group", equals: "no" },
+          choices: FACADE_CHOICES, upload: { view: "elevation", side },
         });
       }
     } else if (missingSides.length === 1) {
@@ -120,7 +112,7 @@ export function clarify(input: ClarificationInput): Clarification {
         id: `facade.${side}.openings`, stage: "facades",
         text: `Describe the openings and entrances on the ${side} façade.`,
         reason: `The ${side} façade is not shown in any reference.`,
-        control: "text", sides: [side], choices: ["provide", "upload", "suggest", "skip"], upload: { view: "elevation", side },
+        control: "text", sides: [side], choices: FACADE_CHOICES, upload: { view: "elevation", side },
       });
     }
   }
@@ -145,10 +137,34 @@ export function clarify(input: ClarificationInput): Clarification {
     ordered.push(...featureQuestions(evidence, input.confirmed));
   }
 
-  // Zero to three questions first. Questions that depend on a group answer wait until that answer is given.
+  // Zero to three questions first. Questions that depend on another answer wait for it.
   const first = ordered.filter((question) => !question.dependsOn);
   const initial = first.slice(0, 3);
   const later = ordered.filter((question) => !initial.includes(question));
   return { completeness: state, initial, later };
 }
 
+/**
+ * Turns the user's answers into confirmed facts. A value is only confirmed when it was given (not skipped)
+ * and when the question it answers is part of this plan.
+ */
+export function confirmedFromAnswers(answers: Record<string, string>, questions: Question[]): Set<string> {
+  const given = (id: string) => {
+    const value = answers[id]?.trim();
+    return value && value !== "skip" ? value : undefined;
+  };
+  const confirmed = new Set<string>();
+  if (given("vertical.floors") && Number.isFinite(Number(given("vertical.floors")))) confirmed.add("building_floor_count");
+  if (given("vertical.height")) confirmed.add("floor_floor_to_ceiling_height");
+  if (given("roof.form") && given("roof.form") !== "not sure") confirmed.add("roof_form");
+  if (given("materials.palette")) confirmed.add("materials_palette");
+  for (const question of questions) {
+    const side = question.sides?.length === 1 ? question.sides[0] : undefined;
+    if (side && /^facade\.[a-z]+\.openings$/.test(question.id) && given(question.id)) confirmed.add(`facade_${side}_confirmed`);
+  }
+  if (answers["facade.group"] === "yes" && given("facade.shared.openings")) {
+    const group = questions.find((question) => question.id === "facade.group");
+    for (const side of group?.sides ?? []) confirmed.add(`facade_${side}_confirmed`);
+  }
+  return confirmed;
+}

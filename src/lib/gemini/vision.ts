@@ -15,6 +15,7 @@ import {
 } from "@/lib/vision/requests";
 import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
+import { buildVisionPlan } from "@/lib/vision/plan";
 import { Analysis, CompiledPrompt, Depth, DesignSpec, SpecFact, VerificationReport } from "@/lib/vision/schemas";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
@@ -87,19 +88,23 @@ async function loadContext(sb: DbClient, userId: string, sessionId: string) {
   if (!profile.data.ai_consent_at) throw new AiError("consent_required", "Review and accept Gemini data use before sending images.");
   if (!session.data) throw badRequest();
   const context = { instruction: String(session.data.instruction ?? ""), depth: Depth.catch("guided").parse(session.data.depth) };
-  if (!session.data.project_id) return { ...context, facts: [] as SpecFact[] };
-  const { data, error } = await sb.from("project_specs")
-    .select("key,label,category,value,unit,source")
-    .eq("project_id", session.data.project_id).eq("user_id", userId).eq("provenance", "confirmed")
-    .neq("key", PROJECT_GEOMETRY_KEY)
-    .order("protected", { ascending: false }).order("key").limit(80);
-  if (error) throw dbError();
+  if (!session.data.project_id) return { ...context, facts: [] as SpecFact[], hasModel: false };
+  const [{ data, error }, model] = await Promise.all([
+    sb.from("project_specs")
+      .select("key,label,category,value,unit,source")
+      .eq("project_id", session.data.project_id).eq("user_id", userId).eq("provenance", "confirmed")
+      .neq("key", PROJECT_GEOMETRY_KEY)
+      .order("protected", { ascending: false }).order("key").limit(80),
+    sb.from("project_specs").select("key").eq("project_id", session.data.project_id).eq("user_id", userId)
+      .eq("key", PROJECT_GEOMETRY_KEY).maybeSingle(),
+  ]);
+  if (error || model.error) throw dbError();
   const facts = (data ?? []).flatMap((row): SpecFact[] => {
     const value = typeof row.value === "string" ? row.value : JSON.stringify(row.value);
     const parsed = SpecFact.safeParse({ ...row, value, source: row.source?.slice(0, 200) || "Confirmed project specification", provenance: "confirmed" });
     return parsed.success ? [parsed.data] : [];
   });
-  return { ...context, facts };
+  return { ...context, facts, hasModel: model.data !== null };
 }
 
 function seal(apiKey: string, namespace: string, input: string) {
@@ -277,7 +282,7 @@ async function execute<TModel, TResult>(args: {
 
 function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(config: {
   kind: AiKind; system: string; request: z.ZodType<TRequest>; schema: z.ZodType<TModel>; result: z.ZodType<TResult>;
-  maxOutputTokens: number; prepare: (request: TRequest, facts: SpecFact[], context: { instruction: string; depth: Depth }) => ModelInput<TModel, TResult>;
+  maxOutputTokens: number; prepare: (request: TRequest, facts: SpecFact[], context: { instruction: string; depth: Depth; hasModel?: boolean }) => ModelInput<TModel, TResult>;
 }) {
   return async function POST(request: Request) {
     const headers = new Headers({ "Cache-Control": "private, no-store" });
@@ -306,7 +311,8 @@ function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(co
 
 export const analyzeVision = visionRoute({
   kind: "analyze", system: ANALYZE_SYSTEM, request: AnalyzeRequest, schema: Analysis, result: Analysis, maxOutputTokens: 12_000,
-  prepare: ({ images, instruction, taskMode, depth, localEvidence, preferences, deliverableOverride }, projectFacts) => {
+  prepare: ({ images, instruction, taskMode, depth, localEvidence, preferences, deliverableOverride, planAnswers }, projectFacts, context) => {
+    const hasModel = Boolean(context.hasModel);
     const requestedDeliverables = intendedDeliverables(instruction, [], deliverableOverride);
     const floorPlan = taskMode === "render_floor_plan";
     const evidence = localEvidence?.consent ? {
@@ -331,7 +337,8 @@ export const analyzeVision = visionRoute({
         const recognised = await withRecognition(data, images[0], pass);
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);
         const missing = unseenGeometryNote(deliverables, recognised.imageKind);
-        return { ...recognised, deliverables, limitations: [...new Set([missing, ...recognised.limitations].filter(Boolean))].slice(0, 15) };
+        const plan = buildVisionPlan({ instruction, analysis: recognised, imageCount: images.length, facts: projectFacts, answers: planAnswers, hasModel });
+        return { ...recognised, deliverables, plan, limitations: [...new Set([missing, ...recognised.limitations].filter(Boolean))].slice(0, 15) };
       },
     };
   },

@@ -36,7 +36,18 @@ function showBelow(object: THREE.Object3D, keep: THREE.Object3D, cutoff: number)
   for (const child of object.children) if (child !== keep) child.visible = box.setFromObject(child).min.y < cutoff;
 }
 
+/** Canonical fields this viewer does not draw yet, named so they are never dropped silently. */
+function notDrawnFields(geometry: Geometry): string[] {
+  const out: string[] = [];
+  if (geometry.facades?.length) out.push(`${geometry.facades.length} façade description${geometry.facades.length > 1 ? "s" : ""}`);
+  if (geometry.elementMaterials?.length) out.push(`${geometry.elementMaterials.length} element material${geometry.elementMaterials.length > 1 ? "s" : ""}`);
+  const uncertain = geometry.uncertainty?.filter((item) => item.level !== "low").length ?? 0;
+  if (uncertain) out.push(`${uncertain} uncertainty note${uncertain > 1 ? "s" : ""}`);
+  return out;
+}
+
 export function GeometryStudio({ geometry, recommendedView = "perspective", recommendationKey, onChange, onCapture }: Props) {
+  const notDrawn = notDrawnFields(geometry);
   const [settings, setSettings] = useState<ViewSettings>();
   const [showCoverOverride, setShowCoverOverride] = useState<boolean>();
   const [cameraRevision, setCameraRevision] = useState(0);
@@ -232,6 +243,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       </div>}
       {validation.ok && <div ref={holder} className="aspect-video w-full overflow-hidden rounded-md border border-line bg-surface" />}
       {(rendererMessage || captureMessage) && <p className="text-sm text-ink-muted" role="status">{rendererMessage || captureMessage}</p>}
+      {notDrawn.length ? <p className="text-sm text-ink-muted">Saved but not drawn in 3D yet: {notDrawn.join("; ")}.</p> : null}
       {[...validation.errors, ...validation.warnings].map(({ path, message }, i) => (
         <p className="text-sm text-ink-muted" key={`${path}-${i}`}>{message}</p>
       ))}

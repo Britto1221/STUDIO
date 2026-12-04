@@ -18,6 +18,8 @@ export type Stage = (typeof STAGES)[number];
 export type StageState = "established" | "partial" | "missing" | "not_required";
 
 export type WorkflowInput = {
+  /** Set by the planner when Gemini reads the request and the wording does not decide it. */
+  scopeOverride?: Scope;
   instruction: string;
   deliverables: Deliverable[];
   references: Reference[];
@@ -41,19 +43,32 @@ const INTERIOR_ONLY: Deliverable[] = ["interior_visualisation"];
 const EXTERIOR: Deliverable[] = ["exterior_visualisation"];
 const THREE_D: Deliverable[] = ["isometric_view", "axonometric_view", "exploded_axonometric", "aerial_view", "human_eye_perspective", "sectional_perspective"];
 
-export function resolveScope(input: WorkflowInput): Scope {
+export type ScopeSource = "explicit" | "deliverable" | "default";
+
+/** The scope and what decided it. Explicit wording beats the deliverable list, which beats the default. */
+export function resolveScopeDetail(input: WorkflowInput): { scope: Scope; source: ScopeSource } {
   const { instruction, deliverables, references, hasModel } = input;
-  if (references.length === 0) return "concept_text";
-  if (hasModel && EDIT_CUE.test(instruction)) return "element_edit";
+  if (references.length === 0) return { scope: "concept_text", source: "default" };
+  if (hasModel && EDIT_CUE.test(instruction)) return { scope: "element_edit", source: "explicit" };
   const sides = new Set(deliverables.map((id) => ELEVATION[id]).filter((s): s is Side => Boolean(s)));
-  const explicitPartial = PARTIAL_CUE.test(instruction);
-  if (deliverables.some((id) => INTERIOR_ONLY.includes(id)) && !deliverables.some((id) => EXTERIOR.includes(id))) return "interior";
-  if (explicitPartial) return deliverables.some((id) => PLAN_2D.includes(id)) ? "plan_drawing" : "base_model";
-  if (COMPLETE_CUE.test(instruction) || deliverables.some((id) => EXTERIOR.includes(id)) || sides.size >= 3) return "complete_building";
-  if (deliverables.some((id) => SECTION.includes(id))) return "section";
-  if (sides.size > 0) return "elevation";
-  if (deliverables.some((id) => PLAN_2D.includes(id)) && !deliverables.some((id) => THREE_D.includes(id))) return "plan_drawing";
-  return "base_model";
+  if (deliverables.some((id) => INTERIOR_ONLY.includes(id)) && !deliverables.some((id) => EXTERIOR.includes(id))) {
+    return { scope: "interior", source: "deliverable" };
+  }
+  if (PARTIAL_CUE.test(instruction)) {
+    return { scope: deliverables.some((id) => PLAN_2D.includes(id)) ? "plan_drawing" : "base_model", source: "explicit" };
+  }
+  if (COMPLETE_CUE.test(instruction)) return { scope: "complete_building", source: "explicit" };
+  if (deliverables.some((id) => EXTERIOR.includes(id)) || sides.size >= 3) return { scope: "complete_building", source: "deliverable" };
+  if (deliverables.some((id) => SECTION.includes(id))) return { scope: "section", source: "deliverable" };
+  if (sides.size > 0) return { scope: "elevation", source: "deliverable" };
+  if (deliverables.some((id) => PLAN_2D.includes(id)) && !deliverables.some((id) => THREE_D.includes(id))) {
+    return { scope: "plan_drawing", source: "deliverable" };
+  }
+  return { scope: "base_model", source: "default" };
+}
+
+export function resolveScope(input: WorkflowInput): Scope {
+  return resolveScopeDetail(input).scope;
 }
 
 /** Sides the scope needs elevations or façade answers for. */
@@ -121,7 +136,7 @@ export type Completeness = {
 };
 
 export function completeness(input: WorkflowInput): Completeness {
-  const scope = resolveScope(input);
+  const scope = input.scopeOverride ?? resolveScope(input);
   const states = stageStates({ references: input.references, confirmed: input.confirmed });
   const required = requiredStages(scope, input.deliverables);
   const blocking = required.filter((stage) => states[stage] !== "established");

@@ -27,6 +27,7 @@ import { fingerprintReference } from "@/lib/image-processing/structural";
 import type { PreparedAsset } from "./prepare/prepare-panel";
 import { PromptDelivery } from "./prompt-delivery";
 import { ClarificationQuestion } from "./questions";
+import { PlanPanel } from "./plan-panel";
 import { ReferencePreview, useVisionAsset } from "./reference-preview";
 import { proposedAnnotations, Scope } from "./scope";
 import type { VisionAsset, VisionInput, VisionVersion } from "./session";
@@ -302,7 +303,11 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       : "Save this model as the reviewed geometry for other Vision sessions in this project?";
     if (!window.confirm(question)) return;
     void run("Saving the reviewed model…", async () => {
-      const saved = await saveReviewedProjectModel(id, geometry, projectModel?.updatedAt);
+      let saved = await saveReviewedProjectModel(id, geometry, projectModel?.updatedAt);
+      const lost = saved.ok ? [] : saved.lost ?? [];
+      if (lost.length > 0 && window.confirm(`This replaces confirmed architecture (${lost.join(", ")}). Remove it from the reviewed model?`)) {
+        saved = await saveReviewedProjectModel(id, geometry, projectModel?.updatedAt, lost);
+      }
       if (!saved.ok) throw new Error(saved.message);
       setProjectModel({ geometry, updatedAt: saved.updatedAt });
       setHint("Reviewed model saved to the project.");
@@ -458,6 +463,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       {pending ? <div className="mt-4 flex items-center gap-3 text-sm text-ink-muted" role="status"><Spinner />{pending}{pending.startsWith("Reading") || pending.startsWith("Resolving") || pending.startsWith("Comparing") ? <Button variant="ghost" size="sm" onClick={() => abort.current?.abort()}>Cancel</Button> : null}</div> : null}
       {error ? <Notice tone="danger" className="mt-4">{error}</Notice> : null}
       {hint ? <div className="mt-3 flex items-center gap-2 text-sm text-accent" role="status"><Check aria-hidden className="size-4" />{hint}</div> : null}
+      {analysis ? <PlanPanel analysis={analysis} instruction={draft.instruction} imageCount={sources.length} facts={projectFacts} /> : null}
       {analysis ? <Panel className="mt-5">
         <PanelHeader title="Analysis" />
         <div className="grid gap-3 p-4">

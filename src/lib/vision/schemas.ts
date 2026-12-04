@@ -217,6 +217,61 @@ export const PrepOperation = z.enum(PREP_OPERATIONS);
 export type PrepOperation = z.infer<typeof PrepOperation>;
 
 /** Call 1 output: understanding + what to ask. */
+/** Scopes the planner can choose. Mirrors src/lib/vision/workflow.ts. */
+export const PLAN_SCOPES = [
+  "concept_text", "base_model", "plan_drawing", "elevation", "section", "interior", "complete_building", "element_edit",
+] as const;
+export const PLAN_STAGES = ["footprint", "floorLayout", "verticalGeometry", "openings", "facades", "roof", "materials", "reviewed"] as const;
+export const PLAN_CHOICES = ["provide", "upload", "suggest", "skip"] as const;
+
+/** One clarification question. Built from the request and the missing evidence, never from a fixed list. */
+export const ClarifyQuestion = z.object({
+  id: z.string().regex(/^[a-z0-9_.-]{1,60}$/),
+  stage: z.enum(PLAN_STAGES),
+  text: z.string().min(1).max(200),
+  reason: z.string().min(1).max(240),
+  control: z.enum(["number", "measurement", "yes_no", "choice", "text"]),
+  options: z.array(z.string().max(40)).max(12).optional(),
+  sides: z.array(z.enum(["front", "rear", "left", "right"])).max(4).optional(),
+  choices: z.array(z.enum(PLAN_CHOICES)).min(1).max(4),
+  upload: z.object({ view: z.enum(["elevation", "section", "plan"]), side: z.enum(["front", "rear", "left", "right"]).nullable() }).optional(),
+  /** Shown only when the parent question has this answer. */
+  dependsOn: z.object({ questionId: z.string().max(60), equals: z.string().max(40) }).optional(),
+});
+export type ClarifyQuestion = z.infer<typeof ClarifyQuestion>;
+
+/** The planner's decision for one analysis. Explicit wording wins over generic deliverable rules. */
+export const VisionPlan = z.object({
+  scope: z.enum(PLAN_SCOPES),
+  /** explicit: the wording said so. deliverable: the requested outputs imply it. model: Gemini read it. default: nothing else applied. */
+  scopeSource: z.enum(["explicit", "deliverable", "model", "default"]),
+  ready: z.boolean(),
+  proportional: z.boolean(),
+  /** What is being built: conceptual, base or complete geometry, an elevation reference, or an element edit. */
+  modelling: z.enum(["conceptual", "base_geometry", "complete_geometry", "elevation_reference", "element_edit"]),
+  /** The rendering method that can deliver the request. */
+  rendering: z.enum(["plan_styling", "geometry_reference", "presentation_sheet", "generative_prompt"]),
+  blocking: z.array(z.enum(PLAN_STAGES)).max(8),
+  contradictions: z.array(z.object({
+    kind: z.enum(["duplicate_side", "view_mismatch", "same_drawing_different_level", "type_conflict"]),
+    sources: z.array(sourceIndex).max(MAX_SOURCES),
+    message: z.string().min(1).max(300),
+  })).max(20),
+  /** At most three, asked first. */
+  questions: z.array(ClarifyQuestion).max(3),
+  /** Asked when an answer requires them. */
+  later: z.array(ClarifyQuestion).max(40),
+  note: z.string().max(300),
+});
+export type VisionPlan = z.infer<typeof VisionPlan>;
+
+/** Gemini's reading of what the user wants. Advisory: the app's explicit-wording rules take precedence. */
+export const IntentReading = z.object({
+  requestedScope: z.enum([...PLAN_SCOPES, "unclear"]).nullable(),
+  wantsConceptual: z.boolean(),
+  summary: z.string().max(300),
+});
+
 export const Analysis = z.object({
   imageKind: ImageKind,
   deliverables: DeliverableKinds.optional(),
@@ -258,8 +313,14 @@ export const Analysis = z.object({
     level: z.string().max(60),
     sameDrawingAs: sourceIndex.nullable(),
     sameBuildingAs: sourceIndex.nullable(),
+    /** Which façade an elevation shows, relative to the front. Null when unknown. */
+    side: z.enum(["front", "rear", "left", "right"]).nullable().optional(),
     evidence: z.string().max(240),
   })).max(MAX_SOURCES).optional(),
+  /** What the user wants, as read from the instruction and references. */
+  intent: IntentReading.optional(),
+  /** The planner's decision, attached by the server after analysis. */
+  plan: VisionPlan.optional(),
   /** Handwritten or printed labels, read as written. */
   labels: z.array(z.object({
     text: z.string().max(80),
@@ -403,6 +464,25 @@ export const Geometry = z.object({
   columns: z.array(z.object({
     id: geometryId, at: pt, radius: z.number().positive(), base: z.number().min(0), height: z.number().positive(), provenance: geometryProvenance,
   })).max(160).optional(),
+  /** Façade description per side, what the drawing or a confirmed answer establishes. */
+  facades: z.array(z.object({
+    side: z.enum(["front", "rear", "left", "right"]), description: z.string().max(300),
+    source: z.number().int().min(0).max(MAX_SOURCES - 1).nullable(), provenance: geometryProvenance,
+  })).max(8).optional(),
+  /** Material assigned to one element by id, overriding the building-wide materials. */
+  elementMaterials: z.array(z.object({
+    elementId: geometryId, material: z.string().min(1).max(60), color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  })).max(400).optional(),
+  /** Which reference each element came from, so a correction can point back to the drawing. */
+  sourceLinks: z.array(z.object({
+    elementId: geometryId, source: z.number().int().min(0).max(MAX_SOURCES - 1), note: z.string().max(200).optional(),
+  })).max(400).optional(),
+  /** Geometry uncertainty per element: low when measured or confirmed, high when inferred or assumed. */
+  uncertainty: z.array(z.object({
+    elementId: geometryId, level: z.enum(["low", "medium", "high"]), reason: z.string().max(200),
+  })).max(400).optional(),
+  /** Increments on every saved revision of the canonical model. */
+  revision: z.number().int().min(0).optional(),
 });
 export type Geometry = z.infer<typeof Geometry>;
 

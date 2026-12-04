@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { BUCKET, listAllObjects, removeObjects, signedUrl } from "@/lib/storage";
 import { ALLOWED_UPLOADS } from "@/lib/security/file-signature";
 import { validateGeometry } from "@/lib/geometry/validate";
+import { preserveConfirmed } from "@/lib/model/canonical";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
 import { Geometry, MAX_SOURCES, VerificationReport } from "@/lib/vision/schemas";
 import { assetInput, versionInput, visionInput, type VisionAsset, type VisionVersion } from "./session";
@@ -20,18 +21,38 @@ async function ownedSession(id: string) {
   return { user, supabase, projectId: data.project_id as string | null };
 }
 
-export async function saveReviewedProjectModel(id: string, geometry: unknown, version?: string) {
+export async function saveReviewedProjectModel(id: string, geometry: unknown, version?: string, removals?: unknown) {
   const { user, supabase, projectId } = await ownedSession(id);
   const parsed = Geometry.safeParse(geometry);
-  if (!projectId || !parsed.success || !validateGeometry(parsed.data).ok) {
+  const removed = z.array(z.string().max(80)).max(200).safeParse(removals ?? []);
+  if (!projectId || !parsed.success || !removed.success || !validateGeometry(parsed.data).ok) {
     return { ok: false as const, message: "A linked project and a valid reviewed model are required." };
   }
   if (version && !z.iso.datetime({ offset: true }).safeParse(version).success) {
     return { ok: false as const, message: "Reload to see the current project model." };
   }
   const models = supabase.from("project_specs");
+  // The stored model this save replaces: its confirmed elements must survive unless listed in `removals`.
+  let previousRevision = 0;
+  if (version) {
+    const { data: current } = await models.select("value").eq("project_id", projectId).eq("user_id", user.id)
+      .eq("key", PROJECT_GEOMETRY_KEY).eq("updated_at", version).maybeSingle();
+    if (!current) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
+    const stored = Geometry.safeParse(current.value);
+    if (stored.success) {
+      previousRevision = stored.data.revision ?? 0;
+      const check = preserveConfirmed(stored.data, parsed.data, removed.data);
+      if (!check.ok) {
+        return {
+          ok: false as const, lost: check.lost,
+          message: `Saving would remove confirmed architecture (${check.lost.join(", ")}). Confirm the removal to continue.`,
+        };
+      }
+    }
+  }
+  const next = { ...parsed.data, revision: previousRevision + 1 };
   const fields = {
-    label: "Reviewed reference model", category: "Geometry", value: parsed.data,
+    label: "Reviewed reference model", category: "Geometry", value: next,
     provenance: "confirmed", source: "Reviewed in Vision", protected: true,
   };
   const { data, error } = version
@@ -40,7 +61,7 @@ export async function saveReviewedProjectModel(id: string, geometry: unknown, ve
     : await models.insert({ ...fields, user_id: user.id, project_id: projectId, key: PROJECT_GEOMETRY_KEY }).select("updated_at").single();
   if (!data || error) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
   revalidatePath("/app/projects/" + projectId + "/specifications");
-  return { ok: true as const, updatedAt: String(data.updated_at) };
+  return { ok: true as const, updatedAt: String(data.updated_at), revision: next.revision };
 }
 
 export async function createVisionSession(form: FormData) {

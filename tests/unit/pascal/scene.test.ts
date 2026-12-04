@@ -31,6 +31,24 @@ describe("Pascal scene from Studio geometry", () => {
     expect(scene.unsupported.length).toBeGreaterThan(0);
   });
 
+  it("reports canonical fields the preview does not draw instead of dropping them", () => {
+    const [w0, w1] = geometry!.walls;
+    const extended = pascalSceneFromGeometry({
+      ...geometry!,
+      facades: [{ side: "front", description: "Brick front", source: 0, provenance: "confirmed" }],
+      elementMaterials: [{ elementId: w0.id, material: "brick", color: "#b5654a" }],
+      uncertainty: [
+        { elementId: w0.id, level: "high", reason: "Inferred from a faint line" },
+        { elementId: w1.id, level: "low", reason: "Measured on the drawing" },
+      ],
+    });
+    const kinds = extended.unsupported.map((u) => u.kind);
+    expect(kinds).toContain("facade");
+    expect(kinds).toContain("material");
+    // Only medium and high uncertainty is listed; low is a measured value, not a caveat.
+    expect(kinds.filter((k) => k === "uncertainty")).toHaveLength(1);
+  });
+
   it("keeps curved rooms as many straight walls, not a box", () => {
     const walls = Object.values(scene.nodes).filter((n) => n.type === "wall" && n.parentId?.startsWith("level"));
     expect(walls.length).toBeGreaterThanOrEqual(60);
