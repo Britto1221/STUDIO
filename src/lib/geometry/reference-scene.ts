@@ -1,33 +1,50 @@
 import * as THREE from "three";
 import type { Geometry } from "@/lib/vision/schemas";
+import { scaleUv, surfaceFactory, surfaceKind, tileSize, worldScaleBoxUv, type SurfaceKind } from "./pbr";
 import { convertGeometry } from "./units";
 
-export function buildReferenceScene(input: Geometry) {
+// The Three.js scene of the canonical model: physically based surfaces with procedural textures, glass in
+// windows and glazed walls, frames, and shadow flags. Every mesh says what it is in userData.kind, so tests and
+// the section tool can check scene content, not only camera placement.
+
+const FRAME = "#3d3a36";
+const GLASS = "#cfe3ea";
+
+export function buildReferenceScene(input: Geometry, options: { textures?: boolean } = {}) {
   const geometry = convertGeometry(input, "m");
   const object = new THREE.Group();
-  const material = (color: string) => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide });
-  const wallMaterial = material(geometry.materials.walls);
-  const floorMaterial = material(geometry.materials.floor);
-  const ceilingMaterial = material(geometry.materials.ceiling);
-  const roofMaterial = material(geometry.materials.roof);
+  const surfaces = surfaceFactory({ textures: options.textures });
+  const wallMaterial = surfaces.get("plaster", geometry.materials.walls);
+  const floorMaterial = surfaces.get("tile", geometry.materials.floor);
+  const ceilingMaterial = surfaces.get("plaster", geometry.materials.ceiling);
+  const roofMaterial = surfaces.get("roof", geometry.materials.roof);
+  const frameMaterial = surfaces.get("frame", FRAME);
+  const glassMaterial = surfaces.get("glass", GLASS);
   const contour = geometry.floor.map(([x, y]) => new THREE.Vector2(x, y));
   const shape = new THREE.Shape(contour);
   const cap = new THREE.ShapeGeometry(shape);
   cap.rotateX(-Math.PI / 2);
   // A building from drawings has a slab per space instead of one floor outline.
-  if (!geometry.slabs?.length) object.add(new THREE.Mesh(cap, floorMaterial));
+  if (!geometry.slabs?.length) {
+    const floor = new THREE.Mesh(scaleUv(cap.clone(), tileSize("tile")), floorMaterial);
+    floor.receiveShadow = true;
+    floor.userData = { kind: "floor" };
+    object.add(floor);
+  }
 
-  // A wall with its own material in the canonical model is drawn in that colour; the rest share the building's.
-  const elementColour = new Map((geometry.elementMaterials ?? []).map((item) => [item.elementId, item.color]));
-  const wallColourMaterials = new Map<string, THREE.Material>();
-  const wallMaterialFor = (id: string): THREE.Material => {
-    const colour = elementColour.get(id);
-    if (!colour) return wallMaterial;
-    const existing = wallColourMaterials.get(colour);
-    if (existing) return existing;
-    const created = material(colour);
-    wallColourMaterials.set(colour, created);
-    return created;
+  // A wall with its own material in the canonical model is drawn in that material; the rest share the building's.
+  const own = new Map((geometry.elementMaterials ?? []).map((item) => [item.elementId, item]));
+  const surfaceOf = (id: string): { material: THREE.Material; kind: SurfaceKind } => {
+    const item = own.get(id);
+    if (!item) return { material: wallMaterial, kind: "plaster" };
+    const kind = surfaceKind(item.material);
+    return { material: surfaces.get(kind, item.color), kind };
+  };
+  const solid = (mesh: THREE.Mesh, kind: string, id?: string) => {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData = { kind, ...(id ? { id } : {}) };
+    return mesh;
   };
 
   for (const wall of geometry.walls) {
@@ -41,41 +58,80 @@ export function buildReferenceScene(input: Geometry) {
     assembly.rotation.y = angle;
     object.add(assembly);
 
+    const surface = surfaceOf(wall.id);
+    const glazed = wall.glazed || surface.kind === "glass";
     function panel(from: number, to: number, bottom: number, top: number) {
       if (to - from <= 1e-8 || top - bottom <= 1e-8) return;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, top - bottom, wall.thickness), wallMaterialFor(wall.id));
+      if (glazed) return glazing(from, to, bottom, top);
+      const box = worldScaleBoxUv(new THREE.BoxGeometry(to - from, top - bottom, wall.thickness), tileSize(surface.kind));
+      const mesh = solid(new THREE.Mesh(box, surface.material), "wall", wall.id);
       mesh.position.set((from + to) / 2, (bottom + top) / 2, 0);
       assembly.add(mesh);
     }
+    /** A thin member of a frame or mullion; not cut in section, because it is not part of the wall's solid. */
+    function member(cx: number, cy: number, w: number, h: number, depth: number) {
+      const mesh = solid(new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), frameMaterial), "frame", wall.id);
+      mesh.position.set(cx, cy, 0);
+      mesh.userData.section = false;
+      assembly.add(mesh);
+    }
+    function pane(from: number, to: number, bottom: number, top: number) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, top - bottom, 0.02), glassMaterial);
+      mesh.position.set((from + to) / 2, (bottom + top) / 2, 0);
+      mesh.receiveShadow = true;
+      mesh.userData = { kind: "glass", id: wall.id, section: false };
+      assembly.add(mesh);
+    }
+    /** A glazed wall: full-height glass between mullions at most 1.5 m apart, with a head and a base rail. */
+    function glazing(from: number, to: number, bottom: number, top: number) {
+      pane(from, to, bottom, top);
+      const bays = Math.max(1, Math.ceil((to - from) / 1.5));
+      const depth = Math.max(0.06, wall.thickness);
+      for (let i = 0; i <= bays; i++) member(from + ((to - from) * i) / bays, (bottom + top) / 2, 0.05, top - bottom, depth);
+      member((from + to) / 2, top - 0.03, to - from, 0.06, depth);
+      member((from + to) / 2, bottom + 0.03, to - from, 0.06, depth);
+    }
     const openings = geometry.openings.filter(({ wallId }) => wallId === wall.id).sort((a, b) => a.offset - b.offset);
     let start = 0;
-    for (const { offset, width, height, sill } of openings) {
+    for (const { offset, width, height, sill, kind } of openings) {
       panel(start, offset, 0, wall.height);
       panel(offset, offset + width, 0, sill);
       panel(offset, offset + width, sill + height, wall.height);
       start = offset + width;
+      if (glazed) continue;
+      // Frames: jambs and head for doors, a full frame and glass for windows. The doorway itself stays open.
+      const depth = Math.max(0.06, wall.thickness * 0.5);
+      member(offset + 0.025, sill + height / 2, 0.05, height, depth);
+      member(offset + width - 0.025, sill + height / 2, 0.05, height, depth);
+      member(offset + width / 2, sill + height - 0.025, width, 0.05, depth);
+      if (kind === "window") {
+        member(offset + width / 2, sill + 0.025, width, 0.05, depth);
+        pane(offset + 0.05, offset + width - 0.05, sill + 0.05, sill + height - 0.05);
+      }
     }
     panel(start, length, 0, wall.height);
   }
 
   for (const furniture of geometry.furniture) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(furniture.w, furniture.h, furniture.d), material(furniture.color));
+    const mesh = solid(new THREE.Mesh(new THREE.BoxGeometry(furniture.w, furniture.h, furniture.d), surfaces.get("timber", furniture.color)), "furniture", furniture.id);
     mesh.position.set(furniture.x, furniture.h / 2, -furniture.y);
     mesh.rotation.y = THREE.MathUtils.degToRad(furniture.rotation);
     object.add(mesh);
   }
 
-  addBuildingParts(object, geometry, { floor: floorMaterial, wall: wallMaterial, roof: roofMaterial });
+  addBuildingParts(object, geometry, { floor: floorMaterial, wall: surfaces.get("concrete", geometry.materials.walls), roof: surfaces.get("timber", geometry.materials.roof) });
 
   const wallTop = Math.max(0, ...geometry.walls.map(({ height, base }) => (base ?? 0) + height));
   const ceiling = new THREE.Mesh(cap, ceilingMaterial);
   ceiling.position.y = wallTop;
+  ceiling.userData = { kind: "ceiling" };
+  ceiling.receiveShadow = true;
   const roof = new THREE.Group();
   if (geometry.ceiling && wallTop > 0) object.add(ceiling);
   if (geometry.roof.kind !== "none" && wallTop > 0) {
     const height = wallTop + 0.07;
     if (geometry.roof.kind === "flat") {
-      const mesh = new THREE.Mesh(cap, roofMaterial);
+      const mesh = solid(new THREE.Mesh(scaleUv(cap.clone(), tileSize("roof")), roofMaterial), "roof");
       mesh.position.y = height;
       roof.add(mesh);
     } else {
@@ -93,21 +149,27 @@ export function buildReferenceScene(input: Geometry) {
           for (const index of triangle) vertices.push(face[index].x, heights(face[index].y), -face[index].y);
         const mesh = new THREE.BufferGeometry();
         mesh.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+        mesh.setAttribute("uv", new THREE.Float32BufferAttribute(vertices.flatMap((value, i) => (i % 3 === 1 ? [] : [value / tileSize("roof")])), 2));
         mesh.computeVertexNormals();
-        roof.add(new THREE.Mesh(mesh, roofMaterial));
+        roof.add(solid(new THREE.Mesh(mesh, roofMaterial), "roof"));
       }
     }
     object.add(roof);
   }
 
-  return { object, ceiling, roof, wallTop, materials: [floorMaterial, wallMaterial, ceilingMaterial, roofMaterial, ...wallColourMaterials.values()] };
+  return { object, ceiling, roof, wallTop, materials: surfaces.materials, textures: surfaces.textures };
 }
 
 type Materials = { floor: THREE.Material; wall: THREE.Material; roof: THREE.Material };
 
 /** Slabs, stairs, pergolas and columns of a building reconstructed from drawings. */
 function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Materials) {
-  const box = (w: number, h: number, d: number, material: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const box = (w: number, h: number, d: number, material: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
   const along = (path: [number, number][], t: number) => {
     // Point and heading at fraction t of a polyline's length.
     const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
@@ -126,10 +188,13 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
 
   for (const slab of geometry.slabs ?? []) {
     const shape = new THREE.Shape(slab.outline.map(([x, y]) => new THREE.Vector2(x, y)));
-    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), materials.floor);
+    const mesh = new THREE.Mesh(scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2), materials.floor);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.y = slab.base - slab.thickness;
-    mesh.userData = { id: slab.spaceId };
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    // The outline is kept so a section can cut the slab exactly.
+    mesh.userData = { kind: "slab", id: slab.spaceId, outline: slab.outline, base: slab.base, thickness: slab.thickness };
     object.add(mesh);
   }
 
@@ -141,6 +206,7 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
       const { x, y, angle } = along(stair.path, (i + 0.5) / steps);
       const height = (rise * (i + 1)) / steps;
       const step = box(run * 1.02, height, stair.width, materials.wall);
+      step.userData = { kind: "stair", id: stair.id };
       step.position.set(x, stair.base + height / 2, -y);
       step.rotation.y = angle;
       object.add(step);
@@ -155,11 +221,13 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
       const { x, y, angle } = along(pergola.path, i / bays);
       const across = new THREE.Vector2(-Math.sin(angle), Math.cos(angle)).multiplyScalar(pergola.width / 2);
       for (const side of [-1, 1]) {
-        const p = box(post, pergola.height, post, materials.wall);
+        const p = box(post, pergola.height, post, materials.roof);
+        p.userData = { kind: "pergola", id: pergola.id };
         p.position.set(x + across.x * side, pergola.base + pergola.height / 2, -(y + across.y * side));
         object.add(p);
       }
       const cross = box(pergola.width + post, beam, beam, materials.roof);
+      cross.userData = { kind: "pergola", id: pergola.id };
       cross.position.set(x, pergola.base + pergola.height + beam / 2, -y);
       cross.rotation.y = angle + Math.PI / 2;
       object.add(cross);
@@ -171,6 +239,7 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
         const angle = Math.atan2(b.y - a.y, b.x - a.x);
         const off = new THREE.Vector2(-Math.sin(angle), Math.cos(angle)).multiplyScalar((pergola.width / 2) * side);
         const rail = box(length, beam, beam, materials.roof);
+        rail.userData = { kind: "pergola", id: pergola.id };
         rail.position.set((a.x + b.x) / 2 + off.x, pergola.base + pergola.height - beam / 2, -((a.y + b.y) / 2 + off.y));
         rail.rotation.y = angle;
         object.add(rail);
@@ -181,6 +250,9 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
   for (const column of geometry.columns ?? []) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(column.radius, column.radius, column.height, 20), materials.wall);
     mesh.position.set(column.at[0], column.base + column.height / 2, -column.at[1]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData = { kind: "column", id: column.id };
     object.add(mesh);
   }
 }
@@ -191,8 +263,12 @@ export function buildSectionFaces(model: THREE.Group, plane: THREE.Plane, offset
   const v = plane.normal.y === 0 ? "y" : "z";
   model.updateMatrixWorld(true);
   model.traverse((node) => {
-    // Walls and furniture are solid boxes. Roof, ceiling and floor surfaces have no modeled thickness.
-    if (!(node instanceof THREE.Mesh) || !(node.geometry instanceof THREE.BoxGeometry)) return;
+    if (node instanceof THREE.Mesh && node.userData.kind === "slab" && plane.normal.y === 0) {
+      slabSection(node, plane, offset, positions);
+      return;
+    }
+    // Walls, stairs and furniture are solid boxes. Glass and frames are not cut; roof and ceiling have no thickness.
+    if (!(node instanceof THREE.Mesh) || !(node.geometry instanceof THREE.BoxGeometry) || node.userData.section === false) return;
     if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
     const box = node.geometry.boundingBox!;
     const corners = Array.from({ length: 8 }, (_, index) => new THREE.Vector3(
@@ -222,6 +298,35 @@ export function buildSectionFaces(model: THREE.Group, plane: THREE.Plane, offset
     }
   });
   return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+}
+
+/**
+ * A vertical cut through a floor slab: where the plane crosses the slab's outline, one rectangle per crossing,
+ * the slab's thickness deep. Plan (x, y) is scene (x, -z).
+ */
+function slabSection(mesh: THREE.Mesh, plane: THREE.Plane, offset: number, positions: number[]) {
+  const { outline, base, thickness } = mesh.userData as { outline: [number, number][]; base: number; thickness: number };
+  const alongX = plane.normal.x !== 0;
+  // Scene coordinate fixed by the plane, and the plan coordinate that corresponds to it.
+  const fixed = -plane.constant / (alongX ? plane.normal.x : plane.normal.z);
+  const planFixed = alongX ? fixed : -fixed;
+  const crossings: number[] = [];
+  for (let i = 0; i < outline.length; i++) {
+    const [ax, ay] = outline[i], [bx, by] = outline[(i + 1) % outline.length];
+    const [ua, ub, va, vb] = alongX ? [ax, bx, ay, by] : [ay, by, ax, bx];
+    if ((ua > planFixed) === (ub > planFixed)) continue;
+    crossings.push(va + ((planFixed - ua) / (ub - ua)) * (vb - va));
+  }
+  crossings.sort((a, b) => a - b);
+  const top = base, bottom = base - thickness;
+  const point = (v: number, y: number) => {
+    const p = alongX ? new THREE.Vector3(fixed, y, -v) : new THREE.Vector3(v, y, fixed);
+    return p.addScaledVector(plane.normal, offset);
+  };
+  for (let i = 0; i + 1 < crossings.length; i += 2) {
+    const [a, b, c, d] = [point(crossings[i], bottom), point(crossings[i + 1], bottom), point(crossings[i + 1], top), point(crossings[i], top)];
+    for (const p of [a, b, c, a, c, d]) positions.push(p.x, p.y, p.z);
+  }
 }
 
 // Clip each floor triangle before raising its vertices. This also handles

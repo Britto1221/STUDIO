@@ -1,11 +1,22 @@
-import { AnyNode, WallNode, SlabNode, LevelNode, BuildingNode, SiteNode } from "@pascal-app/core";
+import { AnyNode, ColumnNode, DoorNode, WallNode, WindowNode, SlabNode, LevelNode, BuildingNode, SiteNode } from "@pascal-app/core";
 import type { Geometry } from "@/lib/vision/schemas";
 import { convertGeometry } from "@/lib/geometry/units";
 
 // Adapter from Studio's canonical Geometry (the one contract shared with the Three.js fallback) to
-// Pascal's scene graph. Pascal owns walls, slabs, levels, site and building. Everything Pascal has no
-// node for (curved stairs, pergolas, columns, door and window openings) is reported in `unsupported`
-// and must come from the shared Three.js path, never be dropped or boxed.
+// Pascal's scene graph. Pascal draws walls (glazed ones as curtain walls), slabs, doors, windows, columns,
+// levels, site and building, with each wall's material. Everything Pascal has no node for (drawn stairs and
+// pergolas) is reported in `unsupported` and comes from the shared Three.js path, never dropped or boxed.
+
+type Preset = "brick" | "concrete" | "glass" | "plaster" | "wood" | "custom";
+const PRESETS: Record<string, Preset> = { brick: "brick", concrete: "concrete", glass: "glass", plaster: "plaster", render: "plaster", timber: "wood" };
+
+/** A canonical material name and colour as Pascal material: its own preset where one exists, else the colour. */
+export function pascalMaterial(name: string, color: string) {
+  const preset = PRESETS[name] ?? "custom";
+  return preset === "custom"
+    ? { preset, properties: { color, roughness: 0.8, metalness: 0, opacity: 1, transparent: false, side: "front" as const } }
+    : { preset };
+}
 
 export type PascalScene = {
   nodes: Record<string, AnyNode>;
@@ -46,12 +57,30 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   const childrenOf = new Map<string, string[]>();
   const add = (level: string, id: string) => childrenOf.set(level, [...(childrenOf.get(level) ?? []), id]);
 
+  const materialOf = new Map((g.elementMaterials ?? []).map((item) => [item.elementId, item]));
   for (const wall of g.walls) {
     const level = levelId(wall.base ?? 0);
     const id = `wall_${safe(wall.id)}`;
+    const own = materialOf.get(wall.id);
+    const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
+    // Doors and windows are children of their wall, placed by their centre along it and their centre height.
+    const children = g.openings.filter((opening) => opening.wallId === wall.id).map((opening) => {
+      const centre = Math.min(Math.max(opening.offset + opening.width / 2, opening.width / 2), length - opening.width / 2);
+      const common = {
+        parentId: id, wallId: id, width: opening.width, height: opening.height, rotation: [0, 0, 0] as [number, number, number],
+        position: [centre, opening.sill + opening.height / 2, 0] as [number, number, number], name: opening.id,
+      };
+      const node = opening.kind === "door"
+        ? DoorNode.parse({ ...common, id: `door_${safe(opening.id)}`, type: "door" })
+        : WindowNode.parse({ ...common, id: `window_${safe(opening.id)}`, type: "window" });
+      nodes[node.id] = node as AnyNode;
+      return node.id;
+    });
     const node = WallNode.parse({
       id, parentId: level, start: wall.a, end: wall.b, thickness: wall.thickness, height: wall.height,
-      frontSide: "unknown", backSide: "unknown",
+      frontSide: "unknown", backSide: "unknown", children,
+      ...(wall.glazed ? { wallType: "curtain" } : {}),
+      ...(own ? { material: pascalMaterial(own.material, own.color) } : {}),
     });
     nodes[id] = node as AnyNode;
     add(level, id);
@@ -71,13 +100,22 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   for (const stair of g.stairs ?? []) {
     unsupported.push({ id: stair.id, kind: "stair", reason: stair.path.length > 2 ? "Drawn stair path: Pascal stairs are parametric (straight, curved, spiral)." : "Stair path." });
   }
-  for (const wall of g.walls) if (wall.glazed) unsupported.push({ id: wall.id, kind: "glazing", reason: "Pascal walls are opaque in this preview; the 3D studio draws this wall as glass." });
-  for (const column of g.columns ?? []) unsupported.push({ id: column.id, kind: "column", reason: "Column in Studio geometry only." });
+  for (const column of g.columns ?? []) {
+    const level = levelId(column.base);
+    const node = ColumnNode.parse({
+      id: `column_${safe(column.id)}`, parentId: level, name: column.id, position: [column.at[0], 0, column.at[1]],
+      crossSection: "round", radius: column.radius, height: column.height,
+    });
+    nodes[node.id] = node as AnyNode;
+    add(level, node.id);
+  }
   for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension." });
-  for (const opening of g.openings) unsupported.push({ id: opening.id, kind: opening.kind, reason: "Openings are kept on walls in Studio geometry; Pascal door and window nodes are not generated yet." });
   // Canonical fields this preview does not draw are reported here, never dropped silently.
   for (const facade of g.facades ?? []) unsupported.push({ id: `facade-${facade.side}`, kind: "facade", reason: "Façade description is kept in the model; the Pascal preview does not draw façades yet." });
-  for (const item of g.elementMaterials ?? []) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is saved; the Pascal preview uses building materials.` });
+  const wallIds = new Set(g.walls.map((wall) => wall.id));
+  for (const item of g.elementMaterials ?? []) {
+    if (!wallIds.has(item.elementId)) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is saved; Pascal draws it on walls only.` });
+  }
 
   for (const [level, ids] of childrenOf) {
     const parent = nodes[level];

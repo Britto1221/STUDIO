@@ -87,7 +87,7 @@ export function PascalPreview({ geometry, onError }: { geometry: Geometry; onErr
       <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-lg border border-line bg-raised" data-pascal-viewer>
         <div className="absolute inset-0">
           <Viewer
-            defaultRender={{ shading: "rendered", textures: false }}
+            defaultRender={{ shading: "rendered", textures: true }}
             onSceneReadyChange={setSceneReady}
             renderContext="viewer"
             sceneReadyKey={`pascal-${geometry.revision ?? 0}`}

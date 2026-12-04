@@ -28,6 +28,7 @@ describe("Pascal scene from Studio geometry", () => {
     const kinds = new Set(scene.unsupported.map((u) => u.kind));
     expect(kinds.has("stair")).toBe(true);
     expect(kinds.has("column")).toBe(false);
+    expect(kinds.has("door") || kinds.has("window")).toBe(false);
     expect(scene.unsupported.length).toBeGreaterThan(0);
   });
 
@@ -44,9 +45,25 @@ describe("Pascal scene from Studio geometry", () => {
     });
     const kinds = extended.unsupported.map((u) => u.kind);
     expect(kinds).toContain("facade");
-    expect(kinds).toContain("material");
+    // A wall's own material is drawn by Pascal, with Pascal's brick preset, so it is not listed.
+    expect(kinds).not.toContain("material");
+    const wall = Object.values(extended.nodes).find((n) => n.id === `wall_${w0.id.replace(/[^A-Za-z0-9_-]/g, "_")}`) as { material?: { preset?: string } };
+    expect(wall.material?.preset).toBe("brick");
     // Uncertainty is geometric and is not a renderer gap: it never appears among the unsupported items.
     expect(kinds).not.toContain("uncertainty");
+  });
+
+  it("draws every door and window as a Pascal node on its wall, and glazed walls as curtain walls", () => {
+    const doors = Object.values(scene.nodes).filter((n) => n.type === "door");
+    const windows = Object.values(scene.nodes).filter((n) => n.type === "window");
+    expect(doors.length + windows.length).toBe(geometry!.openings.length);
+    for (const opening of [...doors, ...windows] as { parentId: string; position: number[] }[]) {
+      const wall = scene.nodes[opening.parentId as keyof typeof scene.nodes] as { children: string[] };
+      expect(wall.children).toContain((opening as unknown as { id: string }).id);
+    }
+    expect(scene.unsupported.some((u) => u.kind === "door" || u.kind === "window")).toBe(false);
+    const glazed = pascalSceneFromGeometry({ ...geometry!, walls: geometry!.walls.map((w, i) => (i === 0 ? { ...w, glazed: true } : w)) });
+    expect(Object.values(glazed.nodes).filter((n) => n.type === "wall" && (n as { wallType?: string }).wallType === "curtain")).toHaveLength(1);
   });
 
   it("keeps curved rooms as many straight walls, not a box", () => {

@@ -3,11 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { Button } from "@/components/ui/button";
 import {
   createReferenceCamera, createSectionPlane, defaultOrientation, referenceViews, sizeReferenceCamera,
   type Orientation, type ReferenceView, type SectionPlane,
 } from "@/lib/geometry/camera-views";
+import { buildLighting, renderQuality, type QualityTier, type RenderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
 import { convertGeometry, METRES_PER } from "@/lib/geometry/units";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -26,8 +32,21 @@ type Viewport = Pick<ReturnType<typeof buildReferenceScene>, "object" | "ceiling
   scene: THREE.Scene;
   bounds: THREE.Box3;
   sectionSurface: THREE.Mesh;
+  quality: RenderQuality;
   draw?: () => void;
 };
+
+/** The device's own quality, read once in the browser. A choice in the viewer overrides it. */
+function deviceQuality(choice: QualityTier | "auto"): RenderQuality {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const detected = renderQuality({
+    width: window.innerWidth, devicePixelRatio: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency,
+    memoryGb: nav.deviceMemory, coarsePointer: window.matchMedia("(pointer: coarse)").matches, saveData: nav.connection?.saveData,
+  });
+  if (choice === "auto") return detected;
+  const forced = { low: { cores: 2, memoryGb: 2 }, medium: { cores: 4, memoryGb: 4 }, high: { cores: 8, memoryGb: 8 } }[choice];
+  return renderQuality({ width: 1440, devicePixelRatio: window.devicePixelRatio || 1, coarsePointer: false, ...forced });
+}
 const field = "rounded-md border border-line bg-raised px-2 py-1.5 text-sm";
 
 /** Shows the parts of a model that start below a height (metres); the section surface is left alone. */
@@ -54,6 +73,8 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const [cameraRevision, setCameraRevision] = useState(0);
   const [section, setSection] = useState<SectionPlane>({ axis: "z", position: 50, flipped: false });
   const [rendererMessage, setRendererMessage] = useState("");
+  const [qualityChoice, setQualityChoice] = useState<QualityTier | "auto">("auto");
+  const [activeTier, setActiveTier] = useState<QualityTier | null>(null);
   const [captureMessage, setCaptureMessage] = useState("");
   const [editMessage, setEditMessage] = useState("");
   const holder = useRef<HTMLDivElement>(null);
@@ -87,16 +108,25 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   useEffect(() => {
     const container = holder.current;
     if (!container || !validateGeometry(geometry).ok) return;
+    const quality = deviceQuality(qualityChoice);
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = new THREE.WebGLRenderer({ antialias: quality.antialias, preserveDrawingBuffer: true });
     } catch {
       queueMicrotask(() => setRendererMessage("3D preview is unavailable on this device. The 2D references remain available."));
       return;
     }
-    queueMicrotask(() => setRendererMessage(""));
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    queueMicrotask(() => {
+      setRendererMessage("");
+      setActiveTier(quality.tier);
+    });
+    renderer.setPixelRatio(quality.pixelRatio);
     renderer.setClearColor("#ede9e1", 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = quality.shadows;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute("aria-label", geometry.basis?.kind === "proportional"
       ? "Proportional 3D model from the drawing, not to scale" : "Architectural 3D reference model");
     renderer.domElement.setAttribute("role", "img");
@@ -104,9 +134,14 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     container.replaceChildren(renderer.domElement);
 
-    const { object, ceiling, roof, wallTop, materials } = buildReferenceScene(geometry);
+    const { object, ceiling, roof, wallTop, materials, textures } = buildReferenceScene(geometry, { textures: quality.textures });
     const scene = new THREE.Scene();
     scene.add(object);
+    // Image-based light from a neutral studio room, so glass and smooth surfaces have something to reflect.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = environment;
+    scene.environmentIntensity = 0.45;
     const bounds = new THREE.Box3().setFromObject(object);
     const size = bounds.getSize(new THREE.Vector3());
     const sectionSurface = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: "#564e45", side: THREE.DoubleSide }));
@@ -115,11 +150,16 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     const target = bounds.getCenter(new THREE.Vector3());
     target.y = wallTop * 0.35;
     const span = Math.max(size.x, size.y, size.z, 0.5);
-    scene.add(new THREE.HemisphereLight(0xfff7e9, 0x9a8e7e, 2.6));
-    const key = new THREE.DirectionalLight(0xfff4e4, 2.8);
-    key.position.copy(target).add(new THREE.Vector3(span, span * 2, span));
-    scene.add(key);
-    viewport.current = { renderer, scene, bounds, object, ceiling, roof, sectionSurface };
+    const lighting = buildLighting(geometry, bounds, quality);
+    scene.add(lighting.group);
+    // A ground that only takes shadows, so the building sits on something without a drawn site.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 6, span * 6), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(target.x, bounds.min.y - 0.01, bounds.getCenter(new THREE.Vector3()).z);
+    ground.receiveShadow = true;
+    ground.visible = quality.shadows;
+    scene.add(ground);
+    viewport.current = { renderer, scene, bounds, object, ceiling, roof, sectionSurface, quality };
     return () => {
       viewport.current = null;
       const released = new Set<THREE.BufferGeometry>();
@@ -131,17 +171,22 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       });
       released.forEach((mesh) => mesh.dispose());
       surfaces.forEach((surface) => surface.dispose());
+      textures.forEach((texture) => texture.dispose());
+      ground.geometry.dispose();
+      (ground.material as THREE.Material).dispose();
+      environment.dispose();
+      pmrem.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [geometry]);
+  }, [geometry, qualityChoice]);
 
   useEffect(() => {
     const active = viewport.current;
     const container = holder.current;
     if (!active || !container) return;
-    const { renderer, scene, bounds } = active;
+    const { renderer, scene, bounds, quality } = active;
     const { camera, target, halfFrame, extent } = createReferenceCamera(bounds, view, { azimuth, elevation }, preferredHeight);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(target);
@@ -150,7 +195,22 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     controls.maxDistance = Math.max(halfFrame * 30, camera.position.distanceTo(target));
     controls.update();
 
-    const draw = () => renderer.render(scene, camera);
+    // Ambient occlusion where the device can hold it: a screen-space pass over the rendered frame.
+    let composer: EffectComposer | null = null;
+    if (quality.ambientOcclusion) {
+      try {
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        const ao = new GTAOPass(scene, camera, Math.max(container.clientWidth, 1), Math.max(container.clientHeight, 1));
+        ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1 });
+        composer.addPass(ao);
+        composer.addPass(new OutputPass());
+      } catch {
+        composer?.dispose();
+        composer = null;
+      }
+    }
+    const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
     active.draw = draw;
     function resize() {
       if (!container) return;
@@ -158,6 +218,8 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       const height = Math.max(container.clientHeight, 1);
       sizeReferenceCamera(camera, width / height, halfFrame, extent);
       renderer.setSize(width, height, false);
+      composer?.setPixelRatio(quality.pixelRatio);
+      composer?.setSize(width, height);
       draw();
     }
     controls.addEventListener("change", draw);
@@ -173,8 +235,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       capture.current = null;
       observer.disconnect();
       controls.dispose();
+      composer?.dispose();
     };
-  }, [geometry, view, azimuth, elevation, orbit, preferredHeight, cameraRevision]);
+  }, [geometry, qualityChoice, view, azimuth, elevation, orbit, preferredHeight, cameraRevision]);
 
   useEffect(() => {
     const active = viewport.current;
@@ -190,7 +253,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       active.sectionSurface.geometry = buildSectionFaces(active.object, plane, offset);
     }
     active.draw?.();
-  }, [geometry, showCover, sectionEnabled, axis, position, flipped]);
+  }, [geometry, qualityChoice, showCover, sectionEnabled, axis, position, flipped]);
 
   useEffect(() => {
     // Hide storeys above the chosen one so lower floors can be read from above.
@@ -201,7 +264,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     const cutoff = next ? next.base * METRES_PER[geometry.units] - 0.2 : Infinity;
     showBelow(active.object, active.sectionSurface, cutoff);
     active.draw?.();
-  }, [geometry, upTo]);
+  }, [geometry, qualityChoice, upTo]);
 
   function applyGeometry() {
     try {
@@ -228,6 +291,15 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showCover} onChange={(event) => setShowCoverOverride(event.target.checked)} />
           Show roof or ceiling
+        </label>
+        <label className="text-sm">Quality{" "}
+          <select aria-label="Render quality" className={field} value={qualityChoice}
+            onChange={(event) => setQualityChoice(event.target.value as QualityTier | "auto")}>
+            <option value="auto">{activeTier && qualityChoice === "auto" ? `Auto (${activeTier})` : "Auto"}</option>
+            <option value="low">Low: no shadows or textures</option>
+            <option value="medium">Medium: shadows and textures</option>
+            <option value="high">High: adds ambient occlusion</option>
+          </select>
         </label>
         <Button size="sm" disabled={!validation.ok || Boolean(rendererMessage)}
           onClick={() => capture.current?.((blob) => {
