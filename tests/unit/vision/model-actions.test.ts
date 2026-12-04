@@ -4,7 +4,7 @@ import { buildingFromSketch } from "@/lib/geometry/building";
 import { applyOperations } from "@/lib/model/operations";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
 import { SketchModel, type Geometry } from "@/lib/vision/schemas";
-import { listProjectModelRevisions, restoreProjectModelRevision, saveReviewedProjectModel } from "@/features/vision/actions";
+import { checkReviewedModel, listProjectModelRevisions, restoreProjectModelRevision, saveReviewedProjectModel } from "@/features/vision/actions";
 
 // Server actions run against an in-memory stand-in for the query builder. It filters rows by the signed-in user,
 // as row-level security does, and mirrors the revision trigger (migration 20261204000025): updating a stored
@@ -239,5 +239,55 @@ describe("cross-account isolation", () => {
     fake.setUser(USER_A);
     expect(fake.tables.project_model_revisions!.length).toBe(ownerRevisionCount);
     expect((await listProjectModelRevisions(PROJECT)).length).toBe(ownerRevisionCount);
+  });
+});
+
+describe("checking the model against the references, through the action", () => {
+  it("reports a stray wall the drawing does not show, and changes nothing stored", async () => {
+    const model = base();
+    const version = await firstSave(model);
+    const snapshot = structuredClone(storedRow().value);
+    const stray = structuredClone(model);
+    stray.walls.push({ id: "stray", a: [200, 200], b: [210, 200], thickness: 0.2, height: 3 });
+    const result = await checkReviewedModel(SESSION, stray, trace.model, trace.aspect);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.report.findings.some((f) => f.kind === "unsupported_wall" && f.elementId === "stray")).toBe(true);
+    expect(result.overlay.walls.find((w) => w.id === "stray")?.flagged).toBe(true);
+    expect(storedRow().value).toEqual(snapshot);
+    expect(version).toBeTruthy();
+  });
+
+  it("a faithful model raises no findings through the action", async () => {
+    const result = await checkReviewedModel(SESSION, base(), trace.model, trace.aspect);
+    expect(result).toMatchObject({ ok: true, report: { findings: [] } });
+  });
+
+  it("refuses a sketch or aspect it cannot read, before any check runs", async () => {
+    const result = await checkReviewedModel(SESSION, base(), { spaces: "not a list" }, trace.aspect);
+    expect(result.ok).toBe(false);
+    expect(await checkReviewedModel(SESSION, base(), trace.model, -1)).toMatchObject({ ok: false });
+  });
+
+  it("another account cannot check the owner's session", async () => {
+    fake.setUser(USER_B);
+    await expect(checkReviewedModel(SESSION, base(), trace.model, trace.aspect)).rejects.toThrow(/Vision session unavailable/);
+  });
+});
+
+describe("restoring a revision hands back the restored model", () => {
+  it("returns the geometry that is now stored, so the studio can show it", async () => {
+    const original = base();
+    const v1 = await firstSave(original);
+    const changed = applyOperations(original, [{ kind: "set_wall_height", wallId: original.walls[0]!.id, height: 4.5 }]);
+    if (!changed.ok) throw new Error("setup failed");
+    const saved = await saveReviewedProjectModel(SESSION, changed.model, v1);
+    if (!saved.ok) throw new Error("setup failed");
+    const revisionId = fake.tables.project_model_revisions![0]!.id as string;
+    const restored = await restoreProjectModelRevision(revisionId, saved.updatedAt, [changed.model.walls[0]!.id]);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+    expect(restored.geometry.walls[0]!.height).toBe(original.walls[0]!.height);
+    expect(restored.geometry).toEqual(storedRow().value);
   });
 });

@@ -176,6 +176,23 @@ describe("schema + RLS", () => {
     expect((await as(B, () => q("select id from public.ai_requests"))).rows).toHaveLength(0);
   });
 
+  it("records conversational edits as their own budgeted request kind, and nothing else", async () => {
+    const s = await as(A, () => q("insert into public.vision_sessions (title) values ('Edit') returning id"));
+    const sessionId = s.rows[0].id;
+    await q("update public.profiles set ai_enabled = true, ai_consent_at = now() where id = $1", [A]);
+    try {
+      const reserveKind = (kind: string, hash: string) => as(A, () => q(`
+        select public.reserve_vision_request($1, $2, $3, 'test-model', 5, 5, 60,
+          encode(sha256(convert_to($4, 'UTF8')), 'hex')) as claim`,
+      [sessionId, kind, hash, "00000000-0000-4000-8000-0000000000ee"]));
+      expect((await reserveKind("edit", "e".repeat(64))).rows[0].claim).toMatchObject({ action: "call" });
+      // A different hash, so the duplicate check does not answer first: only the kind constraint can refuse this.
+      await expect(reserveKind("interpret", "f".repeat(64))).rejects.toThrow();
+    } finally {
+      await q("update public.profiles set ai_enabled = false, ai_consent_at = null where id = $1", [A]);
+    }
+  });
+
   it("anonymous visitors see nothing", async () => {
     await expect(as(null, () => q("select id from public.projects"))).rejects.toThrow(/permission denied/);
   });

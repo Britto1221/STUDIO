@@ -12,7 +12,8 @@ import { preserveConfirmed } from "@/lib/model/canonical";
 import { projectSpecRows } from "@/lib/vision/answers";
 import type { Analysis, Answers } from "@/lib/vision/schemas";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
-import { Geometry, MAX_SOURCES, VerificationReport } from "@/lib/vision/schemas";
+import { Geometry, MAX_SOURCES, SketchModel, VerificationReport } from "@/lib/vision/schemas";
+import { verifyAgainstReference, overlayFor } from "@/lib/geometry/verify";
 import { assetInput, versionInput, visionInput, type VisionAsset, type VisionVersion } from "./session";
 
 async function ownedSession(id: string) {
@@ -25,7 +26,7 @@ async function ownedSession(id: string) {
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 export type ModelWriteResult =
-  | { ok: true; updatedAt: string; revision: number }
+  | { ok: true; updatedAt: string; revision: number; geometry: Geometry }
   | { ok: false; message: string; lost?: string[] };
 
 /**
@@ -63,7 +64,7 @@ async function writeProjectModel(supabase: Supabase, userId: string, projectId: 
     : await models.insert({ ...fields, user_id: userId, project_id: projectId, key: PROJECT_GEOMETRY_KEY }).select("updated_at").single();
   if (!data || error) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
   revalidatePath("/app/projects/" + projectId + "/specifications");
-  return { ok: true as const, updatedAt: String(data.updated_at), revision: next.revision };
+  return { ok: true as const, updatedAt: String(data.updated_at), revision: next.revision, geometry: next };
 }
 
 export async function saveReviewedProjectModel(id: string, geometry: unknown, version?: string, removals?: unknown): Promise<ModelWriteResult> {
@@ -77,6 +78,23 @@ export async function saveReviewedProjectModel(id: string, geometry: unknown, ve
     return { ok: false as const, message: "Reload to see the current project model." };
   }
   return writeProjectModel(supabase, user.id, projectId, parsed.data, version, removed.data);
+}
+
+/**
+ * Checks a model against the references of one Vision session. The reference sketch and its aspect come from the
+ * studio, which holds the unsaved drawing. The check is deterministic and changes nothing; it runs only for the
+ * signed-in owner of the session, and it is not an AI request, so it does not use the AI budget.
+ */
+export async function checkReviewedModel(id: string, geometry: unknown, sketch: unknown, aspect: unknown) {
+  await ownedSession(id);
+  const model = Geometry.safeParse(geometry);
+  const reference = SketchModel.safeParse(sketch);
+  const ratio = z.number().positive().max(20).safeParse(aspect);
+  if (!model.success || !reference.success || !ratio.success) {
+    return { ok: false as const, message: "The model and the reference drawing must both be readable before they can be checked." };
+  }
+  const report = verifyAgainstReference(model.data, reference.data, ratio.data);
+  return { ok: true as const, report, overlay: overlayFor(model.data, reference.data, ratio.data, report) };
 }
 
 /** Earlier saved versions of a project's reviewed model, newest first. Only the owner's rows are returned. */

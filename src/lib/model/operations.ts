@@ -237,17 +237,47 @@ export function applyOperations(model: Geometry, operations: ModelOperation[]): 
   return { ok: true, model: { ...current, revision: (model.revision ?? 0) + 1 }, applied };
 }
 
-/** A compact, id-keyed description of the model for the language model to refer to. */
+/** A compact, id-keyed description of the model for the language model to refer to. Rooms are the slabs, labelled by space. */
 export function describeModel(model: Geometry): string {
-  const walls = model.walls.map((wall) => `wall ${wall.id}: (${wall.a[0]}, ${wall.a[1]}) to (${wall.b[0]}, ${wall.b[1]}), height ${wall.height}${wall.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const walls = model.walls.map((wall) => `wall ${wall.id}${wall.spaceId ? ` (space ${wall.spaceId})` : ""}: (${wall.a[0]}, ${wall.a[1]}) to (${wall.b[0]}, ${wall.b[1]}), height ${wall.height}${wall.provenance === "confirmed" ? ", confirmed" : ""}`);
   const openings = model.openings.map((item) => `opening ${item.id}: ${item.kind} on wall ${item.wallId}, offset ${item.offset}, width ${item.width}, height ${item.height}, sill ${item.sill}`);
+  const rooms = (model.slabs ?? []).map((slab) => `room slab ${slab.id}: "${slab.label}" (space ${slab.spaceId}), base ${slab.base}${slab.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const stairs = (model.stairs ?? []).map((stair) => `stair ${stair.id}: "${stair.label}"${stair.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const pergolas = (model.pergolas ?? []).map((item) => `pergola ${item.id}: "${item.label}", height ${item.height}`);
+  const levels = (model.levels ?? []).map((level) => `level ${level.id}: "${level.name}", base ${level.base}, height ${level.height}`);
   return [
     `units: ${model.units}`,
     `roof: ${model.roof.kind}, pitch ${model.roof.pitchDeg} degrees`,
     `materials: floor ${model.materials.floor}, walls ${model.materials.walls}, ceiling ${model.materials.ceiling}, roof ${model.materials.roof}`,
+    `surfaces you can change with set_surface_material: floor, walls, ceiling, roof`,
+    ...levels,
+    ...rooms,
     ...walls,
     ...openings,
+    ...stairs,
+    ...pergolas,
   ].join("\n");
+}
+
+/**
+ * Makes an AI plan safe to show and apply. Any operation that does not validate is dropped and named in
+ * `unsupported`; any acknowledgement the model wrote is removed, because only the user can agree to change
+ * confirmed architecture. The plan is never applied here.
+ */
+export function sanitisePlan(plan: OperationPlan): OperationPlan {
+  const operations: WireOperation[] = [];
+  const unsupported = [...plan.unsupported];
+  plan.operations.forEach((wire, index) => {
+    const stripped: WireOperation = { ...wire, acknowledge: undefined };
+    const checked = normaliseOperation(stripped);
+    if (checked.ok) operations.push(stripped);
+    else unsupported.push(`Operation ${index + 1} was left out: ${checked.message}`);
+  });
+  return {
+    operations,
+    summary: plan.summary.slice(0, 300),
+    unsupported: unsupported.slice(0, 5).map((item) => item.slice(0, 200)),
+  };
 }
 
 export const INTERPRETER_SYSTEM = [

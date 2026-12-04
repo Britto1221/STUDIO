@@ -6,7 +6,7 @@ import { z } from "zod";
  * model-facing JSON schema and output normalisation. No network, no database: unit-tested.
  */
 
-export const AI_KINDS = ["analyze", "resolve", "refine", "verify"] as const;
+export const AI_KINDS = ["analyze", "resolve", "refine", "verify", "edit"] as const;
 export type AiKind = (typeof AI_KINDS)[number];
 
 export const AI_ERROR_CODES = [

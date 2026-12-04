@@ -87,7 +87,7 @@ export async function encodeVisionImage(blob: Blob, maxBytes = 850_000): Promise
   return { mime: "image/jpeg", data };
 }
 
-export async function visionRequest<T>(kind: "analyze" | "resolve" | "refine" | "verify", input: unknown, signal?: AbortSignal) {
+export async function visionRequest<T>(kind: "analyze" | "resolve" | "refine" | "verify" | "edit", input: unknown, signal?: AbortSignal) {
   const response = await fetch(`/api/vision/${kind}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

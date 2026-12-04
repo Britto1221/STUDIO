@@ -24,6 +24,9 @@ import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveV
 import { encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
 import { BuildingPanel } from "./building-panel";
 import { SketchModelPanel } from "./sketch-model-panel";
+import { ChangeAssistant } from "./change-assistant";
+import { ModelCheck } from "./model-check";
+import { RevisionHistory } from "./revision-history";
 import { applySketchModel, buildSketchModel } from "@/lib/vision/sketch-model";
 import { findDuplicates, type DuplicateMatch } from "@/lib/image-processing/sketch";
 import { fingerprintReference } from "@/lib/image-processing/structural";
@@ -569,6 +572,18 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building’s size.</Notice>
             ) : null}
 
+            {canonical ? <ChangeAssistant sessionId={id} model={canonical} onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
+            {canonical && state.sketchModel ? <ModelCheck sessionId={id} model={canonical} sketch={state.sketchModel}
+              aspect={Number(aspectKey.split(",")[0]) || 4 / 3}
+              imageUrl={reference && primary && reference.id === primary.id ? reference.url : undefined}
+              imageWidth={primary?.width ?? 640} imageHeight={primary?.height ?? 480}
+              onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
+            {canonical && project && projectModel ? <RevisionHistory projectId={project.id} current={{ updatedAt: projectModel.updatedAt }}
+              onRestore={(geometry, updatedAt) => {
+                changeModel(geometry);
+                setProjectModel({ geometry, updatedAt });
+                setHint("Earlier version restored and saved as the reviewed model.");
+              }} /> : null}
             {canonical ? <CorrectionForm model={canonical} onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
 
             {!canonical && building?.geometry ? (

@@ -15,7 +15,8 @@ import {
 import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
 import { buildVisionPlan } from "@/lib/vision/plan";
-import { Analysis, CompiledPrompt, Depth, DesignSpec, SpecFact, VerificationReport } from "@/lib/vision/schemas";
+import { Analysis, CompiledPrompt, Depth, DesignSpec, Geometry, SpecFact, VerificationReport } from "@/lib/vision/schemas";
+import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError } from "./provider";
@@ -412,5 +413,23 @@ export const verifyVision = visionRoute({
       image,
     })),
     finish: (report) => ({ ...report, correctionPrompt: compileCorrection(report, issue, region) }),
+  }),
+});
+
+// Conversational edits. The model proposes a plan of operations against the ids it is shown; the server validates
+// it and drops anything that does not validate. Nothing is applied here: the studio previews the plan, and only
+// the user can agree to a change to confirmed architecture.
+const EditRequest = z.object({
+  sessionId: z.uuid(),
+  model: Geometry,
+  request: z.string().trim().min(1).max(600),
+  selection: z.array(z.string().min(1).max(60)).max(12).optional(),
+});
+
+export const editVision = visionRoute({
+  kind: "edit", system: INTERPRETER_SYSTEM, request: EditRequest, schema: OperationPlan, result: OperationPlan, maxOutputTokens: 4_000,
+  prepare: ({ model, request, selection }) => ({
+    text: { model: describeModel(model), request, selection: selection ?? [] },
+    finish: (plan) => sanitisePlan(plan),
   }),
 });

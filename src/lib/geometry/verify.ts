@@ -102,6 +102,21 @@ const basisOf = (provenance: string | undefined): Basis =>
   provenance === "confirmed" ? "confirmed" : provenance === "observed" ? "observed" : "inferred";
 
 /**
+ * Splits the reference into rooms, stairs and openings. A space the model builds as a slab is a room, whatever its
+ * label says ("Stair block" can be a room). A stair label on a space with no slab is a stair. Shared by the
+ * verifier and the overlay, so both read the reference the same way.
+ */
+function classifySpaces(model: Geometry, reference: SketchModel, aspect: number) {
+  const items = reference.spaces.map((space) => ({ space, outline: outlineOf(space.shape, aspect) })).filter((item) => item.outline.length >= 3);
+  const slabbed = new Set(model.slabs?.map((slab) => slab.spaceId) ?? []);
+  const isStair = (space: { id: string; label: string }) => STAIR.test(`${space.id} ${space.label}`) && !slabbed.has(space.id);
+  const rooms = items.filter((item) => !isStair(item.space) && !OPENING.test(`${item.space.id} ${item.space.label}`));
+  const stairs = items.filter((item) => isStair(item.space));
+  const openings = reference.spaces.filter((space) => OPENING.test(`${space.id} ${space.label} ${space.type}`));
+  return { items, rooms, stairs, openings };
+}
+
+/**
  * Compares the model with the reference. Rooms and stairs are reference outlines; doors and windows are
  * reference openings; every model wall is judged by how far its sample points sit from the reference outlines.
  * Nothing is adjusted here.
@@ -111,14 +126,7 @@ export function verifyAgainstReference(model: Geometry, reference: SketchModel, 
   const notes: string[] = [];
   const empty = { footprintIou: null, proportionRatio: null, wallCoverage: null, unsupportedWallShare: null, openingsMatched: null, stairsMatched: null };
 
-  const items = reference.spaces.map((space) => ({ space, outline: outlineOf(space.shape, aspect) })).filter((item) => item.outline.length >= 3);
-  // A space the model builds as a slab is a room, whatever its label says ("Stair block" can be a room). A stair
-  // label on a space with no slab is a stair.
-  const slabbed = new Set(model.slabs?.map((slab) => slab.spaceId) ?? []);
-  const isStair = (space: { id: string; label: string }) => STAIR.test(`${space.id} ${space.label}`) && !slabbed.has(space.id);
-  const rooms = items.filter((item) => !isStair(item.space) && !OPENING.test(`${item.space.id} ${item.space.label}`));
-  const stairs = items.filter((item) => isStair(item.space));
-  const openings = reference.spaces.filter((space) => OPENING.test(`${space.id} ${space.label} ${space.type}`));
+  const { rooms, stairs, openings } = classifySpaces(model, reference, aspect);
   if (rooms.length === 0) return { metrics: empty, findings, notes: ["The reference has no room outlines to compare with."] };
 
   // Model footprint: the slabs, with stairs as paths. Each side is normalised by its own bounds.
@@ -237,4 +245,44 @@ export function proposeCorrections(findings: Finding[]): { finding: Finding; ope
     }
     return [];
   });
+}
+
+export type OverlayShape = { id: string; label: string; points: P[]; flagged: boolean };
+export type Overlay = {
+  /** Reference outlines in the image frame: x to the right and y down, each from 0 to 1. */
+  references: OverlayShape[];
+  /** Model walls in the same frame. Flagged walls are the ones the check finds unsupported. */
+  walls: { id: string; a: P; b: P; flagged: boolean }[];
+};
+
+/**
+ * The model and the reference drawn in one frame, for an overlay on the reference image. Each side is fitted to the
+ * same room bounds the verifier compares, so what is drawn is what is judged. Flags come from a report of the same
+ * model and only mark what the check found; nothing is changed here.
+ */
+export function overlayFor(model: Geometry, reference: SketchModel, aspect: number, report?: VerificationReport): Overlay {
+  const { items, rooms } = classifySpaces(model, reference, aspect);
+  const modelOutlines: P[][] = model.slabs?.length ? model.slabs.map((slab) => slab.outline) : [model.floor];
+  const refBounds = bounds(rooms.flatMap((item) => item.outline));
+  const modelBounds = bounds(modelOutlines.flat());
+  const toModelUnit = unitMap(modelBounds);
+  const w = Math.max(refBounds.maxX - refBounds.minX, 1e-9), h = Math.max(refBounds.maxY - refBounds.minY, 1e-9);
+  // Inverse of the verifier's unit map: a unit point of the model's bounds back to plan coordinates of the reference.
+  const modelToPlan = (p: P): P => {
+    const [u, v] = toModelUnit(p);
+    return [u * w + refBounds.minX, v * h + refBounds.minY];
+  };
+  // Plan coordinates are x times aspect across and 1 minus y up, so the image frame is the inverse of that.
+  const toImage = ([x, y]: P): P => [x / aspect, 1 - y];
+  const missing = new Set((report?.findings ?? []).filter((f) => f.kind === "missing_element").map((f) => f.label));
+  const flaggedWalls = new Set((report?.findings ?? []).filter((f) => f.kind === "unsupported_wall" && f.elementId).map((f) => f.elementId as string));
+  return {
+    references: items.map(({ space, outline }) => {
+      const label = space.label || space.id;
+      return { id: space.id, label, points: outline.map(toImage), flagged: missing.has(label) };
+    }),
+    walls: model.walls.map((wall) => ({
+      id: wall.id, a: toImage(modelToPlan(wall.a)), b: toImage(modelToPlan(wall.b)), flagged: flaggedWalls.has(wall.id),
+    })),
+  };
 }
