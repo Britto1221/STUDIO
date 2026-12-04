@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import trace from "../../fixtures/sketches/school-plan-a.trace.json";
+import { buildingFromSketch } from "@/lib/geometry/building";
+import { SketchModel, type Geometry } from "@/lib/vision/schemas";
+import { applyOperations, changedTargets, interpretRequest, normaliseOperation, WireOperation, type ModelOperation } from "@/lib/model/operations";
+import { materialColour } from "@/lib/model/materials";
+
+// The operation layer is tested on a real building from the school fixture, not on a toy rectangle.
+const base = (): Geometry => buildingFromSketch(SketchModel.parse(trace.model), [trace.aspect]).geometry!;
+
+describe("a plan changes only its own targets", () => {
+  it("changing one wall's height touches that wall and nothing else", () => {
+    const before = base();
+    const target = before.walls[0]!.id;
+    const result = applyOperations(before, [{ kind: "set_wall_height", wallId: target, height: 4.2 }]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(changedTargets(before, result.model)).toEqual([target]);
+    expect(result.model.walls.find((w) => w.id === target)?.height).toBe(4.2);
+    expect(result.model.revision).toBe((before.revision ?? 0) + 1);
+  });
+
+  it("a surface material changes only that surface, and its colour comes from the material table", () => {
+    const before = base();
+    const result = applyOperations(before, [{ kind: "set_surface_material", surface: "floor", material: "stone" }]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(changedTargets(before, result.model)).toEqual(["surface:floor"]);
+    expect(result.model.materials.floor).toBe(materialColour("stone"));
+    expect(result.model.walls).toEqual(before.walls);
+  });
+
+  it("removing a wall also removes its openings, and reports them as targets", () => {
+    const before = base();
+    const opening = before.openings[0];
+    if (!opening) return;
+    const result = applyOperations(before, [{ kind: "remove_wall", wallId: opening.wallId, acknowledge: true }]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const changed = changedTargets(before, result.model);
+    expect(changed).toContain(opening.wallId);
+    expect(changed).toContain(opening.id);
+    expect(changed.every((id) => id === opening.wallId || before.openings.some((o) => o.id === id && o.wallId === opening.wallId) || before.walls.some((w) => w.id === id))).toBe(true);
+  });
+});
+
+describe("confirmed architecture", () => {
+  const confirmedModel = () => {
+    const model = base();
+    model.walls[0]!.provenance = "confirmed";
+    return model;
+  };
+
+  it("refuses a change to a confirmed wall without acknowledgement, and asks for confirmation", () => {
+    const model = confirmedModel();
+    const id = model.walls[0]!.id;
+    const result = applyOperations(model, [{ kind: "set_wall_height", wallId: id, height: 4 }]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.refusals[0]).toMatchObject({ index: 0, needsConfirmation: true, elementIds: [id] });
+  });
+
+  it("applies the same change once the user has acknowledged it", () => {
+    const model = confirmedModel();
+    const id = model.walls[0]!.id;
+    const result = applyOperations(model, [{ kind: "set_wall_height", wallId: id, height: 4, acknowledge: true }]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("refuses a removal of a confirmed wall without acknowledgement", () => {
+    const model = confirmedModel();
+    const result = applyOperations(model, [{ kind: "remove_wall", wallId: model.walls[0]!.id }]);
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("plans are atomic", () => {
+  it("when one operation is refused, nothing is applied and the input is not mutated", () => {
+    const model = base();
+    const snapshot = structuredClone(model);
+    const id = model.walls[1]!.id;
+    const result = applyOperations(model, [
+      { kind: "set_wall_height", wallId: id, height: 3.6 },
+      { kind: "move_wall_end", wallId: "no-such-wall", end: "b", to: [1, 1] },
+    ]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.refusals.map((r) => r.index)).toEqual([1]);
+    expect(model).toEqual(snapshot);
+  });
+});
+
+describe("openings and new walls are checked against the wall", () => {
+  it("refuses an opening wider than its wall", () => {
+    const model = base();
+    const wall = model.walls[0]!;
+    const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
+    const result = applyOperations(model, [{ kind: "add_opening", wallId: wall.id, openingKind: "window", offset: 0, width: length + 1, height: 1, sill: 0.9 }]);
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses an opening that overlaps an existing one on the same wall", () => {
+    const model = base();
+    const opening = model.openings[0];
+    if (!opening) return;
+    const result = applyOperations(model, [{ kind: "add_opening", wallId: opening.wallId, openingKind: "window", offset: opening.offset, width: 0.5, height: 1, sill: 0.9 }]);
+    expect(result.ok).toBe(false);
+  });
+
+  it("adds a wall with a fresh id, then an opening on it", () => {
+    const model = base();
+    const ops: ModelOperation[] = [
+      { kind: "add_wall", id: "wall-new", a: [0, -5], b: [4, -5], thickness: 0.2, height: 3 },
+      { kind: "add_opening", id: "door-new", wallId: "wall-new", openingKind: "door", offset: 1, width: 0.9, height: 2.1, sill: 0 },
+    ];
+    const result = applyOperations(model, ops);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.applied.map((a) => a.kind)).toEqual(["add_wall", "add_opening"]);
+    expect(result.model.walls.some((w) => w.id === "wall-new")).toBe(true);
+    expect(result.model.openings.some((o) => o.id === "door-new" && o.wallId === "wall-new")).toBe(true);
+  });
+
+  it("refuses a new wall whose id is already used", () => {
+    const model = base();
+    const taken = model.walls[0]!.id;
+    const result = applyOperations(model, [{ kind: "add_wall", id: taken, a: [0, -5], b: [4, -5], thickness: 0.2, height: 3 }]);
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses a new wall shorter than 5 cm", () => {
+    const result = applyOperations(base(), [{ kind: "add_wall", a: [0, 0], b: [0.01, 0], thickness: 0.2, height: 3 }]);
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("the interpreter's output is validated before anything can apply", () => {
+  it("drops null fields and rejects an unknown kind", () => {
+    const good = normaliseOperation({ kind: "set_roof", roofKind: "gable", pitchDeg: 30, a: null, wallId: null } as WireOperation);
+    expect(good.ok).toBe(true);
+    expect(WireOperation.safeParse({ kind: "run_code" }).success).toBe(false);
+    const bad = normaliseOperation({ kind: "run_code" } as unknown as WireOperation);
+    expect(bad.ok).toBe(false);
+  });
+
+  it("rejects a material outside the table", () => {
+    const result = normaliseOperation({ kind: "set_surface_material", surface: "walls", material: "gold" } as unknown as WireOperation);
+    expect(result.ok).toBe(false);
+  });
+
+  it("interprets a request into a validated plan, and puts the model's ids in the prompt", async () => {
+    const model = base();
+    const seen: string[] = [];
+    const result = await interpretRequest(model, "raise the first wall to 3.9 m", async ({ user }) => {
+      seen.push(user);
+      return { operations: [{ kind: "set_wall_height", wallId: model.walls[0]!.id, height: 3.9 }], summary: "Raises one wall.", unsupported: ["add a room called study"] };
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(seen[0]).toContain(model.walls[0]!.id);
+    expect(result.unsupported).toEqual(["add a room called study"]);
+    expect(applyOperations(model, result.operations).ok).toBe(true);
+  });
+
+  it("returns a refusal with no operations when the output is malformed, without calling anything", async () => {
+    const result = await interpretRequest(base(), "anything", async () => ({ operations: "not a list" }));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.message).toMatch(/Nothing was changed/);
+  });
+
+  it("refuses the whole plan when one operation is unknown", async () => {
+    const result = await interpretRequest(base(), "anything", async () => ({
+      operations: [{ kind: "set_roof", roofKind: "flat", pitchDeg: 0 }, { kind: "delete_everything" }],
+      summary: "", unsupported: [],
+    }));
+    expect(result.ok).toBe(false);
+  });
+});

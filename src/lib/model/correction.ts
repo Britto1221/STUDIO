@@ -1,19 +1,14 @@
 import { applyEdit, type Edit } from "./canonical";
 import type { Geometry } from "@/lib/vision/schemas";
+import { MATERIAL_NAMES, materialColour } from "./materials";
 
 // Deterministic corrections. A sentence is either turned into one canonical edit or refused with the reason.
 // Nothing is guessed: an element must be named, and a change to confirmed architecture must say so.
 
-/** Common materials with the colour the 3D studio and the Pascal preview draw for them. */
-const MATERIALS: Record<string, { material: string; color: string }> = {
-  brick: { material: "brick", color: "#b5654a" },
-  stone: { material: "stone", color: "#c9c2b5" },
-  timber: { material: "timber", color: "#b08a5a" },
-  render: { material: "render", color: "#efeae2" },
-  plaster: { material: "plaster", color: "#f4f1ea" },
-  concrete: { material: "concrete", color: "#9a9a9a" },
-  glass: { material: "glass", color: "#cfe3ea" },
-};
+/** Materials named in a sentence, with the colour the model stores for them. */
+const MATERIALS: Record<string, { material: string; color: string }> = Object.fromEntries(
+  MATERIAL_NAMES.map((name) => [name, { material: name, color: materialColour(name) }]),
+);
 
 export type CorrectionResult =
   | { ok: true; model: Geometry; summary: string }

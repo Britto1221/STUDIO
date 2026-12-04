@@ -23,6 +23,14 @@ repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check befo
 | `rivu-nyu/BreakingCAD` | MIT (copyright 2025 PaperCAD Edge Team) | Integration discontinued. Its vision module is a mock, and the real path needs Qualcomm NPU and PaddleOCR code. Nothing taken. |
 | `vercel-labs/gemini-chatbot` | Apache-2.0 (copyright 2023 Vercel, Inc.) | Used as a pattern only: messages with inline tool-style controls. No code copied. If any code is later copied, keep the Apache-2.0 notice and mark the change. |
 | `pascalorg/editor` (full app) | MIT | Only the packages above are used. The full editor is not the default Vision interface. |
+| `NovaShang/BimDown` (commit `4f4a644`) | MIT (copyright 2025 BimDown Contributors) | Studied for its plan-to-model conventions. No code copied. Ideas reimplemented independently: one validator per edit operation, and a flat wire schema that avoids unions the Gemini response schema cannot express (`src/lib/model/operations.ts`). |
+| `junglebabydev/floorplay` (Floorimate, commit `aff3959`) | MIT (copyright 2026 Floorimate contributors) | Studied for its viewer navigation. No code copied. Nothing adopted yet: the Pascal viewer already covers the same need. |
+| `TangSY/aedifex` (commit `198dfe5`) | MIT (copyright 2026 Pascal Group Inc., via `pascalorg/editor`) | Studied for registry, drag and snap rules, which overlap the Pascal packages already adopted. No code copied. Its licence notice is the same Pascal notice listed under Adopted. |
+
+### Reuse decisions for the studied repositories
+
+- Clamp and enum filtering of model output, and refusal of any unknown operation kind, are written from this project's own schema (`src/lib/model/operations.ts`, `src/lib/vision/schemas.ts`).
+- If any of these repositories' code is later copied, record the file, the commit, and the MIT notice here, and keep the notice with the copied file.
 
 ## Models and datasets
 

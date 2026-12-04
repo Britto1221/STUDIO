@@ -1,0 +1,9 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "modes": ["multipass", "independent"],
+  "maxOutputTokens": 8000,
+  "cases": [
+    { "name": "school-plan-a", "images": ["tests/fixtures/sketches/school-plan-a.jpg"], "expected": "tests/fixtures/sketches/school-plan-a.expected.json" },
+    { "name": "school-plan-b", "images": ["tests/fixtures/sketches/school-plan-b.jpg"], "expected": "tests/fixtures/sketches/school-plan-b.expected.json" }
+  ]
+}

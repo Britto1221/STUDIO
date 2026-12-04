@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerText, answerTexts, factsFromPlanAnswers, projectSpecRows, askedQuestionsFor, type HeldSpec } from "@/lib/vision/answers";
+import { answerText, factsFromPlanAnswers, projectSpecRows, askedQuestionsFor, type HeldSpec } from "@/lib/vision/answers";
 import { buildVisionPlan } from "@/lib/vision/plan";
 import { Analysis, Answers, type AnswerValue, type SpecFact } from "@/lib/vision/schemas";
 

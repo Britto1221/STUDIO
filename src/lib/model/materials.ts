@@ -1,0 +1,19 @@
+// The material names the canonical model accepts, with the colour the 3D studio and the Pascal preview draw.
+// Every edit that sets a material resolves it here, so a name is never free text in the model.
+
+export const MATERIAL_COLOURS = {
+  brick: "#b5654a",
+  stone: "#c9c2b5",
+  timber: "#b08a5a",
+  render: "#efeae2",
+  plaster: "#f4f1ea",
+  concrete: "#9a9a9a",
+  glass: "#cfe3ea",
+} as const;
+
+export type MaterialName = keyof typeof MATERIAL_COLOURS;
+export const MATERIAL_NAMES = Object.keys(MATERIAL_COLOURS) as MaterialName[];
+
+export function materialColour(name: MaterialName): string {
+  return MATERIAL_COLOURS[name];
+}

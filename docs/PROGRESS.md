@@ -151,3 +151,42 @@ Commits on `poc/architectural-engine`: `c316a7c` (answers shape the reconstructi
 - [ ] Live Gemini evaluation. Not run, and no spending limit has been approved.
 - [ ] Acceptance workflows A–J on the school photos as one building.
 - [ ] `npm run build` and `npm audit --omit=dev` were not run for this section.
+
+## Final architectural intelligence and validation phase (2026-12-04)
+
+Continues `4487aa0` and `fa48b09` on `poc/architectural-engine`. Nothing is pushed, merged or deployed. No paid Gemini call has been made.
+
+**Done and verified locally.**
+- [x] Structured operation layer (`src/lib/model/operations.ts`). Nine kinds: add, move and remove walls; set wall height; add and remove openings; set roof; set element and surface material. The wire schema is flat because Gemini's response schema cannot express the discriminated union. Plans are atomic: one refused operation refuses the whole plan. Confirmed elements need `acknowledge`, checked against the model as it was before the plan. A guard refuses any change outside an operation's targets. The result is checked by `validateGeometry`. 17 tests (`tests/unit/model/operations.test.ts`).
+- [x] Model interpretation (`interpretRequest`) is pure and tested with a fake call. It is **not** wired to a server action or a UI.
+- [x] Geometry verification against the reference trace (`src/lib/geometry/verify.ts`): footprint overlap, proportion, wall coverage, unsupported walls, stairs and openings matched, and curve preservation (vertex count only). Findings carry a basis (confirmed, observed or inferred). `proposeCorrections` returns remove-wall plans only. 10 tests (`tests/unit/geometry/verify.test.ts`). **Validated only by self-consistency on the school-plan-a reference and synthetic mutations.** Not validated on real photographs or on live model output.
+- [x] Revisions: `listProjectModelRevisions` and `restoreProjectModelRevision` in `src/features/vision/actions.ts`. Restore keeps the replaced model as a revision, and needs confirmation for confirmed elements it would drop. Cross-account isolation and progressive modelling (session two extends session one, keeps confirmed walls) are tested at action level with an in-memory query builder that mirrors RLS filtering and the revision trigger. 7 tests (`tests/unit/vision/model-actions.test.ts`). The trigger itself is still tested separately on PGlite.
+- [x] Shared material names and colours (`src/lib/model/materials.ts`).
+- [x] Opt-in benchmark. Accounting and spend guard in `src/lib/bench/vision-benchmark.ts`, 16 tests. Runner in `tests/eval/vision-benchmark.test.ts`, skipped unless `VISION_BENCH` is set. Dry mode writes worst-case plans with no network call (verified). Live mode needs `VISION_BENCH_APPROVED=yes` and a positive `VISION_BENCH_LIMIT_USD`. Multipass refuses multi-image cases rather than dropping images. Results go to `tests/eval/results/`, now git-ignored.
+- [x] Model configuration. `GEMINI_MODEL` has no default. `.env.example` records the verification date, the pricing source, and what is not verified.
+- [x] Licences. `docs/LICENSES.md` now covers BimDown (`4f4a644`), floorplay (`aff3959`) and aedifex (`198dfe5`). All three are MIT. No code has been copied. The reuse decisions are recorded there.
+- [x] Multipass test timeout. Root cause: the vision module graph (about 1 s to load) was imported inside the test body, which exceeded the 5 s test timeout under parallel workers. Fixed by loading it once in `beforeAll` with a 60 s hook timeout. The test timeout was not raised.
+- [x] Lint fixes outside this phase: an unescaped apostrophe in `pascal-preview.tsx`, and an unused import in `tests/unit/vision/answers.test.ts`.
+- [x] Full checks: `npx vitest run` 41 files, 383 tests, all passing. `npx tsc --noEmit -p .` clean. `npx eslint .` clean. `npm run build` passes. `npm audit --omit=dev` reports 0 vulnerabilities.
+
+**Partial.**
+- [ ] Recognition (section 1). Multi-image joint analysis, duplicate detection across references, exhaustive element inventory, spatial localisation and adaptive regional analysis are **not built**. The existing multipass path is unchanged.
+- [ ] Operation layer (section 4). Rooms and floors are not in the canonical model, so the operations cover walls, openings, roof and materials only. Interpretation is not connected to a route, a budget, logging or a confirmation UI.
+- [ ] Verification UI (section 5). Overlays and discrepancy display are not built. Proposals are not shown to the user. The curve check is vertex-count only.
+- [ ] Revision UI (section 6). There is no list or restore control in the studio. Undo and redo still reset on reload.
+- [ ] Visualisation (section 7). Material, lighting, shadow, glazing and framing quality is unchanged. Pascal and Three.js do not have independent tests. `src/features/architecture-lab/pascal-lab.tsx` still has its own viewer copy.
+- [ ] Direct tests from the earlier list: analyze route with `hasModel: true`, multi-reference association (`sameDrawingAs`, `sameBuildingAs`), contradictory references at route level, and progressive development across corrections. Only the cross-session case is covered, at action level.
+
+**Not done.**
+- [ ] Live Gemini evaluation of any model, including the operation interpreter. No spending limit has been approved, so no call was made.
+- [ ] Benchmark alternatives. No alternative model has been benchmarked. Only `gemini-3.5-flash-lite` has a verified price card.
+- [ ] Chrome testing of the Vision workflow. No Chrome browser is connected (`list_connected_browsers` returned none). Nothing was tested in a browser, and no browser result is claimed.
+- [ ] Acceptance workflow Upload → Export on the school photographs as one building.
+
+**Unverified.**
+- Free-tier RPM and RPD quotas for `gemini-3.5-flash-lite`. The pricing page did not show them.
+- Image input and structured-output support for that model, not confirmed from a source.
+- Whether live model output for the operation plans and verification inputs is valid. Only fake calls have been exercised.
+- Geometry verification on real drawings. It has been checked only on the reference trace and synthetic changes.
+
+**Limits.** Gemini's `analysis.questions` is still ignored by the UI. The operation layer and verifier are not called from any route. The benchmark runner has not been executed live.

@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Supabase CLI local state (linked project reference)
 supabase/.temp/
+
+# Benchmark run output (paid evaluations write here)
+/tests/eval/results/

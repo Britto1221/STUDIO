@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { ANALYZE_SYSTEM } from "@/lib/gemini/prompts";
 
@@ -105,8 +105,15 @@ async function model(args: { system: string; parts: { text?: string }[] }) {
   return { data: PASS_ANSWERS[kind], tokensIn: 1, tokensOut: 1 };
 }
 
+// The vision module graph is loaded once, before the tests. Alone it takes about a second; with the whole
+// suite running in parallel it can exceed a test timeout. Loading is setup, so it gets its own hook timeout,
+// and the 5 s test timeout measures the route only.
+let analyzeVision: (typeof import("@/lib/gemini/vision"))["analyzeVision"];
+beforeAll(async () => {
+  ({ analyzeVision } = await import("@/lib/gemini/vision"));
+}, 60_000);
+
 async function analyse() {
-  const { analyzeVision } = await import("@/lib/gemini/vision");
   const bytes = fs.readFileSync("tests/fixtures/sketches/school-plan-a.jpg");
   const body = JSON.stringify({
     sessionId: "22222222-2222-4222-8222-222222222222",

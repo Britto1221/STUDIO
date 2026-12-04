@@ -81,7 +81,7 @@ export function PascalPreview({ geometry, onError }: { geometry: Geometry; onErr
     };
   }, [scene, levelId, buildingId, onError]);
 
-  if (!ready || !buildingId) return <p className="text-sm text-ink-muted" role="status">Starting Pascal's viewer…</p>;
+  if (!ready || !buildingId) return <p className="text-sm text-ink-muted" role="status">Starting Pascal&apos;s viewer…</p>;
   return (
     <div className="grid gap-2">
       <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-lg border border-line bg-raised" data-pascal-viewer>

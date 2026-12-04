@@ -23,7 +23,50 @@ async function ownedSession(id: string) {
   return { user, supabase, projectId: data.project_id as string | null };
 }
 
-export async function saveReviewedProjectModel(id: string, geometry: unknown, version?: string, removals?: unknown) {
+type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
+export type ModelWriteResult =
+  | { ok: true; updatedAt: string; revision: number }
+  | { ok: false; message: string; lost?: string[] };
+
+/**
+ * The one write path for the reviewed project model, used by saving and by restoring a revision. The stored
+ * model this write replaces (identified by its `updated_at` version) must keep its confirmed elements unless
+ * the caller lists them in `removed`. The database trigger keeps the replaced model as a revision.
+ */
+async function writeProjectModel(supabase: Supabase, userId: string, projectId: string, model: Geometry, version: string | undefined, removed: string[]): Promise<ModelWriteResult> {
+  const models = supabase.from("project_specs");
+  let previousRevision = 0;
+  if (version) {
+    const { data: current } = await models.select("value").eq("project_id", projectId).eq("user_id", userId)
+      .eq("key", PROJECT_GEOMETRY_KEY).eq("updated_at", version).maybeSingle();
+    if (!current) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
+    const stored = Geometry.safeParse(current.value);
+    if (stored.success) {
+      previousRevision = stored.data.revision ?? 0;
+      const check = preserveConfirmed(stored.data, model, removed);
+      if (!check.ok) {
+        return {
+          ok: false as const, lost: check.lost,
+          message: `Saving would remove confirmed architecture (${check.lost.join(", ")}). Confirm the removal to continue.`,
+        };
+      }
+    }
+  }
+  const next = { ...model, revision: previousRevision + 1 };
+  const fields = {
+    label: "Reviewed reference model", category: "Geometry", value: next,
+    provenance: "confirmed", source: "Reviewed in Vision", protected: true,
+  };
+  const { data, error } = version
+    ? await models.update(fields).eq("project_id", projectId).eq("user_id", userId)
+      .eq("key", PROJECT_GEOMETRY_KEY).eq("updated_at", version).select("updated_at").maybeSingle()
+    : await models.insert({ ...fields, user_id: userId, project_id: projectId, key: PROJECT_GEOMETRY_KEY }).select("updated_at").single();
+  if (!data || error) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
+  revalidatePath("/app/projects/" + projectId + "/specifications");
+  return { ok: true as const, updatedAt: String(data.updated_at), revision: next.revision };
+}
+
+export async function saveReviewedProjectModel(id: string, geometry: unknown, version?: string, removals?: unknown): Promise<ModelWriteResult> {
   const { user, supabase, projectId } = await ownedSession(id);
   const parsed = Geometry.safeParse(geometry);
   const removed = z.array(z.string().max(80)).max(200).safeParse(removals ?? []);
@@ -33,37 +76,35 @@ export async function saveReviewedProjectModel(id: string, geometry: unknown, ve
   if (version && !z.iso.datetime({ offset: true }).safeParse(version).success) {
     return { ok: false as const, message: "Reload to see the current project model." };
   }
-  const models = supabase.from("project_specs");
-  // The stored model this save replaces: its confirmed elements must survive unless listed in `removals`.
-  let previousRevision = 0;
-  if (version) {
-    const { data: current } = await models.select("value").eq("project_id", projectId).eq("user_id", user.id)
-      .eq("key", PROJECT_GEOMETRY_KEY).eq("updated_at", version).maybeSingle();
-    if (!current) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
-    const stored = Geometry.safeParse(current.value);
-    if (stored.success) {
-      previousRevision = stored.data.revision ?? 0;
-      const check = preserveConfirmed(stored.data, parsed.data, removed.data);
-      if (!check.ok) {
-        return {
-          ok: false as const, lost: check.lost,
-          message: `Saving would remove confirmed architecture (${check.lost.join(", ")}). Confirm the removal to continue.`,
-        };
-      }
-    }
+  return writeProjectModel(supabase, user.id, projectId, parsed.data, version, removed.data);
+}
+
+/** Earlier saved versions of a project's reviewed model, newest first. Only the owner's rows are returned. */
+export async function listProjectModelRevisions(projectId: string) {
+  if (!z.uuid().safeParse(projectId).success) return [];
+  const { user, supabase } = await requireUser();
+  const { data } = await supabase.from("project_model_revisions").select("id,label,saved_at")
+    .eq("project_id", projectId).eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+  return (data ?? []).map((row) => ({ id: String(row.id), label: String(row.label), savedAt: String(row.saved_at) }));
+}
+
+/**
+ * Restores an earlier revision as the current reviewed model. It is an ordinary guarded write, so confirmed
+ * architecture the current model holds is not dropped silently, and the model it replaces becomes a revision too.
+ */
+export async function restoreProjectModelRevision(revisionId: string, version: string, removals?: unknown): Promise<ModelWriteResult> {
+  if (!z.uuid().safeParse(revisionId).success || !z.iso.datetime({ offset: true }).safeParse(version).success) {
+    return { ok: false as const, message: "Reload to see the current project model." };
   }
-  const next = { ...parsed.data, revision: previousRevision + 1 };
-  const fields = {
-    label: "Reviewed reference model", category: "Geometry", value: next,
-    provenance: "confirmed", source: "Reviewed in Vision", protected: true,
-  };
-  const { data, error } = version
-    ? await models.update(fields).eq("project_id", projectId).eq("user_id", user.id)
-      .eq("key", PROJECT_GEOMETRY_KEY).eq("updated_at", version).select("updated_at").maybeSingle()
-    : await models.insert({ ...fields, user_id: user.id, project_id: projectId, key: PROJECT_GEOMETRY_KEY }).select("updated_at").single();
-  if (!data || error) return { ok: false as const, message: "The project model could not be saved. Reload before replacing a shared model." };
-  revalidatePath("/app/projects/" + projectId + "/specifications");
-  return { ok: true as const, updatedAt: String(data.updated_at), revision: next.revision };
+  const removed = z.array(z.string().max(80)).max(200).safeParse(removals ?? []);
+  if (!removed.success) return { ok: false as const, message: "Reload to see the current project model." };
+  const { user, supabase } = await requireUser();
+  const { data: revision } = await supabase.from("project_model_revisions").select("project_id,geometry")
+    .eq("id", revisionId).eq("user_id", user.id).maybeSingle();
+  if (!revision) return { ok: false as const, message: "That earlier version is not available." };
+  const parsed = Geometry.safeParse(revision.geometry);
+  if (!parsed.success || !validateGeometry(parsed.data).ok) return { ok: false as const, message: "That earlier version can no longer be read." };
+  return writeProjectModel(supabase, user.id, String(revision.project_id), parsed.data, version, removed.data);
 }
 
 export async function createVisionSession(form: FormData) {
