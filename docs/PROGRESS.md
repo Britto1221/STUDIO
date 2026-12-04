@@ -76,3 +76,15 @@ The single-call baseline ran through `tests/eval/experiments/baseline.ts`. Its e
 **Built.** Recognition runs inside the analyze route behind `AI_RECOGNITION=multipass`. Each pass is reserved in the budget, and references to replaced elements are cleared. Verified by unit tests (`tests/unit/vision/recognition.test.ts`, `analyze-route.test.ts`, a fake model and database), and the full suite. The default stays `single` until the owner decides.
 
 **Dependencies.** `zustand` removed from direct dependencies (the Pascal packages still install it). `sharp` 0.35.6 declared exactly. `tests/eval/replay-debug.test.ts` deleted.
+
+## Intent-driven scope and clarification (2026-12-04)
+
+- [x] `src/lib/vision/workflow.ts`: scope from the request and requested deliverables, not image count. Eight scopes: concept_text, base_model, plan_drawing, elevation, section, interior, complete_building, element_edit. Explicit "base model only" wording overrides complete deliverables.
+- [x] Required architectural stages per scope; each stage established only from evidence (a plan, a side's elevation, a confirmed fact) and never assumed.
+- [x] `src/lib/vision/clarify.ts`: at most three initial questions. Missing façades are grouped into one question, with per-side questions only after "no". Upload requests appear only for genuinely missing references. Balcony, stair, canopy, skylight, parapet and shading questions appear only when the evidence or request shows them.
+- [x] Scenarios A, B, C, D, E, F, G, I and J are covered by planner tests (`tests/unit/vision/workflow.test.ts`, 23 tests). The grouping tests were checked by removing the grouping rule: they fail without it.
+- [ ] **Scenario H (contradictory references) is not built.** No contradiction detection exists yet.
+- [ ] **Scenario I is only a planner property.** Stages are not persisted between sessions. There is no canonical model store, revision history or undo/redo.
+- [ ] **Intent is not read by Gemini.** Scope comes from deterministic wording and deliverable rules. Gemini does not yet identify the objective, so the planner misses intent it has no cue for.
+- [ ] Not wired into the analyze route or the Vision UI. Chrome testing of these flows is not possible until they are.
+- [ ] Not built: six consistent views from one model, Pascal and Three.js integration for complete buildings, conversational controls, supplementary uploads in the UI, text-only conceptual geometry, and live generalisation tests on unseen drawings.

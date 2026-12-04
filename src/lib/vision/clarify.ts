@@ -1,0 +1,154 @@
+import { completeness, requiredSides, sideEstablished, type Completeness, type Side, type Stage, type WorkflowInput } from "./workflow";
+
+// Builds the questions a request actually needs. Every question comes from the requested scope and the
+// evidence that is missing, never from a fixed questionnaire. Pure code.
+
+export const CHOICES = ["provide", "upload", "suggest", "skip"] as const;
+export type Choice = (typeof CHOICES)[number];
+
+export type Question = {
+  id: string;
+  stage: Stage;
+  text: string;
+  /** Why this is asked, grounded in the request or the references. */
+  reason: string;
+  control: "number" | "measurement" | "yes_no" | "choice" | "text";
+  options?: string[];
+  sides?: Side[];
+  choices: Choice[];
+  /** The reference to request when the user chooses "upload". */
+  upload?: { view: "elevation" | "section" | "plan"; side: Side | null };
+  /** Shown only when the parent group question is answered "no". */
+  dependsOn?: string;
+};
+
+export type ClarificationInput = WorkflowInput & {
+  /** Text describing what the references show: element labels and types from the analysis. */
+  evidenceText?: string;
+};
+
+export type Clarification = {
+  completeness: Completeness;
+  /** At most three questions, asked first. */
+  initial: Question[];
+  /** Asked only when the answer to an initial question requires them. */
+  later: Question[];
+};
+
+const FEATURES: { id: string; label: string; pattern: RegExp }[] = [
+  { id: "balcony", label: "balconies", pattern: /balcon/i },
+  { id: "stair", label: "external stairs", pattern: /\bexternal stair|\boutdoor stair|\bstair(?:case)?s?\b/i },
+  { id: "canopy", label: "canopies or porches", pattern: /canop|porch|awning/i },
+  { id: "skylight", label: "skylights or rooflights", pattern: /skylight|rooflight/i },
+  { id: "parapet", label: "parapets", pattern: /parapet/i },
+  { id: "shading", label: "shading devices", pattern: /\bshading\b|louvre|brise/i },
+];
+
+function listSides(sides: Side[]) {
+  return sides.length <= 1 ? sides.join("") : `${sides.slice(0, -1).join(", ")} and ${sides[sides.length - 1]}`;
+}
+
+function featureQuestions(evidence: string, confirmed: ReadonlySet<string>): Question[] {
+  return FEATURES.filter((feature) => feature.pattern.test(evidence) && !confirmed.has(`feature_${feature.id}`)).map((feature) => ({
+    id: `feature.${feature.id}`,
+    stage: "openings" as const,
+    text: `The drawing or request shows ${feature.label}. Which façade do they belong to, and how many are there?`,
+    reason: `${feature.label[0].toUpperCase()}${feature.label.slice(1)} appear in the references or request, so their position matters.`,
+    control: "text" as const,
+    choices: ["provide", "skip"] as Choice[],
+  }));
+}
+
+export function clarify(input: ClarificationInput): Clarification {
+  const state = completeness(input);
+  const { scope, blocking } = state;
+  const evidence = `${input.instruction}\n${input.evidenceText ?? ""}`;
+  const ordered: Question[] = [];
+  const missing = (stage: Stage) => blocking.includes(stage);
+
+  if (scope === "element_edit") return { completeness: state, initial: [], later: [] };
+
+  if (scope === "concept_text") {
+    // No references: ask only what the design needs, and say that the result is conceptual.
+    ordered.push(
+      { id: "concept.type", stage: "footprint", text: "What kind of building is it?", reason: "The building type sets the room arrangement and the form.",
+        control: "choice", options: ["residential", "educational", "commercial", "institutional", "healthcare", "hospitality", "industrial", "mixed-use", "other"],
+        choices: ["provide", "suggest", "skip"] },
+      { id: "concept.floors", stage: "verticalGeometry", text: "How many floors should it have?", reason: "The number of floors defines the massing.",
+        control: "number", choices: ["provide", "suggest", "skip"] },
+      { id: "concept.size", stage: "footprint", text: "What overall footprint should it have, in metres?", reason: "A size is needed for a conceptual model to read at true proportion.",
+        control: "measurement", choices: ["provide", "suggest", "skip"] },
+      { id: "concept.roof", stage: "roof", text: "Which roof form do you want?", reason: "The roof form shapes the silhouette.",
+        control: "choice", options: ["flat", "pitched", "hipped", "mono-pitch", "curved", "suggest one"], choices: ["provide", "suggest", "skip"] },
+    );
+  }
+
+  if (scope === "complete_building" || scope === "section") {
+    if (missing("verticalGeometry")) {
+      ordered.push(
+        { id: "vertical.floors", stage: "verticalGeometry", text: "How many floors does the building have?", reason: "Levels are needed to stack the model.",
+          control: "number", choices: ["provide", "upload", "suggest", "skip"], upload: { view: "section", side: null } },
+        { id: "vertical.height", stage: "verticalGeometry", text: "What is the floor-to-floor height?", reason: "Storey height sets every vertical dimension.",
+          control: "measurement", choices: ["provide", "suggest", "skip"] },
+      );
+    }
+  }
+
+  if (scope === "complete_building" || scope === "elevation") {
+    const needed = requiredSides(scope, input.deliverables);
+    const missingSides = needed.filter((side) => !sideEstablished(side, { references: input.references, confirmed: input.confirmed }));
+    if (missingSides.length >= 2) {
+      ordered.push({
+        id: "facade.group", stage: "facades",
+        text: `Do the ${listSides(missingSides)} façades share the same openings and wall treatment?`,
+        reason: "Several façades are not shown. Asking once avoids repeating the same question for each side.",
+        control: "yes_no", sides: missingSides, choices: ["provide", "upload", "suggest", "skip"],
+        upload: { view: "elevation", side: null },
+      });
+      for (const side of missingSides) {
+        ordered.push({
+          id: `facade.${side}.openings`, stage: "facades",
+          text: `Describe the openings and entrances on the ${side} façade.`,
+          reason: `The ${side} façade is not shown in any reference.`,
+          control: "text", sides: [side], dependsOn: "facade.group",
+          choices: ["provide", "upload", "suggest", "skip"], upload: { view: "elevation", side },
+        });
+      }
+    } else if (missingSides.length === 1) {
+      const side = missingSides[0];
+      ordered.push({
+        id: `facade.${side}.openings`, stage: "facades",
+        text: `Describe the openings and entrances on the ${side} façade.`,
+        reason: `The ${side} façade is not shown in any reference.`,
+        control: "text", sides: [side], choices: ["provide", "upload", "suggest", "skip"], upload: { view: "elevation", side },
+      });
+    }
+  }
+
+  if (scope === "complete_building" && missing("roof")) {
+    ordered.push({
+      id: "roof.form", stage: "roof", text: "What is the roof form?", reason: "No reference shows the roof.",
+      control: "choice", options: ["flat", "pitched", "hipped", "mono-pitch", "curved", "mixed", "not sure"],
+      choices: ["provide", "upload", "suggest", "skip"], upload: { view: "section", side: null },
+    });
+  }
+
+  if ((scope === "complete_building" || scope === "interior") && missing("materials")) {
+    ordered.push({
+      id: "materials.palette", stage: "materials", text: "Which materials should the building use?",
+      reason: "The requested visualisation needs materials, and none are confirmed.",
+      control: "text", choices: ["provide", "suggest", "skip"],
+    });
+  }
+
+  if (scope === "complete_building" || scope === "elevation" || scope === "interior") {
+    ordered.push(...featureQuestions(evidence, input.confirmed));
+  }
+
+  // Zero to three questions first. Questions that depend on a group answer wait until that answer is given.
+  const first = ordered.filter((question) => !question.dependsOn);
+  const initial = first.slice(0, 3);
+  const later = ordered.filter((question) => !initial.includes(question));
+  return { completeness: state, initial, later };
+}
+
