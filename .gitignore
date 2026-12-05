@@ -50,3 +50,4 @@ supabase/.temp/
 
 # Benchmark run output (paid evaluations write here)
 /tests/eval/results/
+/tests/visual/.bundle/

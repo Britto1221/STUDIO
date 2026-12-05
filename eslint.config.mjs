@@ -10,6 +10,8 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".next-synthetic/**",
+    // Generated offline render bundle (tests/visual/render-benchmarks.mjs).
+    "tests/visual/.bundle/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
