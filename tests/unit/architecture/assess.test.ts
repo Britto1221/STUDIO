@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessDesign } from "@/lib/architecture/assess";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import { compileConstruction } from "@/lib/vision/construction";
+import { completionBenchmarks } from "../../fixtures/architecture/completion";
 
 const plan = (overrides: Record<string, unknown> = {}) => ConstructionPlan.parse({
   title: "Assess", references: [{ source: 0, role: "geometry", side: "front", note: "Front elevation" }],
@@ -21,6 +22,21 @@ const model = (overrides: Record<string, unknown> = {}) => {
 };
 
 describe("design checks", () => {
+  it("flags portal piers hiding windows and keeps the corrected benchmark openings clear", () => {
+    const fixture = completionBenchmarks.find(({ id }) => id === "I-mughal-front")!;
+    const corrected = compileConstruction(fixture.plan, fixture.sources).geometry!;
+    const regress = structuredClone(corrected);
+    for (const form of regress.forms ?? []) {
+      if (form.kind === "component" && form.component.type === "gateway" && form.label.startsWith("Portal")) {
+        form.component.width = 12;
+      }
+    }
+    const occluded = (value: typeof corrected) => assessDesign(value).findings.filter(({ kind }) => kind === "occluded-opening");
+    expect(occluded(regress).some(({ elementIds }) => elementIds.includes("level-1-wall-1-opening-2"))).toBe(true);
+    expect(occluded(corrected).filter(({ elementIds }) => elementIds.includes("level-1-wall-1"))).toEqual([]);
+    expect(corrected.openings).toEqual(regress.openings);
+  });
+
   it("finds a blank side behind a front with a rhythm, and not a developed or deliberately plain one", () => {
     expect(assessDesign(model()).findings.filter(({ kind }) => kind === "blank-side")).toEqual([]);
     const { findings } = assessDesign(model({ design: undefined }));

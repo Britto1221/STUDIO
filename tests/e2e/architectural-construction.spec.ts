@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
 import type { Geometry } from "../../src/lib/vision/schemas";
@@ -217,6 +217,7 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
         architecture: adapter.info.architecture, device: adapter.info.device, description: adapter.info.description } : null;
     });
     await info.attach("WebGPU hardware adapter", { body: JSON.stringify(hardware), contentType: "application/json" });
+    await writeFile(info.outputPath("adapter.json"), JSON.stringify(hardware, null, 2));
     expect(hardware?.fallback).toBe(false);
   }
   await viewer.getByLabel("View", { exact: true }).selectOption("axonometric");
@@ -248,16 +249,19 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
   } finally {
     await info.attach("WebGPU diagnostics", { body: diagnostics.join("\n"), contentType: "text/plain" });
   }
+  const milliseconds = Date.now() - started;
   const pending = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Download PNG", exact: true }).click();
   const png = await pending;
   const result = info.outputPath(`${fixture.id}-path-traced.png`);
   await png.saveAs(result);
   const metadata = await sharp(result).metadata();
-  await info.attach("Verified still settings", { body: JSON.stringify({
-    width: metadata.width, height: metadata.height, samples, milliseconds: Date.now() - started,
+  const settings = JSON.stringify({
+    width: metadata.width, height: metadata.height, samples, milliseconds,
     environment: "synthetic-studio-sky.hdr", denoising: true,
-  }), contentType: "application/json" });
+  }, null, 2);
+  await info.attach("Verified still settings", { body: settings, contentType: "application/json" });
+  await writeFile(info.outputPath("render.json"), settings);
   expect(metadata.format).toBe("png");
   expect(samples === 16 ? [1280] : [1280, 1920]).toContain(metadata.width);
   await expect(viewer.getByText(new RegExp(`${samples} samples.*Grain reduced`))).toBeVisible();

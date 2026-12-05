@@ -97,6 +97,17 @@ describe("massing composition", () => {
     expect(compileConstruction(hole, 1).issues.join(" ")).toMatch(/cuts the referenced plate Ground/);
   });
 
+  it("does not count the footprint of a cut-out court as support for an upper mass", () => {
+    const unsupported = ConstructionPlan.parse({ ...plan,
+      levels: [storey("Ground", rect(0, 0, 30, 30)), ...plan.levels.slice(1)],
+      masses: [
+        { label: "Open court", outline: rect(8, 17, 20, 27), from: 0, to: 0, subtract: true },
+        { label: "Floating studio", outline: rect(10, 19, 18, 25), from: 1, to: 1 },
+      ],
+    });
+    expect(compileConstruction(unsupported, 1).issues.join(" ")).toMatch(/Floating studio does not touch/);
+  });
+
   it("keeps the institute courtyard open and gives each plate and shared wall one owner", () => {
     const [fixture] = compositionBenchmarks;
     const result = compileConstruction(ConstructionPlan.parse(fixture.plan), fixture.sources);

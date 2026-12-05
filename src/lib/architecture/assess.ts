@@ -1,5 +1,7 @@
 import { facadeFor } from "../geometry/facade-schema";
 import { formTop } from "../geometry/form-stack";
+import { convertGeometry } from "../geometry/units";
+import { exteriorSide } from "../geometry/exterior-side";
 import { wallPath } from "../geometry/wall-path";
 import type { ModelOperation } from "../model/operations";
 import type { Geometry } from "../vision/schemas";
@@ -12,7 +14,7 @@ import { concept, conceptsForForm } from "./knowledge";
  * roofed. Each finding names its elements and says why. There is no score: the checks inform, they do not grade.
  */
 export type DesignFinding = {
-  kind: "blank-side" | "floating" | "foreign" | "proportion" | "roof" | "facade" | "composition";
+  kind: "blank-side" | "floating" | "foreign" | "proportion" | "roof" | "facade" | "composition" | "occluded-opening";
   level: "issue" | "note"; message: string; elementIds: string[];
   /** A bounded, validated change that answers the finding; never offered against a confirmed façade. */
   fix?: Extract<ModelOperation, { kind: "set_facade" }>[];
@@ -211,6 +213,45 @@ export function critiqueFacade(model: Geometry, levels: { id?: string; base: num
   return out;
 }
 
+/** Detect overlap with the masonry piers of a gateway that sits against a straight exterior wall. */
+function critiqueGatewayPiers(input: Geometry): DesignFinding[] {
+  const model = convertGeometry(input, "m");
+  const gateways = (model.forms ?? []).filter((form) => form.kind === "component" && form.component.type === "gateway");
+  if (!gateways.length) return [];
+  const findings: DesignFinding[] = [];
+  for (const wall of model.walls) {
+    if (wall.curveOffset || wall.glazed) continue;
+    const windows = model.openings.filter(({ wallId, kind }) => wallId === wall.id && kind === "window");
+    if (!windows.length) continue;
+    const outside = exteriorSide(wall, model);
+    if (!outside) continue;
+    const [ax, ay] = wall.a, [bx, by] = wall.b;
+    const length = Math.hypot(bx - ax, by - ay);
+    const ux = (bx - ax) / length, uy = (by - ay) / length;
+    for (const form of gateways) {
+      if (form.kind !== "component" || form.component.type !== "gateway") continue;
+      const { width, span, depth, springing } = form.component;
+      const dx = form.center[0] - ax, dy = form.center[1] - ay;
+      const along = dx * ux + dy * uy, outward = outside * (dx * uy - dy * ux);
+      const heading = (form.rotation ?? 0) * Math.PI / 180 - Math.atan2(uy, ux);
+      if (outward < 0 || outward > wall.thickness / 2 + depth / 2 + 0.5 || Math.abs(Math.sin(heading)) > 0.05) continue;
+      const base = form.base - (wall.base ?? 0);
+      for (const window of windows) {
+        const low = window.offset, high = low + window.width;
+        const pier = Math.max(
+          Math.min(high, along - span / 2) - Math.max(low, along - width / 2),
+          Math.min(high, along + width / 2) - Math.max(low, along + span / 2),
+        );
+        const height = Math.min(window.sill + window.height, base + springing) - Math.max(window.sill, base);
+        if (pier <= 0.05 || height <= 0.05) continue;
+        findings.push({ kind: "occluded-opening", level: "issue", elementIds: [window.id, wall.id, form.id],
+          message: `${form.label} covers part of window ${window.id} with a pier. Review the portal width and window spacing against the reference.` });
+      }
+    }
+  }
+  return findings;
+}
+
 export function assessDesign(model: Geometry): DesignAssessment {
   const findings: DesignFinding[] = [];
   const levels = model.levels?.length ? model.levels : [{ id: undefined, name: "the building", base: 0, height: Math.max(...model.walls.map((wall) => wall.height), 3) }];
@@ -266,6 +307,7 @@ export function assessDesign(model: Geometry): DesignAssessment {
   }
 
   findings.push(...critiqueFacade(model, levels));
+  findings.push(...critiqueGatewayPiers(model));
   findings.push(...critiqueComposition(model));
 
   if (model.roof.kind === "none" && !model.slabs?.some(({ role }) => role === "roof")

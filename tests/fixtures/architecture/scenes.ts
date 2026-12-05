@@ -79,12 +79,14 @@ export const architecturalFixtures: Fixture[] = [
       ], 4.2)],
       roof: { kind: "none", pitchDeg: 0 },
       forms: [
-        { kind: "loft", role: "roof", label: "Folded copper roof", visibleIn: [0], profiles: [
+        { kind: "loft", role: "roof", label: "Folded copper roof", visibleIn: [0],
+          finish: { material: "copper", color: "#7a6759" }, profiles: [
           { elevation: 0, outline: [[0, -0.7], [11, -0.4], [11.2, 6], [7, 8], [-0.2, 7]] },
           { elevation: 1, outline: [[-0.8, -1], [11.6, -0.2], [11.5, 6.3], [6.2, 8.4], [0.2, 6.9]] },
           { elevation: 2.2, outline: [[1.4, 0.3], [11.2, 0.5], [10.3, 5.4], [6.5, 7.2], [1.5, 6]] },
         ] },
         { kind: "sweep", role: "canopy", label: "Entry ribbon", level: 0, offset: 2.6, visibleIn: [0],
+          finish: { material: "metal", color: "#5e5a55" },
           curve: "bezier", points: [[0, 0], [2.5, -1.8], [7, -1.6], [11, 0]], width: 1.1, endWidth: 1.6, height: 0.18 },
       ],
     },

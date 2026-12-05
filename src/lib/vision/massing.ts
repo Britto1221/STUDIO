@@ -72,8 +72,7 @@ export function compileMasses(masses: Mass[], context: {
     storey.boundary = storey.occupied.flatMap((part) =>
       part.flatMap((ring) => ring.slice(1).map((point, index): Segment => [ring[index], point])));
     const seeds = [primary, ...solids.filter(({ mass, outline }) => mass.detached && i === 0
-      || (i > 0 && [storeys[i - 1].primary, ...storeys[i - 1].entries.filter((below) => !below.mass.subtract).map((below) => below.outline)]
-        .some((below) => overlaps(below, outline))))
+      || (i > 0 && polygon.intersection([outline], storeys[i - 1].occupied).length > 0))
       .map(({ outline }) => outline)];
     const pending = solids.filter(({ outline }) => !seeds.includes(outline));
     for (let changed = true; changed && pending.length;) {

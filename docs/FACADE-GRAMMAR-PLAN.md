@@ -7,7 +7,8 @@ rectangular cuts and thin frames) and from the techniques studied in the four re
 
 - `surround` also has `archivolt` (stepped rings).
 - `parapet` is a cornice type, not a separate field.
-- The exterior side is found by even-odd parity against the storey's walls, not the slab outline.
+- Composed models use the occupied storey footprints and voids to determine the exterior side. Older models use even-odd parity against their storey's walls.
+- A selected straight exterior wall can override the building-wide façade choices. A confirmed wall treatment is retained when the canonical model is refined from later references.
 - Instancing was not needed: merging per material and element kept the draw calls low.
 - The critic lives in `src/lib/architecture/assess.ts` (`critiqueFacade`). Compilation applies its fixes once to an unconfirmed façade.
 - Curved (arc) walls keep the earlier builder.

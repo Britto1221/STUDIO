@@ -48,7 +48,7 @@ const I: Benchmark = {
     materials: { floor: "#d9d3c7", walls: "#f0ebe2", ceiling: "#f0ebe2", roof: "#f0ebe2" },
     components: [
       { label: "Terrace", type: "plinth", assembly: "Terrace", level: 0, offset: -2.4, at: [0, 0], width: 58, depth: 58, count: 2, stepHeight: 1.2, inset: 2, finish: { material: "sandstone" } },
-      { label: "Portal", type: "gateway", assembly: "Portals", level: 0, at: [0, -15], radial: 4, about: [0, 0], width: 12, height: 17, depth: 2.4, span: 6.6, springing: 8, arch: "pointed", blind: true, layers: 2, framed: true, finish: { material: "marble" }, visibleIn: [0] },
+      { label: "Portal", type: "gateway", assembly: "Portals", level: 0, at: [0, -15], radial: 4, about: [0, 0], width: 10.4, height: 17, depth: 2.4, span: 6.6, springing: 8, arch: "pointed", blind: true, layers: 2, framed: true, finish: { material: "marble" }, visibleIn: [0] },
       { label: "Upper alcove", type: "gateway", assembly: "Portals", level: 0, offset: 7, at: [-9.2, -14.4], mirror: "x", about: [0, 0], radial: 4, width: 5.2, height: 6.6, depth: 0.8, span: 3, springing: 3.4, arch: "pointed", blind: true, layers: 1, finish: { material: "marble" }, visibleIn: [0] },
       { label: "Drum", type: "drum", assembly: "Dome system", at: [0, 0], radius: 7.5, height: 5, count: 8, arch: "pointed", openingWidth: 1.4, openingHeight: 3, finish: { material: "marble" }, visibleIn: [0] },
       { label: "Main dome", type: "dome", assembly: "Dome system", on: "Drum", at: [0, 0], radius: 7.8, rise: 14, shape: "onion", finial: 3, finish: { material: "marble" }, visibleIn: [0] },
