@@ -9,6 +9,8 @@ import { confirmedStoreyHeight } from "./answers";
 import { Geometry, type SpecFact } from "./schemas";
 import type { ConstructionPlan } from "./construction-schema";
 import { expandConcept } from "../architecture/knowledge";
+import { critiqueFacade } from "../architecture/assess";
+import { FacadeSpec } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
@@ -176,6 +178,11 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       ...(plan.design ? { styles: plan.design.styles, principles: plan.design.principles, intent: plan.design.intent, ...(plan.design.sides || Object.keys(fromPrecedent).length ? { sides: { ...fromPrecedentSides(developed, plan), ...plan.design.sides } } : {}),
         ...(precedents.length ? { precedents: precedents.map(({ precedent }) => ({ id: precedent.id, name: precedent.name, wikidata: precedent.wikidata })) } : {}) } : {}),
     } } : {}),
+    // The façade grammar follows the styles; a cornice the plan already places as a moulding is not doubled.
+    ...(plan.design?.styles.length || plan.design?.facade ? { facade: {
+      ...(forms.some((form) => form.kind === "component" && form.component.type === "moulding") ? { cornice: "none" as const } : {}),
+      ...plan.design.facade, provenance: plan.design.facade ? "inferred" as const : "proposed" as const,
+    } } : {}),
     ceiling: false, materials: plan.materials,
     roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
@@ -184,7 +191,24 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   if (!parsed.success) return fail(...parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`));
   const checked = validateGeometry(parsed.data);
   if (!checked.ok) return fail(...checked.errors.map(({ path, message }) => `${path}: ${message}`));
-  return { geometry: parsed.data, issues: checked.warnings.map(({ message }) => message) };
+  return { geometry: refineFacade(parsed.data, plan.design?.facade ?? {}), issues: checked.warnings.map(({ message }) => message) };
+}
+
+/**
+ * Inspection and refinement, once: the façade critic's bounded fixes are applied to a façade Studio proposed or
+ * inferred, never to a choice the plan states explicitly, never to a confirmed façade, and never to walls,
+ * openings or forms. A single pass, not a loop; what it cannot fix stays in the design check for the student.
+ */
+function refineFacade(model: Geometry, explicit: Record<string, unknown>): Geometry {
+  if (!model.facade || model.facade.provenance === "confirmed") return model;
+  const changes: Record<string, unknown> = {};
+  for (const finding of critiqueFacade(model, model.levels ?? [])) for (const op of finding.fix ?? []) {
+    if (op.facadeField in explicit || (op.facadeField === "cornice" && model.facade.cornice === "none")) continue;
+    changes[op.facadeField] = op.option ?? op.value ?? op.flag;
+  }
+  if (!Object.keys(changes).length) return model;
+  const facade = FacadeSpec.safeParse({ ...model.facade, ...changes, provenance: undefined });
+  return facade.success ? { ...model, facade: { ...facade.data, provenance: model.facade.provenance } } : model;
 }
 
 /** The treatment each side was developed with, read from the developed walls. */

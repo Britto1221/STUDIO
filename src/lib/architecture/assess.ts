@@ -1,5 +1,7 @@
+import { facadeFor } from "../geometry/facade-schema";
 import { formTop } from "../geometry/form-stack";
 import { wallPath } from "../geometry/wall-path";
+import type { ModelOperation } from "../model/operations";
 import type { Geometry } from "../vision/schemas";
 import { concept, conceptsForForm } from "./knowledge";
 
@@ -10,8 +12,10 @@ import { concept, conceptsForForm } from "./knowledge";
  * roofed. Each finding names its elements and says why. There is no score: the checks inform, they do not grade.
  */
 export type DesignFinding = {
-  kind: "blank-side" | "floating" | "foreign" | "proportion" | "roof";
+  kind: "blank-side" | "floating" | "foreign" | "proportion" | "roof" | "facade";
   level: "issue" | "note"; message: string; elementIds: string[];
+  /** A bounded, validated change that answers the finding; never offered against a confirmed façade. */
+  fix?: Extract<ModelOperation, { kind: "set_facade" }>[];
 };
 export type DesignAssessment = { findings: DesignFinding[]; provenance: { drawn: number; confirmed: number; inferred: number; proposed: number } };
 
@@ -46,6 +50,80 @@ function exteriorSides(walls: Wall[]): Map<string, Side> {
       out.set(wall.id, Math.abs(normal[0]) > Math.abs(normal[1]) ? (normal[0] > 0 ? "right" : "left") : (normal[1] > 0 ? "rear" : "front"));
       break;
     }
+  }
+  return out;
+}
+
+type SetFacade = Extract<ModelOperation, { kind: "set_facade" }>;
+const set = (facadeField: SetFacade["facadeField"], value: string | number | boolean): SetFacade =>
+  typeof value === "string" ? { kind: "set_facade", facadeField, option: value }
+    : typeof value === "number" ? { kind: "set_facade", facadeField, value } : { kind: "set_facade", facadeField, flag: value };
+
+/**
+ * The façade critic: whether the exterior walls are articulated as a built façade rather than flat planes with
+ * holes. Checks depth layers, a base, a top, entrance emphasis, relief of long repetitive walls, and arch heads
+ * the chosen language does not use. Each finding carries at most three set_facade operations; a confirmed façade
+ * gets the finding without a fix, because only the student may change it.
+ */
+export function critiqueFacade(model: Geometry, levels: { id?: string; base: number; height: number }[]): DesignFinding[] {
+  const styles = model.design?.styles ?? [];
+  const exterior = levels.flatMap((level) => {
+    const sides = exteriorSides(model.walls.filter((wall) => wall.levelId === level.id));
+    return model.walls.filter((wall) => sides.has(wall.id) && !wall.curveOffset).map((wall) => ({ wall, side: sides.get(wall.id)! }));
+  });
+  const solid = exterior.filter(({ wall }) => !wall.glazed);
+  if (!solid.length) return [];
+  const confirmed = model.facade?.provenance === "confirmed";
+  const { provenance: _p, ...explicit } = model.facade ?? {};
+  void _p;
+  const active = styles.length > 0 || Boolean(model.facade);
+  const facade = facadeFor(styles, explicit);
+  const ids = solid.map(({ wall }) => wall.id);
+  const out: DesignFinding[] = [];
+  const add = (message: string, elementIds: string[], fix: SetFacade[], level: DesignFinding["level"] = "issue") =>
+    out.push({ kind: "facade", level, message, elementIds, ...(confirmed || !fix.length ? {} : { fix: fix.slice(0, 3) }) });
+
+  if (!active) {
+    add("The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.", ids,
+      [set("reveal", 0.2), set("sill", "slab"), set("cornice", "band")]);
+    return out;
+  }
+  const layers = [facade.reveal >= 0.12, facade.surround !== "none", facade.sill !== "none", facade.pilasters !== "none" || facade.fins > 0 || facade.niches !== "none"]
+    .filter(Boolean).length;
+  // Flush planes are the point of these languages; framing their openings would be a correction against the design.
+  const flush = styles.some((id) => ["modernism", "minimalism", "bauhaus", "international-style", "high-tech"].includes(id));
+  if (layers < 2 && !flush) add(`The façade reads in ${layers === 0 ? "one plane" : "two planes"}: openings sit near the wall face with nothing around them. Deepen the reveals and frame the openings.`, ids,
+    [...(facade.reveal < 0.12 ? [set("reveal", 0.22)] : []), ...(facade.surround === "none" ? [set("surround", "band")] : []), ...(facade.sill === "none" ? [set("sill", "slab")] : [])]);
+
+  const storeys = new Set(solid.map(({ wall }) => wall.levelId)).size;
+  const tall = Math.max(...solid.map(({ wall }) => wall.height));
+  if (facade.plinth === 0 && !facade.rustication && (storeys > 1 || tall > 6)) add("The walls meet the ground without a base course, so the building looks set down rather than founded.",
+    ids, [set("plinth", 0.6)]);
+
+  const flatRoof = model.roof.kind === "none" || model.roof.kind === "flat";
+  if (facade.cornice === "none" && flatRoof && !(model.forms ?? []).some((form) => form.kind === "component" && form.component.type === "moulding"))
+    add("The walls stop without a cornice, parapet or coping, so the top of the building is undefined.", ids, [set("cornice", storeys > 2 ? "parapet" : "band")]);
+
+  const doors = model.openings.filter((opening) => opening.kind === "door" && solid.some(({ wall, side }) => wall.id === opening.wallId && side === "front"));
+  if (doors.length && facade.doorSurround === "none" && facade.surround === "none") add("The entrance is cut like any other opening; nothing marks it as the way in.",
+    doors.map(({ id }) => id), [set("doorSurround", "frame")]);
+
+  for (const { wall } of solid) {
+    const windows = model.openings.filter((opening) => opening.wallId === wall.id && opening.kind === "window");
+    const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
+    if (length < 18 || windows.length < 6) continue;
+    const widths = windows.map(({ width }) => width);
+    if (Math.max(...widths) - Math.min(...widths) > 0.2) continue;
+    if (facade.pilasters === "none" && facade.fins === 0 && facade.joints === 0) {
+      add(`Wall ${wall.id} repeats ${windows.length} identical windows along ${length.toFixed(0)} m with no vertical division. Group them into bays.`, [wall.id], [set("pilasters", "bays")]);
+      break;
+    }
+  }
+
+  if (explicit.head) {
+    const native = facadeFor(styles).head;
+    if (native !== explicit.head && (native === "flat") !== (explicit.head === "flat")) add(
+      `The windows have ${explicit.head} heads, but ${styles[0] ?? "the chosen language"} commonly uses ${native}. Keep it only if the contrast is intended.`, ids, [], "note");
   }
   return out;
 }
@@ -103,6 +181,8 @@ export function assessDesign(model: Geometry): DesignAssessment {
     if (odd.length && odd.length <= windows.length / 3) findings.push({ kind: "proportion", level: "note", elementIds: odd.map(({ id }) => id),
       message: `${odd.length} window${odd.length === 1 ? "" : "s"} on ${level.name} ${odd.length === 1 ? "differs" : "differ"} strongly from the storey's typical proportion (height ${typical.toFixed(1)} × width).` });
   }
+
+  findings.push(...critiqueFacade(model, levels));
 
   if (model.roof.kind === "none" && !forms.some(({ role }) => ["roof", "shell", "dome", "vault"].includes(role))) {
     findings.push({ kind: "roof", level: "note", elementIds: [], message: "The model has no roof: add one, or confirm that the top storey is an open terrace." });

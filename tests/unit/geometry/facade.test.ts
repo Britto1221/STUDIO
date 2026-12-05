@@ -1,0 +1,120 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { assessDesign } from "@/lib/architecture/assess";
+import { facadeFor, FacadeSpec } from "@/lib/geometry/facade-schema";
+import { buildReferenceScene } from "@/lib/geometry/reference-scene";
+import { applyOperations, normaliseOperation } from "@/lib/model/operations";
+import { ConstructionPlan } from "@/lib/vision/construction-schema";
+import { compileConstruction } from "@/lib/vision/construction";
+
+const plan = (design: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ConstructionPlan.parse({
+  title: "Façade", references: [{ source: 0, role: "geometry", side: "front", note: "Front elevation" }],
+  levels: [{ name: "Ground", height: 7, slabThickness: 0.3, perimeter: [
+    { at: [-12, -6], thickness: 0.5, openings: [
+      ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: "window", offset: 1.5 + i * 3.6 + (i > 2 ? 2 : 0), width: 1.4, height: 2.4, sill: 1, visibleIn: [0] })),
+      { kind: "door", offset: 11, width: 1.8, height: 3, sill: 0, visibleIn: [0] },
+    ] },
+    { at: [12, -6], thickness: 0.5 }, { at: [12, 6], thickness: 0.5 }, { at: [-12, 6], thickness: 0.5 },
+  ] }],
+  roof: { kind: "flat", pitchDeg: 0 }, materials: { floor: "#cccccc", walls: "#eeeeee", ceiling: "#ffffff", roof: "#888888" },
+  design: { intent: "Test", confirmed: [], missing: [], styles: ["gothic"], principles: [], roofStrategy: "Flat", materialStrategy: "Stone",
+    sides: { left: "plain", right: "plain", rear: "plain" }, ...design },
+  assumptions: [], ...extra,
+});
+const model = (design: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => {
+  const result = compileConstruction(plan(design, extra), 1);
+  if (!result.geometry) throw new Error(result.issues.join("; "));
+  return result.geometry;
+};
+const meshes = (object: THREE.Object3D) => {
+  const list: THREE.Mesh[] = [];
+  object.traverse((child) => { if (child instanceof THREE.Mesh) list.push(child); });
+  return list;
+};
+const triangles = (object: THREE.Object3D) => meshes(object).reduce((sum, mesh) => {
+  const geometry = mesh.geometry as THREE.BufferGeometry;
+  return sum + (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+}, 0);
+
+describe("façade grammar", () => {
+  it("takes defaults from the design language and lets explicit choices override them", () => {
+    expect(facadeFor(["gothic"])).toMatchObject({ head: "lancet", glazing: "tracery", cornice: "parapet" });
+    expect(facadeFor(["mughal"])).toMatchObject({ head: "pointed", surround: "alfiz", glazing: "lattice", cornice: "chhajja" });
+    expect(facadeFor(["gothic"], { head: "flat" }).head).toBe("flat");
+    expect(facadeFor([]).surround).toBe("none");
+    expect(FacadeSpec.safeParse({ reveal: 3 }).success).toBe(false);
+  });
+
+  it("records the façade on a styled model and builds articulated walls at detail 3 and 4", () => {
+    const geometry = model({ styles: ["neoclassical"] });
+    expect(geometry.facade?.provenance).toBe("proposed");
+    const detailed = buildReferenceScene(geometry, { detail: 4 }).object;
+    const lods = new Set(meshes(detailed).map((mesh) => mesh.userData.lod));
+    expect(lods.has(4)).toBe(true);
+    expect(meshes(detailed).some((mesh) => mesh.userData.kind === "glass")).toBe(true);
+    // Every façade piece keeps an id so it stays selectable.
+    expect(meshes(detailed).filter((mesh) => mesh.userData.lod).every((mesh) => typeof mesh.userData.id === "string")).toBe(true);
+    const counts = ([1, 2, 3, 4] as const).map((detail) => triangles(buildReferenceScene(geometry, { detail }).object));
+    expect(counts[2]).toBeGreaterThan(counts[1]);
+    expect(counts[3]).toBeGreaterThan(counts[2]);
+    expect(meshes(buildReferenceScene(geometry, { detail: 3 }).object).some((mesh) => mesh.userData.lod === 4)).toBe(false);
+  });
+
+  it("cuts real holes in lattice windows instead of laying glass over them", () => {
+    const lattice = buildReferenceScene(model({ styles: ["mughal"] }), { detail: 4 }).object;
+    const opening = meshes(lattice).filter((mesh) => mesh.userData.id === "level-1-wall-1-opening-1");
+    expect(opening.length).toBeGreaterThan(0);
+    expect(opening.some((mesh) => mesh.userData.kind === "glass")).toBe(false);
+  });
+
+  it("changes the façade by a validated operation and refuses to change a confirmed one without agreement", () => {
+    const geometry = model();
+    const wire = normaliseOperation({ kind: "set_facade", facadeField: "head", option: "pointed" });
+    expect(wire.ok).toBe(true);
+    const changed = applyOperations(geometry, [{ kind: "set_facade", facadeField: "head", option: "pointed" }]);
+    expect(changed.ok && changed.model.facade).toMatchObject({ head: "pointed", provenance: "confirmed" });
+    if (!changed.ok) return;
+    expect(changed.model.walls).toEqual(geometry.walls);
+    const refused = applyOperations(changed.model, [{ kind: "set_facade", facadeField: "head", option: "flat" }]);
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.refusals[0].needsConfirmation).toBe(true);
+    const acknowledged = applyOperations(changed.model, [{ kind: "set_facade", facadeField: "head", option: "flat", acknowledge: true }]);
+    expect(acknowledged.ok && acknowledged.model.facade?.head).toBe("flat");
+    expect(applyOperations(geometry, [{ kind: "set_facade", facadeField: "reveal", value: 9 }]).ok).toBe(false);
+    expect(applyOperations(geometry, [{ kind: "set_facade", facadeField: "head", option: "wavy" }]).ok).toBe(false);
+  });
+});
+
+describe("façade critic", () => {
+  const facadeFindings = (geometry: ReturnType<typeof model>) => assessDesign(geometry).findings.filter(({ kind }) => kind === "facade");
+
+  it("finds flat unarticulated walls and offers a bounded fix that clears the finding", () => {
+    const geometry = model({ styles: [] });
+    const [finding] = facadeFindings(geometry);
+    expect(finding.message).toMatch(/flat planes/);
+    expect(finding.fix?.length).toBeLessThanOrEqual(3);
+    const fixed = applyOperations(geometry, finding.fix!);
+    expect(fixed.ok).toBe(true);
+    if (!fixed.ok) return;
+    expect(facadeFindings(fixed.model).map(({ message }) => message)).not.toContainEqual(expect.stringMatching(/flat planes|one plane|two planes/));
+    expect(fixed.model.walls).toEqual(geometry.walls);
+    expect(fixed.model.openings).toEqual(geometry.openings);
+  });
+
+  it("asks for a base, a top, an entrance and bays, and offers no fix on a confirmed façade", () => {
+    const geometry = model({ styles: ["contemporary"], facade: { plinth: 0, cornice: "none", doorSurround: "none", surround: "none", fins: 0, pilasters: "none" } });
+    const messages = facadeFindings(geometry).map(({ message }) => message);
+    expect(messages).toContainEqual(expect.stringMatching(/base course/));
+    expect(messages).toContainEqual(expect.stringMatching(/cornice, parapet or coping/));
+    expect(messages).toContainEqual(expect.stringMatching(/entrance/));
+    expect(messages).toContainEqual(expect.stringMatching(/identical windows/));
+    const confirmed = { ...geometry, facade: { ...geometry.facade!, provenance: "confirmed" as const } };
+    expect(facadeFindings(confirmed).every(({ fix }) => fix === undefined)).toBe(true);
+  });
+
+  it("notes an arch head foreign to the design language without correcting it", () => {
+    const [note] = facadeFindings(model({ facade: { head: "flat" } })).filter(({ level }) => level === "note");
+    expect(note.message).toMatch(/flat heads, but gothic commonly uses lancet/);
+    expect(note.fix).toBeUndefined();
+  });
+});

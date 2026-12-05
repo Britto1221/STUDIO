@@ -6,6 +6,7 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
 import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
+import { FACADE_FIELDS, FacadeSpec, facadeFor } from "@/lib/geometry/facade-schema";
 import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/form-stack";
 import { concept, expandConcept } from "@/lib/architecture/knowledge";
 import { applyEdit, isConfirmed } from "./canonical";
@@ -68,6 +69,11 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     value: z.number().finite().optional(), option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
     flag: z.boolean().optional(), acknowledge: z.boolean().optional(),
   }),
+  // The façade grammar: one choice at a time (opening heads, surrounds, sills, glazing, base, cornice, niches, joints, fins).
+  z.object({
+    kind: z.literal("set_facade"), facadeField: z.enum(FACADE_FIELDS), option: z.string().max(40).optional(),
+    value: z.number().finite().optional(), flag: z.boolean().optional(), acknowledge: z.boolean().optional(),
+  }),
   // A named library element (a chhatri, a minaret, a portico), expanded into seated components.
   z.object({
     kind: z.literal("add_concept"), id: Id.optional(), concept: Id, name: z.string().trim().min(1).max(60).optional(),
@@ -126,6 +132,7 @@ export const WireOperation = z.object({
   component: ComponentWire.nullable().optional(),
   rotation: z.number().nullable().optional(),
   field: z.enum(COMPONENT_FIELDS).nullable().optional(),
+  facadeField: z.enum(FACADE_FIELDS).nullable().optional(),
   option: z.string().nullable().optional(),
   flag: z.boolean().nullable().optional(),
   role: z.enum(formRoles).nullable().optional(),
@@ -566,6 +573,20 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       }
       return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge });
     }
+    case "set_facade": {
+      if (origin.facade?.provenance === "confirmed" && !op.acknowledge) {
+        return { ok: false, message: "The façade treatment was confirmed. Confirm the change.", needsConfirmation: true, elementIds: ["facade"] };
+      }
+      const value = op.option ?? op.value ?? op.flag;
+      if (value === undefined) return { ok: false, message: `Give a value for ${op.facadeField}.` };
+      const { provenance: _provenance, ...current } = model.facade ?? {};
+      void _provenance;
+      const parsed = FacadeSpec.safeParse({ ...current, [op.facadeField]: value });
+      if (!parsed.success) return { ok: false, message: `Façade ${op.facadeField}: ${parsed.error.issues[0]?.message ?? "invalid value"}.` };
+      const next = structuredClone(model);
+      next.facade = { ...parsed.data, provenance: "confirmed" };
+      return { ok: true, model: next, targets: ["facade"], summary: `Set the façade ${op.facadeField} to ${value}.` };
+    }
     case "add_concept": {
       const item = concept(op.concept);
       const support = op.restsOn ? model.forms?.find((form) => form.id === op.restsOn) : undefined;
@@ -748,6 +769,7 @@ export function describeModel(model: Geometry): string {
     `roof: ${model.roof.kind}, pitch ${model.roof.pitchDeg} degrees`,
     `materials: floor ${model.materials.floor}, walls ${model.materials.walls}, ceiling ${model.materials.ceiling}, roof ${model.materials.roof}`,
     `surfaces you can change with set_surface_material: floor, walls, ceiling, roof`,
+    `façade (set_facade): ${Object.entries(facadeFor(model.design?.styles, model.facade ?? {})).map(([key, value]) => `${key} ${value}`).join(", ")}${model.facade?.provenance === "confirmed" ? ", confirmed" : ""}`,
     ...levels,
     ...assemblies,
     ...roomList,
@@ -792,6 +814,7 @@ export const INTERPRETER_SYSTEM = [
   "Use optional assembly (open, glazed or solid) and recess on add_opening or set_opening. Recess is signed from the wall centre plane and cannot exceed half its thickness.",
   "Parametric forms: add_form creates a bounded sweep (spineCurve and points, width, height, optional endWidth/endHeight/repeat), loft (profiles with corresponding outlines), or revolve (center, profile, angle). Give every new form a fresh id and a useful role and label. set_form_parameter edits a numeric dimension; profile_elevation requires profileIndex. move_form_point edits a sweep control point, a loft vertex (requires profileIndex), or a revolve profile point. remove_form deletes one form. Never add executable code.",
   "Parametric components (domes, drums, towers, arcades, gateways, vaults, plinths, colonnades, spires, mouldings, screens, buttresses): change one parameter with set_component, giving formId, field and a number in value, a named choice in option (dome profile, arch shape, column order, screen pattern, cap) or a flag. \"Change this arch to ogee\" is set_component with field arch and option ogee; \"make the dome bulbous\" is field shape with option onion. Detail: \"flute these columns\" is field fluted with flag true; \"give the portico a pediment\" is field pediment with a height in value (the colonnade needs an entablature); \"deepen this portal with receding arches\" is field layers (0–4) and depth; \"frame this arch\" is field framed; a gateway's \"depth\" is its recess.",
+  "Façade articulation applies to every exterior wall: set_facade with facadeField and option, value or flag. Fields: head and doorHead (an arch shape), surround and doorSurround (none, band, architrave, alfiz, hood, aedicule, frame, archivolt), sill (none, slab, bracketed), keystone, voussoirs (flags), reveal (metres), glazing (plain, cross, grid, tracery, lattice, louvred), plinth (metres), stringCourse (flag), cornice (none, band, corbelled, classical, chhajja, parapet, crenellated), pilasters (none, bays, corners), niches (none, arched, panel), rustication (flag), joints and fins (metres), spandrels (flag). \"Make the windows pointed\" is set_facade head pointed; \"add a cornice\" is cornice classical or band as the style suggests.",
   "Add a named architectural element with add_concept: concept is a library id (chhatri, minaret, portico, rotunda, pavilion, colonnade, arcade, jaali, onion-dome, flying-buttress and others in architecturalKnowledge), center its plan position, optional size in metres, rotation, option for an arch shape or profile, and restsOn the id of the form it stands on (a chhatri on a roof terrace stands on a level: give levelId and base instead). Studio builds its parts and seats them on one another.",
   "architecturalKnowledge, when given, describes the terms in the request and the selected elements: use it to choose operations that keep the existing design language. To make a design more of a style, change the elements its profile names (arch shapes, profiles, ornament) rather than adding elements it lists as foreign. A question such as \"what is this called?\" needs no operation: answer it in summary from architecturalKnowledge.",
   "architecturalPrecedents, when given, is a documented building whose strategies match the model's language. For \"how can I improve this?\" propose operations that follow one of its strategies where this design lacks it, and name the precedent in summary; never copy its dimensions.",

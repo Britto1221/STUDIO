@@ -639,7 +639,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
 
             {canonical ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} onSelectionChange={setChangeSelection}
               onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
-            {canonical ? <DesignCheck model={canonical} onSelect={setChangeSelection} /> : null}
+            {canonical ? <DesignCheck model={canonical} onSelect={setChangeSelection}
+              onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
             {canonical && state.sketchModel ? <ModelCheck sessionId={id} model={canonical} sketch={state.sketchModel}
               aspect={Number(aspectKey.split(",")[0]) || 4 / 3}
               imageUrl={reference && primary && reference.id === primary.id ? reference.url : undefined}
