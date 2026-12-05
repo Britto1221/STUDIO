@@ -374,3 +374,73 @@ The scorer finds the best overlap for each annotated outline independently. A sc
     - Desktop passed when run alone on the same build.
     - In the three-way parallel run, desktop's Pascal chunk did not load within 35 s, which points to contention.
   - **Gemini:** no live requests were made.
+
+## Architectural knowledge and design completion (2026-12-05)
+
+- **Knowledge engine.** `src/lib/architecture/` is a local, structured library: no separate model, vector database or service. It holds 39 styles with profiles (period, forms, plan, proportions, roofs, openings, façade, ornament, structure, symmetry, typical elements, elements foreign to the style, materials, modelling strategy); massing, historical, arch, dome, vault, order and contemporary elements; 26 design principles; 18 form strategies; and 12 typologies. Every concept has synonyms in professional and ordinary language and a geometry mapping:
+  - `component`: a parametric component preset.
+  - `recipe`: several components seated on one another (a chhatri is a base, a ring of columns and a dome).
+  - `form`, `native` or `composition`: how Studio builds it.
+  - `approximate`: built only approximately (muqarnas, fan vault), with the limitation stated.
+
+  Search normalises accents and plurals and prefers the longest phrase. `retrieveKnowledge` returns only the named concepts, capped at 10 entries and 3,600 characters, so the whole library never goes into a request. The wording is original (see `LICENSES.md`).
+- **Geometry added for the vocabulary:**
+  - Lancet, tudor, elliptical, parabolic and trefoil arches.
+  - Ribbed and cloister vaults, and faceted domes.
+  - The composite order.
+  - Baluster and tracery screens.
+  - Buttresses, including flying buttresses.
+- **Design brief and completion.** Construction plans gain:
+  - `design`: intent; what the drawings settle and what is missing; library style and principle ids; roof and material strategy; and a treatment for each undrawn side (`continue`, `mirror`, `secondary`, `plain`).
+  - `concepts`: library elements placed by name and expanded into seated components.
+  - `alternatives`: up to three named variations compiled from the same plan, with no further request.
+
+  `src/lib/vision/develop.ts` develops undrawn sides deterministically:
+  - It classifies each wall by its outward side and reads the front's bay module and typical window.
+  - A side as long as the front keeps the front's exact bays, so it lines up with repeated portals. A longer or shorter side continues the module, centred.
+  - Doors become windows. A secondary side is quieter. A mirrored rear reflects the front only when it is the same length.
+  - An upper storey that no reference shows stacks the front below it, with a guarding sill.
+
+  Drawn sides and walls that already have openings are never changed. Developed openings are `proposed` and carry the note "Developed from the front elevation's bay rhythm; a design proposal, not drawn or measured".
+- **Design checks.** `assessDesign` reports, without any score:
+  - A blank side behind a front with a rhythm (unless the brief declares it plain).
+  - Components that float above every support.
+  - Elements foreign to the chosen style's profile.
+  - Windows far from their storey's proportion.
+  - A missing roof.
+  - Counts of drawn, confirmed, inferred and proposed elements.
+
+  Vision shows these as a Design check panel. "Select" limits the next described change to the finding's elements.
+- **Conversation.**
+  - Analysis and edit requests carry the retrieved knowledge digest. Edits add the selected elements' concepts and the model's styles.
+  - The interpreter knows `set_component` choices (for example "change this arch to ogee").
+  - A new `add_concept` operation places a library element by name, its parts seated on one another in one assembly.
+  - Selecting an element shows what it is called and its definition from the library, with no request.
+  - "Let Studio complete the rest" delegates every open question in one step.
+  - The build card shows the completion plan and its options.
+- **Mirror rotation fix.** A component mirrored across x took `180 − r` and across y `−r`, the wrong way round, so a front-facing element mirrored across x faced the rear. Symmetric shapes hid it until the Gothic benchmark's flying buttresses needed copies facing the other side. It is now `−r` across x and `180 − r` across y, with a regression test.
+- **Completion benchmarks I–Q.** `tests/fixtures/architecture/completion.ts` holds nine hand-authored plans in which only the front, or a plan and the front, is drawn:
+  - I: Mughal tomb from its front alone
+  - J: Ottoman domed mosque
+  - K: neoclassical hall with a portico
+  - L: Gothic church with flying buttresses
+  - M: Art Deco setback tower
+  - N: Brutalist institute with a cantilevered block
+  - O: tropical school with eaves and louvres
+  - P: library from a plan and one elevation
+  - Q: five storeys from one drawn storey
+
+  The courtyard mosque (F), freeform cultural building (D), curved contemporary school (C) and twisting tower (G) are reused. Each completion plan compiles within its intended size, develops its undrawn sides as marked proposals and passes the design checks with no issue. Each benchmark request is recognised in professional and in ordinary words. Those tests found missing everyday phrases ("triangular roof end", "arched supports on the outside", "overhanging"), which were added. No plan is a template in the engine.
+- **Visual acceptance.** All 17 sheets (A–Q) were re-rendered and inspected in [docs/acceptance/benchmarks](acceptance/benchmarks/). Fixes made after inspection:
+  - Side windows half hidden behind portal piers, fixed by keeping the front's exact bays.
+  - Upper-storey stacked windows taller than their storey, now fitted to it.
+  - Windows behind portico columns in the K plan.
+  - A single 12 m Brutalist storey, now three storeys.
+  - The tropical roof's missing eaves.
+  - Chrome-looking metal: roughness raised from 0.32 to 0.5.
+- **Limits that remain:**
+  - No half-dome, hip roof or separate pediment component. The Ottoman semi-domes are read as corner domes, and the classical pediment is the gable end.
+  - Muqarnas and fan vaults are approximations.
+  - Openings are rectangular cuts; the arch shape lives in components.
+  - Lighting in front views remains flat in the harness.
+- **Checks.** Typecheck, lint (0 problems), the full Vitest suite and the production build pass. Synthetic e2e: 37 passed, 20 skipped, 3 failed. The three failures are one journey (`studio.spec.ts` "creates a project, attaches a calculation and exports a protected rendering package") on each project; it also fails, at the same upload step, on the baseline commit 8a67f3e, so it predates this work and is not a regression. All architecture, construction and Vision journeys pass. No live Gemini request was made.

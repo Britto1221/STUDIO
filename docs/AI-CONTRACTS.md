@@ -110,3 +110,21 @@ Components describe domes, drums, towers, arcades, gateways, vaults, plinths, co
 A later rebuild from more references refines the built model through `carryConfirmed`. Confirmed elements keep their ids and values. Any confirmed element the new plan lacks is reported, and saving still refuses to remove it without an explicit removal.
 
 Vision prefers usable reviewed plan topology. For references without a usable plan, it validates the construction proposal and offers **Build the model**. For mixed input, aligned landmarks can attach supplementary forms while preserving the reviewed native elements. The same canonical model feeds interactive viewing, scoped edits, persistence, still rendering and export.
+
+
+
+### Design completion and architectural knowledge
+
+- **Retrieved knowledge.** Requests carry `architecturalKnowledge` only when the request names library concepts. It is a bounded digest of at most 10 concepts and 3,600 characters, built by `retrieveKnowledge` from the instruction and preferences (analysis), or from the request, the selected elements' concepts and the model's styles (edits).
+- **Design brief.** Before the strategy, the planner fills `design`:
+  - intent
+  - confirmed and missing
+  - up to three library style ids and up to six principle ids, all enums in the response schema
+  - roof and material strategy
+  - a treatment for each undrawn side
+
+  It gives openings only on drawn sides. Studio develops the rest (`develop.ts`) and marks them `proposed`.
+- **`concepts`** place library elements by id (chhatri, minaret, portico, rotunda, pavilion, and single components such as colonnade or onion-dome). Studio expands them into seated components with `expandConcept`.
+- **`alternatives`** (at most three, only when options are asked for or a decisive choice is open) change named elements of the same plan (arch, shape, scale, omit), the roof, side treatments or styles. Omitting an element omits what stands on it. They compile locally and cost no further request.
+- **Edits.** The interpreter covers components through `set_component`, with named choices in `option`, and adds library elements with `add_concept`. "What is this called?" needs no operation: the studio answers from the library.
+- **Schema size.** The analysis response schema grew from about 24 KB to about 30 KB with the library enums. A test caps it at 40 KB.

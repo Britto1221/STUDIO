@@ -6,7 +6,10 @@ import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { applyPresentation, type ModelPresentation } from "@/lib/geometry/presentation";
 import { compileConstruction } from "@/lib/vision/construction";
 import type { Geometry } from "@/lib/vision/schemas";
-import { benchmarks } from "../fixtures/architecture/benchmarks";
+import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
+import { completionBenchmarks } from "../fixtures/architecture/completion";
+
+const benchmarks = [...historical, ...completionBenchmarks];
 
 // Offline render harness: the product's own scene, lighting and camera code on benchmark models, so geometry
 // can be inspected without the app, an account or any network. Not shipped.

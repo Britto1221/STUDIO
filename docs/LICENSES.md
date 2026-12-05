@@ -42,3 +42,14 @@ repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check befo
 
 - Pascal Group Inc. MIT notice for the `@pascal-app/*` packages (included in `node_modules` licence files; repeat in the About page before release).
 - Three.js, OpenCV.js and onnxruntime notices, as already required by their licences.
+
+
+
+## Architectural knowledge library
+
+`src/lib/architecture/concepts/*` is original editorial text written for Studio: definitions, style profiles, synonyms and modelling notes in this project's own words. No text was copied from architectural textbooks, encyclopaedias or websites. Terminology follows common professional usage, which is not itself protected.
+
+The Getty Art & Architecture Thesaurus (AAT) was considered as a reference vocabulary. The Getty publishes its vocabularies as Linked Open Data under the Open Data Commons Attribution Licence (ODC-By 1.0), which allows reuse with attribution. Nothing from the AAT was imported, so no attribution is owed now. If AAT identifiers or labels are imported later:
+- re-read the Getty's current terms;
+- keep the AAT identifiers with the imported terms;
+- add the attribution to the product's About page.
