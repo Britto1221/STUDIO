@@ -506,6 +506,7 @@ export const Geometry = z.object({
    */
   footprints: z.array(z.object({
     id: geometryId, outline: z.array(pt).min(3).max(400), base: z.number().min(0), height: z.number().positive(),
+    holes: z.array(z.array(pt).min(3).max(400)).max(40).optional(),
     void: z.boolean().optional(),
   })).max(200).optional(),
   materials: z.object({

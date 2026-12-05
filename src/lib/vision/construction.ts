@@ -13,6 +13,7 @@ import { critiqueFacade } from "../architecture/assess";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
 import { compileMasses } from "./massing";
+import polygon from "polygon-clipping";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
 type Point = Geometry["floor"][number];
@@ -132,7 +133,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   }
   // The composed masses on the same storey grid; a void inside the drawn storeys opens their plates and roof.
   const composed = plan.masses?.length ? compileMasses(plan.masses, {
-    levels, rings, slabThickness: plan.levels.map((storey) => storey.slabThickness), finish,
+    levels, primary: rings.map((ring) => [[ring]]), slabThickness: plan.levels.map((storey) => storey.slabThickness), finish,
     evidence: (id, sources) => sources?.length ? evidence(id, sources) : "proposed",
   }) : undefined;
   if (composed) {
@@ -267,12 +268,12 @@ function fromPrecedentSides(developed: Map<string, string>, plan: ConstructionPl
   return out;
 }
 
-/** Attach supplementary forms without changing the reviewed plan's existing elements. */
+/** Register supplementary forms and masses without changing the reviewed plan's native elements. */
 export function attachConstructionForms(building: BuildingResult, plan: ConstructionPlan, sourceCount: number): Result {
   const { geometry: base, projectPlanPoint } = building;
   const registration = plan.planRegistration;
-  if (!base || !projectPlanPoint || !registration || !(plan.forms?.length || plan.components?.length)) {
-    return { geometry: null, issues: ["A supplementary form needs at least three matching plan landmarks."] };
+  if (!base || !projectPlanPoint || !registration) {
+    return { geometry: null, issues: ["Supplementary geometry needs at least three matching plan landmarks."] };
   }
   const from = registration.anchors.map(({ model }) => model);
   const to = registration.anchors.flatMap(({ image }) => {
@@ -288,7 +289,7 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   const origin = transform([0, 0]), x = transform([1, 0]);
   const scale = segLength(origin, x);
   if (scale < 0.1 || scale > 10) return { geometry: null, issues: ["The supplementary scale is inconsistent with the reviewed plan."] };
-  const result = compileConstruction(plan, sourceCount);
+  const result = compileConstruction({ ...plan, masses: undefined }, sourceCount);
   if (!result.geometry) return result;
   const levels = base.levels ?? [];
   if (levels.length !== plan.levels.length) return { geometry: null, issues: ["The references disagree on the number of storeys."] };
@@ -298,6 +299,54 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   const planLevels = result.geometry.levels ?? [];
   const planTop = Math.max(...planLevels.map(({ base, height }) => base + height));
   const turn = Math.atan2(x[1] - origin[1], x[0] - origin[0]) * 180 / Math.PI;
+  const registeredMaterials: NonNullable<Geometry["elementMaterials"]> = [];
+  const registeredLinks: NonNullable<Geometry["sourceLinks"]> = [];
+  const issueList: string[] = [];
+  const reviewedSlabs = base.slabs ?? [];
+  const massSlabs = reviewedSlabs.length ? reviewedSlabs : [{
+    id: "reviewed-floor", spaceId: "reviewed-floor", label: "Reviewed floor", outline: base.floor,
+    base: levels[0].base, levelId: levels[0].id, thickness: 0.15, provenance: "observed" as const,
+  }];
+  const composed = plan.masses?.length ? compileMasses(plan.masses.map((mass) => ({
+    ...mass, outline: mass.outline.map(transform),
+    setback: mass.setback === undefined ? undefined : mass.setback * scale,
+    rise: mass.rise === undefined ? undefined : mass.rise * scale,
+    thickness: mass.thickness === undefined ? undefined : mass.thickness * scale,
+    bay: mass.bay === undefined ? undefined : mass.bay * scale,
+    window: mass.window && { width: mass.window.width * scale, height: mass.window.height * scale, sill: mass.window.sill * scale },
+  })), {
+    levels, preservePrimary: true,
+    primary: levels.map(({ base: datum }) => {
+      const plates = massSlabs.filter((slab) => !slab.role && Math.abs(slab.base - datum) < 1e-6);
+      return polygon.union(plates.map((slab) => [slab.outline, ...(slab.holes ?? [])]))
+        .map((part) => part.map((ring) => ring.slice(0, -1)));
+    }),
+    slabThickness: levels.map(({ id }) => massSlabs.find((slab) => slab.levelId === id)?.thickness ?? 0.25),
+    evidence(id, sources = []) {
+      const unique = [...new Set(sources)];
+      for (const source of unique) {
+        if (!plan.references.some((ref) => ref.source === source && ref.role !== "appearance")) {
+          issueList.push(`${id} claims geometry from unavailable or appearance-only reference ${source + 1}.`);
+        } else {
+          registeredLinks.push({ elementId: id, source, note: "Registered to the reviewed plan; dimensions are estimated." });
+        }
+      }
+      return unique.length ? "observed" : "proposed";
+    },
+    finish(id, value) {
+      if (value) registeredMaterials.push({ elementId: id, material: value.material, color: value.color ?? materialColour(value.material) });
+    },
+  }) : undefined;
+  if (composed) {
+    for (const [index, level] of levels.entries()) for (const wall of base.walls) {
+      if (wall.levelId ? wall.levelId !== level.id : Math.abs((wall.base ?? 0) - level.base) > 1e-6) continue;
+      const points = wallPath(wall).points();
+      points.slice(1).forEach((point, i) => composed.exterior(index, points[i], point, true));
+    }
+    composed.buildWalls();
+  }
+  const slabs = composed?.plates(massSlabs) ?? base.slabs;
+  if (composed?.issues.length || issueList.length) return { geometry: null, issues: [...(composed?.issues ?? []), ...issueList] };
   for (const form of result.geometry.forms ?? []) {
     // Keep each element's height above its own datum (a storey or the top), scaled to the reviewed plan.
     const levelIndex = form.levelId ? planLevels.findIndex(({ id }) => id === form.levelId) : -1;
@@ -335,11 +384,14 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   if (forms.some((form) => form.role === "roof") && base.roof.kind !== "none") {
     return { geometry: null, issues: ["The reviewed model has a roof. Replace it through an explicit model edit."] };
   }
-  const parsed = Geometry.safeParse({ ...base, forms: [...(base.forms ?? []), ...forms],
+  const parsed = Geometry.safeParse({ ...base,
+    walls: [...base.walls, ...(composed?.walls ?? [])], openings: [...base.openings, ...(composed?.openings ?? [])],
+    slabs, forms: [...(base.forms ?? []), ...forms, ...(composed?.forms ?? [])],
+    ...(composed ? { footprints: composed.footprints } : {}),
     ...(assemblies.length ? { assemblies: [...(base.assemblies ?? []), ...assemblies] } : {}),
-    sourceLinks: [...(base.sourceLinks ?? []), ...rekey(result.geometry.sourceLinks)],
+    sourceLinks: [...(base.sourceLinks ?? []), ...rekey(result.geometry.sourceLinks), ...registeredLinks],
     uncertainty: [...(base.uncertainty ?? []), ...rekey(result.geometry.uncertainty)],
-    elementMaterials: [...(base.elementMaterials ?? []), ...rekey(result.geometry.elementMaterials)],
+    elementMaterials: [...(base.elementMaterials ?? []), ...rekey(result.geometry.elementMaterials), ...registeredMaterials],
   });
   if (!parsed.success) return { geometry: null, issues: ["The supplementary geometry exceeds the model limits."] };
   const checked = validateGeometry(parsed.data);

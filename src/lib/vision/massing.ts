@@ -1,6 +1,6 @@
 import type { ConstructionPlan } from "./construction-schema";
 import type { Geometry } from "./schemas";
-import polygon, { type MultiPolygon } from "polygon-clipping";
+import polygon, { type MultiPolygon, type Polygon } from "polygon-clipping";
 import { isSelfIntersecting, polygonArea, segLength } from "../geometry/validate";
 
 type Point = [number, number];
@@ -15,11 +15,12 @@ type Segment = [Point, Point];
  * ordinary walls, openings, floor plates and roof forms on the shared storey grid.
  */
 export function compileMasses(masses: Mass[], context: {
-  levels: Level[]; rings: Point[][]; slabThickness: number[];
+  levels: Level[]; primary: MultiPolygon[]; slabThickness: number[];
+  preservePrimary?: boolean;
   evidence: (id: string, sources?: number[]) => "observed" | "inferred" | "proposed";
   finish: (id: string, value?: Mass["finish"]) => void;
 }) {
-  const { levels, rings } = context;
+  const { levels } = context;
   const walls: Geometry["walls"] = [];
   const openings: Geometry["openings"] = [];
   const floors: Slab[] = [];
@@ -28,7 +29,7 @@ export function compileMasses(masses: Mass[], context: {
   const footprints: Footprint[] = [];
   const issues: string[] = [];
   const storeys = levels.map((level, index) => ({
-    level, primary: rings[index], entries: [] as { mass: Mass; id: string; outline: Point[] }[],
+    level, primary: context.primary[index], entries: [] as { mass: Mass; id: string; outline: Point[] }[],
     voids: [] as Point[][], boundary: [] as Segment[], claimed: [] as Segment[], occupied: [] as MultiPolygon,
   }));
   for (const [index, mass] of masses.entries()) {
@@ -65,32 +66,37 @@ export function compileMasses(masses: Mass[], context: {
   };
   for (const [i, storey] of storeys.entries()) {
     const { level, primary, entries, voids } = storey;
-    footprints.push({ id: `${level.id}-footprint`, outline: primary, base: level.base, height: level.height });
+    primary.forEach(([outline, ...holes], index) => footprints.push({
+      id: `${level.id}-footprint${index ? `-${index + 1}` : ""}`, outline,
+      ...(holes.length ? { holes } : {}), base: level.base, height: level.height,
+    }));
     const solids = entries.filter(({ mass }) => !mass.subtract);
-    const occupied = polygon.union([primary], ...solids.map(({ outline }) => [outline]));
+    const occupied = polygon.union(primary, ...solids.map(({ outline }) => [outline]));
     storey.occupied = polygon.difference(occupied, ...voids.map((outline) => [outline]));
     storey.boundary = storey.occupied.flatMap((part) =>
       part.flatMap((ring) => ring.slice(1).map((point, index): Segment => [ring[index], point])));
-    const seeds = [primary, ...solids.filter(({ mass, outline }) => mass.detached && i === 0
+    const seeds: Polygon[] = [...primary, ...solids.filter(({ mass, outline }) => mass.detached && i === 0
       || (i > 0 && polygon.intersection([outline], storeys[i - 1].occupied).length > 0))
-      .map(({ outline }) => outline)];
-    const pending = solids.filter(({ outline }) => !seeds.includes(outline));
+      .map(({ outline }) => [outline])];
+    const pending = solids.filter(({ outline }) => !seeds.some(([ring]) => ring === outline));
     for (let changed = true; changed && pending.length;) {
       changed = false;
       for (let j = pending.length - 1; j >= 0; j--) {
         if (!seeds.some((seed) => touches(pending[j].outline, seed))) continue;
-        seeds.push(pending[j].outline);
+        seeds.push([pending[j].outline]);
         pending.splice(j, 1);
         changed = true;
       }
     }
     for (const { mass } of pending) issues.push(`Mass ${mass.label} does not touch the building or a supported mass on storey ${i + 1}.`);
     if (voids.length && !pending.length) {
-      const primaryParts = storey.occupied.filter((part) => polygon.intersection(part, [primary]).length);
+      const primaryParts = storey.occupied.filter((part) => polygon.intersection(part, primary).length);
       const disconnected = storey.occupied.some((part) => !primaryParts.includes(part)
         && !solids.some(({ mass, outline }) => mass.detached && polygon.intersection(part, [outline]).length)
         && !(i > 0 && polygon.intersection(part, storeys[i - 1].occupied).length));
-      if (primaryParts.length !== 1 || disconnected) issues.push(`Voids separate or remove the occupied envelope on storey ${i + 1}.`);
+      if (primaryParts.length > primary.length || (primary.length && !primaryParts.length) || disconnected) {
+        issues.push(`Voids separate or remove the occupied envelope on storey ${i + 1}.`);
+      }
     }
     for (const { mass, id, outline } of entries) {
       const floorId = `${id}-${i + 1}`;
@@ -151,8 +157,14 @@ export function compileMasses(masses: Mass[], context: {
       const at = storeys.find(({ level }) => Math.abs(level.base - slab.base) < 1e-6);
       const cuts = (index < primary.length + floors.length ? at?.voids : below?.voids) ?? [];
       const shape = [slab.outline, ...(slab.holes ?? [])];
-      if (slab.provenance === "observed" && cuts.some((ring) => polygon.intersection(shape, [ring]).length)) {
+      const preserved = context.preservePrimary && index < primary.length;
+      if ((preserved || slab.provenance === "observed" || slab.provenance === "confirmed")
+        && cuts.some((ring) => polygon.intersection(shape, [ring]).length)) {
         issues.push(`A proposed void cuts the referenced plate ${slab.label}.`);
+      }
+      if (preserved) {
+        occupied.set(datum, polygon.union(earlier, shape));
+        return [slab];
       }
       const pieces = polygon.difference(shape, earlier, ...cuts.map((ring) => [ring]));
       if (pieces.length) occupied.set(datum, polygon.union(earlier, pieces));
@@ -203,13 +215,10 @@ export function offsetPolygon(ring: Point[], distance: number): Point[] {
   });
 }
 
-function overlaps(a: Point[], b: Point[]) {
-  return polygon.intersection([a], [b]).some(([ring]) => Math.abs(polygonArea(ring)) > 1e-6);
-}
-
-function touches(a: Point[], b: Point[]) {
-  const edges = b.map((p, i): Segment => [p, b[(i + 1) % b.length]]);
-  return overlaps(a, b) || a.some((p, i) => boundaryPieces(p, a[(i + 1) % a.length], edges, []).some(([x, y]) => segLength(x, y) >= 0.3));
+function touches(a: Point[], b: Polygon) {
+  const edges = b.flatMap((ring) => ring.map((p, i): Segment => [p, ring[(i + 1) % ring.length]]));
+  return polygon.intersection([a], b).length > 0
+    || a.some((p, i) => boundaryPieces(p, a[(i + 1) % a.length], edges, []).some(([x, y]) => segLength(x, y) >= 0.3));
 }
 
 /** The intervals on a source edge that belong to the occupied envelope and have no earlier owner. */

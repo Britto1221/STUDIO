@@ -136,4 +136,37 @@ describe("architectural construction from references", () => {
     plan.planRegistration.anchors[2].model = [6, 4];
     expect(attachConstructionForms(base, plan, 2).geometry).toBeNull();
   });
+
+  it("registers a proposed wing, court and bridge onto reviewed slabs without replacing existing geometry", () => {
+    const geometry = compileConstruction(gallery, 2).geometry!;
+    geometry.walls[1].provenance = "confirmed";
+    geometry.openings[0].provenance = "confirmed";
+    geometry.slabs![0].provenance = "confirmed";
+    const before = structuredClone(geometry);
+    // The reviewed east wall is x=12. The proposal uses a survey frame translated from the drawing.
+    const rect = (x: number, y: number, x1: number, y1: number): [number, number][] =>
+      [[100 + x, 50 + y], [100 + x1, 50 + y], [100 + x1, 50 + y1], [100 + x, 50 + y1]];
+    const plan = ConstructionPlan.parse({ ...gallery, forms: [], planRegistration: { source: 0, anchors: [
+      { image: [0, 1], model: [100, 50] }, { image: [1, 1], model: [112, 50] }, { image: [1, 0], model: [112, 58] },
+    ] }, masses: [
+      { label: "East wing", outline: rect(12, 0, 27, 8), from: 0, to: 0, entryEdge: 0 },
+      { label: "Wing court", outline: rect(15, 2, 21, 6), from: 0, to: 0, subtract: true },
+      { label: "Gallery bridge", outline: rect(11, 5, 27, 7.5), from: 1, to: 1, glazed: true },
+    ] });
+    const reviewed = { geometry, report: { unplaced: [], assumptions: [], placement: [] },
+      projectPlanPoint: (_source: number, [x, y]: [number, number]): [number, number] => [12 * x, 8 * (1 - y)] };
+    const result = attachConstructionForms(reviewed, plan, 2);
+    expect(result.issues).toEqual([]);
+    expect(result.geometry?.walls.slice(0, geometry.walls.length)).toEqual(before.walls);
+    expect(result.geometry?.openings.slice(0, geometry.openings.length)).toEqual(before.openings);
+    expect(result.geometry?.slabs?.slice(0, geometry.slabs?.length)).toEqual(before.slabs);
+    expect(result.geometry?.slabs?.find(({ id }) => id === "mass-1-east-wing-1-slab")?.holes).toHaveLength(1);
+    expect(result.geometry?.walls.some(({ id, a, b }) => id.startsWith("mass-1-")
+      && Math.abs(a[0] - 12) < 1e-6 && Math.abs(b[0] - 12) < 1e-6)).toBe(false);
+    expect(result.geometry?.walls.find(({ id }) => id.startsWith("mass-3-"))).toMatchObject({ base: 4, glazed: true });
+    const cutsReviewedPlate = structuredClone(plan);
+    cutsReviewedPlate.masses![1].outline = rect(3, 2, 8, 6);
+    expect(attachConstructionForms(reviewed, cutsReviewedPlate, 2).issues.join(" ")).toContain("cuts the referenced plate Ground");
+    expect(geometry).toEqual(before);
+  });
 });

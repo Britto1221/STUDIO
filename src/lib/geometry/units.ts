@@ -39,7 +39,7 @@ export function convertGeometry(g: Geometry, to: Geometry["units"]): Geometry {
     units: to,
     floor: g.floor.map(p),
     roof: { ...g.roof, outline: g.roof.outline?.map(p), holes: g.roof.holes?.map((ring) => ring.map(p)) },
-    footprints: g.footprints?.map((item) => ({ ...item, outline: item.outline.map(p), base: item.base * k, height: item.height * k })),
+    footprints: g.footprints?.map((item) => ({ ...item, outline: item.outline.map(p), holes: item.holes?.map((ring) => ring.map(p)), base: item.base * k, height: item.height * k })),
     openings: g.openings.map((o) => ({ ...o, offset: o.offset * k, width: o.width * k, height: o.height * k, sill: o.sill * k,
       ...(o.recess === undefined ? {} : { recess: o.recess * k }) })),
     furniture: g.furniture.map((f) => ({ ...f, x: f.x * k, y: f.y * k, w: f.w * k, d: f.d * k, h: f.h * k })),

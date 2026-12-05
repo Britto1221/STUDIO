@@ -193,7 +193,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const construction = useMemo(() => {
     const proposed = analysis?.construction && option !== null ? applyAlternative(analysis.construction, option) : analysis?.construction;
     if (!proposed) return null;
-    if (building?.geometry) return proposed.forms?.length ? attachConstructionForms(building, proposed, sources.length) : null;
+    if (building?.geometry) return proposed.forms?.length || proposed.components?.length || proposed.concepts?.length || proposed.masses?.length
+      ? attachConstructionForms(building, proposed, sources.length) : null;
     return compileConstruction(proposed, sources.length, confirmedFacts);
   }, [analysis?.construction, option, building, confirmedFacts, sources.length]);
   const modelCandidate = construction?.geometry ?? building?.geometry;
@@ -682,7 +683,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">
                 <p className="text-sm text-ink">
                   {construction?.geometry
-                    ? building?.geometry ? "Build the reviewed plan with forms aligned from the supplementary references."
+                    ? building?.geometry ? "Build the reviewed plan with registered architectural additions."
                       : "Build an editable concept from the references. Unseen parts and unmeasured dimensions are estimates."
                     : `The outlines in the drawings can become a model.${plan && !plan.ready ? " Some parts are still missing, so the model will show estimates." : ""}`}
                 </p>
@@ -697,8 +698,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 <Button variant="primary" disabled={Boolean(pending)} className="justify-self-start" onClick={buildModelFromDrawings}>Build the model</Button>
               </div>
             ) : null}
-            {!canonical && construction && !construction.geometry ? (
-              <Notice>{building?.geometry ? "Studio can build the reviewed plan. The supplementary forms need review."
+            {construction && !construction.geometry ? (
+              <Notice>{building?.geometry ? "The reviewed plan is available. The proposed additions need review."
                 : "The construction plan needs review before Studio can build it."} {construction.issues[0]}</Notice>
             ) : null}
             {!canonical && !modelCandidate && (!state.sketchModel || construction) && analysis ? (

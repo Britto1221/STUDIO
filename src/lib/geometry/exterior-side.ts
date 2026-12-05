@@ -10,7 +10,7 @@ export function exteriorSide(wall: Geometry["walls"][number], model: Pick<Geomet
   const footprints = model.footprints?.filter((item) => atBase(item.base));
   const inside = (p: [number, number]) => {
     if (footprints?.length) {
-      return footprints.some((item) => !item.void && pointInPolygon(p, item.outline))
+      return footprints.some((item) => !item.void && pointInPolygon(p, item.outline) && !item.holes?.some((hole) => pointInPolygon(p, hole)))
         && !footprints.some((item) => item.void && pointInPolygon(p, item.outline));
     }
     const [px, py] = p;
