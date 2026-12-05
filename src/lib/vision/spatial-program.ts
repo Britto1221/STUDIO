@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { polygonArea, segLength } from "@/lib/geometry/validate";
+import { convertGeometry } from "@/lib/geometry/units";
 import type { InspectionFinding } from "@/lib/architecture/inspect";
 import type { Geometry } from "./schemas";
 
@@ -79,21 +80,24 @@ export function validateSpatialProgram(program: SpatialProgram): { ok: boolean; 
 }
 
 /** Check whether a compiled 3D Geometry model satisfies its planned SpatialProgram. */
-export function evaluateSpatialFulfillment(program: SpatialProgram, model: Geometry): {
+export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geometry): {
   ok: boolean;
   findings: InspectionFinding[];
   coverageRatio: number;
 } {
   const findings: InspectionFinding[] = [];
+  const model = convertGeometry(input, "m");
   const requestedArea = program.spaces
     .filter((s) => s.zone !== "outdoor")
     .reduce((sum, s) => sum + s.targetAreaM2, 0);
-  const actualArea = (model.slabs?.length
-    ? model.slabs.filter((s) => s.role !== "roof").reduce((sum, s) => sum + Math.abs(polygonArea(s.outline)), 0)
-    : Math.abs(polygonArea(model.floor))) || 1;
-  const coverageRatio = Number((actualArea / Math.max(requestedArea, 1)).toFixed(2));
+  const actualArea = model.slabs?.length
+    ? model.slabs.filter((s) => s.role !== "roof").reduce((sum, s) => sum + Math.max(0,
+      Math.abs(polygonArea(s.outline)) - (s.holes ?? []).reduce((area, hole) => area + Math.abs(polygonArea(hole)), 0)), 0)
+    : Math.abs(polygonArea(model.floor));
+  const rawCoverageRatio = actualArea / Math.max(requestedArea, 1);
+  const coverageRatio = Number(rawCoverageRatio.toFixed(2));
 
-  if (requestedArea > 10 && coverageRatio < 0.35) {
+  if (requestedArea > 10 && rawCoverageRatio < 0.35) {
     findings.push({
       category: "spatial-proportion",
       severity: "issue",
@@ -156,5 +160,5 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, model: Geome
     });
   }
 
-  return { ok: findings.every((f) => f.severity !== "error"), findings, coverageRatio };
+  return { ok: findings.every((f) => f.severity === "note"), findings, coverageRatio };
 }
