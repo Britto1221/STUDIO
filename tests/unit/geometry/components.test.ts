@@ -44,6 +44,13 @@ const SPECS: ComponentSpec[] = [
   { type: "screen", width: 3, height: 6, depth: 0.2, pattern: "tracery", cell: 0.2, arch: "pointed" },
   { type: "buttress", height: 14, width: 0.9, depth: 1.6, stages: 3 },
   { type: "buttress", height: 16, width: 0.8, depth: 1.4, stages: 2, flying: 4 },
+  { type: "dome", radius: 7, rise: 7, profile: "hemispherical", half: true },
+  { type: "gateway", width: 11, height: 15.5, depth: 2.4, span: 6.4, springing: 7.5, arch: "pointed", blind: true, layers: 2, framed: true },
+  { type: "colonnade", length: 12, count: 6, radius: 0.45, height: 7, order: "doric", entablature: 1.3, fluted: true, depth: 4, pediment: 2.4 },
+  { type: "colonnade", length: 12, count: 6, radius: 0.45, height: 7, order: "corinthian", entablature: 1.3, fluted: true },
+  { type: "spire", radius: 0.4, height: 3.2, shape: "crocketed" },
+  { type: "moulding", outline: [[-5, -4], [5, -4], [5, 4], [-5, 4]], profile: "dentil", size: 0.6 },
+  { type: "screen", width: 2.4, height: 2.4, depth: 0.1, pattern: "star-cross", cell: 0.4 },
 ];
 
 function meshes(spec: ComponentSpec) {

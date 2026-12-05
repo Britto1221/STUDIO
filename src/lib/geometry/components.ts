@@ -1,7 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  archCurve, archRise, drumSides, type ArchShape, type ComponentSpec,
+  archBulge, archCurve, archRise, drumSides, type ArchShape, type ComponentSpec,
 } from "./component-schema";
 import { ruledSurface } from "./ruled-surface";
 
@@ -47,9 +47,9 @@ const at = (x: number, y: number, z: number, rotationY = 0) =>
   new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), rotationY), new T.Vector3(1, 1, 1));
 
 /** Lathe with UVs in metres: u around the circumference at the widest radius, v along the profile. */
-function lathe(profile: Profile, segments: number, tile: number) {
-  const geometry = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(Math.max(0, r), y)), segments);
-  const circumference = 2 * Math.PI * Math.max(...profile.map(([r]) => r));
+function lathe(profile: Profile, segments: number, tile: number, phiStart = 0, phiLength = 2 * Math.PI) {
+  const geometry = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(Math.max(0, r), y)), segments, phiStart, phiLength);
+  const circumference = phiLength * Math.max(...profile.map(([r]) => r));
   const along = profile.slice(1).reduce((sum, [r, y], i) => sum + Math.hypot(r - profile[i][0], y - profile[i][1]), 0);
   const uv = geometry.getAttribute("uv") as T.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * circumference / tile, uv.getY(i) * along / tile);
@@ -141,8 +141,9 @@ export function finialProfile(height: number): Profile {
 }
 
 /** Column of radius r and height h: base, a shaft with entasis, and a capital, by classical or regional order. */
-export function columnProfile(order: string, r: number, h: number): Profile {
-  const shaft = (from: number, to: number): Profile => [[r, from], [r * 0.99, from + (to - from) * 0.33], [r * 0.9, to]];
+export function columnProfile(order: string, r: number, h: number, shaftScale = 1): Profile {
+  const k = shaftScale;
+  const shaft = (from: number, to: number): Profile => [[r * k, from], [r * 0.99 * k, from + (to - from) * 0.33], [r * 0.9 * k, to]];
   switch (order) {
     case "doric": return [[0, 0], ...shaft(0, h - r * 0.7), [r * 1.05, h - r * 0.55], [r * 1.3, h - r * 0.3], [r * 1.3, h], [0, h]];
     case "tuscan": return [[0, 0], [r * 1.25, 0], [r * 1.25, r * 0.25], [r * 1.1, r * 0.35], ...shaft(r * 0.45, h - r * 0.7),
@@ -188,9 +189,18 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
       const t = spec.thickness ?? Math.min(spec.radius, spec.rise) * 0.06;
       const inner = domeProfile(spec.profile, Math.max(0.01, spec.radius - t), Math.max(0.01, spec.rise - t)).reverse();
       // Outer surface up to the apex, inner surface back down: a closed shell that can be cut in section.
-      const shell = lathe([...outer, ...inner, outer[0]], segments, tile);
-      parts.add("body", facetedDome ? faceted(shell) : shell);
-      if (spec.ribs && !facetedDome) {
+      // A semidome is the half towards local +z; its open face abuts the hall it extends, so it is not a closed solid.
+      const shell = spec.half ? lathe([...outer, ...inner, outer[0]], Math.ceil(segments / 2), tile, -Math.PI / 2, Math.PI)
+        : lathe([...outer, ...inner, outer[0]], segments, tile);
+      parts.add("body", facetedDome ? faceted(shell) : shell, undefined, !spec.half);
+      if (spec.half) {
+        // The arch ring that frames the open face, as a semidome's great arch does.
+        const ring = Math.max(0.12, spec.radius * 0.04);
+        const arch = archCurve("semicircular", spec.radius * 2, 24).map(([x, y]): [number, number] => [x, y * spec.rise / spec.radius]);
+        const outerArch = archCurve("semicircular", (spec.radius + ring) * 2, 24).map(([x, y]): [number, number] => [x, y * (spec.rise + ring) / (spec.radius + ring)]);
+        parts.add("accent", extrude([...outerArch, ...arch.slice().reverse()], ring, tile), at(0, 0, ring / 2));
+      }
+      if (spec.ribs && !facetedDome && !spec.half) {
         const width = Math.max(0.04, spec.radius * 0.035);
         for (let k = 0; k < spec.ribs; k++) {
           const angle = 2 * Math.PI * k / spec.ribs;
@@ -206,7 +216,7 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
           }
         }
       }
-      if (spec.finial) parts.add("metal", lathe(finialProfile(spec.finial), 16, tile), at(0, spec.rise * 0.985, 0));
+      if (spec.finial && !spec.half) parts.add("metal", lathe(finialProfile(spec.finial), 16, tile), at(0, spec.rise * 0.985, 0));
       break;
     }
     case "drum": {
@@ -293,11 +303,40 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
     }
     case "gateway": {
       parts.add("body", extrude(archedBay(spec.width, spec.height, spec.arch, spec.span, spec.springing), spec.depth, tile));
-      if (spec.blind) parts.add("body", box(spec.width, spec.height, 0.12, tile), at(0, spec.height / 2, -spec.depth / 2 - 0.06));
+      // Receding rings: each a smaller arch on the same springing line, starting further back, to the rear face.
+      const layers = spec.layers ?? 0, step = spec.depth / (layers + 1);
+      let span = spec.span;
+      for (let k = 1; k <= layers; k++) {
+        const inner = span * (1 - 0.16 / (1 + 0.15 * k));
+        const deep = spec.depth - k * step;
+        parts.add(k % 2 ? "accent" : "body", extrude(archRing(spec.arch, span, inner, spec.springing), deep, tile), at(0, 0, -spec.depth / 2 + deep / 2));
+        span = inner;
+      }
+      if (spec.blind) {
+        // The back of the niche: a doorway, and a smaller arched window above it where the niche is tall enough.
+        const door = Math.min(span * 0.46, 3.2), doorSpring = Math.min(spec.springing * 0.55, door * 1.6);
+        const crown = spec.springing + archRise(spec.arch, span), doorTop = doorSpring + archRise(spec.arch, door);
+        const window = door * 0.62, windowSpring = doorTop + window * 0.35 + 0.2;
+        const holes = windowSpring + window * 0.9 + archRise(spec.arch, window) < crown - 0.25
+          ? [opening(spec.arch, window, window * 0.9).map(([x, y]): [number, number] => [x, y + windowSpring])] : [];
+        parts.add("body", extrude(archRing(spec.arch, span, door, spec.springing, doorSpring), 0.16, tile, holes), at(0, 0, -spec.depth / 2 + 0.08));
+        parts.add("glass", extrude(opening(spec.arch, door, doorSpring), 0.03, tile), at(0, 0, -spec.depth / 2 + 0.02), false);
+        for (const hole of holes) parts.add("glass", extrude(hole, 0.03, tile), at(0, 0, -spec.depth / 2 + 0.02), false);
+      }
       // A framing band around the arch: the pishtaq or portal surround, in the accent material.
       const band = Math.min(0.25, spec.width * 0.04);
       parts.add("accent", box(spec.width + band, band, spec.depth + band, tile), at(0, spec.height - band / 2, 0));
       for (const side of [-1, 1]) parts.add("accent", box(band, spec.height, spec.depth + band, tile), at(side * (spec.width / 2), spec.height / 2, 0));
+      if (spec.framed) {
+        // Alfiz: a rectangular border round the arch, its spandrels set slightly back, and a parapet with corner finials.
+        const crown = spec.springing + archRise(spec.arch, spec.span), m = band * 1.6, strip = band * 0.7;
+        const half = spec.span / 2 + archBulge(spec.arch, spec.span) + m, top = Math.min(spec.height - band * 1.5, crown + m);
+        const z = spec.depth / 2 + strip / 2;
+        parts.add("accent", box(half * 2 + strip, strip, strip, tile), at(0, top, z));
+        for (const side of [-1, 1]) parts.add("accent", box(strip, top, strip, tile), at(side * half, top / 2, z));
+        parts.add("body", box(spec.width + band, band * 2, spec.depth * 0.5, tile), at(0, spec.height + band, spec.depth / 4));
+        for (const side of [-1, 1]) parts.add("accent", lathe(finialProfile(Math.max(0.8, spec.width * 0.1)), 12, tile), at(side * spec.width / 2, spec.height + band * 2, spec.depth / 2 - band));
+      }
       break;
     }
     case "vault": {
@@ -360,14 +399,30 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
       break;
     }
     case "colonnade": {
-      const profile = columnProfile(spec.order, spec.radius, spec.height);
+      const classicalOrder = ["tuscan", "doric", "ionic", "corinthian", "composite"].includes(spec.order);
+      const fluted = Boolean(spec.fluted) && spec.order !== "plain" && spec.order !== "lotus";
+      // A fluted column keeps the turned base and capital; its shaft is a channelled surface just outside a slimmer core.
+      const profile = columnProfile(spec.order, spec.radius, spec.height, fluted ? 0.9 : 1);
+      const shaftTop = spec.height - spec.radius * (spec.order === "corinthian" || spec.order === "composite" ? 2.2 : spec.order === "ionic" ? 0.55 : 0.7);
+      const shaftFrom = spec.order === "doric" ? 0 : spec.radius * 0.5;
+      const flutedShaft = fluted ? flutes(spec.radius, shaftFrom, shaftTop, spec.order === "doric" ? 20 : 24, tile) : null;
       const places: [number, number][] = spec.ring
         ? Array.from({ length: spec.count }, (_, i) => [spec.ring! * Math.cos(2 * Math.PI * i / spec.count), spec.ring! * Math.sin(2 * Math.PI * i / spec.count)])
         : Array.from({ length: spec.count }, (_, i) => [spec.count === 1 ? 0 : -spec.length / 2 + spec.length * i / (spec.count - 1), 0]);
       const classical = ["tuscan", "doric", "ionic", "corinthian", "composite"].includes(spec.order);
       for (const [x, y] of places) {
         parts.add("body", lathe(profile, 24, tile), at(x, 0, -y));
+        if (flutedShaft) parts.add("body", flutedShaft.clone(), at(x, 0, -y), false);
         const turn = spec.ring ? Math.atan2(y, x) : 0;
+        if (spec.order === "corinthian" || spec.order === "composite") {
+          // Two tiers of eight acanthus leaves curling out from the bell: blocks, not carving.
+          for (let tier = 0; tier < 2; tier++) for (let k = 0; k < 8; k++) {
+            const a = (2 * Math.PI * (k + tier * 0.5)) / 8, r = spec.radius * (0.98 + tier * 0.06), yLeaf = spec.height - spec.radius * (1.75 - tier * 0.55);
+            const leaf = box(spec.radius * 0.55, spec.radius * 0.7, spec.radius * 0.1, tile);
+            parts.add("body", leaf, new T.Matrix4().makeRotationX(-0.28).premultiply(new T.Matrix4().makeTranslation(0, yLeaf, r))
+              .premultiply(new T.Matrix4().makeRotationY(a + turn)).premultiply(at(x, 0, -y)));
+          }
+        }
         if (classical) parts.add("body", box(spec.radius * 2.7, spec.radius * 0.22, spec.radius * 2.7, tile),
           new T.Matrix4().makeRotationY(turn).premultiply(at(x, spec.height - spec.radius * 0.11, -y)));
         if (spec.order === "ionic" || spec.order === "composite") for (const side of [-1, 1]) {
@@ -382,12 +437,26 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
         const depth = spec.radius * 2.8;
         if (spec.ring) parts.add("body", lathe([[spec.ring - depth / 2, spec.height], [spec.ring + depth / 2, spec.height],
           [spec.ring + depth / 2, spec.height + e], [spec.ring - depth / 2, spec.height + e], [spec.ring - depth / 2, spec.height]], Math.max(48, spec.count * 4), tile));
-        else parts.add("body", box(spec.length + depth, e, depth, tile), at(0, spec.height + e / 2, 0));
+        else entablature(parts, { length: spec.length + depth, front: depth / 2, back: -(spec.depth ?? depth / 2), base: spec.height, height: e,
+          order: classicalOrder ? spec.order : "plain", bays: places.map(([x]) => x), pediment: spec.pediment ?? 0, radius: spec.radius }, tile);
       }
       break;
     }
     case "spire": {
       const sides = spec.shape === "pyramid" ? spec.sides || 4 : spec.sides || segmentsFor(spec.radius);
+      if (spec.shape === "crocketed") {
+        // A Gothic pinnacle: a square shaft, a steep pyramid with crockets climbing its arrises, and a finial.
+        const shaft = spec.height * 0.38, cone = spec.height * 0.5, r = spec.radius;
+        parts.add("body", box(r * 1.5, shaft, r * 1.5, tile), at(0, shaft / 2, 0));
+        parts.add("body", faceted(lathe([[0, shaft], [r * 1.06, shaft], [0, shaft + cone]], 4, tile).rotateY(Math.PI / 4)));
+        const knobs = Math.max(2, Math.min(6, Math.round(cone / (r * 0.9))));
+        for (let k = 0; k < 4; k++) for (let i = 1; i <= knobs; i++) {
+          const t = i / (knobs + 1), a = Math.PI / 4 + (k * Math.PI) / 2, rr = r * 1.06 * (1 - t) + r * 0.12;
+          parts.add("body", box(r * 0.22, r * 0.22, r * 0.22, tile), at(rr * Math.cos(a), shaft + cone * t, -rr * Math.sin(a)));
+        }
+        parts.add("body", lathe(finialProfile(spec.height - shaft - cone).map(([q, y]): [number, number] => [q * r * 3.5 / spec.height, y]), 12, tile), at(0, shaft + cone * 0.98, 0));
+        break;
+      }
       const profile: Profile = spec.shape === "finial" ? finialProfile(spec.height).map(([r, y]) => [r * spec.radius / (0.15 * spec.height), y])
         : spec.shape === "needle" ? [[0, 0], [spec.radius, 0], [spec.radius * 0.35, spec.height * 0.75], [0, spec.height]]
         : [[0, 0], [spec.radius, 0], [0, spec.height]];
@@ -427,7 +496,20 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
         }
         break;
       }
-      parts.add("body", ruledBand(spec.outline, mitre, mouldingSection(spec.profile, spec.size), tile));
+      parts.add("body", ruledBand(spec.outline, mitre, mouldingSection(spec.profile === "dentil" ? "cornice" : spec.profile, spec.size), tile));
+      if (spec.profile === "dentil") {
+        // A row of small blocks under the cornice's overhang, spaced about their own width apart along every edge.
+        const d = spec.size * 0.14;
+        for (let i = 0; i < n; i++) {
+          const [ax, ay] = spec.outline[i], [bx, by] = spec.outline[(i + 1) % n];
+          const len = Math.hypot(bx - ax, by - ay), count = Math.min(400, Math.max(1, Math.floor(len / (d * 2))));
+          const [ox, oy] = normals[i];
+          for (let j = 0; j < count; j++) {
+            const t = (j + 0.5) / count, x = ax + (bx - ax) * t + ox * spec.size * 0.38, y = ay + (by - ay) * t + oy * spec.size * 0.38;
+            parts.add("accent", box(d, d * 1.4, d * 1.4, tile), new T.Matrix4().makeRotationY(Math.atan2(by - ay, bx - ax)).premultiply(at(x, spec.size * 0.26, -y)));
+          }
+        }
+      }
       break;
     }
     case "screen": {
@@ -468,6 +550,63 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
     }
   }
   return parts;
+}
+
+/** An arch ring between an outer opening and a smaller inner one on the same (or a lower) springing line, as one simple polygon. */
+function archRing(arch: ArchShape, outer: number, inner: number, springing: number, innerSpringing = springing): Profile {
+  const o = archCurve(arch, outer).map(([x, y]): [number, number] => [x, y + springing]);
+  const i = archCurve(arch, inner).map(([x, y]): [number, number] => [x, y + innerSpringing]);
+  return [[-outer / 2, 0], [-inner / 2, 0], ...i, [inner / 2, 0], [outer / 2, 0], ...o.slice().reverse()];
+}
+
+/** A fluted shaft: concave channels round a tapering column, as rings of a ruled surface. */
+function flutes(r: number, from: number, to: number, count: number, tile: number) {
+  const around = count * 6, rows = 6;
+  const rings = Array.from({ length: rows + 1 }, (_, j) => {
+    const t = j / rows, y = from + (to - from) * t;
+    const radius = r * (t < 0.33 ? 1 - 0.03 * t : 0.99 - 0.09 * (t - 0.33) / 0.67);
+    return Array.from({ length: around }, (_, i): [number, number, number] => {
+      const a = (2 * Math.PI * i) / around, channel = 0.5 - 0.5 * Math.cos(2 * Math.PI * ((i % 6) / 6));
+      const rr = radius * (1 - 0.055 * channel);
+      return [rr * Math.sin(a), y, rr * Math.cos(a)];
+    });
+  });
+  return ruledSurface(rings, false, tile);
+}
+
+/**
+ * A classical entablature over a row of columns: architrave in two fasciae, frieze (with triglyphs over a Doric
+ * order), and a projecting cornice (with dentils over Ionic, Corinthian and Composite), optionally under a
+ * pediment whose gable faces local +z. `front` and `back` are its z extent; it runs back over a portico's depth.
+ */
+function entablature(parts: Parts, e: { length: number; front: number; back: number; base: number; height: number; order: string; bays: number[]; pediment: number; radius: number }, tile: number) {
+  const depth = e.front - e.back, zc = (e.front + e.back) / 2, h = e.height;
+  const a1 = h * 0.14, a2 = h * 0.16, f = h * 0.32, c = h * 0.38, over = Math.min(h * 0.35, 0.5);
+  parts.add("body", box(e.length, a1, depth, tile), at(0, e.base + a1 / 2, zc));
+  parts.add("body", box(e.length + h * 0.04, a2, depth + h * 0.02, tile), at(0, e.base + a1 + a2 / 2, zc + h * 0.01));
+  const fy = e.base + a1 + a2;
+  parts.add("body", box(e.length - h * 0.02, f, depth - h * 0.02, tile), at(0, fy + f / 2, zc - h * 0.01));
+  if (e.order === "doric") {
+    // Triglyphs over each column and over each intercolumniation's centre.
+    const xs = e.bays.flatMap((x, i) => (i ? [(x + e.bays[i - 1]) / 2, x] : [x]));
+    for (const x of xs) parts.add("accent", box(e.radius * 0.9, f * 0.98, h * 0.06, tile), at(x, fy + f / 2, e.front + h * 0.02));
+  }
+  const cy = fy + f;
+  parts.add("body", box(e.length + over * 2, c, depth + over, tile), at(0, cy + c / 2, zc + over / 2));
+  if (["ionic", "corinthian", "composite"].includes(e.order)) {
+    const d = h * 0.07, count = Math.min(300, Math.floor((e.length + over) / (d * 2)));
+    for (let i = 0; i < count; i++) parts.add("accent", box(d, d * 1.4, d * 1.4, tile), at(-(e.length + over) / 2 + (i + 0.5) * (e.length + over) / count, cy - d * 0.2, e.front + d * 0.5));
+  }
+  if (e.pediment > 0) {
+    const w = e.length + over * 2, top = cy + c, p = e.pediment;
+    // Tympanum set back a little within the raking cornices, the whole gable carried back over the portico.
+    parts.add("body", extrude([[-w / 2, 0], [w / 2, 0], [0, p]], depth, tile), at(0, top, zc - over * 0.1));
+    const rake = Math.hypot(w / 2, p), angle = Math.atan2(p, w / 2), t = c * 0.7;
+    for (const side of [-1, 1]) {
+      parts.add("body", box(rake + t, t, depth + over * 1.4, tile), new T.Matrix4().makeRotationZ(-side * angle)
+        .premultiply(at(side * w / 4, top + p / 2 + t * 0.35, zc + over * 0.3)));
+    }
+  }
 }
 
 /** Sweep a closed cross-section around a closed plan outline with mitred corners. */
@@ -553,6 +692,15 @@ function latticeHoles(pattern: string, cell: number, width: number, height: numb
     } else if (pattern === "grid") holes.push(polygon(x, y, cell * 0.36, 4, Math.PI / 4));
     else if (pattern === "diagonal") holes.push(polygon(x + (j % 2 ? cell / 2 : 0), y, cell * 0.38, 4));
     else if (pattern === "hex") holes.push(polygon(x + (j % 2 ? cell / 2 : 0), y * 0.88, cell * 0.38, 6, Math.PI / 6));
+    else if (pattern === "star-cross") {
+      // Star and cross: an eight-pointed star on every lattice point, a cross between each four stars; the solid
+      // left between them is the interlaced strapwork band. Spacing keeps every hole clear of its neighbours.
+      const sx = -width / 2 + cell * i, sy = cell * j;
+      holes.push(polygon(sx, sy, cell * 0.4, 8, 0, cell * 0.4 * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8)));
+      const L = cell * 0.4, t = cell * 0.085, cx = sx + cell / 2, cy = sy + cell / 2;
+      holes.push([[cx + t, cy + t], [cx + L, cy + t * 0.6], [cx + L, cy - t * 0.6], [cx + t, cy - t], [cx + t * 0.6, cy - L], [cx - t * 0.6, cy - L],
+        [cx - t, cy - t], [cx - L, cy - t * 0.6], [cx - L, cy + t * 0.6], [cx - t, cy + t], [cx - t * 0.6, cy + L], [cx + t * 0.6, cy + L]]);
+    }
     else holes.push(polygon(x, y, cell * 0.42, 8, Math.PI / 8, cell * 0.24));
   }
   return holes;

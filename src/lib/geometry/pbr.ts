@@ -6,7 +6,7 @@ import * as THREE from "three";
 // the element's own colour still decides its hue. Texture scale is in metres, set through the meshes' UVs.
 
 export type SurfaceKind = "brick" | "stone" | "marble" | "sandstone" | "terracotta" | "timber" | "render" | "plaster" | "concrete"
-  | "glass" | "tile" | "roof" | "frame" | "metal";
+  | "glass" | "tile" | "roof" | "frame" | "metal" | "limestone" | "granite" | "copper" | "bronze" | "lead";
 
 const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile: number }> = {
   brick: { roughness: 0.86, metalness: 0, tile: 0.9 },
@@ -24,6 +24,13 @@ const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile:
   tile: { roughness: 0.55, metalness: 0, tile: 1.2 },
   roof: { roughness: 0.75, metalness: 0.1, tile: 1.5 },
   frame: { roughness: 0.45, metalness: 0.6, tile: 1 },
+  // Fine-grained limestone ashlar in larger blocks; speckled granite, honed rather than polished.
+  limestone: { roughness: 0.84, metalness: 0, tile: 1.5 },
+  granite: { roughness: 0.6, metalness: 0, tile: 0.8 },
+  // Weathered metals: copper and lead roofs are matte with patina, not mirrors; bronze keeps a dull sheen.
+  copper: { roughness: 0.78, metalness: 0.1, tile: 1.2 },
+  lead: { roughness: 0.8, metalness: 0.08, tile: 0.7 },
+  bronze: { roughness: 0.48, metalness: 0.75, tile: 1 },
 };
 
 /** Texture scale of a surface: the metres one texture repeat covers. */
@@ -67,13 +74,20 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
       } else if (kind === "tile") {
         const joint = x % (SIZE / 2) < 2 || y % (SIZE / 2) < 2;
         v = joint ? 190 : 238 + n * 14;
-      } else if (kind === "stone" || kind === "sandstone") {
+      } else if (kind === "lead" || kind === "copper") {
+        // Sheet roofing laid in strips with raised rolls or standing seams: on a lathe the strips follow the meridians.
+        const seam = x % (SIZE / 4) < 3;
+        const lap = y % (SIZE / 2) < 2;
+        v = seam ? 250 : lap ? 214 : 226 + n * 22;
+      } else if (kind === "granite") {
+        v = n > 0.9 ? 170 + n * 40 : n < 0.08 ? 252 : 214 + n * 30;
+      } else if (kind === "stone" || kind === "sandstone" || kind === "limestone") {
         // Coursed ashlar: two courses per tile, blocks staggered by half, fine recessed joints.
         const course = Math.floor(y / (SIZE / 2));
         const shift = course % 2 ? SIZE / 4 : 0;
         const joint = y % (SIZE / 2) < 2 || (x + shift) % (SIZE / 2) < 2;
         const block = (Math.floor((x + shift) / (SIZE / 2)) * 31 + course * 17) % 7;
-        v = joint ? 196 : 222 + block * 3 + n * (kind === "sandstone" ? 22 : 16) + (kind === "sandstone" ? 6 * Math.sin(y / 3.1) : 0);
+        v = joint ? (kind === "limestone" ? 212 : 196) : 222 + block * 3 + n * (kind === "sandstone" ? 22 : kind === "limestone" ? 10 : 16) + (kind === "sandstone" ? 6 * Math.sin(y / 3.1) : 0);
       } else if (kind === "marble") {
         // Soft veins: a warped band pattern, mostly white.
         const warp = Math.sin((x / SIZE) * Math.PI * 4 + Math.sin((y / SIZE) * Math.PI * 6) * 1.8) + 0.4 * Math.sin((y / SIZE) * Math.PI * 14);
@@ -93,7 +107,7 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
   return data;
 }
 
-const RELIEF: Partial<Record<SurfaceKind, number>> = { brick: 2.2, stone: 1.6, sandstone: 1.8, tile: 1.2, timber: 0.6, roof: 1.4, terracotta: 1, concrete: 0.5 };
+const RELIEF: Partial<Record<SurfaceKind, number>> = { brick: 2.2, stone: 1.6, sandstone: 1.8, limestone: 1.2, granite: 0.4, tile: 1.2, timber: 0.6, roof: 1.4, terracotta: 1, concrete: 0.5, lead: 2, copper: 1.6 };
 
 /** Tangent-space normals from a pattern's brightness: joints and grain read as relief under grazing light. */
 export function surfaceNormals(kind: SurfaceKind): Uint8Array | null {
@@ -172,7 +186,7 @@ export function surfaceFactory(options: { textures?: boolean; relief?: boolean }
           envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false,
         });
       } else {
-        const textured = options.textures !== false && kind !== "frame" && kind !== "metal";
+        const textured = options.textures !== false && kind !== "frame" && kind !== "metal" && kind !== "bronze";
         const relief = textured && options.relief !== false ? normalMap(kind) : undefined;
         material = new THREE.MeshStandardMaterial({
           color, roughness, metalness, side: THREE.DoubleSide,

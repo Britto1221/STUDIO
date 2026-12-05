@@ -9,10 +9,16 @@ export const MATERIAL_COLOURS = {
   plaster: "#f4f1ea",
   concrete: "#9a9a9a",
   glass: "#cfe3ea",
-  marble: "#eeebe4",
+  marble: "#e2ddd2",
   sandstone: "#d2a979",
   terracotta: "#b8643f",
   metal: "#8d8a84",
+  limestone: "#ddd4c0",
+  granite: "#8e8984",
+  tile: "#3f7f9a",
+  copper: "#6fa38f",
+  bronze: "#7a5a36",
+  lead: "#8b9096",
 } as const;
 
 export type MaterialName = keyof typeof MATERIAL_COLOURS;

@@ -3,7 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createReferenceCamera, defaultOrientation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
-import { applyPresentation, type ModelPresentation } from "@/lib/geometry/presentation";
+import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
 import { compileConstruction } from "@/lib/vision/construction";
 import type { Geometry } from "@/lib/vision/schemas";
 import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
@@ -26,7 +26,9 @@ function stage(model: Geometry, presentation: ModelPresentation) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#dfe6ea");
   scene.environment = environment;
-  scene.environmentIntensity = 0.55;
+  // The 3D studio's own exposure and environment strength, so a sheet shows what the student sees.
+  scene.environmentIntensity = 0.45;
+  renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
   const { object } = buildReferenceScene(model, { textures: true });
   if (presentation !== "realistic") applyPresentation(object, presentation);
   scene.add(object);

@@ -72,8 +72,11 @@ export function renderQuality(device: DeviceInfo): RenderQuality {
   return { tier, pixelRatio: Math.min(ratio, 2), antialias: true, shadows: true, shadowMapSize: 2048, interiorLights: 8, ambientOcclusion: true, textures: true, relief: true };
 }
 
-/** Where the sun stands: from the south-west of the plan, 50 degrees up, by default. */
-export function sunDirection(azimuthDeg = 225, elevationDeg = 50) {
+/**
+ * Where the sun stands, 50 degrees up by default. The plan's front faces -Y (scene +z), so the default azimuth puts
+ * the sun at the front-left, as elevations are conventionally lit; 225 had it behind the drawn front, leaving it flat.
+ */
+export function sunDirection(azimuthDeg = 315, elevationDeg = 50) {
   const a = THREE.MathUtils.degToRad(azimuthDeg), e = THREE.MathUtils.degToRad(elevationDeg);
   return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).normalize();
 }

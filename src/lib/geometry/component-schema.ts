@@ -14,11 +14,11 @@ export const ARCH_SHAPES = [
 export const DOME_PROFILES = ["hemispherical", "pointed", "onion", "elliptical", "faceted"] as const;
 export const VAULT_SHAPES = ["barrel", "pointed", "groin", "ribbed", "cloister"] as const;
 export const PLINTH_PLANS = ["rectangle", "circle", "octagon"] as const;
-export const SPIRE_SHAPES = ["cone", "pyramid", "needle", "finial"] as const;
+export const SPIRE_SHAPES = ["cone", "pyramid", "needle", "finial", "crocketed"] as const;
 export const TOWER_CAPS = ["none", "flat", "dome", "onion", "cone", "pointed"] as const;
-export const MOULDING_PROFILES = ["fillet", "torus", "cornice", "cyma", "chhajja", "crenellation"] as const;
+export const MOULDING_PROFILES = ["fillet", "torus", "cornice", "cyma", "chhajja", "crenellation", "dentil"] as const;
 export const COLUMN_ORDERS = ["plain", "tuscan", "doric", "ionic", "corinthian", "composite", "lotus"] as const;
-export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star", "balusters", "tracery"] as const;
+export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star", "balusters", "tracery", "star-cross"] as const;
 export const COMPONENT_TYPES = [
   "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress",
 ] as const;
@@ -30,7 +30,9 @@ const balcony = z.object({ height: length, projection: length });
 
 export const ComponentSpec = z.discriminatedUnion("type", [
   z.object({ type: z.literal("dome"), radius: length, rise: length, profile: z.enum(DOME_PROFILES),
-    thickness: length.optional(), ribs: z.number().int().min(0).max(48).optional(), finial: offset.optional() }),
+    thickness: length.optional(), ribs: z.number().int().min(0).max(48).optional(), finial: offset.optional(),
+    /** A semidome: the half towards local +z, its open face against the hall it extends. */
+    half: z.boolean().optional() }),
   z.object({ type: z.literal("drum"), radius: length, height: length, sides: z.number().int().min(6).max(48).optional(),
     openings: z.number().int().min(0).max(32), openingWidth: length.optional(), openingHeight: length.optional(),
     arch: archShape.optional(), thickness: length.optional() }),
@@ -40,12 +42,22 @@ export const ComponentSpec = z.discriminatedUnion("type", [
   z.object({ type: z.literal("arcade"), length, bays: z.number().int().min(1).max(40), depth: length, height: length,
     springing: length, pierWidth: length, arch: archShape, columns: z.boolean().optional() }),
   z.object({ type: z.literal("gateway"), width: length, height: length, depth: length, span: length, springing: length,
-    arch: archShape, blind: z.boolean().optional() }),
+    arch: archShape, blind: z.boolean().optional(),
+    /** Receding arch rings inside the opening, each smaller and further back: archivolts, or a pishtaq's nested niches. */
+    layers: z.number().int().min(0).max(4).optional(),
+    /** A rectangular border (alfiz) round the arch with panelled spandrels, and a parapet rising above the frame. */
+    framed: z.boolean().optional() }),
   z.object({ type: z.literal("vault"), length, span: length, thickness: length, shape: z.enum(VAULT_SHAPES) }),
   z.object({ type: z.literal("plinth"), width: length, depth: length, steps: z.number().int().min(1).max(10),
     stepHeight: length, inset: offset, plan: z.enum(PLINTH_PLANS) }),
   z.object({ type: z.literal("colonnade"), length: offset, count: z.number().int().min(1).max(60), radius: length,
-    height: length, order: z.enum(COLUMN_ORDERS), entablature: offset.optional(), ring: length.optional() }),
+    height: length, order: z.enum(COLUMN_ORDERS), entablature: offset.optional(), ring: length.optional(),
+    /** Vertical channels cut round the shaft. */
+    fluted: z.boolean().optional(),
+    /** Portico depth behind the column row: the entablature and pediment run back this far. */
+    depth: length.optional(),
+    /** Height of a triangular pediment over the entablature, its gable facing local +z. */
+    pediment: offset.optional() }),
   z.object({ type: z.literal("spire"), radius: length, height: length, shape: z.enum(SPIRE_SHAPES),
     sides: z.number().int().min(0).max(24).optional() }),
   z.object({ type: z.literal("moulding"), outline: z.array(point).min(3).max(32), profile: z.enum(MOULDING_PROFILES), size: length }),
@@ -60,7 +72,7 @@ export type ComponentSpec = z.infer<typeof ComponentSpec>;
 /** Fields of each component that are lengths: they scale with unit conversion. Everything else is a count, angle or choice. */
 export const COMPONENT_LENGTHS = new Set([
   "radius", "rise", "thickness", "finial", "height", "openingWidth", "openingHeight", "topRadius", "capHeight", "length",
-  "depth", "springing", "pierWidth", "width", "span", "stepHeight", "inset", "entablature", "ring", "size", "cell", "flying",
+  "depth", "springing", "pierWidth", "width", "span", "stepHeight", "inset", "entablature", "ring", "size", "cell", "flying", "pediment",
 ]);
 
 export function scaleComponent(spec: ComponentSpec, k: number): ComponentSpec {
@@ -176,12 +188,13 @@ export function componentExtent(spec: ComponentSpec): { height: number; radius: 
       radius: Math.max(spec.radius, ...(spec.balconies ?? []).map((b) => spec.radius + b.projection)),
     };
     case "arcade": return { height: spec.height, radius: Math.hypot(spec.length / 2, spec.depth / 2) };
-    case "gateway": return { height: spec.height, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
+    case "gateway": return { height: spec.height + (spec.framed ? 2 * Math.min(0.25, spec.width * 0.04) + Math.max(0.8, spec.width * 0.1) : 0),
+      radius: Math.hypot(spec.width / 2, spec.depth / 2) };
     case "vault": return { height: vaultRise(spec) + spec.thickness,
       radius: Math.hypot(spec.length / 2, spec.span / 2 + spec.thickness) };
     case "plinth": return { height: spec.steps * spec.stepHeight, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
-    case "colonnade": return { height: spec.height + (spec.entablature ?? 0),
-      radius: spec.ring ? spec.ring + spec.radius * 1.4 : spec.length / 2 + spec.radius * 1.4 };
+    case "colonnade": return { height: spec.height + (spec.entablature ?? 0) + (spec.pediment ?? 0),
+      radius: spec.ring ? spec.ring + spec.radius * 1.4 : Math.hypot(spec.length / 2 + spec.radius * 1.4, spec.depth ?? 0) };
     case "spire": return { height: spec.height, radius: spec.radius };
     case "buttress": return { height: spec.height, radius: Math.hypot(spec.width / 2, (spec.flying ?? 0) + spec.depth) };
     case "moulding": return { height: spec.size * (spec.profile === "crenellation" ? 1.6 : 1),
@@ -222,6 +235,7 @@ export function componentIssues(spec: ComponentSpec): string[] {
     }
     case "gateway":
       if (spec.span + 2 * archBulge(spec.arch, spec.span) >= spec.width - 0.1) issues.push("Gateway: the opening must be narrower than the frame.");
+      if (spec.layers && spec.depth < 0.3 * spec.layers) issues.push("Gateway: too shallow for its receding arch rings. Deepen it or use fewer layers.");
       fits(spec.span, spec.springing, spec.arch, spec.height, "Gateway");
       break;
     case "vault":
@@ -234,6 +248,8 @@ export function componentIssues(spec: ComponentSpec): string[] {
       if (spec.height < spec.radius * 5) issues.push("Colonnade: columns must be at least five radii tall to hold a base and capital.");
       if (!spec.ring && spec.count > 1 && spec.length / (spec.count - 1) < spec.radius * 2.8) issues.push("Colonnade: the columns overlap. Space them further apart.");
       if (spec.ring && 2 * Math.PI * spec.ring / spec.count < spec.radius * 2.8) issues.push("Colonnade: the ring is too small for this many columns.");
+      if (spec.pediment && !spec.entablature) issues.push("Colonnade: a pediment needs an entablature to stand on.");
+      if (spec.pediment && spec.ring) issues.push("Colonnade: a ring of columns cannot carry a pediment.");
       break;
     case "moulding": {
       const area = spec.outline.reduce((sum, [x, y], i) => { const [nx, ny] = spec.outline[(i + 1) % spec.outline.length]; return sum + x * ny - nx * y; }, 0);
@@ -284,10 +300,11 @@ export const ComponentWire = z.object({
   arch: z.enum(ARCH_SHAPES).nullable().optional(),
   radius: n, topRadius: n, height: n, rise: n, width: n, length: n, depth: n, span: n, thickness: n, springing: n,
   pierWidth: n, stepHeight: n, inset: n, size: n, cell: n, entablature: n, ring: n, openingWidth: n, openingHeight: n,
-  capHeight: n, finial: n, count: n, sides: n, ribs: n, bands: n,
+  capHeight: n, finial: n, count: n, sides: n, ribs: n, bands: n, layers: n, pediment: n,
   balconies: z.array(z.object({ height: z.number(), projection: z.number() })).max(4).nullable().optional(),
   outline: z.array(point).max(32).nullable().optional(),
   blind: z.boolean().nullable().optional(), columns: z.boolean().nullable().optional(),
+  half: z.boolean().nullable().optional(), framed: z.boolean().nullable().optional(), fluted: z.boolean().nullable().optional(),
 });
 export type ComponentWire = z.infer<typeof ComponentWire>;
 
@@ -301,7 +318,7 @@ export function componentFromWire(wire: ComponentWire): Result {
   let candidate: Record<string, unknown>;
   switch (w.type) {
     case "dome": candidate = { radius: w.radius, rise: w.rise ?? w.radius, profile: choice(DOME_PROFILES, "hemispherical"),
-      thickness: w.thickness, ribs: int(w.ribs ?? w.count), finial: w.finial }; break;
+      thickness: w.thickness, ribs: int(w.ribs ?? w.count), finial: w.finial, half: w.half }; break;
     case "drum": candidate = { radius: w.radius, height: w.height, sides: int(w.sides), openings: int(w.count) ?? 0,
       openingWidth: w.openingWidth, openingHeight: w.openingHeight, arch: w.arch, thickness: w.thickness }; break;
     case "tower": candidate = { radius: w.radius, topRadius: w.topRadius ?? (w.radius ?? 0) * 0.85, height: w.height,
@@ -309,12 +326,12 @@ export function componentFromWire(wire: ComponentWire): Result {
     case "arcade": candidate = { length: w.length, bays: int(w.count), depth: w.depth, height: w.height, springing: w.springing,
       pierWidth: w.pierWidth, arch: w.arch ?? "semicircular", columns: w.columns }; break;
     case "gateway": candidate = { width: w.width, height: w.height, depth: w.depth, span: w.span, springing: w.springing,
-      arch: w.arch ?? "pointed", blind: w.blind }; break;
+      arch: w.arch ?? "pointed", blind: w.blind, layers: int(w.layers), framed: w.framed }; break;
     case "vault": candidate = { length: w.length, span: w.span, thickness: w.thickness ?? (w.span ?? 0) * 0.08, shape: choice(VAULT_SHAPES, "barrel") }; break;
     case "plinth": candidate = { width: w.width, depth: w.depth ?? w.width, steps: int(w.count) ?? 1, stepHeight: w.stepHeight,
       inset: w.inset ?? 0, plan: choice(PLINTH_PLANS, "rectangle") }; break;
     case "colonnade": candidate = { length: w.length ?? 0, count: int(w.count), radius: w.radius, height: w.height,
-      order: choice(COLUMN_ORDERS, "plain"), entablature: w.entablature, ring: w.ring }; break;
+      order: choice(COLUMN_ORDERS, "plain"), entablature: w.entablature, ring: w.ring, fluted: w.fluted, depth: w.depth, pediment: w.pediment }; break;
     case "spire": candidate = { radius: w.radius, height: w.height, shape: choice(SPIRE_SHAPES, "cone"), sides: int(w.sides) }; break;
     case "moulding": candidate = { outline: w.outline, profile: choice(MOULDING_PROFILES, "cornice"), size: w.size }; break;
     case "screen": candidate = { width: w.width, height: w.height, depth: w.depth ?? 0.08, pattern: choice(SCREEN_PATTERNS, "star"),
