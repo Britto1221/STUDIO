@@ -3,6 +3,7 @@ import type { Form, FormSpine } from "./form-schema";
 import { arcPoints, bulgeThrough } from "@/lib/vision/layout-schema";
 import { ruledSurface as surface } from "./ruled-surface";
 import { buildComponentMeshes, type ComponentSlot } from "./components";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type Point = [number, number];
 type Vertex = [number, number, number];
@@ -54,7 +55,7 @@ export function measurePath(points: Point[]) {
 
 /** Repeated rectangular sections keep all architectural elements tied to one editable spine. */
 export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
-  slots?: (slot: ComponentSlot) => T.Material): T.Group {
+  slots?: (slot: ComponentSlot) => T.Material, articulate = false): T.Group {
   if (form.kind === "component") {
     const group = buildComponentMeshes(form.component, { center: form.center, base: form.base, rotation: form.rotation },
       (slot) => slots?.(slot) ?? material, textureTile, form.id, form.role);
@@ -78,11 +79,64 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
     const stepAngle = radius > tolerance ? 2 * Math.acos(1 - tolerance / radius) : radians / 12;
     const steps = Math.max(12, Math.min(MAX_CURVE_STEPS, Math.ceil(radians / stepAngle)));
     add(new T.LatheGeometry(form.profile.map(vector), steps, 0, radians), [form.center[0], form.base, -form.center[1]]);
+    if (articulate) {
+      // Structural expression of a shell: meridian ribs and horizontal rings standing just proud of the surface,
+      // with edge arches where a partial revolution is cut open.
+      const lines: Vertex[][] = [];
+      const reach = Math.max(...form.profile.map(([r]) => r));
+      const at = ([r, y]: Point, a: number): Vertex => [form.center[0] + (r + 0.08) * Math.cos(a), form.base + y, -form.center[1] - (r + 0.08) * Math.sin(a)];
+      const ribs = Math.max(6, Math.min(72, Math.round(radians * reach / 2.6)));
+      for (let k = 0; k <= ribs - Number(form.angle === 360); k++) lines.push(form.profile.map((p) => at(p, radians * k / ribs)));
+      const top = Math.max(...form.profile.map(([, y]) => y)), bottom = Math.min(...form.profile.map(([, y]) => y));
+      for (let y = bottom + 3; y < top - 0.5; y += 3) {
+        const i = form.profile.findIndex(([, py], j) => j > 0 && (form.profile[j - 1][1] - y) * (py - y) <= 0);
+        if (i < 1) continue;
+        const [r0, y0] = form.profile[i - 1], [r1, y1] = form.profile[i];
+        const r = y1 === y0 ? r1 : r0 + (r1 - r0) * (y - y0) / (y1 - y0);
+        lines.push(Array.from({ length: Math.max(8, Math.ceil(ribs * 2)) + 1 }, (_, k) => at([r, y], radians * k / Math.max(8, Math.ceil(ribs * 2)))));
+      }
+      addStruts(lines, Math.max(0.12, reach * 0.012));
+    }
     return object;
   }
   if (form.kind === "loft") {
     add(surface(form.profiles.map(({ elevation, outline }) =>
       outline.map(([x, y]): Vertex => [x, form.base + elevation, -y])), false, textureTile, true));
+    if (articulate && form.profiles.every(({ outline }) => outline.length === form.profiles[0].outline.length)) {
+      // Floor rings at storey intervals and mullions along the surface: a curtain wall or gridshell that follows the
+      // loft exactly, interpolated as the ruled surface is between its profiles.
+      const profiles = form.profiles, n = profiles[0].outline.length;
+      const centre = (outline: Point[]): Point => [outline.reduce((s, p) => s + p[0], 0) / outline.length, outline.reduce((s, p) => s + p[1], 0) / outline.length];
+      const proud = (outline: Point[], d: number) => {
+        const [cx, cy] = centre(outline);
+        return outline.map(([x, y]): Point => { const l = Math.hypot(x - cx, y - cy) || 1; return [x + (x - cx) / l * d, y + (y - cy) / l * d]; });
+      };
+      const ringAt = (elevation: number): Point[] => {
+        const k = Math.max(0, profiles.findIndex((p, i) => i > 0 && p.elevation >= elevation) - 1);
+        const a = profiles[k], b = profiles[Math.min(k + 1, profiles.length - 1)];
+        const t = b.elevation === a.elevation ? 0 : (elevation - a.elevation) / (b.elevation - a.elevation);
+        return a.outline.map(([x, y], i): Point => [mix(x, b.outline[i][0], t), mix(y, b.outline[i][1], t)]);
+      };
+      const lines: Vertex[][] = [];
+      const low = profiles[0].elevation, high = profiles.at(-1)!.elevation;
+      const storey = high - low > 20 ? 3.6 : 3;
+      for (let e = low; e <= high + 1e-6; e += storey) {
+        // Kept 0.1 m inside the loft's ends so the articulation never adds height to the form.
+        const at = Math.min(Math.max(e, low + 0.1), high - 0.1);
+        const ring = proud(ringAt(at), 0.06);
+        lines.push([...ring, ring[0]].map(([x, y]): Vertex => [x, form.base + at, -y]));
+      }
+      const perimeter = profiles[0].outline.reduce((s, p, i, all) => s + lengthBetween(p, all[(i + 1) % n]), 0);
+      for (let i = 0; i < n; i++) {
+        const edge = lengthBetween(profiles[0].outline[i], profiles[0].outline[(i + 1) % n]);
+        const parts = Math.max(1, Math.round(edge / Math.max(1.5, perimeter / 160)));
+        for (let s = 0; s < parts; s++) lines.push(profiles.map(({ elevation, outline }) => {
+          const p = proud(outline, 0.06), a = p[i], b = p[(i + 1) % n], t = s / parts;
+          return [mix(a[0], b[0], t), form.base + Math.min(Math.max(elevation, low + 0.1), high - 0.1), -mix(a[1], b[1], t)] as Vertex;
+        }));
+      }
+      addStruts(lines, 0.1);
+    }
     return object;
   }
   const points = sampleSpine(form.spine);
@@ -101,7 +155,33 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
   });
   if (!form.repeat) {
     add(surface(rings, path.closed, textureTile));
+    if (articulate && form.role !== "rail") {
+      // Portal frames along a swept canopy or envelope, about every two metres.
+      const every = Math.max(1, Math.round(2 / Math.max(1e-6, path.length / Math.max(1, rings.length - 1))));
+      addStruts(rings.filter((_, i) => i % every === 0).map((ring) => [...ring, ring[0]]), Math.max(0.1, Math.min(form.width, form.height) * 0.03));
+    }
     return object;
+  }
+  /** Thin square members along polylines, merged into one mesh of the form's accent material. */
+  function addStruts(lines: Vertex[][], width: number) {
+    const pieces: T.BufferGeometry[] = [];
+    const up = new T.Vector3(0, 1, 0);
+    for (const line of lines) for (let i = 0; i + 1 < line.length; i++) {
+      const a = new T.Vector3(...line[i]), b = new T.Vector3(...line[i + 1]);
+      const length = a.distanceTo(b);
+      if (length < 1e-4) continue;
+      const strut = new T.BoxGeometry(width, length + width * 0.6, width);
+      strut.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize()));
+      strut.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      pieces.push(strut);
+    }
+    if (!pieces.length) return;
+    const merged = mergeGeometries(pieces.slice(0, 6000), false);
+    if (!merged) return;
+    const mesh = new T.Mesh(merged, slots?.("accent") ?? material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData = { kind: form.role, id: form.id, section: false, lod: 3 };
+    object.add(mesh);
   }
   const count = Math.min(128, Math.max(1, Math.ceil(path.length / form.repeat)));
   for (let i = 0; i <= count - Number(path.closed); i++) {

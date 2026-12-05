@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DELIVERABLES, SHEET_SECTIONS } from "./deliverables";
 import { PlanLayout } from "./layout-schema";
 import { Form } from "@/lib/geometry/form-schema";
+import { FacadeSpec } from "@/lib/geometry/facade-schema";
 import { ConstructionPlan } from "./construction-schema";
 
 export const DeliverableKinds = z.array(z.enum(DELIVERABLES)).max(DELIVERABLES.length);
@@ -480,6 +481,8 @@ export const Geometry = z.object({
     /** Documented precedents the completion consulted, by Wikidata item. */
     precedents: z.array(z.object({ id: z.string().max(60), name: z.string().max(120), wikidata: z.string().regex(/^Q\d+$/) })).max(3).optional(),
   }).optional(),
+  /** The façade grammar: opening heads and surrounds, base, cornice, niches, joints. Defaults follow the design styles. */
+  facade: FacadeSpec.extend({ provenance: geometryProvenance.optional() }).optional(),
   /** The architectural hierarchy: primary mass, secondary masses, envelope, vertical elements, ornament. */
   assemblies: z.array(z.object({
     id: geometryId, label: z.string().max(80), parentId: geometryId.optional(),

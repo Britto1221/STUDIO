@@ -11,8 +11,9 @@ export type SurfaceKind = "brick" | "stone" | "marble" | "sandstone" | "terracot
 const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile: number }> = {
   brick: { roughness: 0.86, metalness: 0, tile: 0.9 },
   stone: { roughness: 0.78, metalness: 0, tile: 1.2 },
-  // Polished marble: low roughness, long veins; sandstone: coursed ashlar blocks 0.45 m high.
-  marble: { roughness: 0.28, metalness: 0, tile: 1.6 },
+  // Exterior marble is honed and weathered, not polished: slabs 0.8 m square with faint veins. Sandstone: coursed
+  // ashlar blocks 0.45 m high.
+  marble: { roughness: 0.5, metalness: 0, tile: 1.6 },
   sandstone: { roughness: 0.88, metalness: 0, tile: 0.9 },
   terracotta: { roughness: 0.72, metalness: 0, tile: 0.6 },
   metal: { roughness: 0.5, metalness: 0.85, tile: 1 },
@@ -89,9 +90,11 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
         const block = (Math.floor((x + shift) / (SIZE / 2)) * 31 + course * 17) % 7;
         v = joint ? (kind === "limestone" ? 212 : 196) : 222 + block * 3 + n * (kind === "sandstone" ? 22 : kind === "limestone" ? 10 : 16) + (kind === "sandstone" ? 6 * Math.sin(y / 3.1) : 0);
       } else if (kind === "marble") {
-        // Soft veins: a warped band pattern, mostly white.
-        const warp = Math.sin((x / SIZE) * Math.PI * 4 + Math.sin((y / SIZE) * Math.PI * 6) * 1.8) + 0.4 * Math.sin((y / SIZE) * Math.PI * 14);
-        v = 244 + n * 8 - Math.max(0, 1 - Math.abs(warp) * 9) * 34;
+        // Cladding slabs with hairline joints and faint, varied veins.
+        const joint = x % (SIZE / 2) < 1 || y % (SIZE / 2) < 1;
+        const slab = (Math.floor(x / (SIZE / 2)) * 3 + Math.floor(y / (SIZE / 2)) * 5) % 4;
+        const warp = Math.sin((x / SIZE) * Math.PI * (5 + slab) + Math.sin((y / SIZE) * Math.PI * 7) * 1.4) + 0.4 * Math.sin((y / SIZE) * Math.PI * 17);
+        v = joint ? 222 : 240 - slab * 2 + n * 8 - Math.max(0, 1 - Math.abs(warp) * 12) * 12;
       } else if (kind === "terracotta") {
         v = 226 + n * 26 - (y % (SIZE / 4) < 2 ? 18 : 0);
       } else if (kind === "concrete") {
@@ -153,6 +156,8 @@ export function surfaceFactory(options: { textures?: boolean; relief?: boolean }
         map.magFilter = THREE.LinearFilter;
         map.minFilter = THREE.LinearMipmapLinearFilter;
         map.generateMipmaps = true;
+        // Walls are seen at grazing angles; without anisotropic filtering their joints alias into moiré arcs.
+        map.anisotropy = 8;
         map.needsUpdate = true;
       }
       normals.set(kind, map);
@@ -168,6 +173,7 @@ export function surfaceFactory(options: { textures?: boolean; relief?: boolean }
       map.magFilter = THREE.LinearFilter;
       map.minFilter = THREE.LinearMipmapLinearFilter;
       map.generateMipmaps = true;
+      map.anisotropy = 8;
       map.needsUpdate = true;
       textures.set(kind, map);
     }

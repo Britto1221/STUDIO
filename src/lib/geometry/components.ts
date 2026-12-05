@@ -216,7 +216,16 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
           }
         }
       }
-      if (spec.finial && !spec.half) parts.add("metal", lathe(finialProfile(spec.finial), 16, tile), at(0, spec.rise * 0.985, 0));
+      if (!spec.half && !facetedDome) {
+        // The springing collar where the shell meets its drum, and a lotus crest round the apex under the finial.
+        const R = spec.radius, c = Math.max(0.05, R * 0.035);
+        parts.add("accent", lathe([[R - c, 0], [R + c * 0.6, 0], [R + c * 0.6, c * 1.2], [R + c * 0.2, c * 2], [R - c, c * 2], [R - c, 0]], segments, tile));
+        if (spec.finial && spec.profile !== "elliptical") {
+          const top = outer[outer.length - 1][1], k = R * 0.11;
+          parts.add("accent", lathe([[0, top - k * 0.35], [k * 0.95, top - k * 0.3], [k * 1.05, top - k * 0.05], [k * 0.7, top + k * 0.25], [k * 0.35, top + k * 0.42], [0, top + k * 0.45]], 32, tile));
+        }
+      }
+      if (spec.finial && !spec.half) parts.add("metal", lathe(finialProfile(spec.finial), 16, tile), at(0, spec.rise * 0.985 + (facetedDome ? 0 : spec.radius * 0.04), 0));
       break;
     }
     case "drum": {
@@ -238,13 +247,26 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
         // Facet normal points outward along the angle; local x of the panel runs along the facet.
         const apothem = spec.radius - wall / 2;
         parts.add("body", panel, new T.Matrix4().makeRotationY(Math.PI / 2 + angle).premultiply(at(apothem * Math.cos(angle), 0, -apothem * Math.sin(angle))));
+        if (!pierced) {
+          // A blind arch on each closed facet, in the rhythm of the open ones.
+          const ring = Math.max(0.06, span * 0.1);
+          const face = new T.Matrix4().makeRotationY(Math.PI / 2 + angle).premultiply(at((apothem + wall / 2 + 0.03) * Math.cos(angle), 0, -(apothem + wall / 2 + 0.03) * Math.sin(angle)));
+          parts.add("accent", extrude(archRing(arch, span + 2 * ring, span, springing).map(([x, y]): [number, number] => [x, y + body * 0.08]), 0.06, tile), face);
+        }
         if (pierced) {
           const glass = extrude(opening(arch, span, springing), 0.02, tile);
           parts.add("glass", glass, new T.Matrix4().makeRotationY(Math.PI / 2 + angle)
             .premultiply(at((apothem - wall * 0.2) * Math.cos(angle), 0, -(apothem - wall * 0.2) * Math.sin(angle))), false);
         }
       }
+      // Engaged colonnettes at the facet angles, standing on a base ring.
+      const colonnette = Math.max(0.05, Math.min(0.25, facet * 0.045));
+      for (let i = 0; i < sides; i++) {
+        const angle = 2 * Math.PI * i / sides, rc = spec.radius / Math.cos(Math.PI / sides);
+        parts.add("accent", new T.CylinderGeometry(colonnette, colonnette * 1.15, body, 12).translate(0, body / 2, 0), at(rc * Math.cos(angle), 0, -rc * Math.sin(angle)));
+      }
       const r = spec.radius;
+      parts.add("accent", lathe([[r - wall, 0], [r + colonnette * 2.2, 0], [r + colonnette * 2.2, body * 0.06], [r - wall, body * 0.06]], Math.max(sides, 24), tile));
       parts.add("body", lathe([[r - wall, body], [r + cornice * 0.6, body], [r + cornice * 0.6, body + cornice * 0.5],
         [r + cornice, body + cornice * 0.75], [r + cornice, spec.height], [r - wall, spec.height], [r - wall, body]], Math.max(sides, 24), tile));
       break;
@@ -256,29 +278,56 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
       shaft.translate(0, spec.height / 2, 0);
       if (spec.sides) shaft = faceted(shaft);
       parts.add("body", uvMetres(shaft, 2 * Math.PI * spec.radius, spec.height, tile));
+      // An articulated base: plinth ring, torus and fillet where the shaft starts.
+      const foot = Math.min(0.4, spec.height * 0.025), r0 = spec.radius;
+      parts.add("accent", lathe([[r0 - 0.05, 0], [r0 * 1.14, 0], [r0 * 1.14, foot], [r0 * 1.08, foot * 1.3], [r0 * 1.08, foot * 2], [r0 * 1.02, foot * 2.3], [r0 - 0.05, foot * 2.3]], sides, tile));
       for (let i = 1; i <= (spec.bands ?? 0); i++) {
         const y = spec.height * i / ((spec.bands ?? 0) + 1), r = radiusAt(y) + 0.05, h = Math.min(0.25, spec.height * 0.012);
         parts.add("accent", lathe([[r - 0.1, y], [r, y], [r, y + h], [r - 0.1, y + h], [r - 0.1, y]], sides, tile));
       }
       for (const item of spec.balconies ?? []) {
         const r = radiusAt(item.height), outer = r + item.projection, slab = Math.min(0.3, item.projection * 0.4);
-        // Corbelled underside, the walking slab, and a parapet ring.
-        parts.add("body", lathe([[r, item.height - item.projection * 0.9], [outer, item.height - slab], [outer, item.height],
-          [r, item.height], [r, item.height - item.projection * 0.9]], sides, tile));
+        // Corbelled underside in stepped tiers (an approximation of muqarnas corbelling, not its cells), the
+        // walking slab, and an open railing of posts between a curb and a rail.
+        const tiers = 3, drop = item.projection * 1.1;
+        for (let k = 0; k < tiers; k++) {
+          const rk = r + item.projection * (k + 1) / (tiers + 0.4), y0 = item.height - slab - drop * (1 - k / tiers), y1 = y0 + drop / tiers;
+          parts.add("accent", lathe([[r - 0.02, y0], [rk, y0], [rk, y1], [r - 0.02, y1], [r - 0.02, y0]], sides, tile));
+        }
+        parts.add("body", lathe([[r, item.height - slab], [outer, item.height - slab], [outer, item.height], [r, item.height], [r, item.height - slab]], sides, tile));
         const parapet = Math.min(1.0, item.projection * 1.4), wall = Math.min(0.12, item.projection * 0.25);
-        parts.add("body", lathe([[outer - wall, item.height], [outer, item.height], [outer, item.height + parapet],
-          [outer - wall, item.height + parapet], [outer - wall, item.height]], sides, tile));
+        const ringAt = (y0: number, y1: number) => lathe([[outer - wall, y0], [outer, y0], [outer, y1], [outer - wall, y1], [outer - wall, y0]], sides, tile);
+        parts.add("body", ringAt(item.height, item.height + wall * 0.8));
+        parts.add("body", ringAt(item.height + parapet - wall * 0.8, item.height + parapet));
+        const posts = Math.max(8, Math.round(2 * Math.PI * outer / 0.32));
+        for (let k = 0; k < posts; k++) {
+          const a = 2 * Math.PI * k / posts, rp = outer - wall / 2;
+          parts.add("body", box(wall * 0.7, parapet, wall * 0.7, tile), at(rp * Math.cos(a), item.height + parapet / 2, -rp * Math.sin(a)));
+        }
       }
-      const capHeight = spec.cap === "none" ? 0 : spec.capHeight ?? spec.topRadius * 1.6;
+      const totalCap = spec.cap === "none" ? 0 : spec.capHeight ?? spec.topRadius * 1.6;
+      // A domed cap stands on an open lantern of slender columns under a projecting eave, as a minaret's
+      // crowning pavilion does; the lantern takes half the cap's height, so the tower's height is unchanged.
+      const lantern = (spec.cap === "dome" || spec.cap === "onion") && spec.topRadius >= 0.25 ? totalCap * 0.5 : 0;
+      const capHeight = totalCap - lantern, base = spec.height + lantern;
       const r = spec.topRadius * (spec.cap === "flat" ? 1.12 : 1.05);
+      if (lantern) {
+        const columns = 8, rc = spec.topRadius * 0.82, rr = Math.max(0.03, spec.topRadius * 0.08), eave = Math.max(0.08, lantern * 0.12);
+        parts.add("body", lathe([[0, spec.height], [r, spec.height], [r, spec.height + eave * 0.6], [0, spec.height + eave * 0.6]], sides, tile));
+        for (let k = 0; k < columns; k++) {
+          const a = 2 * Math.PI * (k + 0.5) / columns;
+          parts.add("body", new T.CylinderGeometry(rr, rr * 1.1, lantern - eave * 1.6, 10).translate(0, spec.height + eave * 0.6 + (lantern - eave * 1.6) / 2, 0), at(rc * Math.cos(a), 0, -rc * Math.sin(a)));
+        }
+        parts.add("accent", lathe([[0, base - eave], [r * 1.45, base - eave * 1.6], [r * 1.45, base - eave * 1.1], [r * 1.05, base], [0, base]], sides, tile));
+      }
       if (spec.cap === "flat") parts.add("body", lathe([[0, spec.height], [r, spec.height], [r, spec.height + capHeight], [0, spec.height + capHeight]], sides, tile));
       else if (spec.cap === "cone" || spec.cap === "pointed") {
         const profile: Profile = spec.cap === "cone" ? [[r, 0], [0, capHeight]] : [[r, 0], [r * 0.82, capHeight * 0.45], [r * 0.4, capHeight * 0.85], [0, capHeight]];
         parts.add("body", lathe(profile.map(([x, y]) => [x, y + spec.height]), sides, tile), undefined, false);
       } else if (spec.cap !== "none") {
-        parts.add("body", lathe(domeProfile(spec.cap === "onion" ? "onion" : "hemispherical", r, capHeight).map(([x, y]) => [x, y + spec.height]), Math.max(sides, 24), tile), undefined, false);
+        parts.add("body", lathe(domeProfile(spec.cap === "onion" ? "onion" : "hemispherical", r, capHeight).map(([x, y]) => [x, y + base]), Math.max(sides, 24), tile), undefined, false);
       }
-      if (spec.finial) parts.add("metal", lathe(finialProfile(spec.finial), 16, tile), at(0, spec.height + capHeight * 0.98, 0));
+      if (spec.finial) parts.add("metal", lathe(finialProfile(spec.finial), 16, tile), at(0, (spec.cap === "flat" ? spec.height : base) + capHeight * 0.98, 0));
       break;
     }
     case "arcade": {
@@ -437,6 +486,11 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
         const depth = spec.radius * 2.8;
         if (spec.ring) parts.add("body", lathe([[spec.ring - depth / 2, spec.height], [spec.ring + depth / 2, spec.height],
           [spec.ring + depth / 2, spec.height + e], [spec.ring - depth / 2, spec.height + e], [spec.ring - depth / 2, spec.height]], Math.max(48, spec.count * 4), tile));
+        if (spec.ring && spec.order === "lotus") {
+          // The chhajja: a thin sloping eave round the pavilion, on the beam over its columns.
+          const reach = spec.ring * 0.28, t = Math.max(0.03, e * 0.35), top = spec.height + e, outerR = spec.ring + depth / 2 + reach;
+          parts.add("accent", lathe([[spec.ring - depth / 2, top], [outerR, top - reach * 0.35], [outerR, top - reach * 0.35 - t], [spec.ring + depth / 2, top - t * 1.4], [spec.ring - depth / 2, top - t * 1.4], [spec.ring - depth / 2, top]], Math.max(48, spec.count * 4), tile));
+        }
         else entablature(parts, { length: spec.length + depth, front: depth / 2, back: -(spec.depth ?? depth / 2), base: spec.height, height: e,
           order: classicalOrder ? spec.order : "plain", bays: places.map(([x]) => x), pediment: spec.pediment ?? 0, radius: spec.radius }, tile);
       }
@@ -672,7 +726,7 @@ function traceryHoles(arch: ArchShape, cell: number, width: number, height: numb
   return holes;
 }
 
-function latticeHoles(pattern: string, cell: number, width: number, height: number): Profile[] {
+export function latticeHoles(pattern: string, cell: number, width: number, height: number): Profile[] {
   const holes: Profile[] = [];
   const polygon = (cx: number, cy: number, radius: number, sides: number, turn = 0, inner?: number): Profile =>
     Array.from({ length: sides * (inner ? 2 : 1) }, (_, i) => {
@@ -706,7 +760,7 @@ function latticeHoles(pattern: string, cell: number, width: number, height: numb
   return holes;
 }
 
-function insideWithMargin([x, y]: [number, number], outline: Profile, margin: number) {
+export function insideWithMargin([x, y]: [number, number], outline: Profile, margin: number) {
   let inside = false;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
     const [ax, ay] = outline[i], [bx, by] = outline[j];

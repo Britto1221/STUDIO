@@ -327,6 +327,8 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
 
     const { object, ceiling, roof, wallTop, materials, textures } = buildReferenceScene(geometry, {
       textures: quality.textures && presentation === "realistic", relief: quality.relief,
+      // Fine detail (voussoirs, dentils, brackets, joints) only where the device can hold it.
+      detail: quality.tier === "low" ? 3 : 4,
     });
     const display = applyPresentation(object, presentation);
     const scene = new THREE.Scene();
@@ -421,7 +423,16 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       composer?.setSize(width, height);
       draw();
     }
-    controls.addEventListener("change", draw);
+    // Adaptive display: while the camera moves, fine detail and ambient occlusion are dropped so the model
+    // follows the pointer; both return when it stops. The meshes stay in the scene and stay selectable.
+    const fine: THREE.Object3D[] = [];
+    active.object.traverse((node) => { if (node.userData.lod === 4 && node.visible) fine.push(node); });
+    let moving = false;
+    const start = () => { moving = true; fine.forEach((node) => { node.visible = false; }); };
+    const end = () => { moving = false; fine.forEach((node) => { node.visible = true; }); draw(); };
+    controls.addEventListener("start", start);
+    controls.addEventListener("end", end);
+    controls.addEventListener("change", () => (moving ? renderer.render(scene, camera) : draw()));
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     resize();
@@ -444,6 +455,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       renderContext.current = null;
       capture.current = null;
       observer.disconnect();
+      fine.forEach((node) => { node.visible = true; });
       controls.dispose();
       composer?.dispose();
     };

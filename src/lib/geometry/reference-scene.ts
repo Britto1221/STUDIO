@@ -5,6 +5,9 @@ import { convertGeometry } from "./units";
 import { wallPath } from "./wall-path";
 import { buildFormMesh } from "./parametric-form";
 import type { ComponentSlot } from "./components";
+import { buildFacadeWall, type FacadeDetail } from "./facade";
+import { facadeFor } from "./facade-schema";
+import { distanceToSegment } from "./validate";
 
 /** A colour darkened (factor < 1) or lightened (factor > 1), for accents in the same material. */
 function shade(hex: string, factor: number) {
@@ -18,7 +21,29 @@ function shade(hex: string, factor: number) {
 const FRAME = "#3d3a36";
 const GLASS = "#cfe3ea";
 
-export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean } = {}) {
+/** Which side of a straight wall is outside: +1 for its right (local +z), -1 for its left, 0 when neither or both. */
+function exteriorSide(wall: Geometry["walls"][number], walls: Geometry["walls"]) {
+  const peers = walls.filter((other) => Math.abs((other.base ?? 0) - (wall.base ?? 0)) < 0.05);
+  const inside = ([px, py]: [number, number]) => {
+    let crossings = 0;
+    for (const { a, b } of peers) if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
+    return crossings % 2 === 1;
+  };
+  const dx = wall.b[0] - wall.a[0], dy = wall.b[1] - wall.a[1], length = Math.hypot(dx, dy) || 1;
+  const mid: [number, number] = [(wall.a[0] + wall.b[0]) / 2, (wall.a[1] + wall.b[1]) / 2];
+  const reach = wall.thickness / 2 + 0.3;
+  const right = inside([mid[0] + dy / length * reach, mid[1] - dx / length * reach]);
+  const left = inside([mid[0] - dy / length * reach, mid[1] + dx / length * reach]);
+  return right === left ? 0 : right ? -1 : 1;
+}
+
+/**
+ * Detail levels of the one model: 1 massing, 2 walls with framed openings and glass, 3 the façade grammar's
+ * articulation, 4 its fine detail (keystones, voussoirs, dentils, brackets, merlons, rustication, joints).
+ */
+export type SceneDetail = 1 | 2 | 3 | 4;
+
+export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail } = {}) {
   const geometry = convertGeometry(input, "m");
   const object = new THREE.Group();
   const surfaces = surfaceFactory(options);
@@ -55,6 +80,10 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     return mesh;
   };
 
+  const detail = options.detail ?? 4;
+  const styles = geometry.design?.styles ?? [];
+  const facade = geometry.facade || styles.length ? facadeFor(styles, geometry.facade ?? {}) : null;
+  const levelBases = [...new Set(geometry.walls.map(({ base }) => Math.round((base ?? 0) * 100) / 100))].sort((a, b) => a - b);
   for (const wall of geometry.walls) {
     const [x, y] = wall.a;
     const dx = wall.b[0] - x;
@@ -72,6 +101,24 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
 
     const surface = surfaceOf(wall.id);
     const glazed = wall.glazed || surface.kind === "glass";
+    const out = facade && detail >= 3 && !path.arc ? exteriorSide(wall, geometry.walls) : 0;
+    if (facade && out) {
+      const base = wall.base ?? 0, top = base + wall.height;
+      const above = geometry.walls.some((other) => Math.abs((other.base ?? 0) - top) < 0.05
+        && distanceToSegment([(other.a[0] + other.b[0]) / 2, (other.a[1] + other.b[1]) / 2], wall.a, wall.b) < Math.max(wall.thickness, other.thickness));
+      const color = own.get(wall.id)?.color ?? geometry.materials.walls;
+      const meshes = buildFacadeWall({
+        id: wall.id, length, height: wall.height, thickness: wall.thickness, glazed, out,
+        openings: geometry.openings.filter(({ wallId }) => wallId === wall.id),
+        storey: Math.max(0, levelBases.indexOf(Math.round(base * 100) / 100)), storeys: levelBases.length,
+        top: !above, pitched: geometry.roof.kind === "gable" || geometry.roof.kind === "shed",
+      }, facade, {
+        body: surface.material, accent: surfaces.get(surface.kind, shade(color, 0.86)), frame: frameMaterial, glass: glassMaterial,
+        leaf: surfaces.get("timber", "#574236"), tile: tileSize(surface.kind),
+      }, detail as FacadeDetail);
+      for (const mesh of meshes) assembly.add(mesh);
+      continue;
+    }
     function ribbon(from: number, to: number, bottom: number, top: number, depth: number, material: THREE.Material, kind: string, inset = 0) {
       if (to - from <= 1e-8 || top - bottom <= 1e-8) return;
       const sectionBase = (wall.base ?? 0) + top;
@@ -178,8 +225,8 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       : form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);
     const body = surfaces.get(kind, color);
     const slots = (slot: ComponentSlot) => slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
-      : slot === "accent" ? surfaces.get(kind, shade(color, 0.86)) : body;
-    const group = buildFormMesh(form, body, tileSize(kind), slots);
+      : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
+    const group = buildFormMesh(form, body, tileSize(kind), slots, detail >= 3);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
     object.add(group);
   }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formCurveKinds, formProfile, formRoles } from "../geometry/form-schema";
 import { ComponentWire } from "../geometry/component-schema";
+import { FacadeSpec } from "../geometry/facade-schema";
 import { MATERIAL_NAMES, type MaterialName } from "../model/materials";
 
 const coordinate = z.number().min(-500).max(500);
@@ -75,6 +76,8 @@ export const ConstructionPlan = z.object({
     styles: z.array(z.enum(STYLE_IDS)).max(3), principles: z.array(z.enum(PRINCIPLE_IDS)).max(6),
     roofStrategy: brief, materialStrategy: brief,
     sides: z.object({ left: z.enum(SIDE_TREATMENTS), right: z.enum(SIDE_TREATMENTS), rear: z.enum(SIDE_TREATMENTS) }).partial().optional(),
+    /** Façade grammar choices that differ from the style's defaults (opening heads, surrounds, cornice, niches). */
+    facade: FacadeSpec.optional(),
   }).optional(),
   planRegistration: z.object({
     source,
