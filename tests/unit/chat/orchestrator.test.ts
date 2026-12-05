@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from "vitest";
+import { runChatOrchestrator } from "@/lib/chat/orchestrator";
+import { compileConstruction } from "@/lib/vision/construction";
+import { executeArchitecturalTool } from "@/lib/vision/tools";
+import { convertGeometry } from "@/lib/geometry/units";
+import { benchmarks } from "../../fixtures/architecture/benchmarks";
+
+function fixtureModel() {
+  const result = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
+  if (!result.geometry) throw new Error(result.issues.join("; "));
+  return result.geometry;
+}
+
+describe("Chat Orchestrator & Tool Dispatch", () => {
+  it("respects direct text-only instructions without emitting GenUI blocks", async () => {
+    const res = await runChatOrchestrator({
+      message: "Calculate staircase with floor height 3200 mm. Give me the text alone.",
+    });
+    expect(res.blocks).toEqual([]);
+    expect(res.toolCalls.some((t) => t.name === "calc.staircase" && t.status === "ok")).toBe(true);
+    expect(res.replyText).toContain("risers");
+  });
+
+  it("emits an interactive calculator GenUI block for valid architectural measurements", async () => {
+    const res = await runChatOrchestrator({
+      message: "Calculate staircase for floor height 3200 mm and tread 280 mm",
+    });
+    const calc = res.blocks.find((b) => b.type === "calculator");
+    expect(calc).toBeDefined();
+    expect(calc?.type === "calculator" && calc.slug).toBe("staircase");
+    expect(calc?.type === "calculator" && calc.outcome.ok).toBe(true);
+    if (calc?.type === "calculator" && calc.outcome.ok) {
+      expect(calc.outcome.diagram).toContain("<svg");
+    }
+  });
+
+  it("emits structured error_recovery blocks instead of throwing on invalid inputs", async () => {
+    const res = await runChatOrchestrator({
+      message: "Calculate staircase with rise -500 mm",
+    });
+    expect(res.errorCode).toBe("invalid_calculator_input");
+    const recovery = res.blocks.find((b) => b.type === "error_recovery");
+    expect(recovery).toBeDefined();
+    if (recovery?.type === "error_recovery") {
+      expect(recovery.suggestions.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("asks for essential inputs instead of calculating with a sample project", async () => {
+    const res = await runChatOrchestrator({ message: "Calculate my staircase" });
+    expect(res.errorCode).toBe("missing_calculator_input");
+    expect(res.replyText).toContain("rise");
+    expect(res.toolCalls).toEqual([]);
+  });
+
+  it("does not claim to analyse an attachment that chat cannot read", async () => {
+    const res = await runChatOrchestrator({
+      message: "Analyse this drawing", attachments: [{ id: "img", name: "plan.png", mime: "image/png", kind: "image" }],
+    });
+    expect(res.errorCode).toBe("attachments_unavailable");
+  });
+
+  it("passes image requests to synthesis instead of treating image labels as calculator inputs", async () => {
+    const geminiSynthesis = vi.fn().mockResolvedValue({ replyText: "Image reviewed.", usedTools: [] });
+    const res = await runChatOrchestrator({
+      message: "Calculate the stair shown", attachments: [{ id: "img", name: "plan.png", mime: "image/png", kind: "image" }], geminiSynthesis,
+    });
+    expect(geminiSynthesis).toHaveBeenCalledOnce();
+    expect(res.replyText).toBe("Image reviewed.");
+    expect(geminiSynthesis.mock.calls[0][0].toolContext.sourceCount).toBe(1);
+  });
+
+  it("converts an explicitly measured length to millimetres before scaling", async () => {
+    const res = await runChatOrchestrator({ message: "18.35 m at 1:150 scale?" });
+    const calc = res.blocks.find((block) => block.type === "calculator");
+    expect(calc?.type === "calculator" && calc.inputs.length).toBe(18350);
+    expect(calc?.type === "calculator" && calc.outcome.ok && calc.outcome.summary).toContain("122.33 mm");
+  });
+
+  it("synthesizes a 3D architectural model with a real static axonometric SVG thumbnail and edits it conversationally", async () => {
+    const created = await runChatOrchestrator({
+      message: "Design a single-storey courtyard gallery pavilion with perimeter colonnade",
+      geminiSynthesis: async ({ toolContext }) => {
+        toolContext.model = fixtureModel();
+        return { replyText: "Model compiled.", usedTools: [{ name: "compile_and_inspect", status: "ok", summary: "compiled fixture" }] };
+      },
+    });
+    expect(created.createdGeometry).toBeDefined();
+    expect(created.thumbnailUrl).toMatch(/^data:image\/svg\+xml/);
+    const card = created.blocks.find((b) => b.type === "artifact_3d");
+    expect(card).toBeDefined();
+    if (card?.type === "artifact_3d") {
+      expect(card.stats.walls).toBeGreaterThanOrEqual(4);
+      expect(card.thumbnailUrl).toMatch(/^data:image\/svg\+xml/);
+    }
+
+    const edited = await runChatOrchestrator({
+      message: "Change the wall material to sandstone",
+      activeGeometry: created.createdGeometry,
+      activeArtifactTitle: created.createdTitle,
+    });
+    expect(edited.createdGeometry).toBeDefined();
+    expect(edited.createdGeometry?.materials?.walls).not.toBe(created.createdGeometry?.materials?.walls);
+  });
+
+  it("retains the program actually used to produce the model and its reference context", async () => {
+    const created = await runChatOrchestrator({
+      message: "Design a station building",
+      geminiSynthesis: async ({ toolContext }) => {
+        const ctx = { ...toolContext, sourceCount: 1 };
+        expect(executeArchitecturalTool("execute_construction_program", { plan: benchmarks[0].plan }, ctx).ok).toBe(true);
+        Object.assign(toolContext, ctx);
+        return { replyText: "Model compiled.", usedTools: [] };
+      },
+    });
+    expect(created.createdSource?.constructionPlan.title).toBe(benchmarks[0].plan.title);
+    expect(created.createdSource?.subsequentOperations).toEqual([]);
+    expect(created.createdSource?.inspection).toBeDefined();
+    expect(created.replyText).toContain("not a structural or building-code certification");
+  });
+
+  it("reports model floor area in square metres without roofs or courtyard voids", async () => {
+    const fixture = fixtureModel();
+    const slab = fixture.slabs![0];
+    const model = { ...fixture, slabs: [
+      { ...slab, outline: [[0, 0], [10, 0], [10, 10], [0, 10]] as [number, number][], holes: [[[1, 1], [9, 1], [9, 9], [1, 9]] as [number, number][]] },
+      { ...slab, id: "roof-test", role: "roof" as const },
+    ] };
+    const response = await runChatOrchestrator({ message: "Create a building", geminiSynthesis: async ({ toolContext }) => {
+      toolContext.model = convertGeometry(model, "mm");
+      return { replyText: "Created", usedTools: [] };
+    } });
+    const card = response.blocks.find((block) => block.type === "artifact_3d");
+    expect(card?.type === "artifact_3d" && card.stats.floorAreaSqm).toBe(36);
+  });
+
+  it("inspects locked geometry vs draft elements cleanly", async () => {
+    const model = fixtureModel();
+    const withConfirmed = {
+      ...model,
+      walls: model.walls.map((w, idx) => (idx === 0 ? { ...w, provenance: "confirmed" as const } : w)),
+    };
+    const res = await runChatOrchestrator({
+      message: "Check protected geometry and locked elements",
+      activeGeometry: withConfirmed,
+    });
+    const protection = res.blocks.find((b) => b.type === "geometry_protection");
+    expect(protection).toBeDefined();
+    if (protection?.type === "geometry_protection") {
+      expect(protection.preservedCount).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("does not invent a model or unrelated comparison when generation is unavailable", async () => {
+    const model = await runChatOrchestrator({ message: "Design a football stadium" });
+    expect(model.createdGeometry).toBeUndefined();
+    expect(model.errorCode).toBe("model_generation_unavailable");
+    const comparison = await runChatOrchestrator({ message: "Compare two museums" });
+    expect(comparison.blocks).toEqual([]);
+    expect(comparison.errorCode).toBe("capability_unavailable");
+  });
+
+  it("retrieves architectural reference intelligence and BIM hierarchy guidance", async () => {
+    const res = await runChatOrchestrator({
+      message: "Show IFC spatial hierarchy and precedent references for a civic museum",
+    });
+    const doc = res.blocks.find((b) => b.type === "document");
+    expect(doc).toBeDefined();
+    expect(res.toolCalls.some((t) => t.name === "retrieve_reference_intelligence" && t.status === "ok")).toBe(true);
+  });
+});

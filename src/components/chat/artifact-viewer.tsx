@@ -1,0 +1,346 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Camera, Download, Maximize2, RotateCcw, X } from "lucide-react";
+import {
+  createReferenceCamera,
+  defaultOrientation,
+  referenceViews,
+  sizeReferenceCamera,
+  type ReferenceView,
+} from "@/lib/geometry/camera-views";
+import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
+import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
+import { buildReferenceScene } from "@/lib/geometry/reference-scene";
+import { validateGeometry } from "@/lib/geometry/validate";
+import { exportModelGlb } from "@/features/vision/export/model";
+import type { Geometry } from "@/lib/vision/schemas";
+import { cn } from "@/lib/utils";
+
+type DisplayMode = ModelPresentation | "wireframe";
+
+const CAMERA_PRESETS: { id: ReferenceView; label: string }[] = [
+  { id: "perspective", label: "3D" },
+  { id: "front", label: "Front" },
+  { id: "rear", label: "Rear" },
+  { id: "left", label: "Left" },
+  { id: "right", label: "Right" },
+  { id: "top", label: "Top" },
+  { id: "aerial", label: "Aerial" },
+  { id: "isometric", label: "Iso" },
+];
+
+const DISPLAY_MODES: { id: DisplayMode; label: string }[] = [
+  { id: "realistic", label: "Original" },
+  { id: "clay", label: "Clay" },
+  { id: "miniature", label: "Mono" },
+  { id: "technical", label: "Draft" },
+  { id: "wireframe", label: "Wire" },
+];
+
+export function FullScreenArtifactViewer({
+  title,
+  geometry,
+  onClose,
+  onAttachSnapshot,
+}: {
+  title: string;
+  geometry: Geometry;
+  onClose: () => void;
+  onAttachSnapshot?: (dataUrl: string) => boolean | void;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<ReferenceView>("perspective");
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("realistic");
+  const [webglError, setWebglError] = useState<string>("");
+  const [resetTick, setResetTick] = useState(0);
+  const captureFnRef = useRef<(() => string | null) | null>(null);
+  const validGeometry = validateGeometry(geometry).ok;
+
+  useEffect(() => {
+    const container = hostRef.current;
+    if (!container || !validGeometry) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    } catch {
+      queueMicrotask(() => setWebglError("WebGL is unavailable on this browser or device."));
+      return;
+    }
+
+    queueMicrotask(() => setWebglError(""));
+    const presentation: ModelPresentation = displayMode === "wireframe" ? "clay" : displayMode;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(MODEL_PRESENTATIONS[presentation].background, 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;";
+    container.replaceChildren(renderer.domElement);
+
+    const { object, materials, textures } = buildReferenceScene(geometry, {
+      textures: presentation === "realistic",
+      relief: presentation === "realistic",
+      library: presentation === "realistic" ? "/materials" : undefined,
+      detail: 4,
+    });
+    const applied = applyPresentation(object, presentation);
+    if (displayMode === "wireframe") {
+      object.traverse((node) => {
+        if (node instanceof THREE.Mesh) {
+          const mat = node.material;
+          if (Array.isArray(mat)) {
+            mat.forEach((m) => {
+              if ("wireframe" in m) (m as THREE.MeshStandardMaterial).wireframe = true;
+            });
+          } else if (mat && "wireframe" in mat) {
+            (mat as THREE.MeshStandardMaterial).wireframe = true;
+          }
+        }
+      });
+    }
+
+    const scene = new THREE.Scene();
+    scene.add(object);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+
+    const bounds = new THREE.Box3().setFromObject(object);
+    if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 3, 4));
+    const quality = renderQuality({
+      width: window.innerWidth,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+    });
+    const lighting = buildLighting(geometry, bounds, quality);
+    scene.add(lighting.group);
+
+    const orientation = defaultOrientation(view, { axis: "x", position: 50, flipped: false });
+    const camSetup = createReferenceCamera(bounds, view, orientation, null);
+    const width = Math.max(container.clientWidth, 320);
+    const height = Math.max(container.clientHeight, 320);
+    sizeReferenceCamera(camSetup.camera, width / height, camSetup.halfFrame, camSetup.extent);
+    renderer.setSize(width, height, false);
+
+    const controls = new OrbitControls(camSetup.camera, renderer.domElement);
+    controls.target.copy(camSetup.target);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = true;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
+    controls.update();
+
+    let raf = 0;
+    let disposed = false;
+    const renderFrame = () => {
+      if (disposed) return;
+      raf = requestAnimationFrame(renderFrame);
+      controls.update();
+      renderer.render(scene, camSetup.camera);
+    };
+    renderFrame();
+
+    captureFnRef.current = () => {
+      renderer.render(scene, camSetup.camera);
+      try {
+        return renderer.domElement.toDataURL("image/png");
+      } catch {
+        return null;
+      }
+    };
+
+    const handleResize = () => {
+      if (!container) return;
+      const w = Math.max(container.clientWidth, 300);
+      const h = Math.max(container.clientHeight, 300);
+      sizeReferenceCamera(camSetup.camera, w / h, camSetup.halfFrame, camSetup.extent);
+      renderer.setSize(w, h, false);
+    };
+    window.addEventListener("resize", handleResize);
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      setWebglError("3D graphics context was paused by the device. Tap Reset to restore.");
+    };
+    renderer.domElement.addEventListener("webglcontextlost", handleContextLost);
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", handleResize);
+      renderer.domElement.removeEventListener("webglcontextlost", handleContextLost);
+      captureFnRef.current = null;
+      controls.dispose();
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+      applied.materials.forEach((m) => m.dispose());
+      applied.lines.forEach((l) => l.geometry.dispose());
+      env.dispose();
+      pmrem.dispose();
+      renderer.dispose();
+    };
+  }, [geometry, validGeometry, view, displayMode, resetTick]);
+
+  function handleSnapshot(attach: boolean) {
+    const dataUrl = captureFnRef.current?.();
+    if (!dataUrl) return;
+    if (attach && onAttachSnapshot) {
+      if (onAttachSnapshot(dataUrl) !== false) onClose();
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "studio-model"}.png`;
+    a.click();
+  }
+
+  async function handleExportGlb() {
+    const blob = await exportModelGlb(geometry);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "studio-model"}.glb`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${title} 3D model viewer`}
+      className="fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-canvas text-ink"
+    >
+      {/* Top Floating Bar */}
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas/92 px-3 py-2.5 backdrop-blur-md sm:px-5">
+        <div className="min-w-0">
+          <h2 className="truncate font-display text-[17px] font-medium text-ink">{title}</h2>
+          <p className="text-[11px] text-ink-muted">
+            {referenceViews[view].label} · Touch drag to orbit, pinch to zoom
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleSnapshot(false)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-[12px] font-medium text-ink hover:bg-surface"
+            aria-label="Capture PNG snapshot"
+          >
+            <Camera className="size-3.5" />
+            <span className="hidden sm:inline">Capture</span>
+          </button>
+          {onAttachSnapshot ? (
+            <button
+              type="button"
+              onClick={() => handleSnapshot(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-matcha px-3 text-[12px] font-medium text-ink hover:opacity-90"
+            >
+              <Maximize2 className="size-3.5" />
+              <span>Attach view</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void handleExportGlb()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-[12px] font-medium text-ink hover:bg-surface"
+            aria-label="Export 3D GLB file"
+          >
+            <Download className="size-3.5" />
+            <span className="hidden sm:inline">GLB</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close 3D viewer"
+            className="flex size-9 items-center justify-center rounded-full border border-line bg-raised text-ink hover:bg-surface"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main WebGL Surface */}
+      <div className="relative flex-1 overflow-hidden bg-surface">
+        {!validGeometry || webglError ? (
+          <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className="max-w-md text-[14px] text-ink-muted">
+              {!validGeometry ? "Model geometry failed validation and could not open in 3D." : webglError}
+            </p>
+            <button
+              type="button"
+              onClick={() => setResetTick((t) => t + 1)}
+              className="rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-accent-ink"
+            >
+              Reset 3D Viewport
+            </button>
+          </div>
+        ) : (
+          <div
+            ref={hostRef}
+            data-testid="mobile-3d-canvas-host"
+            style={{ touchAction: "none" }}
+            className="size-full"
+          />
+        )}
+      </div>
+
+      {/* Bottom Camera & Display Mode Controls */}
+      <footer className="shrink-0 space-y-2 border-t border-line bg-canvas/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="rail flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => setResetTick((t) => t + 1)}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-line bg-raised px-3 text-[12px] font-medium text-ink hover:bg-surface"
+          >
+            <RotateCcw className="size-3" />
+            <span>Reset</span>
+          </button>
+          {CAMERA_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => setView(preset.id)}
+              className={cn(
+                "h-8 shrink-0 rounded-full border px-3 text-[12px] font-medium transition-colors",
+                view === preset.id
+                  ? "border-accent bg-accent text-accent-ink"
+                  : "border-line bg-raised text-ink hover:bg-surface",
+              )}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="rail flex items-center gap-1.5 overflow-x-auto">
+          <span className="mr-1 text-[11px] font-medium text-ink-muted">Style:</span>
+          {DISPLAY_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setDisplayMode(m.id)}
+              className={cn(
+                "h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition-colors",
+                displayMode === m.id
+                  ? "border-line-strong bg-butter text-ink"
+                  : "border-line bg-surface text-ink-muted hover:text-ink",
+              )}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </footer>
+    </div>
+  );
+}

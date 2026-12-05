@@ -243,7 +243,7 @@ export function inspectModel(
         && a.form.component.type === b.form.component.type
         && segLength(a.form.center, b.form.center) < 0.1
         && Math.abs(a.form.base - b.form.base) < 0.1
-        && Math.abs(((a.form.rotation - b.form.rotation + 540) % 360) - 180) > 175) {
+        && Math.abs((((a.form.rotation - b.form.rotation) % 360) + 540) % 360 - 180) < 5) {
         push({
           category: "unintended-repetition",
           severity: "issue",

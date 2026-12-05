@@ -1,0 +1,159 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+
+const A = "00000000-0000-4000-8000-00000000000a";
+const B = "00000000-0000-4000-8000-00000000000b";
+const C = "00000000-0000-4000-8000-00000000000c";
+
+const SUPABASE_STUBS = `
+create role anon nologin;
+create role authenticated nologin;
+create schema auth;
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb);
+create function auth.uid() returns uuid language sql stable as
+  $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, metadata jsonb, owner uuid);
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql immutable as
+  $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+`;
+
+const GRANTS = `
+grant usage on schema public, auth, storage to authenticated, anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
+grant execute on all functions in schema auth to authenticated;
+`;
+
+let db: PGlite;
+
+async function as<T>(uid: string | null, fn: () => Promise<T>): Promise<T> {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ""}', false);`);
+  await db.exec(uid ? "set role authenticated" : "set role anon");
+  try {
+    return await fn();
+  } finally {
+    await db.exec("reset role");
+  }
+}
+
+const q = (sql: string, params: unknown[] = []) => db.query<Record<string, unknown>>(sql, params);
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(SUPABASE_STUBS);
+  const dir = join(process.cwd(), "supabase", "migrations");
+  for (const file of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
+    await db.exec(readFileSync(join(dir, file), "utf8"));
+  }
+  await db.exec(GRANTS);
+  await db.query("insert into auth.users (id, email) values ($1, 'a@test'), ($2, 'b@test'), ($3, 'c@test')", [A, B, C]);
+});
+
+describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
+  it("reserves chat provider calls only for a consenting conversation owner and shares the daily ledger", async () => {
+    const conversation = (await as(C, () => q("insert into public.conversations (title) values ('Quota') returning id"))).rows[0].id;
+    const token = "00000000-0000-4000-8000-000000000001";
+    const reserve = async (uid: string, hash: string, daily = 10, session = 1) =>
+      (await as(uid, () => q(`select public.reserve_chat_request($1, $2, 'test-model', $3, $4,
+        encode(sha256(convert_to($5, 'UTF8')), 'hex')) as claim`, [conversation, hash, daily, session, token]))).rows[0].claim;
+    expect(await reserve(C, "a".repeat(64))).toEqual({ action: "ai_disabled" });
+    await q("update public.profiles set ai_enabled = true where id in ($1, $2)", [B, C]);
+    expect(await reserve(C, "a".repeat(64))).toEqual({ action: "consent_required" });
+    await q("update public.profiles set ai_consent_at = now() where id in ($1, $2)", [B, C]);
+    expect(await reserve(B, "a".repeat(64))).toEqual({ action: "bad_request" });
+    const claim = await reserve(C, "a".repeat(64));
+    expect(claim).toMatchObject({ action: "call", today: 1, session: 1 });
+    expect(await reserve(C, "b".repeat(64))).toEqual({ action: "budget_session" });
+    const id = (claim as { requestId: string }).requestId;
+    expect((await as(B, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1) as done", [id, token]))).rows[0].done).toBe(false);
+    expect((await as(C, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1) as done", [id, token]))).rows[0].done).toBe(true);
+    expect(await reserve(C, "c".repeat(64), 1, 10)).toMatchObject({ action: "budget_daily" });
+    const vision = (await as(C, () => q("insert into public.vision_sessions (title) values ('Quota check') returning id"))).rows[0].id;
+    const visionClaim = await as(C, () => q(`select public.reserve_vision_request($1, 'analyze', $2, 'test-model', 1, 10, 60,
+      encode(sha256(convert_to($3, 'UTF8')), 'hex')) as claim`, [vision, "d".repeat(64), token]));
+    expect(visionClaim.rows[0].claim).toMatchObject({ action: "budget_daily" });
+    await as(C, () => q("delete from public.conversations where id = $1", [conversation]));
+    expect((await q("select conversation_id from public.ai_requests where id = $1", [id])).rows[0].conversation_id).toBeNull();
+  });
+
+  it("isolates conversations, messages, and artifacts to their owner", async () => {
+    const convA = (await as(A, () =>
+      q("insert into public.conversations (title) values ('Pavilion sketch') returning id"),
+    )).rows[0].id as string;
+    const convB = (await as(B, () =>
+      q("insert into public.conversations (title) values ('Private house') returning id"),
+    )).rows[0].id as string;
+
+    const msgA = (await as(A, () =>
+      q("insert into public.chat_messages (conversation_id, role, content) values ($1, 'user', 'Build a courtyard pavilion') returning id", [convA]),
+    )).rows[0].id as string;
+
+    const artA = (await as(A, () =>
+      q(
+        "insert into public.artifacts (conversation_id, message_id, kind, title, summary, payload) values ($1, $2, '3d_model', 'Courtyard Pavilion', 'Single-storey pavilion', '{\"forms\":[]}') returning id",
+        [convA, msgA],
+      ),
+    )).rows[0].id as string;
+
+    expect((await as(B, () => q("select id from public.conversations where id = $1", [convA]))).rows).toHaveLength(0);
+    expect((await as(B, () => q("select id from public.chat_messages where conversation_id = $1", [convA]))).rows).toHaveLength(0);
+    expect((await as(B, () => q("select id from public.artifacts where id = $1", [artA]))).rows).toHaveLength(0);
+    expect((await as(A, () => q("select id from public.conversations where id = $1", [convB]))).rows).toHaveLength(0);
+  });
+
+  it("blocks cross-user parent links, project links, and message links via composite FKs", async () => {
+    const projectA = (await as(A, () =>
+      q("insert into public.projects (name) values ('Library') returning id"),
+    )).rows[0].id as string;
+    const convA = (await as(A, () =>
+      q("insert into public.conversations (title, project_id) values ('Library chat', $1) returning id", [projectA]),
+    )).rows[0].id as string;
+    const msgA = (await as(A, () =>
+      q("insert into public.chat_messages (conversation_id, role, content) values ($1, 'assistant', 'Done') returning id", [convA]),
+    )).rows[0].id as string;
+    const artA = (await as(A, () =>
+      q("insert into public.artifacts (conversation_id, kind, title, payload) values ($1, 'palette', 'Stone Palette', '{}') returning id", [convA]),
+    )).rows[0].id as string;
+
+    await expect(as(B, () => q("insert into public.conversations (title, project_id) values ('Hijack', $1)", [projectA]))).rejects.toThrow();
+    await expect(as(B, () => q("insert into public.chat_messages (conversation_id, role, content) values ($1, 'user', 'Hijack')", [convA]))).rejects.toThrow();
+    await expect(as(B, () => q("insert into public.artifacts (conversation_id, kind, title, payload) values ($1, 'palette', 'Hijack', '{}')", [convA]))).rejects.toThrow();
+    await expect(as(B, () => q("insert into public.artifacts (message_id, kind, title, payload) values ($1, 'palette', 'Hijack', '{}')", [msgA]))).rejects.toThrow();
+    await expect(as(B, () => q("insert into public.artifacts (parent_id, kind, title, payload) values ($1, 'palette', 'Hijack', '{}')", [artA]))).rejects.toThrow();
+  });
+
+  it("supports version chains, cascades messages on conversation delete, and logs chat requests", async () => {
+    const conv = (await as(A, () =>
+      q("insert into public.conversations (title) values ('Museum wing') returning id"),
+    )).rows[0].id as string;
+    await as(A, () =>
+      q("insert into public.chat_messages (conversation_id, role, content) values ($1, 'user', 'Create model')", [conv]),
+    );
+    const v1 = (await as(A, () =>
+      q("insert into public.artifacts (conversation_id, kind, title, version, payload) values ($1, '3d_model', 'Museum v1', 1, '{}') returning id", [conv]),
+    )).rows[0].id as string;
+    const v2 = (await as(A, () =>
+      q("insert into public.artifacts (conversation_id, kind, title, version, parent_id, payload) values ($1, '3d_model', 'Museum v2', 2, $2, '{}') returning version", [conv, v1]),
+    )).rows[0];
+    expect(v2.version).toBe(2);
+
+    await as(A, () => q("delete from public.conversations where id = $1", [conv]));
+    expect((await as(A, () => q("select id from public.chat_messages where conversation_id = $1", [conv]))).rows).toHaveLength(0);
+    // Artifact outlives deleted conversation (conversation_id becomes null).
+    const orphan = (await as(A, () => q("select conversation_id from public.artifacts where id = $1", [v1]))).rows[0];
+    expect(orphan.conversation_id).toBeNull();
+
+    // Direct user inserts into ai_requests remain blocked by RLS; superuser/RPC check allows 'chat' kind.
+    await expect(
+      as(A, () => q("insert into public.ai_requests (kind, request_hash, status) values ('chat', $1, 'pending')", ["b".repeat(64)])),
+    ).rejects.toThrow();
+    await expect(
+      q("insert into public.ai_requests (user_id, kind, request_hash, status) values ($1, 'chat', $2, 'pending') returning id", [A, "b".repeat(64)]),
+    ).resolves.toBeDefined();
+  });
+});

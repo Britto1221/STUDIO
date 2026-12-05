@@ -198,3 +198,58 @@ export type VisionVerification = {
   report: unknown; // parse with VerificationReport
   created_at: string;
 };
+
+export type ConversationRow = {
+  id: string;
+  user_id: string;
+  project_id: string | null;
+  title: string;
+  summary: string | null;
+  model_id: string | null;
+  archived: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ChatMessageRole = "user" | "assistant" | "system";
+export type ChatMessageRow = {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  role: ChatMessageRole;
+  content: string;
+  attachments: unknown[];
+  blocks: unknown[];
+  tool_calls: unknown[];
+  error_code: string | null;
+  created_at: string;
+};
+
+export type ArtifactKind =
+  | "3d_model"
+  | "palette"
+  | "material_board"
+  | "calculation"
+  | "sheet"
+  | "comparison"
+  | "document"
+  | "render"
+  | "checklist";
+
+export type ArtifactRow = {
+  id: string;
+  user_id: string;
+  conversation_id: string | null;
+  message_id: string | null;
+  project_id: string | null;
+  kind: ArtifactKind;
+  title: string;
+  summary: string;
+  version: number;
+  parent_id: string | null;
+  payload: Record<string, unknown>;
+  thumbnail_url: string | null;
+  camera_state: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+};

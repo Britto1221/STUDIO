@@ -1,10 +1,29 @@
 import type { Metadata, Viewport } from "next";
+import { Caveat, DM_Sans, Fraunces } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
+const caveat = Caveat({
+  subsets: ["latin"],
+  variable: "--font-caveat",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: { default: "Studio", template: "%s · Studio" },
-  description: "A private architecture workspace: measure, organise and prepare visualisations.",
+  description: "A conversational architectural workspace: design, measure, build 3D models, and explore ideas.",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "Studio", statusBarStyle: "default" },
 };
@@ -12,8 +31,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f2eb" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1a18" },
+    { media: "(prefers-color-scheme: light)", color: "#FFF9F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#242321" },
   ],
 };
 
@@ -22,7 +41,11 @@ const themeScript = `(function(){try{var t=localStorage.getItem('sk-theme');var 
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className="h-full antialiased" suppressHydrationWarning>
+    <html
+      lang="en-GB"
+      className={`h-full antialiased ${dmSans.variable} ${fraunces.variable} ${caveat.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

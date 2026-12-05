@@ -1,0 +1,629 @@
+import { inspectModel, type InspectionReport } from "@/lib/architecture/inspect";
+import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
+import { precedentsForText } from "@/lib/architecture/precedents";
+import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
+import { floorAreaSqm } from "@/lib/geometry/floor-area";
+import type { ArchitecturalToolContext } from "@/lib/vision/tools";
+import { applyOperations, describeModel, type ModelOperation } from "@/lib/model/operations";
+import type { Geometry } from "@/lib/vision/schemas";
+import type { ConstructionPlan } from "@/lib/vision/construction-schema";
+import type { SpatialProgram } from "@/lib/vision/spatial-program";
+import { runCalculatorBlock } from "./calc-runner";
+import type {
+  Artifact3dBlock,
+  ChatAttachment,
+  DocumentBlock,
+  ErrorRecoveryBlock,
+  GenUiBlock,
+  GeometryProtectionBlock,
+  PaletteBlock,
+  ToolCallSummary,
+} from "./schema";
+import { renderGeometryThumbnailSvg } from "./thumbnail";
+
+export type ChatOrchestratorInput = {
+  message: string;
+  attachments?: ChatAttachment[];
+  activeGeometry?: Geometry | null;
+  activeArtifactTitle?: string;
+  activeSpatialProgram?: SpatialProgram;
+  toolPreference?: string;
+  history?: { role: "user" | "assistant" | "system"; content: string }[];
+  projectContext?: { name: string; tasks?: { title: string; status: string }[]; specsCount?: number } | null;
+  geminiSynthesis?: (args: {
+    message: string;
+    knowledgeDigest: string;
+    contextSummary: string;
+    toolContext: ArchitecturalToolContext;
+  }) => Promise<{ replyText: string; usedTools: ToolCallSummary[] } | null>;
+};
+
+export type ChatOrchestratorOutput = {
+  replyText: string;
+  blocks: GenUiBlock[];
+  toolCalls: ToolCallSummary[];
+  createdGeometry?: Geometry;
+  createdTitle?: string;
+  thumbnailUrl?: string;
+  createdOperations?: ModelOperation[];
+  createdInspection?: InspectionReport;
+  createdSource?: {
+    constructionPlan: ConstructionPlan;
+    spatialProgram?: SpatialProgram;
+    subsequentOperations: ModelOperation[];
+    referenceDigest: string;
+    imageReferences: { id: string; name: string; mime: string }[];
+    inspection: InspectionReport;
+  };
+  errorCode?: string | null;
+};
+
+const TEXT_ONLY_RE = /\b(text alone|text only|plain text|just text|no cards|no widgets)\b/i;
+
+function firstNumberAfter(text: string, patterns: RegExp[]): number | undefined {
+  for (const re of patterns) {
+    const match = text.match(re);
+    if (match?.[1]) {
+      const value = Number(match[1]);
+      if (Number.isFinite(value)) return value;
+    }
+  }
+  return undefined;
+}
+
+function estimateFloorAreaSqm(input: Geometry): number {
+  return Number(floorAreaSqm(input).toFixed(1));
+}
+
+function inspectionSummary(report: InspectionReport): string {
+  const { error, issue, note } = report.counts;
+  if (error === 0 && issue === 0) return note > 0 ? `automated checks: ${note} note${note === 1 ? "" : "s"}` : "automated checks: no reported issues";
+  return `${error} error${error === 1 ? "" : "s"}, ${issue} issue${issue === 1 ? "" : "s"}`;
+}
+
+function detectCalculatorIntent(text: string, toolPref?: string): { slug: string; inputs: Record<string, unknown> } | null {
+  const q = text.toLowerCase();
+
+  if (toolPref === "staircase" || /\b(stair|staircase|riser|tread|flight)\b/.test(q)) {
+    let rise = firstNumberAfter(text, [
+      /(?:rise|floor[- ]to[- ]floor|height)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)\s*(mm|m)?/i,
+    ]);
+    if (rise !== undefined && rise > 0 && rise < 20 && !/\bmm\b/i.test(text)) rise *= 1000;
+    const desiredRiser = firstNumberAfter(text, [/(?:desired\s*)?riser\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const tread = firstNumberAfter(text, [/tread\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const width = firstNumberAfter(text, [/width\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const layout = /straight/i.test(q)
+      ? "straight"
+      : /u[- ]?shaped/i.test(q)
+        ? "u-shaped"
+        : /l[- ]?shaped/i.test(q)
+          ? "l-shaped"
+          : /dog[- ]?legged/i.test(q) ? "dog-legged" : undefined;
+    return {
+      slug: "staircase",
+      inputs: {
+        ...(rise !== undefined ? { rise } : {}),
+        ...(desiredRiser !== undefined ? { desiredRiser } : {}),
+        ...(tread !== undefined ? { tread } : {}),
+        ...(width !== undefined ? { width } : {}),
+        ...(layout ? { layout } : {}),
+      },
+    };
+  }
+
+  if (toolPref === "ramp" || /\b(ramp|wheelchair\s*slope|gradient)\b/.test(q)) {
+    const rise = firstNumberAfter(text, [/(?:rise|height|drop)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const ratio = firstNumberAfter(text, [/1\s*:\s*(-?\d+(?:\.\d+)?)/i]);
+    const available = firstNumberAfter(text, [/(?:available|length|run)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    return {
+      slug: "ramp",
+      inputs: {
+        ...(rise !== undefined ? { rise } : {}),
+        ...(ratio !== undefined ? { gradientMode: "ratio", gradient: ratio } : {}),
+        ...(available !== undefined ? { available } : {}),
+      },
+    };
+  }
+
+  if (toolPref === "site-coverage" || /\b(far|fsi|ground\s*coverage|site\s*coverage|setback)\b/.test(q)) {
+    const site = firstNumberAfter(text, [/site(?:\s*area)?\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const footprint = firstNumberAfter(text, [/footprint\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const floors = firstNumberAfter(text, [/(?:total\s*)?floor(?:\s*area)?s?\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    return {
+      slug: "site-coverage",
+      inputs: {
+        ...(site !== undefined ? { site } : {}),
+        ...(footprint !== undefined ? { footprint } : {}),
+        ...(floors !== undefined ? { floors } : {}),
+      },
+    };
+  }
+
+  if (toolPref === "scale-convert" || /\b(drawing\s*scale|1:\d+\s*scale|convert.*scale|real.*drawing)\b/.test(q)) {
+    const scale = text.match(/1\s*:\s*(\d+)/)?.[1];
+    const measured = text.match(/(?:length|wall|dimension|span)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)\s*(mm|cm|m)?\b/i)
+      ?? text.match(/(-?\d+(?:\.\d+)?)\s*(mm|cm|m)\b/i);
+    const length = measured ? Number(measured[1]) * ({ mm: 1, cm: 10, m: 1000 }[measured[2]?.toLowerCase() as "mm" | "cm" | "m"] ?? 1) : undefined;
+    return {
+      slug: "scale-convert",
+      inputs: {
+        ...(scale ? { scale } : {}),
+        ...(length !== undefined ? { length } : {}),
+      },
+    };
+  }
+
+  if (toolPref === "masonry" || /\b(brick|bricks|blockwork|masonry|mortar)\b/.test(q)) {
+    const area = firstNumberAfter(text, [/(?:area|wall)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    return { slug: "masonry", inputs: area !== undefined ? { area } : {} };
+  }
+
+  if (toolPref === "concrete-mix" || /\b(concrete\s*mix|cement\s*bags|m20|m15)\b/.test(q)) {
+    const volume = firstNumberAfter(text, [/(?:volume|slab)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    return { slug: "concrete-mix", inputs: volume !== undefined ? { volume } : {} };
+  }
+
+  if (toolPref === "finishes" || /\b(tiles|tile\s*count|paint\s*litres|plaster\s*volume|flooring\s*packs)\b/.test(q)) {
+    const area = firstNumberAfter(text, [/area\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    const mode = /paint/i.test(q) ? "paint" : /plaster/i.test(q) ? "plaster" : /floor/i.test(q) ? "flooring" : "tiles";
+    return { slug: "finishes", inputs: { mode, ...(area !== undefined ? { area } : {}) } };
+  }
+
+  if (toolPref === "parking" || /\b(parking\s*(?:spaces|area|cars)|ecs)\b/.test(q)) {
+    const spaces = firstNumberAfter(text, [/(\d+)\s*(?:car\s*)?(?:spaces|bays|cars)/i]);
+    return { slug: "parking", inputs: spaces !== undefined ? { spaces } : {} };
+  }
+
+  if (toolPref === "occupancy" || /\b(occupant\s*load|occupancy\s*capacity)\b/.test(q)) {
+    const area = firstNumberAfter(text, [/area\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)/i]);
+    return { slug: "occupancy", inputs: area !== undefined ? { area } : {} };
+  }
+
+  if (toolPref === "sheet-size" || /\b(a0|a1|a2|a3|a4)\s*(?:sheet|paper|fit|scale)\b/i.test(q)) {
+    const sheet = text.match(/\b(A[0-4])\b/i)?.[1]?.toUpperCase();
+    return { slug: "sheet-size", inputs: sheet ? { sheet } : {} };
+  }
+
+  return null;
+}
+
+function buildProtectionBlock(geometry: Geometry | null | undefined, sourceCount: number): GeometryProtectionBlock {
+  const lockedItems: GeometryProtectionBlock["lockedItems"] = [];
+  let preservedCount = 0;
+
+  if (!geometry) {
+    return {
+      type: "geometry_protection",
+      id: `protect-${Date.now().toString(36)}`,
+      title: "Geometry & Constraint Lock Status",
+      preservedCount: 0,
+      unseenNote: "No 3D reference geometry is active in this conversation yet.",
+      lockedItems: [
+        {
+          label: "Session Geometry",
+          rule: "Start from a floor plan upload or ask Studio to build a model first.",
+          severity: "caution",
+        },
+      ],
+    };
+  }
+
+  for (const wall of geometry.walls) {
+    if (wall.provenance === "confirmed" || wall.provenance === "observed") {
+      preservedCount += 1;
+      if (lockedItems.length < 6) {
+        lockedItems.push({
+          label: wall.id,
+          rule: `${wall.provenance === "confirmed" ? "Confirmed" : "Observed"} wall — locked against silent removal or relocation.`,
+          severity: "locked",
+        });
+      }
+    }
+  }
+  for (const op of geometry.openings) {
+    if (op.provenance === "confirmed" || op.provenance === "observed") {
+      preservedCount += 1;
+      if (lockedItems.length < 8) {
+        lockedItems.push({
+          label: `${op.kind} (${op.id})`,
+          rule: `${op.provenance} opening — width and sill preserved on wall ${op.wallId}.`,
+          severity: "locked",
+        });
+      }
+    }
+  }
+
+  if (lockedItems.length === 0) {
+    lockedItems.push({
+      label: `${geometry.walls.length} walls, ${geometry.forms?.length ?? 0} parametric forms`,
+      rule: "Draft/suggested elements remain freely editable until marked confirmed.",
+      severity: "caution",
+    });
+  }
+
+  const unseenNote =
+    sourceCount === 0
+      ? "No multi-view elevation photograph is attached; roof soffit and rear details remain suggested."
+      : sourceCount === 1
+        ? "Derived from a single plan/photo view; unseen elevations and soffits stay editable and non-certified."
+        : `${sourceCount} references linked; inspect unverified elevations before final issue.`;
+
+  return {
+    type: "geometry_protection",
+    id: `protect-${Date.now().toString(36)}`,
+    title: "Protected Reference Elements",
+    preservedCount,
+    unseenNote,
+    lockedItems,
+  };
+}
+
+function buildPaletteBlock(query: string): PaletteBlock {
+  const q = query.toLowerCase();
+  if (/brutalist|civic|museum|concrete/i.test(q)) {
+    return {
+      type: "palette",
+      id: `pal-${Date.now().toString(36)}`,
+      title: "Civic Concrete & Travertine Palette",
+      subtitle: "Suggested daytime mineral & patinated steel finish family",
+      tone: "cloud",
+      swatches: [
+        { name: "Board-Formed Concrete", hex: "#CBC7BE", material: "concrete", finish: "Matte mineral", role: "Primary shell" },
+        { name: "Honed Travertine", hex: "#E4D8C4", material: "stone", finish: "Honed satin", role: "Plinth & treads" },
+        { name: "Charcoal Anodised Steel", hex: "#3B4046", material: "metal", finish: "Low-sheen coat", role: "Mullions & fascia" },
+        { name: "Warm Rift White Oak", hex: "#C29B6F", material: "timber", finish: "Clear matte oil", role: "Acoustic soffit" },
+        { name: "Sage Patina Copper", hex: "#9EB095", material: "metal", finish: "Weathered patina", role: "Accent flashing" },
+      ],
+    };
+  }
+  return {
+    type: "palette",
+    id: `pal-${Date.now().toString(36)}`,
+    title: "Warm Limewash & Sandstone Stationery Palette",
+    subtitle: "Suggested breathable stone, timber & terracotta accents",
+    tone: "matcha",
+    swatches: [
+      { name: "Warm Limewash", hex: "#F5EFE7", material: "plaster", finish: "Mineral silicate", role: "Primary walls" },
+      { name: "Agra Sandstone", hex: "#DFC8A6", material: "sandstone", finish: "Honed ashlar", role: "Plinth & colonnade" },
+      { name: "Terracotta Screen", hex: "#C87D6A", material: "terracotta", finish: "Unglazed matte", role: "Jali & accents" },
+      { name: "European White Oak", hex: "#BD966A", material: "timber", finish: "Natural oiled", role: "Joinery & ceilings" },
+      { name: "Bronze Glazing Frame", hex: "#4D463F", material: "metal", finish: "Bead-blasted", role: "Window mullions" },
+    ],
+  };
+}
+
+function tryDeterministicEdit(geometry: Geometry, message: string): { next: Geometry; applied: string[]; operations: ModelOperation[] } | null {
+  const q = message.toLowerCase();
+
+  const ops: ModelOperation[] = [];
+
+  if (/\b(brick|stone|sandstone|concrete|timber|terracotta|plaster)\b/.test(q) && /\b(wall|facade|material|make|change|set)\b/.test(q)) {
+    const mat = (q.match(/\b(sandstone|terracotta|concrete|timber|plaster|stone|brick)\b/)?.[1] ?? "stone") as
+      | "sandstone"
+      | "terracotta"
+      | "concrete"
+      | "timber"
+      | "plaster"
+      | "stone"
+      | "brick";
+    ops.push({ kind: "set_surface_material", surface: "walls", material: mat });
+  }
+  if (/\badd\s+(?:a\s+)?(?:floor|level|storey|story)\b/i.test(q)) {
+    const levels = geometry.levels ?? [];
+    ops.push({ kind: "add_level", name: `Level ${levels.length + 1}`, height: 3.6, copyFromLevelId: levels[levels.length - 1]?.id });
+  }
+  if (/\bgable\b/i.test(q) && /\broof\b/i.test(q)) {
+    ops.push({ kind: "set_roof", roofKind: "gable", pitchDeg: 24 });
+  } else if (/\bflat\b/i.test(q) && /\broof\b/i.test(q)) {
+    ops.push({ kind: "set_roof", roofKind: "flat", pitchDeg: 0 });
+  }
+
+  if (!ops.length) return null;
+  const result = applyOperations(geometry, ops);
+  if (!result.ok) return null;
+  return { next: result.model, applied: result.applied.map((a) => a.summary), operations: ops };
+}
+
+export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise<ChatOrchestratorOutput> {
+  const message = input.message.trim();
+  const textOnly = TEXT_ONLY_RE.test(message);
+  const attachments = input.attachments ?? [];
+  const sourceImages = attachments.filter((a) => a.kind === "image").length;
+  const toolCalls: ToolCallSummary[] = [];
+  const blocks: GenUiBlock[] = [];
+
+  const q = message.toLowerCase();
+
+  if (attachments.length && !input.geminiSynthesis) {
+    return {
+      replyText: "Chat cannot read these attachments yet. Open Vision to analyse a drawing or image; no attachment was analysed here.",
+      blocks: [], toolCalls, errorCode: "attachments_unavailable",
+    };
+  }
+
+  // 2. Geometry protection / lock inspection
+  if (!attachments.length && (
+    input.toolPreference === "protect" ||
+    /\b(protect(?:ed)?|lock(?:ed)?\s*(?:geometry|elements|walls)|what.*preserved|preserved\s*walls|constraint\s*check)\b/i.test(q)
+  )) {
+    const protection = buildProtectionBlock(input.activeGeometry, sourceImages);
+    toolCalls.push({
+      name: "inspect_geometry_protection",
+      status: "ok",
+      summary: `${protection.preservedCount} confirmed/observed elements checked`,
+    });
+    if (!textOnly) blocks.push(protection);
+    return {
+      replyText: input.activeGeometry
+        ? `Checked the active model (${input.activeGeometry.walls.length} walls, ${input.activeGeometry.openings.length} openings). ${protection.preservedCount} elements carry confirmed or observed provenance and stay locked during automatic refinements.`
+        : "There isn't an active 3D model in this conversation yet. Attach a plan image or ask me to create a model first so I can track confirmed and editable elements.",
+      blocks,
+      toolCalls,
+    };
+  }
+
+  // 3. Deterministic Calculators
+  const calcIntent = attachments.length ? null : detectCalculatorIntent(message, input.toolPreference);
+  if (calcIntent) {
+    const required: Record<string, string[]> = {
+      staircase: ["rise"], ramp: ["rise"], "site-coverage": ["site", "footprint", "floors"],
+      "scale-convert": ["length", "scale"], masonry: ["area"], "concrete-mix": ["volume"],
+      finishes: ["area"], parking: ["spaces"], occupancy: ["area"], "sheet-size": ["sheet"],
+    };
+    const missing = (required[calcIntent.slug] ?? []).filter((key) => calcIntent.inputs[key] === undefined);
+    if (missing.length) {
+      return {
+        replyText: `I need these inputs before calculating: ${missing.join(", ")}.`,
+        blocks, toolCalls, errorCode: "missing_calculator_input",
+      };
+    }
+    const calcBlock = runCalculatorBlock(calcIntent.slug, calcIntent.inputs);
+    if (calcBlock) {
+      if (calcBlock.outcome.ok) {
+        toolCalls.push({
+          name: `calc.${calcIntent.slug}`,
+          status: "ok",
+          summary: calcBlock.outcome.summary,
+        });
+        if (!textOnly) blocks.push(calcBlock);
+        const topValues = calcBlock.outcome.values
+          .slice(0, 4)
+          .map((v) => `${v.label}: ${v.value}${v.unit ? ` ${v.unit}` : ""}`)
+          .join(" · ");
+        const defaults = Object.entries(calcBlock.inputs)
+          .filter(([key]) => !(key in calcIntent.inputs))
+          .map(([key, value]) => `${key}: ${String(value)}`).join(", ");
+        return {
+          replyText: `${calcBlock.title} — ${calcBlock.outcome.summary}.\n\n${topValues}${defaults ? `\n\nAssumed defaults: ${defaults}.` : ""}${
+            calcBlock.outcome.warnings.length ? `\n\nNote: ${calcBlock.outcome.warnings[0]}` : ""
+          }`,
+          blocks,
+          toolCalls,
+        };
+      }
+      toolCalls.push({ name: `calc.${calcIntent.slug}`, status: "error", summary: calcBlock.outcome.error });
+      const errBlock: ErrorRecoveryBlock = {
+        type: "error_recovery",
+        id: `err-${Date.now().toString(36)}`,
+        title: `Could not run ${calcBlock.title}`,
+        code: "invalid_calculator_input",
+        message: calcBlock.outcome.error,
+        suggestions: [
+          { label: "Use standard defaults", prompt: `Run ${calcIntent.slug} with standard starter dimensions` },
+          { label: "Open full Measure tool", prompt: "What inputs does this calculation need?" },
+        ],
+      };
+      if (!textOnly) blocks.push(errBlock);
+      return {
+        replyText: `I couldn't compute that calculation as entered: ${calcBlock.outcome.error}`,
+        blocks,
+        toolCalls,
+        errorCode: "invalid_calculator_input",
+      };
+    }
+  }
+
+  // 6. Edit active 3D model deterministically when requested
+  if (input.activeGeometry && !attachments.length) {
+    const edited = tryDeterministicEdit(input.activeGeometry, message);
+    if (edited) {
+      const inspection = inspectModel(edited.next, { spatialProgram: input.activeSpatialProgram });
+      const title = input.activeArtifactTitle ?? "Updated Studio Model";
+      const thumbnail = renderGeometryThumbnailSvg(edited.next, title);
+      toolCalls.push({
+        name: "apply_model_operations",
+        status: "ok",
+        summary: edited.applied.join("; "),
+      });
+      const summaryTag = inspectionSummary(inspection);
+      if (!textOnly) {
+        const card: Artifact3dBlock = {
+          type: "artifact_3d",
+          id: `m3d-${Date.now().toString(36)}`,
+          title,
+          subtitle: edited.applied[0] ?? "Updated model geometry",
+          summary: `${edited.next.walls.length} walls · ${edited.next.forms?.length ?? 0} forms · ${summaryTag}`,
+          thumbnailUrl: thumbnail,
+          provenance: "suggested",
+          stats: {
+            walls: edited.next.walls.length,
+            forms: edited.next.forms?.length ?? 0,
+            openings: edited.next.openings.length,
+            levels: Math.max(1, (edited.next.levels ?? []).length),
+            floorAreaSqm: estimateFloorAreaSqm(edited.next),
+          },
+          geometry: edited.next,
+        };
+        blocks.push(card);
+      }
+      return {
+        replyText: `Applied ${edited.applied.join(" and ")} to the active 3D model (${summaryTag}). Tap the model preview card to open it in the interactive 3D viewer.`,
+        blocks,
+        toolCalls,
+        createdGeometry: edited.next,
+        createdOperations: edited.operations,
+        createdInspection: inspection,
+        createdTitle: title,
+        thumbnailUrl: thumbnail,
+      };
+    }
+  }
+
+
+  // 1. Optional live Gemini tool loop if wired by server route.
+  if (input.geminiSynthesis) {
+    const refIntel = retrieveReferenceIntelligence(message, { limit: 4 });
+    const knowledgeDigest = [retrieveKnowledge(message).digest, refIntel.digest, describeMonuments(retrieveMonuments(message))].filter(Boolean).join("\n\n");
+    const ctx: ArchitecturalToolContext = {
+      sourceCount: sourceImages,
+      model: input.activeGeometry ?? undefined,
+    };
+    try {
+      const geminiResult = await input.geminiSynthesis({
+        message,
+        knowledgeDigest,
+        contextSummary: input.activeGeometry ? describeModel(input.activeGeometry) : "No active 3D model.",
+        toolContext: ctx,
+      });
+      if (geminiResult) {
+        toolCalls.push(...geminiResult.usedTools);
+        if (ctx.model && ctx.model !== input.activeGeometry) {
+          const inspection = inspectModel(ctx.model, { spatialProgram: ctx.compiledSpatialProgram });
+          const title = ctx.compiledPlan?.title ?? input.activeArtifactTitle ?? "Studio 3D Concept";
+          const thumb = renderGeometryThumbnailSvg(ctx.model, title);
+          if (!textOnly) {
+            blocks.push({
+              type: "artifact_3d",
+              id: `m3d-${Date.now().toString(36)}`,
+              title,
+              subtitle: ctx.compiledPlan?.strategy?.typology ?? "AI-synthesised architectural model",
+              summary: `${ctx.model.walls.length} walls, ${ctx.model.forms?.length ?? 0} forms, ${ctx.model.openings.length} openings`,
+              thumbnailUrl: thumb,
+              provenance: "suggested",
+              stats: {
+                walls: ctx.model.walls.length,
+                forms: ctx.model.forms?.length ?? 0,
+                openings: ctx.model.openings.length,
+                levels: Math.max(1, (ctx.model.levels ?? []).length),
+                floorAreaSqm: estimateFloorAreaSqm(ctx.model),
+              },
+              geometry: ctx.model,
+            });
+          }
+          return {
+            replyText: `${geminiResult.replyText}\n\nAutomated inspection: ${inspection.counts.error} errors, ${inspection.counts.issue} issues and ${inspection.counts.note} notes. Review the design; this is not a structural or building-code certification.`,
+            blocks,
+            toolCalls,
+            createdGeometry: ctx.model,
+            createdTitle: title,
+            thumbnailUrl: thumb,
+            ...(ctx.compiledPlan ? { createdSource: {
+              constructionPlan: ctx.compiledPlan,
+              ...(ctx.compiledSpatialProgram ? { spatialProgram: ctx.compiledSpatialProgram } : {}),
+              subsequentOperations: ctx.editsSinceCompilation ?? [],
+              referenceDigest: knowledgeDigest,
+              imageReferences: attachments.filter((a) => a.kind === "image").map(({ id, name, mime }) => ({ id, name, mime })),
+              inspection,
+            } } : {}),
+          };
+        }
+        return {
+          replyText: geminiResult.replyText,
+          blocks: textOnly ? [] : blocks,
+          toolCalls,
+        };
+      }
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "gemini_unavailable";
+      toolCalls.push({ name: "gemini_tool_loop", status: "error", summary: code });
+      return { replyText: `I couldn't complete that request: ${code}`, blocks: [], toolCalls, errorCode: "gemini_unavailable" };
+    }
+  }
+
+
+  // 4. Palette & Material Board
+  if (input.toolPreference === "palette" || /\b(palette|colour\s*scheme|color\s*scheme|swatch)\b/i.test(q)) {
+    const palette = buildPaletteBlock(message);
+    toolCalls.push({ name: "generate_palette", status: "ok", summary: `${palette.swatches.length} curated swatches` });
+    if (!textOnly) blocks.push(palette);
+    return {
+      replyText: `Put together the **${palette.title}** — five coordinated architectural finishes covering shell, plinth, metalwork, and warm timber relief.`,
+      blocks,
+      toolCalls,
+    };
+  }
+
+  if (/\b(material\s*board|material\s*schedule|finishes\s*table|compare|comparison|versus|vs|sheet|competition\s*board|portfolio\s*sheet|checklist|qa\s*list|review\s*list)\b/i.test(q)) {
+    return {
+      replyText: "I can't create that from this chat yet. No board, comparison, sheet, or inspection has been produced. Use the relevant Studio tool or try again when the chat capability is available.",
+      blocks: [], toolCalls, errorCode: "capability_unavailable",
+    };
+  }
+
+  // Model creation requires a real construction program, not a fixed example building.
+  if (input.toolPreference === "3d" ||
+    /\b(build|create|generate|design|model|make|sketch)\b.*\b(3d|pavilion|building|studio|house|gallery|courtyard|tower|hall|canopy|museum|stadium)\b/i.test(q)) {
+    return {
+      replyText: "I couldn't generate a construction program for this request. No 3D model was created. Open Vision to work with the existing modelling workflow.",
+      blocks: [], toolCalls, errorCode: "model_generation_unavailable",
+    };
+  }
+
+  // 8. Architectural Knowledge & Reference Intelligence Query
+  if (
+    input.toolPreference === "library" ||
+    /\b(ifc|bim|precedent|reference|knowledge|library|typology|stadium|hospital|airport|cinema|mosque|palace|temple|proportion|circulation|daylight)\b/i.test(q)
+  ) {
+    const refIntel = retrieveReferenceIntelligence(message, { limit: 4 });
+    const concepts = retrieveKnowledge(message, { limit: 4 });
+    const precedents = precedentsForText(message);
+    toolCalls.push({
+      name: "retrieve_reference_intelligence",
+      status: "ok",
+      summary: `${refIntel.blueprints.length} blueprints, ${concepts.concepts.length} principles`,
+    });
+
+    if (!textOnly && (refIntel.blueprints.length > 0 || refIntel.bimRules.length > 0)) {
+      const doc: DocumentBlock = {
+        type: "document",
+        id: `doc-${Date.now().toString(36)}`,
+        title: "Architectural Reference Brief",
+        docKind: "reference-digest",
+        sections: [
+          ...(refIntel.blueprints.slice(0, 2).map((b) => ({
+            heading: `${b.typology} (${b.ifcClass})`,
+            body: `${b.circulationPattern} Envelope: ${b.layers.envelope}. Detailing: ${b.layers.detailing}.`,
+          }))),
+          ...(refIntel.bimRules.slice(0, 2).map((r) => ({
+            heading: `${r.ifcConcept}: ${r.principle}`,
+            body: r.guidance,
+          }))),
+          ...(precedents.slice(0, 1).map((p) => ({
+            heading: `Precedent: ${p.precedent.name} (${p.precedent.place})`,
+            body: p.precedent.strategies.map((s) => `${s.strategy} → ${s.goal}`).join(" "),
+          }))),
+        ],
+        copyText: refIntel.digest,
+      };
+      blocks.push(doc);
+    }
+
+    const lead = refIntel.blueprints[0];
+    return {
+      replyText: lead
+        ? `For **${lead.typology}** (${lead.ifcClass}), Studio's verified reference index prioritises ${lead.circulationPattern} Structural strategy: ${lead.structuralStrategy}. Envelope: ${lead.layers.envelope}.`
+        : "Retrieved Studio's IFC spatial hierarchy principles and architectural component recipes. Tell me the building type or element you're working on and we can compose a SpatialProgram or 3D study.",
+      blocks,
+      toolCalls,
+    };
+  }
+
+  // 9. Conversational general fallback (plain, helpful, honest about workspace capabilities)
+  const projNote = input.projectContext ? ` Working within project **${input.projectContext.name}**.` : "";
+  return {
+    replyText: `Ready when you are.${projNote} Ask me to:\n- **Design or edit a 3D model** (for example: *"Build a single-storey courtyard pavilion with perimeter colonnade"*)\n- **Run architectural calculations** (staircase risers, accessible ramp gradient, FAR / ground coverage, scale conversion, concrete & brick quantities)\n- **Create a material palette, sheet layout, or check geometry protection**`,
+    blocks: [],
+    toolCalls,
+  };
+}

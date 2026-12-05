@@ -19,6 +19,15 @@ const base = (overrides: Partial<ConstructionPlan> = {}): ConstructionPlan => Co
 });
 
 describe("architectural self-inspection and expanded knowledge", () => {
+  it("reports coincident equally oriented components, including wrapped rotations", () => {
+    const result = compileConstruction(base({ components: [
+      { type: "seating", label: "First", at: [0, 3], level: 0, rows: 4, width: 6, rowSpacing: 0.9, stepHeight: 0.25, rotation: 0 },
+      { type: "seating", label: "Second", at: [0, 3], level: 0, rows: 4, width: 6, rowSpacing: 0.9, stepHeight: 0.25, rotation: 360 },
+    ] }), 0);
+    if (!result.geometry) throw new Error(result.issues.join("\n"));
+    expect(inspectModel(result.geometry).findings.some((f) => f.category === "unintended-repetition")).toBe(true);
+  });
+
   it("detects blocked circulation, overlapping seating, and cramped storey heights", () => {
     const plan = base({
       levels: [

@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(), append: vi.fn(), orchestrate: vi.fn(), config: vi.fn(),
+  generate: vi.fn(), budget: vi.fn(), execute: vi.fn(), save: vi.fn(), get: vi.fn(), list: vi.fn(),
+}));
+vi.mock("@/lib/env", () => ({ isSupabaseConfigured: () => true, aiConfig: mocks.config }));
+vi.mock("@/lib/supabase/server", () => ({ currentUser: async () => ({ id: "user" }), supabaseServer: async () => ({}) }));
+vi.mock("@/lib/gemini/provider", () => ({ generateWithTools: mocks.generate }));
+vi.mock("@/lib/gemini/chat-budget", () => ({ budgetChatCall: mocks.budget }));
+vi.mock("@/lib/vision/tools", () => ({ ARCHITECTURAL_TOOL_DECLARATIONS: [], executeArchitecturalTool: mocks.execute }));
+vi.mock("@/features/chat/store", () => ({
+  createConversation: mocks.create, appendChatMessage: mocks.append,
+  getArtifact: mocks.get, listArtifacts: mocks.list, saveArtifact: mocks.save, updateConversation: vi.fn(),
+}));
+vi.mock("@/lib/chat/orchestrator", () => ({ runChatOrchestrator: mocks.orchestrate }));
+
+import { POST } from "@/app/api/chat/route";
+import { compileConstruction } from "@/lib/vision/construction";
+import { benchmarks } from "../../fixtures/architecture/benchmarks";
+
+const request = () => new Request("http://localhost/api/chat", {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ message: "Hello Studio" }),
+});
+
+describe("chat persistence failures", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.create.mockResolvedValue({ id: "conversation", title: "Hello Studio" });
+    mocks.append.mockResolvedValue({ id: "message", created_at: "2026-12-06T00:00:00Z" });
+    mocks.orchestrate.mockResolvedValue({ replyText: "Hello", blocks: [], toolCalls: [] });
+    mocks.save.mockResolvedValue({ id: "artifact" });
+    mocks.list.mockResolvedValue([]);
+    mocks.config.mockReturnValue({ enabled: false });
+  });
+
+  it("does not generate a reply if the conversation or user message cannot be saved", async () => {
+    mocks.create.mockResolvedValueOnce(null);
+    expect((await POST(request())).status).toBe(503);
+    expect(mocks.orchestrate).not.toHaveBeenCalled();
+    mocks.append.mockResolvedValueOnce(null);
+    expect((await POST(request())).status).toBe(503);
+    expect(mocks.orchestrate).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed assistant save rather than returning an unsaved message as success", async () => {
+    mocks.append.mockResolvedValueOnce({ id: "user-message" }).mockResolvedValueOnce(null);
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toContain("reply could not be saved");
+  });
+
+  it("saves a generated model together with its actual source program", async () => {
+    const geometry = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry;
+    const source = { constructionPlan: benchmarks[0].plan, subsequentOperations: [], referenceDigest: "Reference context", imageReferences: [] };
+    mocks.orchestrate.mockResolvedValue({ replyText: "Created", blocks: [], toolCalls: [], createdGeometry: geometry, createdSource: source });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.save.mock.calls[0][1].payload).toEqual({ geometry, source });
+  });
+
+  it("reports a creation-save failure rather than claiming the model was saved", async () => {
+    const geometry = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry;
+    mocks.orchestrate.mockResolvedValue({ replyText: "Created", blocks: [], toolCalls: [], createdGeometry: geometry });
+    mocks.save.mockResolvedValueOnce(null);
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toContain("could not be saved as a creation");
+  });
+
+  it("creates an edit revision from the saved model and preserves its source lineage", async () => {
+    const geometry = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry!;
+    const source = { constructionPlan: benchmarks[0].plan, subsequentOperations: [], referenceDigest: "Context", imageReferences: [] };
+    mocks.get.mockResolvedValue({ id: "parent", kind: "3d_model", conversation_id: "conversation", title: "House", version: 2, payload: { geometry, source } });
+    const operation = { kind: "set_surface_material", surface: "walls", material: "stone" };
+    mocks.orchestrate.mockResolvedValue({ replyText: "Updated", blocks: [], toolCalls: [], createdGeometry: geometry, createdOperations: [operation] });
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Change the walls", conversationId: "conversation", activeArtifactId: "parent", activeGeometry: { ...geometry, materials: { ...geometry.materials, walls: "#ffffff" } } }),
+    });
+    expect((await POST(req)).status).toBe(200);
+    expect(mocks.orchestrate.mock.calls[0][0].activeGeometry.materials.walls).toBe(geometry.materials.walls);
+    expect(mocks.save.mock.calls[0][1]).toMatchObject({ parentId: "parent", version: 3, payload: { source: { constructionPlan: source.constructionPlan, subsequentOperations: [operation] } } });
+  });
+
+  it("refuses to use a model from a different conversation", async () => {
+    mocks.get.mockResolvedValue({ id: "parent", kind: "3d_model", conversation_id: "other", payload: {} });
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Edit", conversationId: "conversation", activeArtifactId: "parent" }),
+    });
+    expect((await POST(req)).status).toBe(404);
+    expect(mocks.orchestrate).not.toHaveBeenCalled();
+    expect(mocks.append).not.toHaveBeenCalled();
+  });
+
+  it("uses the latest saved model when a client omits its artifact id", async () => {
+    const geometry = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry!;
+    mocks.list.mockResolvedValueOnce([{ id: "latest", kind: "3d_model", conversation_id: "conversation", title: "House", version: 2, payload: { geometry } }]);
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Inspect", conversationId: "conversation", activeGeometry: { ...geometry, materials: { ...geometry.materials, walls: "#ffffff" } } }),
+    });
+    expect((await POST(req)).status).toBe(200);
+    expect(mocks.orchestrate.mock.calls[0][0].activeGeometry.materials.walls).toBe(geometry.materials.walls);
+  });
+
+  it("rejects cross-origin and oversized chat requests before processing", async () => {
+    const crossOrigin = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json", Origin: "http://other.test" }, body: "{}",
+    });
+    expect((await POST(crossOrigin)).status).toBe(403);
+    const oversized = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "x".repeat(4_400_001),
+    });
+    expect((await POST(oversized)).status).toBe(413);
+    expect(mocks.orchestrate).not.toHaveBeenCalled();
+  });
+
+  it("accepts a same-origin request when the server URL uses an internal hostname", async () => {
+    const proxied = new Request("http://localhost:48330/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json", Origin: "http://127.0.0.1:48330", Host: "127.0.0.1:48330" },
+      body: JSON.stringify({ message: "Hello Studio" }),
+    });
+    expect((await POST(proxied)).status).toBe(200);
+  });
+
+  it("routes an AI provider turn through the conversation budget", async () => {
+    mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", dailyLimit: 4, sessionLimit: 2, timeoutMs: 10000 });
+    mocks.budget.mockImplementation(async (_sb, _config, _id, send) => send());
+    mocks.generate.mockImplementation(async (input) => {
+      await input.runProviderCall(0, async () => ({ usageMetadata: {} }));
+      return { summary: "Ready" };
+    });
+    mocks.orchestrate.mockImplementation(async (input) => {
+      const result = await input.geminiSynthesis({ message: "Hello", knowledgeDigest: "", contextSummary: "", toolContext: { sourceCount: 0 } });
+      return { replyText: result.replyText, blocks: [], toolCalls: result.usedTools };
+    });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.budget).toHaveBeenCalledOnce();
+    expect(mocks.budget.mock.calls[0][2]).toBe("conversation");
+  });
+
+  it("blocks model replacement and unconfirmed AI edits when a model is active", async () => {
+    const model = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry;
+    expect(model).toBeTruthy();
+    mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", dailyLimit: 4, sessionLimit: 2, timeoutMs: 10000 });
+    mocks.generate.mockImplementation(async (input) => {
+      expect(input.onToolCall("execute_construction_program", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("apply_targeted_correction", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("place_taj_dome_shell", {})).toMatchObject({ ok: false });
+      return { summary: "Use the editor." };
+    });
+    mocks.orchestrate.mockImplementation(async (input) => {
+      const result = await input.geminiSynthesis({ message: "Edit", knowledgeDigest: "", contextSummary: "", toolContext: { sourceCount: 0, model } });
+      return { replyText: result.replyText, blocks: [], toolCalls: result.usedTools };
+    });
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Edit", activeGeometry: model }),
+    });
+    expect((await POST(req)).status).toBe(200);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it("forwards validated image bytes to the budgeted model request and rejects mismatched files", async () => {
+    const attachment = { id: "img", name: "plan.png", kind: "image", mime: "image/png", dataUrl: "data:image/png;base64,iVBORw0KGgo=" };
+    mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", dailyLimit: 4, sessionLimit: 2, timeoutMs: 10000 });
+    mocks.generate.mockImplementation(async (input) => {
+      expect(input.parts).toContainEqual({ inlineData: { mimeType: "image/png", data: "iVBORw0KGgo=" } });
+      return { summary: "Reviewed." };
+    });
+    mocks.orchestrate.mockImplementation(async (input) => {
+      const result = await input.geminiSynthesis({ message: "Inspect", knowledgeDigest: "", contextSummary: "", toolContext: { sourceCount: 1 } });
+      return { replyText: result.replyText, blocks: [], toolCalls: result.usedTools };
+    });
+    const imageRequest = (dataUrl: string) => new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Inspect", attachments: [{ ...attachment, dataUrl }] }),
+    });
+    expect((await POST(imageRequest(attachment.dataUrl))).status).toBe(200);
+    expect((await POST(imageRequest("data:image/png;base64,SGVsbG8="))).status).toBe(400);
+    expect(mocks.orchestrate).toHaveBeenCalledOnce();
+  });
+});
