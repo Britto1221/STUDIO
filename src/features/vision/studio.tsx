@@ -9,6 +9,9 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, PageHeader, Panel, Spinner } from "@/components/ui/misc";
 import { buildingFromSketch } from "@/lib/geometry/building";
 import { attachConstructionForms, compileConstruction } from "@/lib/vision/construction";
+import { applyAlternative } from "@/lib/vision/develop";
+import { DesignBrief } from "./design-brief";
+import { DesignCheck } from "./design-check";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
 import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
@@ -184,12 +187,14 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const building = useMemo(() => state.sketchModel && !explicitlyNonPlan
     ? buildingFromSketch(sketchWithAnswers(state.sketchModel, confirmedFacts), aspectKey.split(",").map(Number)) : null,
     [state.sketchModel, explicitlyNonPlan, aspectKey, confirmedFacts]);
+  // A plan's alternatives are compiled from the same plan: choosing one makes no request.
+  const [option, setOption] = useState<number | null>(null);
   const construction = useMemo(() => {
-    const proposed = analysis?.construction;
+    const proposed = analysis?.construction && option !== null ? applyAlternative(analysis.construction, option) : analysis?.construction;
     if (!proposed) return null;
     if (building?.geometry) return proposed.forms?.length ? attachConstructionForms(building, proposed, sources.length) : null;
     return compileConstruction(proposed, sources.length, confirmedFacts);
-  }, [analysis?.construction, building, confirmedFacts, sources.length]);
+  }, [analysis?.construction, option, building, confirmedFacts, sources.length]);
   const modelCandidate = construction?.geometry ?? building?.geometry;
   // The canonical model is the only geometry the viewers draw. A sketch outline becomes canonical only on Build.
   const canonical = state.geometry ?? projectModel?.geometry ?? null;
@@ -569,7 +574,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             <h2 id="step-understand" className="font-display text-xl text-ink">Understanding</h2>
             <p className="text-sm text-ink">{analysis.designIntent}</p>
             <p className="text-xs text-ink-muted">{imageTypes[analysis.imageKind]}{sources.length > 1 ? ` · ${sources.length} references of one building` : ""}</p>
-            <PlanPanel plan={plan} answers={answers} onAnswer={setAnswer} />
+            <PlanPanel plan={plan} answers={answers} onAnswer={setAnswer}
+              onDelegate={(ids) => updateState({ answers: { ...answers, ...Object.fromEntries(ids.map((key) => [key, { kind: "decide" as const }])) }, spec: undefined })} />
             {analysis.conflicts.length || analysis.limitations.length || analysis.uncertainDimensions.length || analysis.missingInformation.length || analysis.elements.some((element) => element.uncertainty?.level === "high" || element.uncertainty?.level === "medium") ? <StudioDetails title="Uncertainties">
               <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
                 {analysis.conflicts.map((item, index) => <li key={`conflict-${index}`}>{item.description}</li>)}
@@ -633,6 +639,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
 
             {canonical ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} onSelectionChange={setChangeSelection}
               onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
+            {canonical ? <DesignCheck model={canonical} onSelect={setChangeSelection} /> : null}
             {canonical && state.sketchModel ? <ModelCheck sessionId={id} model={canonical} sketch={state.sketchModel}
               aspect={Number(aspectKey.split(",")[0]) || 4 / 3}
               imageUrl={reference && primary && reference.id === primary.id ? reference.url : undefined}
@@ -652,8 +659,15 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 {canonical && building?.geometry ? <Button variant="secondary" className="justify-self-start" onClick={buildModelFromDrawings}>Rebuild from reviewed plan</Button> : null}
               </>
             ) : null}
+            {canonical && !building?.geometry && analysis?.construction && (analysis.construction.design || analysis.construction.alternatives?.length) ? (
+              <StudioDetails title="Design completion plan">
+                <DesignBrief plan={analysis.construction} option={option} onOption={setOption} />
+              </StudioDetails>
+            ) : null}
             {refinable ? (
-              <Button variant="secondary" className="justify-self-start" onClick={buildModelFromDrawings}>Refine from references</Button>
+              <Button variant="secondary" className="justify-self-start" onClick={buildModelFromDrawings}>
+                {option !== null ? "Use this option" : "Refine from references"}
+              </Button>
             ) : null}
             {!canonical && modelCandidate ? (
               <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">
@@ -663,6 +677,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                       : "Build an editable concept from the references. Unseen parts and unmeasured dimensions are estimates."
                     : `The outlines in the drawings can become a model.${plan && !plan.ready ? " Some parts are still missing, so the model will show estimates." : ""}`}
                 </p>
+                {!building?.geometry && analysis?.construction ? <DesignBrief plan={analysis.construction} option={option} onOption={setOption} /> : null}
                 {construction?.geometry && analysis?.construction?.assumptions.length ? (
                   <StudioDetails title="Review construction assumptions">
                     <ul className="list-disc pl-5 text-sm text-ink-muted">

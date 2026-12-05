@@ -35,12 +35,16 @@ const SUGGEST: AnswerValue = { kind: "decide" };
  * The conversation's questions. The state is the answer store: an answer is written once, persisted with the
  * session and mapped to canonical facts on reconstruction. Re-planned on every change, with no Gemini call.
  */
-export function PlanPanel({ plan, answers, onAnswer }: {
+export function PlanPanel({ plan, answers, onAnswer, onDelegate }: {
   plan: VisionPlan;
   answers: Answers;
   onAnswer(id: string, value: AnswerValue | undefined): void;
+  /** Answers each question with "let Studio decide", in one update. */
+  onDelegate(ids: string[]): void;
 }) {
   const missing = plan.blocking.map((stage) => STAGE_LABEL[stage] ?? stage);
+  // Delegating hands every open question that allows it to Studio, which proposes and marks the result as proposed.
+  const open = plan.questions.filter((question) => !answers[question.id] && question.choices.includes("suggest"));
 
   return (
     <section aria-labelledby="understanding-heading" className="grid gap-4">
@@ -63,6 +67,11 @@ export function PlanPanel({ plan, answers, onAnswer }: {
             <PlanQuestion key={question.id} question={question} answer={answers[question.id]}
               onChange={(value) => onAnswer(question.id, value)} />
           ))}
+          {open.length > 1 ? (
+            <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => onDelegate(open.map(({ id }) => id))}>
+              Let Studio complete the rest
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </section>

@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 import { applyOperations, interpretRequest, type ModelOperation, type OperationResult, type OperationPlan } from "@/lib/model/operations";
 import type { Geometry } from "@/lib/vision/schemas";
+import { conceptsForForm } from "@/lib/architecture/knowledge";
 import { visionRequest } from "./browser";
 
 type Preview = {
@@ -49,6 +50,9 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
   const options = selectable(model);
   const chosen = selection.filter((id) => options.some((option) => option.id === id)).slice(0, 12);
   const previewCurrent = preview?.selection.join() === chosen.join();
+  // What the selected elements are called, from the knowledge library: no request needed.
+  const named = (model.forms ?? []).filter(({ id }) => chosen.includes(id)).slice(0, 3)
+    .flatMap((form) => conceptsForForm(form).slice(0, 1).map((item) => ({ form, item })));
 
   async function propose() {
     const request = text.trim();
@@ -100,7 +104,7 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
     <section aria-labelledby="change-assistant" className="grid gap-3 rounded-lg border border-line bg-raised p-4">
       <h3 id="change-assistant" className="text-sm font-medium text-ink">Describe a change</h3>
       <p className="text-xs text-ink-muted">
-        Say what to change in your own words, for example “make the first floor 0.3 m higher” or “change the classroom walls to brick”.
+        Say what to change in your own words, for example “make the first floor 0.3 m higher”, “change this arch to ogee” or “add a chhatri on each corner”.
         You see the change before it is made, and nothing else in the model moves.
       </p>
       {options.length ? (
@@ -112,6 +116,16 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
             {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </label>
+      ) : null}
+      {named.length ? (
+        <dl className="grid gap-1 text-xs">
+          {named.map(({ form, item }) => (
+            <div key={form.id}>
+              <dt className="text-ink">{form.label}: {item.term}</dt>
+              <dd className="text-ink-muted">{item.definition}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
       <Textarea aria-label="Describe the change" value={text} maxLength={600} rows={2} disabled={busy}
         onChange={(event) => { setText(event.target.value); setPreview(null); }} />
