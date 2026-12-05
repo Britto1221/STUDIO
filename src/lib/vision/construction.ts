@@ -363,8 +363,8 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
         width: form.width * scale, height: form.height * scale,
         endWidth: scaled(form.endWidth), endHeight: scaled(form.endHeight), repeat: scaled(form.repeat) });
     } else if (form.kind === "loft") {
-      forms.push({ ...form, ...common, profiles: form.profiles.map(({ elevation, outline }) => ({
-        elevation: elevation * scale, outline: outline.map(transform),
+      forms.push({ ...form, ...common, profiles: form.profiles.map((profile) => ({
+        ...profile, elevation: profile.elevation * scale, outline: profile.outline.map(transform),
       })) });
     } else if (form.kind === "component") {
       forms.push({ ...form, ...common, center: transform(form.center), rotation: ((form.rotation + turn) % 360 + 360) % 360,

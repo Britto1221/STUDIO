@@ -113,7 +113,7 @@ export function compileMasses(masses: Mass[], context: {
         const rise = mass.rise ?? Math.min(8, Math.max(1.5, shortSide(outline) * 0.3));
         context.finish(`${roofId}-form`, mass.roofFinish);
         forms.push({ id: `${roofId}-form`, label: `${mass.label} ${mass.roof === "barrel" ? "barrel roof" : "shell roof"}`,
-          role: mass.roof === "barrel" ? "vault" : "shell", kind: "loft", base: top, provenance: "proposed",
+          role: mass.roof === "barrel" ? "vault" : "shell", kind: "loft", base: top, provenance: "proposed", smooth: true,
           profiles: curvedRoof(outline, rise, mass.roof === "shell") });
       } else if ((i < mass.to && mass.setback) || (i === mass.to && mass.roof !== "none")) {
         context.finish(roofId, mass.roofFinish);

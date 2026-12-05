@@ -140,6 +140,7 @@ export const WireOperation = z.object({
   spineCurve: z.enum(formCurveKinds).nullable().optional(),
   points: z.array(formPoint).max(24).nullable().optional(),
   profiles: z.array(formProfile).max(6).nullable().optional(),
+  smooth: z.boolean().nullable().optional(),
   profile: z.array(z.tuple([z.number(), z.number()])).min(2).max(32).nullable().optional(),
   center: formPoint.nullable().optional(),
   angle: z.number().nullable().optional(),
@@ -180,7 +181,7 @@ export function normaliseOperation(wire: WireOperation): { ok: true; operation: 
       width: wire.width, ...(wire.endWidth != null ? { endWidth: wire.endWidth } : {}), height: wire.height,
       ...(wire.endHeight != null ? { endHeight: wire.endHeight } : {}), ...(wire.repeat != null ? { repeat: wire.repeat } : {}),
     };
-    else if (wire.formKind === "loft") candidate = { ...common, kind: "loft", profiles: wire.profiles };
+    else if (wire.formKind === "loft") candidate = { ...common, kind: "loft", profiles: wire.profiles, smooth: wire.smooth ?? undefined };
     else if (wire.formKind === "revolve") candidate = { ...common, kind: "revolve", center: wire.center, profile: wire.profile, angle: wire.angle };
     else if (wire.formKind === "component") {
       if (!wire.component) return { ok: false, message: "add_form: a component needs its parameters" };

@@ -595,3 +595,7 @@ The aim was visibly better architecture in clay renders, not more styles or test
 - The plan landmark transform now places wings, glazed bridges, voids and roofs directly into the reviewed floor plan's metre frame. Massing derives occupied footprints from the union of reviewed room plates, including holes and disconnected parts. Reviewed walls, openings and plates retain their IDs and geometry. The proposed floor plates are trimmed around those originals, and a void that cuts a reviewed plate is refused.
 - The registered additions appear in the existing build-from-drawings path. Tests cover translated landmarks, a joined wing, a court cut through the new wing, an upper bridge, no duplicate wall along the join, and protection of a confirmed wall, opening and plate. The initial focused test run and TypeScript passed. No live provider requests were made.
 - The reviewed storeys remain the datum for this pass. A retained wall at a join relies on an existing passage for circulation. Cutting a new passage into reviewed geometry needs a separate explicit edit.
+
+### Continuous architectural forms
+
+Lofts can follow a bounded cubic between authored sections. Deliberate folds retain separate normals and the authored profile remains editable. Sweeps allocate more samples where the path curves, smooth the seam on closed curves, and keep polyline corners sharp. The organic pavilion and twisting tower fixtures use continuous lofts. TypeScript and 22 focused tests passed. Full-resolution render review is pending.

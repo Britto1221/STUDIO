@@ -5,10 +5,11 @@ type Vertex = [number, number, number];
 const point3 = (xyz: Vertex) => new T.Vector3(...xyz);
 
 /** Preserve profile creases. Subdivide twisted loft panels as ruled surfaces using their exact boundary edges. */
-export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: number, loft = false) {
+export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: number, loft = false, creases?: Set<number>) {
   const rows = rings.map((ring) => ring.map(point3));
   const n = rows[0].length;
   const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const seams: [number, number][] = [];
   const tile = Math.max(textureTile, 1e-6);
   const center = (row: T.Vector3[]) => row.reduce((sum, p) => sum.add(p), new T.Vector3()).multiplyScalar(1 / n);
   const centerline = rows.map(center);
@@ -50,12 +51,50 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   for (let edge = 0; edge < n; edge++) {
     const next = (edge + 1) % n;
     if (!loft) {
-      const start = vertices.length / 3;
+      let start = vertices.length / 3;
+      let stripStart = 0;
       for (const [j, row] of chain.entries()) {
-        add(row[edge], distance[j], 0);
-        add(row[next], distance[j], row[edge].distanceTo(row[next]));
+        const addRow = () => {
+          add(row[edge], distance[j], 0);
+          add(row[next], distance[j], row[edge].distanceTo(row[next]));
+        };
+        addRow();
+        if (creases?.has(j)) {
+          grid(start, 2, 1, j - stripStart);
+          start = vertices.length / 3;
+          stripStart = j;
+          addRow();
+        }
       }
-      grid(start, 2, 1, chain.length - 1);
+      grid(start, 2, 1, chain.length - 1 - stripStart);
+      if (closed && !creases) {
+        const end = start + (chain.length - 1) * 2;
+        seams.push([start, end], [start + 1, end + 1]);
+      }
+      continue;
+    }
+    if (creases) {
+      let start = vertices.length / 3;
+      let stripStart = 0;
+      let travel = 0;
+      const addRow = (row: T.Vector3[]) => {
+        const width = row[edge].distanceTo(row[next]);
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps;
+          add(row[edge].clone().lerp(row[next], t), t * width, travel);
+        }
+      };
+      for (const [j, row] of rows.entries()) {
+        if (j > 0) travel += rows[j - 1][edge].distanceTo(row[edge]);
+        addRow(row);
+        if (creases.has(j)) {
+          grid(start, steps + 1, steps, j - stripStart);
+          start = vertices.length / 3;
+          stripStart = j;
+          addRow(row);
+        }
+      }
+      grid(start, steps + 1, steps, rows.length - 1 - stripStart);
       continue;
     }
     let vOrigin = 0;
@@ -93,6 +132,13 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   mesh.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   mesh.setIndex(indices);
   mesh.computeVertexNormals();
+  const normals = mesh.getAttribute("normal");
+  for (const [a, b] of seams) {
+    const normal = new T.Vector3().fromBufferAttribute(normals, a)
+      .add(new T.Vector3().fromBufferAttribute(normals, b)).normalize();
+    normals.setXYZ(a, normal.x, normal.y, normal.z);
+    normals.setXYZ(b, normal.x, normal.y, normal.z);
+  }
   return mesh;
 }
 

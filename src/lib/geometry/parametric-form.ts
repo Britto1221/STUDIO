@@ -2,29 +2,50 @@ import * as T from "three";
 import type { Form, FormSpine } from "./form-schema";
 import { arcPoints, bulgeThrough } from "@/lib/vision/layout-schema";
 import { ruledSurface as surface } from "./ruled-surface";
+import { loftSections } from "./loft-sections";
 import { buildComponentMeshes, type ComponentSlot } from "./components";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type Point = [number, number];
 type Vertex = [number, number, number];
-const STEPS = 64;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const lengthBetween = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const vector = ([x, y]: Point) => new T.Vector2(x, y);
 const MAX_CURVE_STEPS = 192;
 
 function sampleCurve(curve: T.Curve<T.Vector2>): Point[] {
-  const length = curve.getLength();
-  // Reserve at least twelve samples for a small radius and increase density for longer, curved spans.
-  const segments = Math.min(MAX_CURVE_STEPS, Math.max(12, Math.ceil(Math.sqrt(length / 0.005) * 2)));
-  return curve.getSpacedPoints(segments).map((point) => point.toArray());
+  const points = [curve.getPoint(0).toArray()];
+  const subdivide = (a: T.Vector2, b: T.Vector2, lo: number, hi: number, depth: number) => {
+    const mid = (lo + hi) / 2;
+    const p = curve.getPoint(mid);
+    const deviates = (t: number, point: T.Vector2) => a.clone().lerp(b, t).distanceToSquared(point) > 0.003 ** 2;
+    if (depth < 5 && (deviates(0.5, p) || deviates(0.25, curve.getPoint((3 * lo + hi) / 4))
+      || deviates(0.75, curve.getPoint((lo + 3 * hi) / 4)))) {
+      subdivide(a, p, lo, mid, depth + 1);
+      subdivide(p, b, mid, hi, depth + 1);
+    } else points.push(b.toArray());
+  };
+  const spans = curve instanceof T.SplineCurve ? curve.points.length - 1 : 8;
+  for (let i = 0; i < spans; i++) {
+    subdivide(curve.getPoint(i / spans), curve.getPoint((i + 1) / spans), i / spans, (i + 1) / spans, 0);
+  }
+  return points;
 }
 
 /** No arbitrary source code: each spine maps to a fixed, bounded curve evaluator. */
 export function sampleSpine({ curve, points }: FormSpine): Point[] {
   const [a, b, c, d] = points;
   if (curve === "polyline") return points;
-  if (curve === "arc") return c && points.length === 3 ? arcPoints(a, c, bulgeThrough(a, c, b), STEPS) : [];
+  if (curve === "arc") {
+    if (!c || points.length !== 3) return [];
+    const bulge = bulgeThrough(a, c, b), sagitta = Math.abs(bulge);
+    if (sagitta < 1e-8) return [a, c];
+    const half = lengthBetween(a, c) / 2;
+    const radius = (half ** 2 + sagitta ** 2) / (2 * sagitta);
+    const sweep = 4 * Math.atan2(sagitta, half);
+    const step = 2 * Math.acos(Math.max(-1, 1 - 0.003 / radius));
+    return arcPoints(a, c, bulge, Math.min(MAX_CURVE_STEPS, Math.max(8, Math.ceil(sweep / step))));
+  }
   if (curve === "bezier")
     return d && points.length === 4 ? sampleCurve(new T.CubicBezierCurve(vector(a), vector(b), vector(c), vector(d))) : [];
   if (curve === "spline")
@@ -102,12 +123,13 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
     return object;
   }
   if (form.kind === "loft") {
-    add(surface(form.profiles.map(({ elevation, outline }) =>
-      outline.map(([x, y]): Vertex => [x, form.base + elevation, -y])), false, textureTile, true));
+    const smooth = form.smooth ? loftSections(form.profiles) : undefined;
+    const sections = smooth?.rows ?? form.profiles;
+    add(surface(sections.map(({ elevation, outline }) =>
+      outline.map(([x, y]): Vertex => [x, form.base + elevation, -y])), false, textureTile, true, smooth?.creases));
     const expressedFrame = form.role === "shell" || material.userData.surface === "glass";
     if (articulate && expressedFrame && form.profiles.every(({ outline }) => outline.length === form.profiles[0].outline.length)) {
-      // Floor rings at storey intervals and mullions along the surface: a curtain wall or gridshell that follows the
-      // loft exactly, interpolated as the ruled surface is between its profiles.
+      // Floor rings and mullions follow the same tessellated sections as the envelope.
       const profiles = form.profiles, n = profiles[0].outline.length;
       const centre = (outline: Point[]): Point => [outline.reduce((s, p) => s + p[0], 0) / outline.length, outline.reduce((s, p) => s + p[1], 0) / outline.length];
       const proud = (outline: Point[], d: number) => {
@@ -115,17 +137,18 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
         return outline.map(([x, y]): Point => { const l = Math.hypot(x - cx, y - cy) || 1; return [x + (x - cx) / l * d, y + (y - cy) / l * d]; });
       };
       const ringAt = (elevation: number): Point[] => {
-        const k = Math.max(0, profiles.findIndex((p, i) => i > 0 && p.elevation >= elevation) - 1);
-        const a = profiles[k], b = profiles[Math.min(k + 1, profiles.length - 1)];
+        const k = Math.max(0, sections.findIndex((p, i) => i > 0 && p.elevation >= elevation) - 1);
+        const a = sections[k], b = sections[k + 1];
         const t = b.elevation === a.elevation ? 0 : (elevation - a.elevation) / (b.elevation - a.elevation);
         return a.outline.map(([x, y], i): Point => [mix(x, b.outline[i][0], t), mix(y, b.outline[i][1], t)]);
       };
       const lines: Vertex[][] = [];
       const low = profiles[0].elevation, high = profiles.at(-1)!.elevation;
+      const inset = Math.min(0.1, (high - low) / 4);
+      const innerElevation = (elevation: number) => Math.min(Math.max(elevation, low + inset), high - inset);
       const storey = high - low > 20 ? 3.6 : 3;
       for (let e = low; e <= high + 1e-6; e += storey) {
-        // Kept 0.1 m inside the loft's ends so the articulation never adds height to the form.
-        const at = Math.min(Math.max(e, low + 0.1), high - 0.1);
+        const at = innerElevation(e);
         const ring = proud(ringAt(at), 0.06);
         lines.push([...ring, ring[0]].map(([x, y]): Vertex => [x, form.base + at, -y]));
       }
@@ -135,12 +158,14 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
       const perimeter = profiles[0].outline.reduce((s, p, i, all) => s + lengthBetween(p, all[(i + 1) % n]), 0);
       const baySpacing = Math.max(3, perimeter / 64);
       const fine: Vertex[][] = [];
+      const mullionSections = [...new Set(sections.map(({ elevation }) => innerElevation(elevation)))]
+        .map((elevation) => ({ elevation, outline: proud(ringAt(elevation), 0.06) }));
       for (let i = 0; i < n; i++) {
         const edge = lengthBetween(profiles[0].outline[i], profiles[0].outline[(i + 1) % n]);
         const parts = Math.max(1, Math.round(edge / baySpacing));
-        const mullion = (t: number) => profiles.map(({ elevation, outline }) => {
-          const p = proud(outline, 0.06), a = p[i], b = p[(i + 1) % n];
-          return [mix(a[0], b[0], t), form.base + Math.min(Math.max(elevation, low + 0.1), high - 0.1), -mix(a[1], b[1], t)] as Vertex;
+        const mullion = (t: number) => mullionSections.map(({ elevation, outline }) => {
+          const a = outline[i], b = outline[(i + 1) % n];
+          return [mix(a[0], b[0], t), form.base + elevation, -mix(a[1], b[1], t)] as Vertex;
         });
         for (let s = 0; s < parts; s++) {
           lines.push(mullion(s / parts));
@@ -159,19 +184,30 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
   const rings = points.slice(0, path.closed ? -1 : undefined).map(([x, y], i): Vertex[] => {
     const before = points[i ? i - 1 : path.closed ? last - 1 : i];
     const after = points[Math.min(i + 1, last)];
-    const angle = Math.atan2(after[1] - before[1], after[0] - before[0]);
+    const incoming = vector([x - before[0], y - before[1]]).normalize();
+    const outgoing = vector([after[0] - x, after[1] - y]).normalize();
+    const tangent = incoming.clone().add(outgoing).normalize();
+    const angle = Math.atan2(tangent.y, tangent.x);
     const t = path.stations[i] / path.length;
-    const width = mix(form.width, form.endWidth ?? form.width, t) / 2;
+    const miter = form.spine.curve === "polyline" && (path.closed || (i > 0 && i < last))
+      ? 1 / Math.max(0.5, tangent.dot(incoming)) : 1;
+    const width = miter * mix(form.width, form.endWidth ?? form.width, t) / 2;
     const high = mix(form.height, form.endHeight ?? form.height, t);
     const u = -Math.sin(angle) * width, v = Math.cos(angle) * width;
     return [[x - u, form.base, -y + v], [x + u, form.base, -y - v], [x + u, form.base + high, -y - v], [x - u, form.base + high, -y + v]];
   });
   if (!form.repeat) {
-    add(surface(rings, path.closed, textureTile));
+    const folds = form.spine.curve === "polyline" ? new Set(rings.slice(1, path.closed ? undefined : -1).map((_, i) => i + 1)) : undefined;
+    add(surface(rings, path.closed, textureTile, false, folds));
     if (articulate && form.role !== "rail") {
       // Portal frames along a swept canopy or envelope, about every two metres.
-      const every = Math.max(1, Math.round(2 / Math.max(1e-6, path.length / Math.max(1, rings.length - 1))));
-      addStruts(rings.filter((_, i) => i % every === 0).map((ring) => [...ring, ring[0]]), Math.max(0.1, Math.min(form.width, form.height) * 0.03));
+      let lastStation = -Infinity;
+      const frames = rings.filter((_, i) => {
+        if (path.stations[i] - lastStation < 2) return false;
+        lastStation = path.stations[i];
+        return true;
+      });
+      addStruts(frames.map((ring) => [...ring, ring[0]]), Math.max(0.1, Math.min(form.width, form.height) * 0.03));
     }
     return object;
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector3 } from "three";
-import { buildFormMesh } from "@/lib/geometry/parametric-form";
+import { buildFormMesh, sampleSpine } from "@/lib/geometry/parametric-form";
+import { loftSections } from "@/lib/geometry/loft-sections";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
@@ -13,7 +14,7 @@ const sweep: Form = {
   id: "canopy-1", label: "Entry canopy", role: "canopy", kind: "sweep", base: 2.7, provenance: "inferred",
   spine: { curve: "polyline", points: [[0.5, 1], [2.5, 1]] }, width: 1.2, height: 0.2,
 };
-const loft: Form = {
+const loft: Extract<Form, { kind: "loft" }> = {
   id: "shell-1", label: "Entry shell", role: "shell", kind: "loft", base: 0, provenance: "observed",
   profiles: [
     { elevation: 0, outline: [[0, 0], [1, 0], [1, 1], [0, 1]] },
@@ -57,7 +58,6 @@ describe("parametric architectural forms", () => {
   });
 
   it("adds tessellation to twisted sides while preserving exact authored profile vertices", () => {
-    if (loft.kind !== "loft") throw new Error("Expected a loft.");
     const twisted: Form = {
       ...loft,
       profiles: [loft.profiles[0], { elevation: 2, outline: [[0.4, -0.3], [1.3, 0.4], [0.6, 1.3], [-0.3, 0.6]] }],
@@ -74,6 +74,40 @@ describe("parametric architectural forms", () => {
     const uv = refined.geometry.getAttribute("uv");
     expect(uv.count).toBe(positions.count);
     expect(Array.from(uv.array).every(Number.isFinite)).toBe(true);
+  });
+
+  it("shares surface normals at smooth loft sections and keeps explicit folds sharp", () => {
+    const middle = { elevation: 1, outline: loft.profiles[0].outline.map(([x, y]): [number, number] => [2 * x - 0.5, 2 * y - 0.5]) };
+    const profiles = [loft.profiles[0], middle, loft.profiles[1]];
+    const { rows } = loftSections(profiles);
+    expect(rows.length).toBeGreaterThan(profiles.length);
+    expect(rows).toContain(middle);
+    expect(rows.every(({ outline }) => outline.flat().every((coordinate) => coordinate >= -0.5 && coordinate <= 1.5))).toBe(true);
+
+    function frontNormals(crease: boolean) {
+      const [mesh] = buildFormMesh({ ...loft, smooth: true, profiles: [profiles[0], { ...middle, crease }, profiles[2]] },
+        new MeshStandardMaterial()).children as Mesh[];
+      const positions = mesh.geometry.getAttribute("position");
+      const normals = mesh.geometry.getAttribute("normal");
+      const at = new Vector3(-0.5, 1, 0.5);
+      return Array.from({ length: positions.count }, (_, i) => i)
+        .filter((i) => at.distanceTo(new Vector3().fromBufferAttribute(positions, i)) < 1e-6 && normals.getZ(i) > 0.6)
+        .map((i) => new Vector3().fromBufferAttribute(normals, i));
+    }
+    expect(frontNormals(false)).toHaveLength(1);
+    const folded = frontNormals(true);
+    expect(folded).toHaveLength(2);
+    expect(folded[0].dot(folded[1])).toBeLessThan(0.8);
+  });
+
+  it("allocates sweep samples to curvature and keeps polyline vertices exact", () => {
+    const straight = sampleSpine({ curve: "bezier", points: [[0, 0], [4, 0], [8, 0], [12, 0]] });
+    const curved = sampleSpine({ curve: "bezier", points: [[0, 0], [4, -8], [8, 8], [12, 0]] });
+    expect(curved.length).toBeGreaterThan(straight.length);
+    expect(curved[0]).toEqual([0, 0]);
+    expect(curved.at(-1)).toEqual([12, 0]);
+    const corners: [number, number][] = [[0, 0], [2, 1], [4, 0]];
+    expect(sampleSpine({ curve: "polyline", points: corners })).toEqual(corners);
   });
 
   it("validates corresponding loft profiles and rejects duplicate ids", () => {

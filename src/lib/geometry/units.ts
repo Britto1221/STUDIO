@@ -20,7 +20,7 @@ function convertForm(form: Form, k: number): Form {
   };
   if (form.kind === "loft") return {
     ...form, base: form.base * k,
-    profiles: form.profiles.map((profile) => ({ elevation: profile.elevation * k, outline: profile.outline.map(p) })),
+    profiles: form.profiles.map((profile) => ({ ...profile, elevation: profile.elevation * k, outline: profile.outline.map(p) })),
   };
   if (form.kind === "component") return { ...form, base: form.base * k, center: p(form.center), component: scaleComponent(form.component, k) };
   return {

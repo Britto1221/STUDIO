@@ -4,7 +4,7 @@ import { ComponentSpec, componentIssues } from "./component-schema";
 const coordinate = z.number().min(-1_000_000).max(1_000_000);
 const length = z.number().positive().max(1_000_000);
 export const formPoint = z.tuple([coordinate, coordinate]);
-export const formProfile = z.object({ elevation: coordinate, outline: z.array(formPoint).min(3).max(32) });
+export const formProfile = z.object({ elevation: coordinate, outline: z.array(formPoint).min(3).max(32), crease: z.boolean().optional() });
 export const formCurveKinds = ["polyline", "arc", "bezier", "spline", "ellipse"] as const;
 export const formRoles = ["canopy", "balcony", "roof", "shell", "screen", "rail",
   "dome", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "ornament", "spire", "buttress"] as const;
@@ -33,7 +33,7 @@ const FormUnion = z.discriminatedUnion("kind", [
     width: length, endWidth: length.optional(), height: length, endHeight: length.optional(),
     repeat: length.optional(),
   }),
-  common.extend({ kind: z.literal("loft"), profiles: z.array(formProfile).min(2).max(6) }),
+  common.extend({ kind: z.literal("loft"), profiles: z.array(formProfile).min(2).max(6), smooth: z.boolean().optional() }),
   common.extend({
     kind: z.literal("revolve"), center: formPoint,
     profile: z.array(z.tuple([z.number().min(0).max(1_000_000), coordinate])).min(2).max(32),

@@ -118,7 +118,7 @@ export const ConstructionPlan = z.object({
     level: levelIndex.optional(), offset: z.number().min(-20).max(400).optional(),
     curve: z.enum(formCurveKinds).optional(), points: z.array(point).min(2).max(24).optional(),
     width: distance.optional(), height: distance.optional(), endWidth: distance.optional(), endHeight: distance.optional(), repeat: distance.optional(),
-    profiles: z.array(formProfile).min(2).max(6).optional(), center: point.optional(),
+    profiles: z.array(formProfile).min(2).max(6).optional(), smooth: z.boolean().optional(), center: point.optional(),
     profile: z.array(point).min(2).max(32).optional(), angle: z.number().min(5).max(360).optional(),
     finish: finish.optional(),
     visibleIn, ...placement,

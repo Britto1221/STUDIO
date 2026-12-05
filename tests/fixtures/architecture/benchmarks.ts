@@ -191,7 +191,7 @@ const D: Benchmark = {
     materials: { floor: "#c8c2b8", walls: "#e9e4dc", ceiling: "#f1ede6", roof: "#e7e3dc" },
     forms: [
       { label: "Flowing roof", kind: "loft", role: "roof", assembly: "Flowing roof", level: 0, offset: 5.5, visibleIn: [0],
-        finish: { material: "concrete", color: "#d3d1c8" }, profiles: [
+        finish: { material: "concrete", color: "#d3d1c8" }, smooth: true, profiles: [
         { elevation: 0, outline: grow(blob, 1.12) },
         { elevation: 1.6, outline: grow(blob, 0.92, 1.5, 0.8) },
         { elevation: 3.2, outline: grow(blob, 0.62, 3, 1.4) },
@@ -317,7 +317,7 @@ const G: Benchmark = {
     roof: { kind: "flat", pitchDeg: 0 },
     materials: { floor: "#bdbab4", walls: "#c4cdd2", ceiling: "#eef0f0", roof: "#7c858a" },
     forms: [
-      { label: "Twisting tower", kind: "loft", role: "shell", assembly: "Tower", visibleIn: [0], finish: { material: "glass", color: "#9fb8c4" }, profiles: [
+      { label: "Twisting tower", kind: "loft", role: "shell", assembly: "Tower", visibleIn: [0], finish: { material: "glass", color: "#9fb8c4" }, smooth: true, profiles: [
         { elevation: 0, outline: square(10, 0) }, { elevation: 24, outline: square(10.6, 18) }, { elevation: 48, outline: square(10.8, 36) },
         { elevation: 72, outline: square(10.4, 54) }, { elevation: 96, outline: square(9.6, 72) }, { elevation: 118, outline: square(8.4, 90) },
       ] },
