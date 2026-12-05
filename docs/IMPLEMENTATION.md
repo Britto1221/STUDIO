@@ -13,7 +13,7 @@ Schema changes go in a *new* migration file owned by the agent that needs it.
 |---|---|
 | C — Computation | `src/lib/calc/**`, `src/features/calculators/**` (except registry), `src/app/app/measure/**`, `tests/unit/calc/**` |
 | D — Workspace | `src/features/projects/**`, `src/app/app/projects/**`, `tests/unit/projects/**` |
-| E — Vision intelligence | `src/lib/gemini/**`, `src/app/api/vision/**`, `src/lib/vision/**` (except schemas.ts), `src/lib/architecture/**` (knowledge library, design checks), `tests/unit/architecture/**`, `src/features/vision/**` except the F folders below, `src/app/app/vision/**`, `tests/unit/vision/**` |
+| E — Vision intelligence | `src/lib/gemini/**`, `src/app/api/vision/**`, `src/lib/vision/**` (except schemas.ts), `src/lib/architecture/**` (knowledge library, AAT data, precedents, design checks), `scripts/curate-aat.mjs` (dev-only), `tests/unit/architecture/**`, `src/features/vision/**` except the F folders below, `src/app/app/vision/**`, `tests/unit/vision/**` |
 | F — Visual computing | `src/lib/image-processing/**`, `src/lib/geometry/**`, `src/features/vision/{editor,prepare,geometry3d,export}/**`, `tests/unit/visual/**` |
 | A — Studio & design | `src/features/dashboard/**`, `src/features/settings/**`, `src/app/app/page.tsx`, `src/app/app/settings/**`, `src/app/api/account/**`, loading/error/not-found files under `src/app/app/` root |
 | G — QA (after integration) | `tests/e2e/**`, `playwright.config.ts`, fixes routed back |

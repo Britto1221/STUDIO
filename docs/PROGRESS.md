@@ -444,3 +444,47 @@ The scorer finds the best overlap for each annotated outline independently. A sc
   - Openings are rectangular cuts; the arch shape lives in components.
   - Lighting in front views remains flat in the harness.
 - **Checks.** Typecheck, lint (0 problems), the full Vitest suite and the production build pass. Synthetic e2e: 37 passed, 20 skipped, 3 failed. The three failures are one journey (`studio.spec.ts` "creates a project, attaches a calculation and exports a protected rendering package") on each project; it also fails, at the same upload step, on the baseline commit 8a67f3e, so it predates this work and is not a regression. All architecture, construction and Vision journeys pass. No live Gemini request was made.
+
+## Real architectural knowledge and precedent reasoning (2026-12-05)
+
+- **Sources investigated.** 14 resources, with versions, licences and classes, are recorded in [KNOWLEDGE-SOURCES.md](KNOWLEDGE-SOURCES.md). GPL code (ArchLogicRAG, ShapeML, arch_generator) and unlicensed code (ArchiTech) are not used. Archnet, The Grammar of Ornament and HABS were not investigated in this phase.
+- **Getty AAT.** `scripts/curate-aat.mjs` (dev-only) made a curated subset of 87 concepts (ODC-By 1.0) in `src/lib/architecture/data/aat.json`, matching only exact labels. The AAT's alternate labels widen recognition: "meshrebeeyeh", "honeycomb work", "cradle vaults", "semidome" and "arch buttresses" now resolve. Selecting an element shows its AAT term and id with the attribution.
+- **Precedent library.** `src/lib/architecture/precedents.ts` holds 58 buildings, each with its Wikidata id. They span Mughal, Indo-Saracenic, Persian, Ottoman, Byzantine, Moorish, classical, Gothic, Art Deco, Brutalist, modern and organic work.
+  - Each building carries typology, styles, climate, organisation, elements, materials and design-logic strategies (strategy → goal, optionally side treatments and suggested elements).
+  - Retrieval is weighted attribute matching with stated reasons and no vector database. Nothing is retrieved when nothing is shared.
+- **Precedents change decisions.** In `developElevations`:
+  - A side the brief leaves open takes the best-ranked precedent's treatment. A front-only Mughal tomb gets a mirrored rear with its portal, as at the Taj Mahal, instead of a continued window row.
+  - The student's explicit side treatments always win.
+  - Proposed openings name the precedent, and `design.precedents` records what was consulted.
+  - The design brief shows the precedents with their match reasons and offers, but never adds, elements they suggest.
+  - A test compiles the same plan with retrieval on and off and shows the difference.
+- **Gemini.** Analysis carries at most a 1,200-character precedent digest when the request matches precedents; edits carry at most one precedent. The library is never sent whole.
+- **Detailing:**
+  - semidomes (`dome.half`);
+  - receding portal rings with a blind back wall, door and window (`gateway.layers`), and the pishtaq's alfiz frame with parapet and finials (`framed`);
+  - fluted shafts, Corinthian leaf tiers, profiled entablatures (fasciae, frieze, triglyphs, cornice, dentils) and pediments carried over a portico's depth;
+  - crocketed pinnacles;
+  - dentil mouldings;
+  - star-and-cross jaali.
+- **Materials.** Limestone, granite, copper, bronze and lead now have their own PBR responses; marble's albedo was lowered. Domes in lead are matte (roughness 0.8, metalness 0.08), not chrome.
+- **Light.** The default sun moved to azimuth 315°, front-left, so front elevations read with modelled shadow. The benchmark harness now uses the product's own exposure.
+- **Benchmarks:**
+  - I: framed, layered pishtaq and upper alcoves.
+  - J: lead domes and semidomes.
+  - K: fluted portico with pediment and a dentil cornice in limestone.
+  - L: layered west portal and crocketed buttress pinnacles.
+- **Gate.**
+  - Typecheck and lint pass.
+  - Vitest: 725 of 726 pass under the full run. The failure was `note-revisions.test.ts` timing out at 21 s under load; it passes alone in 3 s and is unrelated to this work.
+- **Still open:**
+  - Openings are rectangular cuts; arched heads are not cut into walls.
+  - Muqarnas is approximate.
+  - M–Q detailing is not upgraded: Art Deco ribs and crown, Brutalist board-marked depth, tropical screens, organic and multistorey bays.
+  - There is no hierarchical ornament grammar yet.
+  - No live Gemini evaluation of precedent use has been run.
+- **Visual inspection** (all 17 sheets re-rendered in [docs/acceptance/benchmarks](acceptance/benchmarks/)):
+  - I's rear now carries the mirrored portal and door.
+  - J's domes read as matte lead, with the semidome visible.
+  - K's portico shows fluting and a pediment.
+  - L's buttresses carry pinnacles.
+  - Known weaknesses: I's white-marble front is still pale in the front elevation, and K's rear is a near-blank secondary façade.

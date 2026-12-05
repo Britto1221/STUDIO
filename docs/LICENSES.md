@@ -49,7 +49,12 @@ repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check befo
 
 `src/lib/architecture/concepts/*` is original editorial text written for Studio: definitions, style profiles, synonyms and modelling notes in this project's own words. No text was copied from architectural textbooks, encyclopaedias or websites. Terminology follows common professional usage, which is not itself protected.
 
-The Getty Art & Architecture Thesaurus (AAT) was considered as a reference vocabulary. The Getty publishes its vocabularies as Linked Open Data under the Open Data Commons Attribution Licence (ODC-By 1.0), which allows reuse with attribution. Nothing from the AAT was imported, so no attribution is owed now. If AAT identifiers or labels are imported later:
-- re-read the Getty's current terms;
-- keep the AAT identifiers with the imported terms;
-- add the attribution to the product's About page.
+### Getty Art & Architecture Thesaurus (imported subset)
+
+`src/lib/architecture/data/aat.json` holds 87 AAT entries (identifier, preferred label, up to six English alternate labels, broader term), one per Studio concept that has an exact AAT match. They were fetched once at development time from the Getty's public SPARQL endpoint by `scripts/curate-aat.mjs` (retrieval date in the file). AAT data is published under the Open Data Commons Attribution License (ODC-By) 1.0. The required attribution, "Contains information from the Art & Architecture Thesaurus (AAT)®, which is made available under the ODC Attribution License", is stored in the data file and shown wherever Vision displays an AAT term. Scope notes were not imported. The app never contacts the Getty at run time.
+
+### Precedent records
+
+`src/lib/architecture/precedents.ts` describes 58 documented buildings in original Studio wording (design strategy and goal pairs about widely documented features). Each record carries its Wikidata item id (Wikidata is CC0). The ids were checked against `data/buildings.csv.gz` of Styles in Stone (Hotham, 2026; code MIT, data derived from Wikidata) at commit b55b32597b29; that file was read at development time and is not shipped. Records also present in the WikiArch case list (ArchLogicRAG, CC0 1.0) are marked. No Wikipedia text, image, or ArchLogicRAG code (GPL-3.0), prompt or prebuilt index (CC BY-SA 4.0) is included.
+
+The full investigation of every resource considered, with versions and decisions, is in [KNOWLEDGE-SOURCES.md](KNOWLEDGE-SOURCES.md).

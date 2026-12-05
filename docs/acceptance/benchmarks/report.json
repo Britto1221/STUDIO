@@ -1,7 +1,7 @@
 [
   {
     "id": "A-residence",
-    "milliseconds": 5376,
+    "milliseconds": 7033,
     "triangles": 2430,
     "forms": 6,
     "walls": 10,
@@ -9,7 +9,7 @@
   },
   {
     "id": "B-multistorey",
-    "milliseconds": 7881,
+    "milliseconds": 8062,
     "triangles": 15540,
     "forms": 9,
     "walls": 24,
@@ -17,7 +17,7 @@
   },
   {
     "id": "C-curvilinear",
-    "milliseconds": 3459,
+    "milliseconds": 3751,
     "triangles": 7104,
     "forms": 4,
     "walls": 11,
@@ -25,7 +25,7 @@
   },
   {
     "id": "D-organic",
-    "milliseconds": 2929,
+    "milliseconds": 3078,
     "triangles": 3608,
     "forms": 4,
     "walls": 12,
@@ -33,23 +33,23 @@
   },
   {
     "id": "E-monument",
-    "milliseconds": 5174,
-    "triangles": 90768,
+    "milliseconds": 5352,
+    "triangles": 92848,
     "forms": 22,
     "walls": 4,
     "openings": 0
   },
   {
     "id": "F-courtyard",
-    "milliseconds": 4160,
-    "triangles": 51196,
+    "milliseconds": 4510,
+    "triangles": 56356,
     "forms": 18,
     "walls": 4,
     "openings": 16
   },
   {
     "id": "G-sculptural",
-    "milliseconds": 1897,
+    "milliseconds": 2028,
     "triangles": 9968,
     "forms": 4,
     "walls": 4,
@@ -57,7 +57,7 @@
   },
   {
     "id": "H-adaptive",
-    "milliseconds": 2710,
+    "milliseconds": 3035,
     "triangles": 1152,
     "forms": 2,
     "walls": 8,
@@ -65,39 +65,39 @@
   },
   {
     "id": "I-mughal-front",
-    "milliseconds": 5587,
-    "triangles": 82280,
-    "forms": 29,
+    "milliseconds": 6365,
+    "triangles": 95368,
+    "forms": 37,
     "walls": 4,
     "openings": 20
   },
   {
     "id": "J-ottoman",
-    "milliseconds": 4516,
-    "triangles": 105124,
-    "forms": 19,
+    "milliseconds": 5588,
+    "triangles": 118188,
+    "forms": 21,
     "walls": 4,
     "openings": 21
   },
   {
     "id": "K-classical",
-    "milliseconds": 3291,
-    "triangles": 5534,
+    "milliseconds": 5032,
+    "triangles": 27718,
     "forms": 4,
     "walls": 4,
     "openings": 14
   },
   {
     "id": "L-gothic",
-    "milliseconds": 2322,
-    "triangles": 4448,
-    "forms": 21,
+    "milliseconds": 2672,
+    "triangles": 11756,
+    "forms": 33,
     "walls": 4,
     "openings": 18
   },
   {
     "id": "M-art-deco",
-    "milliseconds": 4113,
+    "milliseconds": 4652,
     "triangles": 12544,
     "forms": 3,
     "walls": 16,
@@ -105,7 +105,7 @@
   },
   {
     "id": "N-brutalist",
-    "milliseconds": 6544,
+    "milliseconds": 6488,
     "triangles": 11188,
     "forms": 2,
     "walls": 16,
@@ -113,15 +113,15 @@
   },
   {
     "id": "O-tropical",
-    "milliseconds": 3538,
-    "triangles": 8038,
+    "milliseconds": 3695,
+    "triangles": 8074,
     "forms": 5,
     "walls": 8,
     "openings": 48
   },
   {
     "id": "P-plan-elevation",
-    "milliseconds": 2666,
+    "milliseconds": 2805,
     "triangles": 1384,
     "forms": 1,
     "walls": 6,
@@ -129,7 +129,7 @@
   },
   {
     "id": "Q-multistorey",
-    "milliseconds": 7680,
+    "milliseconds": 7913,
     "triangles": 8480,
     "forms": 1,
     "walls": 20,
