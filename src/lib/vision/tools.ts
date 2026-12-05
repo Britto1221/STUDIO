@@ -25,6 +25,10 @@ export type ArchitecturalToolContext = {
   spatialProgram?: SpatialProgram;
   plan?: ConstructionPlan;
   model?: Geometry;
+  /** Immutable snapshot of the program actually compiled into the current model. */
+  compiledPlan?: ConstructionPlan;
+  compiledSpatialProgram?: SpatialProgram;
+  editsSinceCompilation?: ModelOperation[];
 };
 
 export type ToolCallResult =
@@ -35,6 +39,7 @@ type AnyToolSpec = {
   name: string;
   description: string;
   schema: z.ZodTypeAny;
+  declarationSchema?: z.ZodTypeAny;
   run: (args: unknown, ctx: ArchitecturalToolContext) => Record<string, unknown> | ToolCallResult;
 };
 
@@ -42,6 +47,7 @@ function defineTool<TArgs>(spec: {
   name: string;
   description: string;
   schema: z.ZodType<TArgs>;
+  declarationSchema?: z.ZodTypeAny;
   run: (args: TArgs, ctx: ArchitecturalToolContext) => Record<string, unknown> | ToolCallResult;
 }): AnyToolSpec {
   return spec as AnyToolSpec;
@@ -118,7 +124,7 @@ const TOOLS: AnyToolSpec[] = [
   defineTool({
     name: "create_spatial_program",
     description: "Validate and stage a general-purpose SpatialProgram (zones, functional spaces, adjacencies, vertical cores, environmental needs, and Levels 1-5 hierarchy) before writing geometry.",
-    schema: z.object({ program: z.record(z.string(), z.unknown()) }),
+    schema: z.object({ program: SpatialProgram }),
     run: (args, ctx) => {
       const parsed = SpatialProgram.safeParse(args.program);
       if (!parsed.success) {
@@ -260,7 +266,7 @@ const TOOLS: AnyToolSpec[] = [
   defineTool({
     name: "create_architectural_program",
     description: "Validate and stage a structured ConstructionPlan architectural program (levels, masses, forms, programs, components, design intent).",
-    schema: z.object({ plan: z.record(z.string(), z.unknown()) }),
+    schema: z.object({ plan: ConstructionPlan }),
     run: (args, ctx) => {
       const parsed = ConstructionPlan.safeParse(args.plan);
       if (!parsed.success) {
@@ -284,7 +290,7 @@ const TOOLS: AnyToolSpec[] = [
   defineTool({
     name: "create_reusable_assembly",
     description: "Validate and register or update a reusable parametric assembly definition in the staged architectural program.",
-    schema: z.object({ definition: z.record(z.string(), z.unknown()) }),
+    schema: z.object({ definition: Programs.shape.definitions.element }),
     run: (args, ctx) => {
       const parsed = Programs.shape.definitions.element.safeParse(args.definition);
       if (!parsed.success) {
@@ -307,8 +313,9 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "execute_construction_program",
-    description: "Compile the staged ConstructionPlan (or provided plan) into validated deterministic 3D geometry.",
-    schema: z.object({ plan: z.record(z.string(), z.unknown()).optional() }),
+    description: "Compile the staged ConstructionPlan into validated deterministic 3D geometry. Stage it with create_architectural_program first.",
+    schema: z.object({ plan: ConstructionPlan.optional() }),
+    declarationSchema: emptySchema,
     run: (args, ctx) => {
       let plan = ctx.plan;
       if (args.plan) {
@@ -324,8 +331,11 @@ const TOOLS: AnyToolSpec[] = [
       if (!compiled.geometry) {
         return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
       }
-      ctx.model = compiled.geometry;
       const report = inspectModel(compiled.geometry, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
+      ctx.model = compiled.geometry;
+      ctx.compiledPlan = structuredClone(plan);
+      ctx.compiledSpatialProgram = ctx.spatialProgram ? structuredClone(ctx.spatialProgram) : undefined;
+      ctx.editsSinceCompilation = [];
       return {
         ok: true,
         data: {
@@ -404,12 +414,14 @@ const TOOLS: AnyToolSpec[] = [
       if (!applied.ok) {
         return { ok: false, error: applied.refusals.map((r) => r.message).join(" | ") };
       }
+      const dimensions = inspectModel(applied.model, { reference: ctx.reference, aspect: ctx.aspect }).dimensions;
       ctx.model = applied.model;
+      if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...structuredClone(ops)];
       return {
         ok: true,
         data: {
           applied: applied.applied,
-          dimensions: inspectModel(applied.model, { reference: ctx.reference, aspect: ctx.aspect }).dimensions,
+          dimensions,
         },
       };
     },
@@ -422,7 +434,7 @@ const TOOL_MAP = new Map<string, AnyToolSpec>(TOOLS.map((tool) => [tool.name, to
 export const ARCHITECTURAL_TOOL_DECLARATIONS: FunctionDeclaration[] = TOOLS.map((tool) => ({
   name: tool.name,
   description: tool.description,
-  parametersJsonSchema: toGeminiSchema(tool.schema),
+  parametersJsonSchema: toGeminiSchema(tool.declarationSchema ?? tool.schema),
 }));
 
 /** Deterministic dispatcher executing one architectural tool call with schema validation. */

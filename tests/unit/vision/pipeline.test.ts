@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as inspection from "@/lib/architecture/inspect";
 import { ArchitecturalToolContext, ARCHITECTURAL_TOOL_DECLARATIONS, executeArchitecturalTool } from "@/lib/vision/tools";
 import { materialColour } from "@/lib/model/materials";
 import { compileAndInspectConstruction, deriveKnowledgeContext, runArchitecturalPipeline } from "@/lib/vision/pipeline";
@@ -51,6 +52,19 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
       expect(decl.description).toBeTruthy();
       expect(decl.parametersJsonSchema).toBeTruthy();
     }
+    const planSchema = ARCHITECTURAL_TOOL_DECLARATIONS.find((decl) => decl.name === "create_architectural_program")?.parametersJsonSchema as {
+      properties?: { plan?: { properties?: Record<string, unknown> } };
+    };
+    expect(planSchema.properties?.plan?.properties).toHaveProperty("levels");
+    expect(planSchema.properties?.plan?.properties).toHaveProperty("programs");
+    const spatialSchema = ARCHITECTURAL_TOOL_DECLARATIONS.find((decl) => decl.name === "create_spatial_program")?.parametersJsonSchema as {
+      properties?: { program?: { properties?: Record<string, unknown> } };
+    };
+    expect(spatialSchema.properties?.program?.properties).toHaveProperty("spaces");
+    const executeSchema = ARCHITECTURAL_TOOL_DECLARATIONS.find((decl) => decl.name === "execute_construction_program")?.parametersJsonSchema as {
+      properties?: Record<string, unknown>;
+    };
+    expect(executeSchema.properties ?? {}).not.toHaveProperty("plan");
   });
 
   it("derives bounded knowledge & precedent context", () => {
@@ -161,5 +175,28 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
   it("refuses unknown tools cleanly", () => {
     const res = executeArchitecturalTool("nonexistent_tool", {}, { sourceCount: 0 });
     expect(res.ok).toBe(false);
+  });
+
+  it("keeps the compiled plan and subsequent edits when another plan is staged", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0 };
+    const original = basePlan();
+    expect(executeArchitecturalTool("execute_construction_program", { plan: original }, ctx).ok).toBe(true);
+    expect(executeArchitecturalTool("apply_targeted_correction", {
+      operations: [{ kind: "set_surface_material", surface: "roof", material: "copper" }],
+    }, ctx).ok).toBe(true);
+    expect(executeArchitecturalTool("create_architectural_program", { plan: { ...original, title: "Uncompiled alternative" } }, ctx).ok).toBe(true);
+    expect(ctx.plan?.title).toBe("Uncompiled alternative");
+    expect(ctx.compiledPlan?.title).toBe("Station Canopy Pavilion");
+    expect(ctx.editsSinceCompilation).toMatchObject([{ kind: "set_surface_material", surface: "roof", material: "copper" }]);
+  });
+
+  it("does not publish a compiled model when inspection fails", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0 };
+    const failure = vi.spyOn(inspection, "inspectModel").mockImplementationOnce(() => { throw new Error("inspection failed"); });
+    try {
+      expect(() => executeArchitecturalTool("execute_construction_program", { plan: basePlan() }, ctx)).toThrow("inspection failed");
+      expect(ctx.model).toBeUndefined();
+      expect(ctx.compiledPlan).toBeUndefined();
+    } finally { failure.mockRestore(); }
   });
 });

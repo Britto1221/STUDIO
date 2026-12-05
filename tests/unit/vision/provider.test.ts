@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { generateJson, generateWithTools } from "@/lib/gemini/provider";
 import { AiError } from "@/lib/gemini/policy";
+import { ARCHITECTURAL_TOOL_DECLARATIONS } from "@/lib/vision/tools";
 
 const schema = z.object({ summary: z.string().max(150) });
 const input = {
@@ -13,6 +14,50 @@ const input = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Gemini SDK adapter", () => {
+  it("sends the actual construction-plan fields in its tool declaration", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
+      candidates: [{ content: { role: "model", parts: [{ text: "Ready." }] }, finishReason: "STOP" }],
+    }));
+    vi.stubGlobal("fetch", fetch);
+    await generateWithTools({
+      apiKey: input.apiKey, model: input.model, system: input.system, parts: input.parts,
+      declarations: ARCHITECTURAL_TOOL_DECLARATIONS, onToolCall: vi.fn(), maxOutputTokens: 200, signal: input.signal,
+      runProviderCall: (_turn, send) => send(),
+    });
+    const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+    const declaration = body.tools[0].functionDeclarations.find((entry: { name: string }) => entry.name === "create_architectural_program");
+    expect(declaration.parametersJsonSchema.properties.plan.properties).toHaveProperty("levels");
+  });
+
+  it("does not present text preceding an unfinished tool call as a final answer", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
+      candidates: [{ content: { role: "model", parts: [{ text: "I will inspect it." }, { functionCall: { name: "inspect", args: {} } }] }, finishReason: "STOP" }],
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const dispatch = vi.fn().mockReturnValue({ ok: true });
+    const response = await generateWithTools({
+      apiKey: input.apiKey, model: input.model, system: input.system, parts: input.parts,
+      declarations: [], onToolCall: dispatch, maxTurns: 1, maxOutputTokens: 200, signal: input.signal,
+      runProviderCall: (_turn, send) => send(),
+    });
+    expect(dispatch).toHaveBeenCalledOnce();
+    expect(response.summary).toBe("");
+  });
+
+  it("rejects an excessive tool-call batch before executing it", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
+      candidates: [{ content: { role: "model", parts: Array.from({ length: 17 }, () => ({ functionCall: { name: "inspect", args: {} } })) }, finishReason: "STOP" }],
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const dispatch = vi.fn();
+    await expect(generateWithTools({
+      apiKey: input.apiKey, model: input.model, system: input.system, parts: input.parts,
+      declarations: [], onToolCall: dispatch, maxOutputTokens: 200, signal: input.signal,
+      runProviderCall: (_turn, send) => send(),
+    })).rejects.toMatchObject({ code: "invalid_output" });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it("requires a reservation around every tool-loop provider call and stops when quota is denied", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "inspect", args: {} } }] }, finishReason: "STOP" }],

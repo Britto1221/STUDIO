@@ -161,7 +161,7 @@ export async function runArchitecturalPipeline(input: {
       spatialProgram: ctx.spatialProgram,
     });
     return {
-      plan: ctx.plan ?? null,
+      plan: ctx.compiledPlan ?? null,
       geometry: ctx.model,
       inspection,
       issues: [],

@@ -134,6 +134,7 @@ export async function generateWithTools(input: {
   let totalIn = 0;
   let totalOut = 0;
   let lastText = "";
+  let toolCallCount = 0;
 
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
@@ -150,10 +151,13 @@ export async function generateWithTools(input: {
       }));
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
-      if (response.text) lastText = response.text;
-
       const calls = response.functionCalls ?? [];
-      if (!calls.length) break;
+      if (!calls.length) {
+        lastText = response.text ?? "";
+        break;
+      }
+      toolCallCount += calls.length;
+      if (toolCallCount > 16) throw new AiError("invalid_output", "The AI requested too many tool operations. No model was saved.");
 
       const modelContent = response.candidates?.[0]?.content;
       contents.push(modelContent ?? {
