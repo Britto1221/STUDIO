@@ -1,0 +1,179 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
+import sharp from "sharp";
+import type { Geometry } from "../../src/lib/vision/schemas";
+import { architecturalFixtures, fixtureAnalysis } from "../fixtures/architecture/scenes";
+import { expect, test } from "./local-test";
+
+const local = process.env.E2E_LOCAL_LAYOUT === "1";
+const hardwareChrome = local && process.env.E2E_RENDER_CHROMIUM_CHANNEL === "chrome";
+test.use({
+  trace: "off", screenshot: "off", video: "off",
+  ...(hardwareChrome ? { channel: "chrome", launchOptions: { chromiumSandbox: true } }
+    : local && process.env.E2E_SYNTHETIC_WEBGPU_ADAPTER === "swiftshader"
+    ? { launchOptions: { chromiumSandbox: true, args: ["--use-webgpu-adapter=swiftshader", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader"] } } : {}),
+});
+
+async function openConstruction(page: Page, fixture: (typeof architecturalFixtures)[number]) {
+  await page.route("**/api/vision/analyze", (route) => route.fulfill({ json: { ok: true, data: fixtureAnalysis(fixture) } }));
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_TEST_EMAIL!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_TEST_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  await page.goto("/app/settings");
+  const ai = page.getByRole("switch", { name: "AI processing" });
+  if (await ai.getAttribute("aria-checked") !== "true") {
+    await ai.click();
+    await page.getByRole("button", { name: "I understand, turn on" }).click();
+    await expect(ai).toHaveAttribute("aria-checked", "true");
+  }
+  await page.goto("/app/vision");
+  await page.getByLabel("Session name", { exact: true }).fill(`${fixture.plan.title} ${randomUUID().slice(0, 6)}`);
+  await page.getByRole("button", { name: "Start session", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/vision\/[0-9a-f-]{36}$/, { timeout: 25_000 });
+  const images = await Promise.all(fixture.inputs.map(async ({ name, drawing }) => ({
+    name, mimeType: "image/png", buffer: await sharp(Buffer.from(drawing)).png().toBuffer(),
+  })));
+  await page.getByLabel("Upload source images", { exact: true }).setInputFiles(images);
+  for (const image of images) await expect(page.getByText(image.name, { exact: true }).first()).toBeVisible();
+  await page.getByLabel("What do you want?").fill(`Build the complete ${fixture.plan.title.toLowerCase()} as drawn.`);
+  await page.getByRole("button", { name: "Understand the references", exact: true }).first().click();
+  const section = page.getByRole("region", { name: "The model" });
+  await section.getByRole("button", { name: "Build the model", exact: true }).click();
+  const viewer = page.getByRole("region", { name: "3D reference" });
+  await expect(viewer.locator("canvas")).toBeVisible({ timeout: 60_000 });
+  return { section, viewer };
+}
+
+for (const fixture of architecturalFixtures) test(`constructs and exports the ${fixture.id} reference fixture`, async ({ page }, info) => {
+  test.skip(!local || info.project.name === "tablet" || (info.project.name === "mobile" && fixture.id !== "freeform"),
+    "Four desktop fixtures and one mobile fixture against the isolated stand-in.");
+  test.setTimeout(150_000);
+  const { section, viewer } = await openConstruction(page, fixture);
+  const pending = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Download editable model data" }).click();
+  const model = JSON.parse(await readFile((await (await pending).path())!, "utf8")) as Geometry;
+  expect(model.walls).toHaveLength(fixture.truth.walls);
+  expect(model.openings).toHaveLength(fixture.truth.openings);
+  expect((model.forms ?? []).map(({ label }) => label)).toEqual(fixture.truth.forms);
+  expect(model.walls.some((wall) => Boolean(wall.curveOffset))).toBe(Boolean(fixture.truth.curved));
+  const span = (coordinate: 0 | 1) => {
+    const values = model.walls.flatMap(({ a, b }) => [a[coordinate], b[coordinate]]);
+    return Math.max(...values) - Math.min(...values);
+  };
+  expect([span(0), span(1)]).toEqual(fixture.truth.dimensions);
+  expect(model.walls.some((wall) => wall.provenance === "inferred")).toBe(true);
+
+  if (fixture.inputs.length > 1) {
+    await viewer.getByLabel("Compare with a reference").selectOption({ index: 2 });
+    await expect(viewer.getByRole("img", { name: fixture.inputs[1].name })).toBeVisible();
+    await expect(viewer.getByLabel("View", { exact: true })).toHaveValue("rear");
+    await expect(viewer.getByText(/elements linked to this reference/)).toBeVisible();
+    await viewer.getByLabel("Compare with a reference").selectOption("");
+  }
+
+  await viewer.getByLabel("View", { exact: true }).selectOption("axonometric");
+  await viewer.getByLabel("Show roof or ceiling", { exact: true }).check();
+  const previewEvent = page.waitForEvent("download");
+  const previewButton = viewer.getByRole("button", { name: "Download preview PNG", exact: true });
+  if (info.project.name === "mobile") await previewButton.tap();
+  else await previewButton.click();
+  const preview = await previewEvent;
+  await preview.saveAs(info.outputPath(`${fixture.id}-preview.png`));
+  const stats = await sharp((await preview.path())!).stats();
+  expect(stats.channels.slice(0, 3).some((channel) => channel.stdev > 8)).toBe(true);
+
+  if (info.project.name === "mobile") {
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await previewButton.scrollIntoViewIfNeeded();
+      const layout = await page.evaluate(() => ({ width: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
+      expect(layout.content).toBeLessThanOrEqual(layout.width + 1);
+      await viewer.locator("canvas").screenshot({ path: info.outputPath(`${width}px.png`) });
+    }
+    await viewer.getByLabel("View", { exact: true }).selectOption("perspective");
+    const canvas = viewer.locator("canvas");
+    await canvas.scrollIntoViewIfNeeded();
+    const before = await canvas.screenshot();
+    const rectangle = (await canvas.boundingBox())!;
+    const x = Math.round(rectangle.x + rectangle.width / 2), y = Math.round(rectangle.y + rectangle.height / 2);
+    const touch = await page.context().newCDPSession(page);
+    try {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 36, y: y + 18 }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally {
+      await touch.detach();
+    }
+    const after = await canvas.screenshot({ path: info.outputPath("touch-orbit.png") });
+    expect(after.equals(before)).toBe(false);
+  }
+});
+
+test("renders and exports a path-traced freeform building", async ({ page }, info) => {
+  test.skip(!local || info.project.name !== "desktop" || process.env.E2E_RENDER_STILL !== "1",
+    "Run explicitly on a WebGPU-capable browser host.");
+  const samples = process.env.E2E_RENDER_SAMPLES === "32" ? 32 : 16;
+  const fixture = architecturalFixtures.find(({ id }) => id === (process.env.E2E_RENDER_FIXTURE ?? "freeform"));
+  if (!fixture) throw new Error("Choose an available synthetic architecture fixture for the still.");
+  test.setTimeout(samples === 32 ? 450_000 : 240_000);
+  const diagnostics: string[] = [];
+  page.on("pageerror", (error) => diagnostics.push(error.message.slice(0, 1000)));
+  page.on("console", (message) => {
+    if (["warning", "error"].includes(message.type()) && /webgpu|adapter|dawn|shader|render pipeline/i.test(message.text())) {
+      diagnostics.push(message.text().slice(0, 1000));
+    }
+  });
+  const { viewer } = await openConstruction(page, fixture).catch(async (error) => {
+    await info.attach("Viewport startup diagnostics", { body: diagnostics.join("\n"), contentType: "text/plain" });
+    throw error;
+  });
+  if (hardwareChrome) {
+    const hardware = await page.evaluate(async () => {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ info?: { isFallbackAdapter?: boolean; vendor?: string } } | null> } }).gpu;
+      const adapter = await gpu?.requestAdapter();
+      return adapter?.info ? { fallback: adapter.info.isFallbackAdapter, vendor: adapter.info.vendor } : null;
+    });
+    await info.attach("WebGPU hardware adapter", { body: JSON.stringify(hardware), contentType: "application/json" });
+    expect(hardware?.fallback).toBe(false);
+  }
+  await viewer.getByLabel("View", { exact: true }).selectOption("axonometric");
+  await viewer.getByLabel("Show roof or ceiling", { exact: true }).check();
+  await viewer.getByLabel("Still render quality", { exact: true }).selectOption(String(samples));
+  await viewer.getByText("Advanced render settings", { exact: true }).click();
+  const hdr = Buffer.alloc(64 * 32 * 4);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
+    const offset = 4 * (y * 64 + x);
+    const bright = Math.hypot(x - 20, y - 9) < 3;
+    hdr.set(y > 14 ? [60, 55, 52, 128] : bright ? [255, 230, 175, 134] : [125, 156, 188, 129], offset);
+  }
+  await viewer.getByLabel("HDR environment (.hdr)", { exact: true }).setInputFiles({
+    name: "synthetic-studio-sky.hdr", mimeType: "image/vnd.radiance",
+    buffer: Buffer.concat([Buffer.from("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n"), hdr]),
+  });
+  await viewer.getByLabel("Reduce grain after rendering", { exact: true }).check();
+  await viewer.getByRole("button", { name: "Render still", exact: true }).click();
+  const image = viewer.getByRole("img", { name: "Path-traced architectural still render" });
+  const error = viewer.getByRole("region", { name: "Still render" }).getByRole("alert");
+  try {
+    await expect(image.or(error).first()).toBeVisible({ timeout: samples === 32 ? 320_000 : 140_000 });
+    expect(await error.allTextContents()).toEqual([]);
+  } finally {
+    await info.attach("WebGPU diagnostics", { body: diagnostics.join("\n"), contentType: "text/plain" });
+  }
+  const pending = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download PNG", exact: true }).click();
+  const png = await pending;
+  const result = info.outputPath(`${fixture.id}-path-traced.png`);
+  await png.saveAs(result);
+  const metadata = await sharp(result).metadata();
+  expect(metadata.format).toBe("png");
+  expect(samples === 16 ? [1280] : [1280, 1920]).toContain(metadata.width);
+  await expect(viewer.getByText(new RegExp(`${samples} samples.*Grain reduced`))).toBeVisible();
+  const { channels } = await sharp(result).stats();
+  expect(channels.slice(0, 3).some((channel) => channel.stdev > 8)).toBe(true);
+  await viewer.getByRole("button", { name: "Save to session", exact: true }).click();
+  await expect(viewer.getByRole("button", { name: "Saved to session", exact: true })).toBeVisible({ timeout: 25_000 });
+});

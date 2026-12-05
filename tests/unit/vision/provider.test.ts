@@ -18,7 +18,7 @@ describe("Gemini SDK adapter", () => {
       usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6 },
     }));
     vi.stubGlobal("fetch", fetch);
-    await expect(generateJson(input)).resolves.toEqual({ data: { summary: "Studio plan" }, tokensIn: 12, tokensOut: 6 });
+    await expect(generateJson(input)).resolves.toEqual({ data: { summary: "Studio plan" }, tokensIn: 12, tokensOut: 6, model: "gemini-3.5-flash-lite" });
     expect(fetch).toHaveBeenCalledOnce();
     expect(String(fetch.mock.calls[0][0])).toContain("models/gemini-3.5-flash-lite:generateContent");
     const init = fetch.mock.calls[0][1];
@@ -35,6 +35,29 @@ describe("Gemini SDK adapter", () => {
     vi.stubGlobal("fetch", fetch);
     await expect(generateJson(input)).rejects.toMatchObject({ code: "rate_limited", retryAfter: 31, retryable: false });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("retries an overloaded (503) request once after a pause, and reports a second 503 as unavailable", async () => {
+    vi.useFakeTimers();
+    try {
+      const overloaded = () => Response.json({ error: { message: "high demand", status: "UNAVAILABLE", code: 503 } }, { status: 503 });
+      const ok = () => Response.json({ candidates: [{ content: { role: "model", parts: [{ text: "{\"summary\":\"Plan\"}" }] }, finishReason: "STOP" }] });
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(overloaded()).mockResolvedValueOnce(ok());
+      vi.stubGlobal("fetch", fetch);
+      const first = generateJson(input);
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(first).resolves.toMatchObject({ data: { summary: "Plan" } });
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      fetch.mockReset().mockResolvedValueOnce(overloaded()).mockResolvedValueOnce(overloaded());
+      const second = expect(generateJson(input)).rejects.toMatchObject({ code: "provider_error", retryable: true });
+      await vi.advanceTimersByTimeAsync(5000);
+      await second;
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls.every(([url]) => String(url).includes("generativelanguage.googleapis.com"))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects malformed structured output and does not send an aborted request", async () => {

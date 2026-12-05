@@ -32,8 +32,9 @@ export function ConstraintEditor({ imageUrl, width, height, annotations, element
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const selected = annotations.find(({ id }) => id === selectedId);
   const validPolygon = points.length >= 3 && !isSelfIntersecting(points) && Math.abs(polygonArea(points)) > 0.00001;
-  const suggested = elements.filter(({ id, region }) => region && region.w > 0 && region.h > 0 &&
-    !annotations.some(({ elementId }) => elementId === id));
+  // Regions on this image only, once per element: a linked element shares its id with the other references.
+  const suggested = elements.filter(({ id, region }, index) => region && region.w > 0 && region.h > 0 &&
+    elements.findIndex((other) => other.id === id) === index && !annotations.some(({ elementId }) => elementId === id));
 
   function commit(next: Annotation[], record = true) {
     if (record) setHistory(({ past }) => ({ past: [...past.slice(-49), annotations], future: [] }));

@@ -70,7 +70,7 @@ through `on delete cascade`; empty her storage first from Settings → "Delete a
 | `GEMINI_MODEL` | model id from step 5 |
 | `AI_DAILY_REQUEST_LIMIT` | e.g. `40` (keep below your key's daily free quota) |
 | `AI_SESSION_REQUEST_LIMIT` | e.g. `12` (multipass recognition makes up to 10 calls per analysis) |
-| `AI_RECOGNITION` | `single` (default) or `multipass` |
+| `AI_RECOGNITION` | `multipass` (default) or `single` |
 | `AI_TIMEOUT_MS` | `45000` |
 
 3. Deploy, then update Supabase Site URL and Redirect URLs with the final domain. Use Vercel Hobby for personal, non-commercial use.
@@ -96,10 +96,10 @@ npm install
 npm run dev                  # http://localhost:3000
 npm test                     # unit + database policy tests (PGlite, no Docker needed)
 npm run build
-npm run test:e2e            # signed-out smoke checks
+npm run test:e2e            # isolated synthetic browser suite
 ```
 
-Set `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` in the shell to add the authenticated journeys against a
+After the local validation gate passes, set `E2E_LIVE=1`, `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` to run authenticated journeys against a
 dedicated Supabase test project with an invited disposable user. Use synthetic drawings and explicitly opt in
 to the Gemini test with `E2E_GEMINI=1`. Use `npm run test:e2e -- --workers=1` for live runs. The three viewport
 journeys normally use nine Gemini requests in total, with possible additional retries. Confirm the project's quota before running all three.

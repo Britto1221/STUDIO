@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./local-test";
 
 // Runs without credentials: checks the private-by-default behaviour of the deployment.
 

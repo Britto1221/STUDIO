@@ -10,7 +10,7 @@ import { SceneEnvironment, useViewer, Viewer } from "@pascal-app/viewer";
 import { OrbitControls } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
-import { Box3, PerspectiveCamera, Vector3 } from "three";
+import { Box3, PerspectiveCamera, Sphere, Vector3 } from "three";
 import { pascalSceneFromGeometry, type PascalScene } from "@/lib/pascal/scene";
 import type { Geometry } from "@/lib/vision/schemas";
 
@@ -19,6 +19,7 @@ import type { Geometry } from "@/lib/vision/schemas";
 export function FrameScene({ buildingId }: { buildingId: string }) {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
+  const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const controls = useThree((state) => state.controls) as { target: Vector3; update(): void } | null;
   useEffect(() => {
     let frame = 0;
@@ -30,13 +31,13 @@ export function FrameScene({ buildingId }: { buildingId: string }) {
       const box = target ? new Box3().setFromObject(target) : new Box3();
       if (box.isEmpty() && frame++ < 240) return void requestAnimationFrame(tryFrame);
       if (box.isEmpty() || !(camera instanceof PerspectiveCamera)) return;
-      const centre = box.getCenter(new Vector3());
-      const size = box.getSize(new Vector3());
-      const span = Math.max(size.x, size.y, size.z, 1);
-      const distance = (span / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.15;
+      const { center: centre, radius } = box.getBoundingSphere(new Sphere());
+      const halfVertical = (camera.fov * Math.PI) / 360;
+      const halfHorizontal = Math.atan(Math.tan(halfVertical) * Math.max(aspect, 0.1));
+      const distance = Math.max(1, radius) * 1.06 / Math.sin(Math.min(halfVertical, halfHorizontal));
       camera.near = 0.1;
       camera.far = Math.max(1000, distance * 20);
-      camera.position.set(centre.x + distance * 0.6, centre.y + distance * 0.8, centre.z + distance * 0.6);
+      camera.position.copy(new Vector3(0.6, 0.8, 0.6).normalize()).multiplyScalar(distance).add(centre);
       camera.lookAt(centre);
       camera.updateProjectionMatrix();
       if (controls) {
@@ -48,7 +49,7 @@ export function FrameScene({ buildingId }: { buildingId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [buildingId, scene, camera, controls]);
+  }, [buildingId, scene, camera, controls, aspect]);
   return null;
 }
 
@@ -87,12 +88,16 @@ export function PascalPreview({ geometry, onError }: { geometry: Geometry; onErr
       <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-lg border border-line bg-raised" data-pascal-viewer>
         <div className="absolute inset-0">
           <Viewer
-            defaultRender={{ shading: "rendered", textures: true }}
+            // Pascal's material textures load from its own CDN (editor.pascal.app), which the CSP does not allow and the
+            // app does not depend on. Materials keep their colours; the 3D studio draws its own surface textures.
+            defaultRender={{ shading: "rendered", textures: false }}
             onSceneReadyChange={setSceneReady}
+            sceneReadyMaxWaitMs={15_000}
             renderContext="viewer"
             sceneReadyKey={`pascal-${geometry.revision ?? 0}`}
             selectionManager="custom"
             useBvh={false}
+            onRenderError={(cause) => onError?.(cause instanceof Error ? cause.message : "Pascal's viewer could not render the model.")}
           >
             <SceneEnvironment />
             <OrbitControls makeDefault />

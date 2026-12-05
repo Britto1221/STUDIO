@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, PageHeader, Panel, Spinner } from "@/components/ui/misc";
 import { buildingFromSketch } from "@/lib/geometry/building";
+import { attachConstructionForms, compileConstruction } from "@/lib/vision/construction";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
 import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
@@ -16,12 +17,12 @@ import { DELIVERABLES, DELIVERY_PROFILES, automaticPlanStyle, intendedDeliverabl
 import { buildVisionPlan } from "@/lib/vision/plan";
 import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
 import { validateGeometry } from "@/lib/geometry/validate";
-import { commit, createHistory, redo, undo, type History } from "@/lib/model/canonical";
+import { commit, createHistory, redo, sameModel, undo, type History } from "@/lib/model/canonical";
 import { applyCorrection } from "@/lib/model/correction";
 import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision/requests";
-import { AnswerValue, Answers, ImageKind, MAX_SOURCES, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type Geometry, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
+import { AnswerValue, Answers, Geometry, ImageKind, MAX_SOURCES, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
 import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveVisionReport } from "./actions";
-import { encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
+import { downloadFile, encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
 import { BuildingPanel } from "./building-panel";
 import { SketchModelPanel } from "./sketch-model-panel";
 import { ChangeAssistant } from "./change-assistant";
@@ -44,6 +45,7 @@ const ConstraintEditor = dynamic(() => import("./editor/constraint-editor").then
 const GeometryStudio = dynamic(() => import("./geometry3d/geometry-studio").then((module) => module.GeometryStudio), { ssr: false });
 const SheetStudio = dynamic(() => import("./sheets/sheet-studio").then((module) => module.SheetStudio), { ssr: false });
 const PascalPreview = dynamic(() => import("./pascal/pascal-preview").then((module) => module.PascalPreview), { ssr: false });
+const LayoutReview = dynamic(() => import("./layout-review").then((module) => module.LayoutReview), { ssr: false });
 const emptyAnnotations: NonNullable<VisionInput["state"]["annotations"]> = [];
 const emptyTransforms: NonNullable<VisionInput["state"]["transforms"]> = [];
 
@@ -106,6 +108,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const [assets, setAssets] = useState(initialAssets);
   const [prepared, setPrepared] = useState<PreparedAsset[]>([]);
   const [geometryCapture, setGeometryCapture] = useState<Blob>();
+  const [changeSelection, setChangeSelection] = useState<string[]>([]);
   const [projectModel, setProjectModel] = useState(sharedModel);
   const [evidence, setEvidence] = useState<StructuralEvidence>();
   const [shareEvidence, setShareEvidence] = useState(false);
@@ -176,11 +179,24 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const confirmedFacts = useMemo(() => analysis
     ? [...projectFacts, ...factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts)]
     : projectFacts, [analysis, projectFacts, answers, draft.instruction]);
-  const building = useMemo(() => state.sketchModel
+  const explicitlyNonPlan = analysis && ["exterior_photo", "interior_photo", "render", "model_screenshot", "section", "elevation"].includes(analysis.imageKind)
+    && !analysis.sources?.some((source) => source.view === "plan") && !state.sketchModel?.layouts?.length;
+  const building = useMemo(() => state.sketchModel && !explicitlyNonPlan
     ? buildingFromSketch(sketchWithAnswers(state.sketchModel, confirmedFacts), aspectKey.split(",").map(Number)) : null,
-    [state.sketchModel, aspectKey, confirmedFacts]);
+    [state.sketchModel, explicitlyNonPlan, aspectKey, confirmedFacts]);
+  const construction = useMemo(() => {
+    const proposed = analysis?.construction;
+    if (!proposed) return null;
+    if (building?.geometry) return proposed.forms?.length ? attachConstructionForms(building, proposed, sources.length) : null;
+    return compileConstruction(proposed, sources.length, confirmedFacts);
+  }, [analysis?.construction, building, confirmedFacts, sources.length]);
+  const modelCandidate = construction?.geometry ?? building?.geometry;
   // The canonical model is the only geometry the viewers draw. A sketch outline becomes canonical only on Build.
   const canonical = state.geometry ?? projectModel?.geometry ?? null;
+  // Compared by value: after a reload the session's model and the project's are separate objects (and the database
+  // reorders keys and adds the revision number), so identity alone always offered "Save to project" again.
+  const savedToProject = useMemo(() => Boolean(canonical && projectModel)
+    && sameModel(canonical!, projectModel!.geometry), [canonical, projectModel]);
   const log = canonical ? (modelLog && modelLog.present === canonical ? modelLog : createHistory(canonical)) : null;
   const compiled = spec && compilePrompt(spec, target);
   const rendering = planRendering({
@@ -303,12 +319,17 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }
 
   function buildModelFromDrawings() {
-    const next = building?.geometry;
+    const next = modelCandidate;
     if (!next) return;
-    setModelLog(createHistory(next));
-    updateState({ geometry: next, spec: undefined });
-    setGeometryCapture(undefined);
-    setHint("Model built from the drawings.");
+    const parsed = Geometry.safeParse(next);
+    if (!parsed.success || !validateGeometry(next).ok) {
+      setHint("Some walls or floor outlines need correction in the plan before Studio can build the model.");
+      return;
+    }
+    if (canonical && !window.confirm("Rebuild the model from the reviewed plan? This replaces model edits. You can undo the rebuild.")) return;
+    changeModel(parsed.data);
+    updateState({ spec: undefined });
+    setHint(construction?.geometry ? "Concept model built from the references." : "Model built from the drawings.");
   }
 
   function changeModel(next: Geometry) {
@@ -396,7 +417,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const nextStep = !sources.length ? "upload"
     : !draft.instruction.trim() ? "describe"
     : !analysis && aiAvailable && canAnalyse ? "analyse"
-    : analysis && !canonical && building?.geometry ? "build"
+    : analysis && !canonical && modelCandidate ? "build"
     : compiled ? "prompt"
     : "brief";
 
@@ -556,8 +577,16 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Model changes">
                   <Button size="sm" variant="secondary" disabled={!log?.past.length || Boolean(pending)} onClick={undoModel}><Undo2 aria-hidden />Undo</Button>
                   <Button size="sm" variant="secondary" disabled={!log?.future.length || Boolean(pending)} onClick={redoModel}><Redo2 aria-hidden />Redo</Button>
-                  {project && canonical !== projectModel?.geometry ? <Button size="sm" disabled={Boolean(pending)} onClick={shareReviewedGeometry}>Save to project</Button> : null}
-                  {projectModel?.geometry === canonical ? <span className="text-xs text-ink-muted">Saved to the project</span> : null}
+                  {project && !savedToProject ? <Button size="sm" disabled={Boolean(pending)} onClick={shareReviewedGeometry}>Save to project</Button> : null}
+                  {savedToProject ? <span className="text-xs text-ink-muted">Saved to the project</span> : null}
+                  <Button size="sm" variant="secondary" disabled={Boolean(pending)} onClick={() => void run("Exporting the 3D model…", async (signal) => {
+                    const { exportModelGlb } = await import("./export/model");
+                    const file = await exportModelGlb(canonical);
+                    if (!signal.aborted) downloadFile(file, "studio-building.glb");
+                  })}>Export 3D model (GLB)</Button>
+                  <Button size="sm" variant="ghost" onClick={() => downloadFile(
+                    new Blob([JSON.stringify(canonical, null, 2)], { type: "application/json" }), "studio-building.json",
+                  )}>Download editable model data</Button>
                 </div>
                 <div role="tablist" aria-label="Viewer" className="flex flex-wrap gap-2">
                   <Button role="tab" size="sm" variant={viewer === "three" ? "primary" : "secondary"} aria-selected={viewer === "three"} onClick={() => setViewer("three")}>3D studio</Button>
@@ -565,17 +594,31 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 </div>
                 {viewer === "three" ? <GeometryStudio geometry={canonical} recommendationKey={draft.instruction}
                   recommendedView={deliverables.map((type) => DELIVERY_PROFILES[type].view).find(Boolean) ?? "perspective"}
-                  onChange={changeModel} onCapture={setGeometryCapture} /> : pascalError ? (
+                  onChange={changeModel} onCapture={setGeometryCapture}
+                  selectedFormId={changeSelection.length === 1 ? changeSelection[0] : undefined}
+                  onSelectForm={(id) => setChangeSelection(id ? [id] : [])}
+                  comparisons={analysis ? sources.map((asset, index) => {
+                    const source = analysis.sources?.find((item) => item.imageIndex === index);
+                    const side = source?.side ?? canonical.facades?.find((item) => item.source === index)?.side;
+                    return { asset, source: index, view: source?.view === "plan" ? "top" : source?.view === "axonometric" ? "axonometric" : side ?? undefined };
+                  }) : undefined}
+                  savedRenders={assets.filter((asset) => asset.role === "render")}
+                  onSaveRender={async (blob) => {
+                    const file = new File([blob], `studio-still-render-${Date.now()}.png`, { type: "image/png" });
+                    const saved = await saveVisionImage(ownerId, id, file, "render");
+                    setAssets((current) => [...current, saved]);
+                  }} /> : pascalError ? (
                   <Notice tone="warn" title="Pascal's viewer is not available on this device">
                     {pascalError} The 3D studio shows the same model.
                   </Notice>
                 ) : <PascalPreview geometry={canonical} onError={onPascalError} />}
               </>
-            ) : state.sketchModel ? (
+            ) : state.sketchModel && !modelCandidate ? (
               <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building’s size.</Notice>
             ) : null}
 
-            {canonical ? <ChangeAssistant sessionId={id} model={canonical} onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
+            {canonical ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} onSelectionChange={setChangeSelection}
+              onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
             {canonical && state.sketchModel ? <ModelCheck sessionId={id} model={canonical} sketch={state.sketchModel}
               aspect={Number(aspectKey.split(",")[0]) || 4 / 3}
               imageUrl={reference && primary && reference.id === primary.id ? reference.url : undefined}
@@ -589,15 +632,35 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               }} /> : null}
             {canonical ? <CorrectionForm model={canonical} onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
 
-            {!canonical && building?.geometry ? (
+            {state.sketchModel?.layouts?.length ? (
+              <>
+                <LayoutReview model={state.sketchModel} sources={sources} onChange={(sketchModel) => updateState({ sketchModel, spec: undefined })} />
+                {canonical && building?.geometry ? <Button variant="secondary" className="justify-self-start" onClick={buildModelFromDrawings}>Rebuild from reviewed plan</Button> : null}
+              </>
+            ) : null}
+            {!canonical && modelCandidate ? (
               <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">
                 <p className="text-sm text-ink">
-                  The outlines in the drawings can become a model.{plan && !plan.ready ? " Some parts are still missing, so the model will show estimates." : ""}
+                  {construction?.geometry
+                    ? building?.geometry ? "Build the reviewed plan with forms aligned from the supplementary references."
+                      : "Build an editable concept from the references. Unseen parts and unmeasured dimensions are estimates."
+                    : `The outlines in the drawings can become a model.${plan && !plan.ready ? " Some parts are still missing, so the model will show estimates." : ""}`}
                 </p>
+                {construction?.geometry && analysis?.construction?.assumptions.length ? (
+                  <StudioDetails title="Review construction assumptions">
+                    <ul className="list-disc pl-5 text-sm text-ink-muted">
+                      {analysis.construction.assumptions.map((assumption, index) => <li key={index}>{assumption}</li>)}
+                    </ul>
+                  </StudioDetails>
+                ) : null}
                 <Button variant="primary" disabled={Boolean(pending)} className="justify-self-start" onClick={buildModelFromDrawings}>Build the model</Button>
               </div>
             ) : null}
-            {!canonical && !building?.geometry && !state.sketchModel && analysis ? (
+            {!canonical && construction && !construction.geometry ? (
+              <Notice>{building?.geometry ? "Studio can build the reviewed plan. The supplementary forms need review."
+                : "The construction plan needs review before Studio can build it."} {construction.issues[0]}</Notice>
+            ) : null}
+            {!canonical && !modelCandidate && (!state.sketchModel || construction) && analysis ? (
               <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">
                 <p className="text-sm text-ink">Enter the size of the building to start a model.</p>
                 <RoomSetup onCreate={(value) => { setModelLog(createHistory(value)); updateState({ geometry: value }); }} />

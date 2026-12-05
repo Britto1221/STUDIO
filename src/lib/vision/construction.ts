@@ -1,0 +1,234 @@
+import { Form } from "../geometry/form-schema";
+import { registerPlan, type BuildingResult } from "../geometry/building";
+import { pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
+import { wallPath } from "../geometry/wall-path";
+import { materialColour, type MaterialName } from "../model/materials";
+import { confirmedStoreyHeight } from "./answers";
+import { Geometry, type SpecFact } from "./schemas";
+import type { ConstructionPlan } from "./construction-schema";
+
+type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
+type Point = Geometry["floor"][number];
+
+/** Compile one proposed building in dependency order. No mutation or partial model escapes validation. */
+export function compileConstruction(plan: ConstructionPlan, sourceCount: number, facts: SpecFact[] = []): Result {
+  const issues: string[] = [];
+  const fail = (...messages: string[]): Result => ({ geometry: null, issues: [...issues, ...messages] });
+  const references = new Map(plan.references.map((item) => [item.source, item]));
+  if (references.size !== plan.references.length || plan.references.some(({ source }) => source >= sourceCount)) {
+    return fail("The construction plan contains a duplicate or unavailable reference.");
+  }
+  if (sourceCount && !plan.references.some(({ role }) => role === "geometry")) {
+    return fail("Identify at least one reference that supports the building geometry.");
+  }
+  const links: NonNullable<Geometry["sourceLinks"]> = [];
+  const uncertainty: NonNullable<Geometry["uncertainty"]> = [];
+  const elementMaterials: NonNullable<Geometry["elementMaterials"]> = [];
+  const finish = (elementId: string, value?: { material: MaterialName; color?: string }) => {
+    if (value) elementMaterials.push({ elementId, material: value.material, color: value.color ?? materialColour(value.material) });
+  };
+  const evidence = (id: string, sources: number[] = []) => {
+    const valid = [...new Set(sources)].filter((source) => {
+      const reference = references.get(source);
+      if (reference && reference.role !== "appearance") return true;
+      issues.push(`${id} claims geometry from unavailable or appearance-only reference ${source + 1}.`);
+      return false;
+    });
+    valid.forEach((source) => links.push({ elementId: id, source, note: "Visible feature; model dimensions are estimated." }));
+    uncertainty.push({ elementId: id, level: valid.length ? "medium" : "high", reason: valid.length
+      ? "Feature read from the reference; position and dimensions are estimates."
+      : "Proposed from the architectural context; no direct reference was identified." });
+    return valid.length ? "observed" as const : "inferred" as const;
+  };
+
+  const floorCount = facts.find((fact) => fact.provenance === "confirmed" && /^building[._]floor_count$/.test(fact.key));
+  if (floorCount && /^\d+$/.test(floorCount.value.trim()) && Number(floorCount.value) !== plan.levels.length) {
+    return fail("The proposed storey count conflicts with the confirmed count. Update the request and understand the references again.");
+  }
+  const confirmedHeight = confirmedStoreyHeight(facts);
+  if (confirmedHeight !== undefined && Math.abs(plan.levels[0].height - confirmedHeight) > 0.01) {
+    return fail("The proposed ground-floor height conflicts with the confirmed height. Update the request and understand the references again.");
+  }
+  let top = 0;
+  const levels = plan.levels.map(({ name, height }, index) => {
+    const level = { id: `level-${index + 1}`, name, height, base: top };
+    top += height;
+    return level;
+  });
+  const walls: Geometry["walls"] = [];
+  const openings: Geometry["openings"] = [];
+  const slabs: NonNullable<Geometry["slabs"]> = [];
+  const entryStairs: NonNullable<Geometry["stairs"]> = [];
+  for (const [index, storey] of plan.levels.entries()) {
+    const level = levels[index];
+    const perimeter = storey.perimeter.map((edge, i) => ({
+      ...edge, a: edge.at, b: storey.perimeter[(i + 1) % storey.perimeter.length].at,
+    }));
+    const outward = Math.sign(polygonArea(perimeter.map(({ a }) => a))) || 1;
+    const ring: Point[] = [];
+    for (const [i, edge] of [...perimeter, ...(storey.partitions ?? [])].entries()) {
+      const id = `${level.id}-wall-${i + 1}`;
+      const provenance = evidence(id, edge.visibleIn);
+      finish(id, edge.finish);
+      const wall = { id, a: edge.a, b: edge.b, base: level.base, height: level.height,
+        thickness: edge.thickness, curveOffset: edge.curveOffset, glazed: edge.glazed, levelId: level.id, provenance };
+      walls.push(wall);
+      if (i < perimeter.length) {
+        const path = wallPath(wall);
+        const segments = path.arc ? Math.max(2, Math.min(Math.floor(128 / perimeter.length), Math.ceil(Math.abs(path.arc.delta) / (Math.PI / 32)))) : 1;
+        for (let j = 0; j < segments; j++) ring.push(j === 0 ? wall.a : path.frame(j / segments).point);
+      }
+      for (const [j, cut] of (edge.openings ?? []).entries()) {
+        const openingId = `${id}-opening-${j + 1}`;
+        openings.push({ id: openingId, wallId: id, kind: cut.kind, width: cut.width, offset: cut.offset,
+          height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess,
+          levelId: level.id, provenance: evidence(openingId, cut.visibleIn) });
+        if (cut.entrySteps) {
+          if (index !== 0 || i >= perimeter.length || cut.kind !== "door") {
+            issues.push("Entry steps must connect an exterior ground-floor door to the site.");
+            continue;
+          }
+          const path = wallPath(wall);
+          const { point, tangent } = path.frame((cut.offset + cut.width / 2) / path.length);
+          const at = (distance: number): Point => [point[0] + outward * tangent.y * distance, point[1] - outward * tangent.x * distance];
+          const stairId = `${openingId}-steps`;
+          entryStairs.push({ id: stairId, label: "Entrance steps", width: cut.width,
+            path: [at(cut.entrySteps.run + edge.thickness / 2), at(edge.thickness / 2)],
+            base: -cut.entrySteps.rise, top: 0, toLevelId: level.id, provenance: evidence(stairId, cut.visibleIn) });
+        }
+      }
+    }
+    const slabId = `${level.id}-slab`;
+    slabs.push({ id: slabId, spaceId: slabId, label: `${level.name} floor plate`, outline: ring, holes: storey.voids,
+      base: level.base, thickness: storey.slabThickness, levelId: level.id, provenance: evidence(slabId, storey.visibleIn) });
+  }
+  const stairs = (plan.stairs ?? []).flatMap((stair, index) => {
+    const from = levels[stair.from], to = levels[stair.from + 1];
+    if (!from || !to || !stair.path.some((point, i) => i > 0 && segLength(point, stair.path[i - 1]) > 0.01)) {
+      issues.push(`Stair ${stair.name} needs a usable path between two adjacent storeys.`);
+      return [];
+    }
+    const arrival = stair.path[stair.path.length - 1];
+    if (!(slabs[stair.from + 1].holes ?? []).some((hole) => pointInPolygon(arrival, hole))) {
+      issues.push(`Stair ${stair.name} needs an opening in the upper slab at its arrival.`);
+    }
+    const id = `stair-${index + 1}`;
+    return [{ id, label: stair.name, path: stair.path, width: stair.width, base: from.base, top: to.base,
+      fromLevelId: from.id, toLevelId: to.id, provenance: evidence(id, stair.visibleIn) }];
+  });
+  const columns = (plan.columns ?? []).flatMap((column, index) => {
+    const level = levels[column.level];
+    if (!level) { issues.push(`Column ${index + 1} refers to an unavailable storey.`); return []; }
+    const id = `column-${index + 1}`;
+    return [{ id, at: column.at, radius: column.radius, levelId: level.id, base: level.base,
+      height: level.height, provenance: evidence(id, column.visibleIn) }];
+  });
+  const pergolas = (plan.pergolas ?? []).flatMap((pergola, index) => {
+    const level = levels[pergola.level];
+    if (!level || !pergola.path.some((point, i) => i > 0 && segLength(point, pergola.path[i - 1]) > 0.01)) {
+      issues.push(`Pergola ${pergola.name} needs a usable path and storey.`);
+      return [];
+    }
+    const id = `pergola-${index + 1}`;
+    return [{ id, label: pergola.name, path: pergola.path, width: pergola.width, height: pergola.height,
+      base: level.base, levelId: level.id, provenance: evidence(id, pergola.visibleIn) }];
+  });
+  const forms = (plan.forms ?? []).flatMap((form, index) => {
+    const datum = form.level === undefined ? top : levels[form.level]?.base;
+    if (datum === undefined) { issues.push(`${form.label} refers to an unavailable storey.`); return []; }
+    const id = `form-${index + 1}`;
+    const parsed = Form.safeParse({
+      ...form, id, base: datum + (form.offset ?? 0), provenance: evidence(id, form.visibleIn),
+      ...(form.kind === "sweep" ? { spine: { curve: form.curve, points: form.points } } : {}),
+    });
+    if (!parsed.success) { issues.push(`${form.label}: ${parsed.error.issues[0].message}`); return []; }
+    finish(id, form.finish);
+    return [parsed.data];
+  });
+  if (plan.roof.kind !== "none" && forms.some((form) => form.role === "roof")) {
+    issues.push("Choose one main roof system. Use the parametric roof or the standard roof.");
+  }
+  const roofEvidence = plan.roof.kind === "none" ? undefined : evidence("roof", plan.roof.visibleIn);
+  if (issues.length) return fail();
+  const facades = plan.references.flatMap((reference) => reference.role === "geometry" && reference.side ? [{
+    side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,
+  }] : []);
+  const parsed = Geometry.safeParse({
+    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs, stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
+    ceiling: false, materials: plan.materials,
+    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: slabs.at(-1)?.outline, provenance: roofEvidence },
+    basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
+    sourceLinks: links, uncertainty,
+  });
+  if (!parsed.success) return fail(...parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`));
+  const checked = validateGeometry(parsed.data);
+  if (!checked.ok) return fail(...checked.errors.map(({ path, message }) => `${path}: ${message}`));
+  return { geometry: parsed.data, issues: checked.warnings.map(({ message }) => message) };
+}
+
+/** Attach supplementary forms without changing the reviewed plan's existing elements. */
+export function attachConstructionForms(building: BuildingResult, plan: ConstructionPlan, sourceCount: number): Result {
+  const { geometry: base, projectPlanPoint } = building;
+  const registration = plan.planRegistration;
+  if (!base || !projectPlanPoint || !registration || !plan.forms?.length) {
+    return { geometry: null, issues: ["A supplementary form needs at least three matching plan landmarks."] };
+  }
+  const from = registration.anchors.map(({ model }) => model);
+  const to = registration.anchors.flatMap(({ image }) => {
+    const point = projectPlanPoint(registration.source, image);
+    return point ? [point] : [];
+  });
+  const geometricSource = plan.references.some(({ source, role }) => source === registration.source && role === "geometry");
+  const landmarks = [...base.walls.flatMap(({ a, b }) => [a, b]), ...(base.columns ?? []).map(({ at }) => at)];
+  const anchorSpan = Math.max(0, ...to.flatMap((point) => to.map((other) => segLength(point, other))));
+  const supported = to.every((point) => landmarks.some((anchor) => segLength(point, anchor) <= Math.max(0.12, anchorSpan * 0.025)));
+  const transform = geometricSource && supported && to.length === from.length ? registerPlan(from, to) : null;
+  if (!transform) return { geometry: null, issues: ["The supplementary landmarks do not align with the reviewed plan."] };
+  const origin = transform([0, 0]), x = transform([1, 0]);
+  const scale = segLength(origin, x);
+  if (scale < 0.1 || scale > 10) return { geometry: null, issues: ["The supplementary scale is inconsistent with the reviewed plan."] };
+  const result = compileConstruction(plan, sourceCount);
+  if (!result.geometry) return result;
+  const levels = base.levels ?? [];
+  if (levels.length !== plan.levels.length) return { geometry: null, issues: ["The references disagree on the number of storeys."] };
+  const top = Math.max(...levels.map(({ base, height }) => base + height));
+  const forms: Form[] = [];
+  const idMap = new Map<string, string>();
+  for (const [index, form] of (result.geometry.forms ?? []).entries()) {
+    const input = plan.forms[index];
+    const datum = input.level === undefined ? top : levels[input.level].base;
+    const common = { id: `detail-${form.id}`, base: datum + (input.offset ?? 0) * scale,
+      levelId: input.level !== undefined && !input.offset ? levels[input.level].id : undefined };
+    idMap.set(form.id, common.id);
+    const scaled = (number?: number) => number === undefined ? undefined : number * scale;
+    if (form.kind === "sweep") {
+      forms.push({ ...form, ...common, spine: { ...form.spine, points: form.spine.points.map(transform) } as typeof form.spine,
+        width: form.width * scale, height: form.height * scale,
+        endWidth: scaled(form.endWidth), endHeight: scaled(form.endHeight), repeat: scaled(form.repeat) });
+    } else if (form.kind === "loft") {
+      forms.push({ ...form, ...common, profiles: form.profiles.map(({ elevation, outline }) => ({
+        elevation: elevation * scale, outline: outline.map(transform),
+      })) });
+    } else if (form.angle === 360 || (x[0] > origin[0] && Math.abs(x[1] - origin[1]) < 1e-6)) {
+      forms.push({ ...form, ...common, center: transform(form.center), profile: form.profile.map(([r, elevation]) => [r * scale, elevation * scale]) });
+    } else {
+      return { geometry: null, issues: ["This partial revolution needs its opening aligned to the reviewed plan."] };
+    }
+  }
+  const rekey = <T extends { elementId: string }>(items: T[] = []) => items.flatMap((item) => {
+    const id = idMap.get(item.elementId);
+    return id ? [{ ...item, elementId: id }] : [];
+  });
+  if (forms.some((form) => form.role === "roof") && base.roof.kind !== "none") {
+    return { geometry: null, issues: ["The reviewed model has a roof. Replace it through an explicit model edit."] };
+  }
+  const parsed = Geometry.safeParse({ ...base, forms: [...(base.forms ?? []), ...forms],
+    sourceLinks: [...(base.sourceLinks ?? []), ...rekey(result.geometry.sourceLinks)],
+    uncertainty: [...(base.uncertainty ?? []), ...rekey(result.geometry.uncertainty)],
+    elementMaterials: [...(base.elementMaterials ?? []), ...rekey(result.geometry.elementMaterials)],
+  });
+  if (!parsed.success) return { geometry: null, issues: ["The supplementary geometry exceeds the model limits."] };
+  const checked = validateGeometry(parsed.data);
+  return checked.ok ? { geometry: parsed.data, issues: [] }
+    : { geometry: null, issues: checked.errors.map(({ message }) => message) };
+}

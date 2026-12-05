@@ -7,17 +7,18 @@ import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
  * A point well inside a room's outline: its centroid when that is inside, else the sampled point farthest from
  * the walls. L-shaped and curved rooms can have their centroid outside, where a light would sit in another room.
  */
-export function insidePoint(outline: [number, number][]): [number, number] {
+export function insidePoint(outline: [number, number][], holes: [number, number][][] = []): [number, number] {
   const centroid: [number, number] = [outline.reduce((s, p) => s + p[0], 0) / outline.length, outline.reduce((s, p) => s + p[1], 0) / outline.length];
-  const clearance = (p: [number, number]) => Math.min(...outline.map((a, i) => distanceToSegment(p, a, outline[(i + 1) % outline.length])));
+  const inside = (p: [number, number]) => pointInPolygon(p, outline) && !holes.some((hole) => pointInPolygon(p, hole));
+  const clearance = (p: [number, number]) => Math.min(...[outline, ...holes].flatMap((ring) => ring.map((a, i) => distanceToSegment(p, a, ring[(i + 1) % ring.length]))));
   const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  let best: [number, number] | null = pointInPolygon(centroid, outline) ? centroid : null;
+  let best: [number, number] | null = inside(centroid) ? centroid : null;
   let score = best ? clearance(best) : -1;
   const steps = 16;
   for (let i = 1; i < steps; i++) for (let j = 1; j < steps; j++) {
     const p: [number, number] = [x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * j) / steps];
-    if (!pointInPolygon(p, outline)) continue;
+    if (!inside(p)) continue;
     const c = clearance(p);
     // The centroid is kept unless a sampled point is clearly farther from the walls.
     if (c > score * 1.5) { best = p; score = c; }
@@ -115,7 +116,7 @@ export function buildLighting(input: Geometry, bounds: THREE.Box3, quality: Rend
     .sort((a, b) => b.area - a.area)
     .slice(0, quality.interiorLights);
   const interior = rooms.map(({ slab, area }) => {
-    const [cx, cy] = insidePoint(slab.outline);
+    const [cx, cy] = insidePoint(slab.outline, slab.holes);
     const light = new THREE.PointLight(0xffd9a8, 6, Math.sqrt(area) * 2.2, 2);
     light.name = `interior:${slab.spaceId}`;
     light.position.set(cx, slab.base + levelHeight(slab.base) * 0.8, -cy);

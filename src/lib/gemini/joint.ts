@@ -16,6 +16,7 @@ const PROMPT = [
   "same_element when two references show the same room, stair, block or pergola (never two different rooms that share a name);",
   "above or below when an element on one floor plan sits over or under an element on another floor plan;",
   "shown_in_elevation when an elevation shows a plan element; cut_by_section when a section cuts it.",
+  "For two floor plans that can be overlaid, optionally report planRegistrations from one image index to the base plan's image index. Give three to six equivalent, non-collinear anchor positions using [x,y] fractions of the full image from the top left. Use building corners, column-grid intersections or stair cores that occupy the same plan position. Omit a registration when these relationships are unclear. An elevation or perspective is never a plan registration.",
   "List the floors named across all references, lowest first. Leave a list empty when the drawings do not show it.",
 ].join(" ");
 

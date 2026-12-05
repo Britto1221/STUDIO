@@ -200,6 +200,18 @@ describe("analyze route across several references", () => {
     expect(state.calls.filter((c) => c === "inventory").length).toBe(1);
   });
 
+  it("recognises a photograph the fingerprint only finds similar, when the reading does not call it the same drawing", async () => {
+    await analyse([{ index: 1, of: 0, verdict: "similar" }]);
+    expect(state.calls.filter((c) => c === "inventory").length).toBe(2);
+  });
+
+  it("reuses a similar photograph when the reading also calls it the same drawing", async () => {
+    const header = headerAnswer();
+    state.header = { ...header, sources: header.sources.map((s) => (s.imageIndex === 1 ? { ...s, sameDrawingAs: 0 } : s)) };
+    await analyse([{ index: 1, of: 0, verdict: "similar" }]);
+    expect(state.calls.filter((c) => c === "inventory").length).toBe(1);
+  });
+
   it("shares the recognition allowance between plan references and stays within the per-analysis budget", async () => {
     await analyse();
     // header + two plans, each at most its share of the nine recognition calls

@@ -1,6 +1,23 @@
 import type { ElementShape, Geometry, SketchModel, SketchSpace } from "@/lib/vision/schemas";
+import { layoutElementId, thin } from "@/lib/vision/layout-elements";
+import type { PlanLayout } from "@/lib/vision/layout-schema";
 import { DEFAULT_MATERIALS } from "./room";
-import { distanceToSegment, polygonArea } from "./validate";
+import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
+import { wallPath } from "./wall-path";
+
+/** Share of a's area that lies inside b, by sampling a grid over a's bounds. */
+function coveredShare(a: P[], b: P[], steps = 14): number {
+  const xs = a.map((p) => p[0]), ys = a.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let inside = 0, shared = 0;
+  for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) {
+    const p: P = [x0 + ((x1 - x0) * (i + 0.5)) / steps, y0 + ((y1 - y0) * (j + 0.5)) / steps];
+    if (!pointInPolygon(p, a)) continue;
+    inside++;
+    if (pointInPolygon(p, b)) shared++;
+  }
+  return inside ? shared / inside : 0;
+}
 
 /**
  * Drawing → building geometry, deterministically. The reviewed sketch model is the only input:
@@ -21,7 +38,11 @@ export type BuildingReport = {
   placement: string[];
 };
 
-export type BuildingResult = { geometry: Geometry; report: BuildingReport } | { geometry: null; report: BuildingReport };
+export type BuildingResult = {
+  geometry: Geometry;
+  report: BuildingReport;
+  projectPlanPoint?(source: number, point: P): P | null;
+} | { geometry: null; report: BuildingReport; projectPlanPoint?: undefined };
 
 const STAIR = /stair|step|ramp/i;
 const PERGOLA = /pergola|canopy|trellis/i;
@@ -91,6 +112,17 @@ export function similarity(from: P[], to: P[]): (p: P) => P {
   return ([x, y]) => [tx + c * (x - fx) - d * (y - fy), ty + d * (x - fx) + c * (y - fy)];
 }
 
+/** Fit a rotation, uniform scale and translation, then check that a third landmark agrees with that fit. */
+export function registerPlan(from: P[], to: P[]) {
+  const size = (points: P[]) => Math.max(...points.flatMap((a) => points.map((b) => Math.hypot(b[0] - a[0], b[1] - a[1]))));
+  const toSpan = size(to), fromSpan = size(from);
+  const nonCollinear = (points: P[], span: number) => points.some((a) => points.some((b) => points.some((c) =>
+    Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) > span * span * 0.025)));
+  if (Math.min(toSpan, fromSpan) < 0.05 || !nonCollinear(from, fromSpan) || !nonCollinear(to, toSpan)) return null;
+  const fit = similarity(from, to);
+  return from.every((p, i) => Math.hypot(fit(p)[0] - to[i][0], fit(p)[1] - to[i][1]) <= toSpan * 0.025) ? fit : null;
+}
+
 function bounds(points: P[]) {
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
@@ -130,14 +162,18 @@ export function centreLine(points: P[]): { path: P[]; width: number } {
 
 export function buildingFromSketch(model: SketchModel, aspects: number[]): BuildingResult {
   const report: BuildingReport = { unplaced: [], assumptions: [], placement: [] };
-  const aspect = (source: number) => aspects[source] || 1;
+  const layouts = new Map(model.layouts?.map((layout) => [layout.imageIndex, layout]));
+  const aspect = (source: number) => layouts.get(source)?.aspect ?? (aspects[source] || 1);
   const viewOf = (source: number) => model.sources.find((s) => s.index === source)?.view ?? "plan";
   const isPlanSource = (source: number) => !/elevation|section|perspective|axonometric|detail|photo/.test(viewOf(source));
 
   // 1. The plan frame: the plan reference with the most elements.
   const counts = new Map<number, number>();
   for (const space of model.spaces) for (const s of [space.source, ...space.alsoIn]) if (isPlanSource(s)) counts.set(s, (counts.get(s) ?? 0) + 1);
-  const base = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // The reference the user marked as main (the first) is the frame unless another plan reference shows clearly more:
+  // two photographs of one plan differ by a room or two, and the main one is the one the user chose to trust.
+  const most = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const base = most && (counts.get(0) ?? 0) >= most[1] * 0.75 ? 0 : most?.[0];
   if (base === undefined) {
     report.unplaced.push(...model.spaces.map((s) => ({ id: s.id, label: s.label, reason: "No plan view among the references." })));
     return { geometry: null, report };
@@ -150,6 +186,20 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
   const transforms = new Map<number, (p: P) => P>([[base, (p) => p]]);
   for (const source of counts.keys()) {
     if (source === base) continue;
+    const registration = model.planRegistrations?.find(({ from, to }) =>
+      (from === source && to === base) || (to === source && from === base));
+    if (registration) {
+      const plan = (index: number, [x, y]: P): P => [x * aspect(index), 1 - y];
+      const from = registration.anchors.map((anchor) => plan(source, registration.from === source ? anchor.from : anchor.to));
+      const to = registration.anchors.map((anchor) => plan(base, registration.to === base ? anchor.to : anchor.from));
+      const fit = registerPlan(from, to);
+      if (fit) {
+        transforms.set(source, fit);
+        report.placement.push(`Reference ${source + 1} aligned through ${from.length} corresponding plan landmarks. Alignment is inferred.`);
+        continue;
+      }
+      report.placement.push(`Reference ${source + 1} has inconsistent plan landmarks. That alignment was discarded.`);
+    }
     const pairs = model.spaces.flatMap((space) => {
       const a = outlineIn(space, source), b = outlineIn(space, base);
       return a && b ? [{ from: shapePoints(a, aspect(source)).points, to: shapePoints(b, aspect(base)).points }] : [];
@@ -168,7 +218,10 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
   }
 
   // 3. Every element as plan points in the base frame.
-  type Placed = { space: SketchSpace; kind: ReturnType<typeof kindOf>; points: P[]; closed: boolean; level: string; source: number };
+  type Placed = {
+    space: SketchSpace; kind: ReturnType<typeof kindOf>; points: P[]; closed: boolean; level: string; source: number;
+    layoutRoom?: PlanLayout["rooms"][number];
+  };
   const placed: Placed[] = [];
   for (const space of model.spaces) {
     // Prefer the element's outline in the base reference, then any placed reference.
@@ -181,9 +234,39 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
       });
       continue;
     }
-    const { points, closed } = shapePoints(outlineIn(space, source)!, aspect(source));
+    const shape = outlineIn(space, source)!;
+    const layout = layouts.get(source);
+    const layoutRoom = layout?.rooms.find((room) => layoutElementId(layout, room.id) === space.id)
+      ?? (layout && space.source !== source && shape.kind === "polygon"
+        ? layout.rooms.find((room) => {
+          const outline = thin(room.outline);
+          return outline.length === shape.points.length && outline.every(([x, y], i) => x === shape.points[i][0] && y === shape.points[i][1]);
+        })
+        : undefined);
+    const { points, closed } = shapePoints(shape, aspect(source));
     const t = transforms.get(source)!;
-    placed.push({ space, kind: kindOf(space), points: points.map(t), closed, level: space.level || model.sources.find((s) => s.index === source)?.level || "", source });
+    placed.push({
+      space, kind: layoutRoom ? "space" : kindOf(space), layoutRoom,
+      points: layoutRoom ? layoutRoom.outline.map(([x, y]) => t([x * aspect(source), 1 - y])) : points.map(t),
+      closed: layoutRoom ? true : closed, level: space.level || model.sources.find((s) => s.index === source)?.level || "", source,
+    });
+  }
+  // A second photograph of the same drawing repeats what the frame already shows, placed only as well as its few links
+  // allow, so its unlinked copies land beside the originals. From such a reference only a room that fills a gap (it
+  // overlaps no room of the frame) is drawn, and an item of a kind the frame already has (a stair) is not drawn again.
+  // Rooms from a different drawing (another floor, another plan) are never removed this way.
+  const sameDrawing = (source: number) => source !== base && model.sources.some((s) =>
+    (s.index === source && s.sameDrawingAs === base) || (s.index === base && s.sameDrawingAs === source));
+  const frameRooms = placed.filter((other) => other.kind === "space" && other.closed && other.source === base);
+  for (const item of [...placed]) {
+    if (!sameDrawing(item.source)) continue;
+    const twin = item.kind === "space" && item.closed
+      ? frameRooms.find((other) => coveredShare(item.points, other.points) >= 0.2)
+      : placed.find((other) => other.source === base && other.kind === item.kind);
+    if (!twin) continue;
+    placed.splice(placed.indexOf(item), 1);
+    report.unplaced.push({ id: item.space.id, label: item.space.label,
+      reason: `Already drawn from reference ${base + 1} (${twin.space.label}); reference ${item.source + 1} is a photograph of the same drawing.` });
   }
   const rooms = placed.filter((p) => p.kind === "space");
   if (!rooms.length) {
@@ -230,20 +313,55 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
     anchors.push(p);
     return p;
   };
-  for (const room of rooms) room.points = room.points.map(snap);
+  for (const room of rooms) if (!room.layoutRoom) room.points = room.points.map(snap);
 
   // 7. Walls along every room outline; shared edges become one wall.
   const walls: Geometry["walls"] = [];
   const slabs: NonNullable<Geometry["slabs"]> = [];
   /** The reference each element's outline was taken from. */
   const evidence = new Map<string, number>();
+  const roomWalls = new Map<string, string[]>();
+  type Wall = Geometry["walls"][number];
+  const topologyWalls = new Map<string, Wall>();
+  const toWorld = (source: number, [x, y]: P): P => scale(transforms.get(source)!([x * aspect(source), 1 - y]));
+  // A reference can describe one floor in its own frame. Use its graph only once, on the level it describes.
+  const activeLayouts = [...layouts.values()].flatMap((layout) => {
+    const source = layout.imageIndex;
+    const drawn = rooms.filter((room) => room.source === source && room.layoutRoom);
+    if (!drawn.length || sameDrawing(source)) return [];
+    const levelName = model.sources.find((s) => s.index === source)?.level || drawn[0].level;
+    const level = levelOf(names.includes(levelName) ? levelName : drawn[0].level);
+    return [{ layout, source, drawn, level }];
+  });
+  const wallKey = (source: number, wallId: string) => `reference-${source + 1}.${wallId}`;
+  for (const { layout, source, drawn, level } of activeLayouts) {
+    for (const wall of layout.walls) {
+      const id = wallKey(source, wall.id);
+      const adjacent = drawn.filter((room) => room.layoutRoom?.wallIds?.includes(wall.id));
+      const a = toWorld(source, wall.a), b = toWorld(source, wall.b);
+      const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (chord < 1e-6) continue;
+      const imageChord = Math.hypot((wall.b[0] - wall.a[0]) * layout.aspect, wall.b[1] - wall.a[1]);
+      // Flipping the drawing's downwards Y negates the arc's signed offset.
+      const curveOffset = imageChord ? wallPath({ a, b, curveOffset: -wall.bulge * chord / imageChord }).curveOffset : 0;
+      const native: Wall = {
+        id, a, b, thickness, height: storey, base: level.base, levelId: level.id,
+        ...(curveOffset ? { curveOffset, curveId: id } : {}), provenance: "observed",
+      };
+      walls.push(native);
+      evidence.set(id, source);
+      topologyWalls.set(id, native);
+      for (const room of adjacent) roomWalls.set(room.space.id, [...(roomWalls.get(room.space.id) ?? []), id]);
+    }
+  }
   for (const room of rooms) {
     const level = levelOf(room.level);
     const n = room.points.length;
     const edges = room.closed ? n : n - 1;
     // A room drawn as a circle, an ellipse or an arc, or traced with many points, is curved: its walls form one curve.
     const curved = ["circle", "ellipse", "arc"].includes(room.space.shape.kind) || room.points.length >= 12;
-    for (let i = 0; i < edges; i++) {
+    const hasGraph = activeLayouts.some(({ source }) => room.source === source && room.layoutRoom);
+    for (let i = 0; !hasGraph && i < edges; i++) {
       const a = room.points[i], b = room.points[(i + 1) % n];
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;
       const covered = walls.some((w) => (w.base ?? 0) === level.base &&
@@ -258,6 +376,7 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
     if (room.closed && Math.abs(polygonArea(room.points)) > 1e-6) {
       slabs.push({
         id: `${room.space.id}.slab`, spaceId: room.space.id, label: room.space.label, outline: room.points,
+        ...(room.layoutRoom?.holes.length ? { holes: room.layoutRoom.holes.map((ring) => ring.map((p) => toWorld(room.source, p))) } : {}),
         base: level.base, thickness: 0.15, provenance: provenanceOf(room.space), levelId: level.id,
       });
       evidence.set(`${room.space.id}.slab`, room.source);
@@ -275,13 +394,14 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
       const line = item.closed ? centreLine(item.points) : { path: item.points, width: Math.min(2.4, pathLength(item.points) * 0.25) };
       // "Steps" without "stair" are a short external flight; a stair rises a storey even when the upper plan is missing.
       const steps = /step/i.test(item.space.label) && !/stair/i.test(item.space.label);
-      const top = above ? above.base : level.base + (steps ? 0.45 : storey);
+      const destination = steps ? undefined : above;
+      const top = destination ? destination.base : level.base + (steps ? 0.45 : storey);
       stairs.push({
         id: item.space.id, label: item.space.label, path: line.path, width: Math.max(0.9, line.width), base: level.base, top,
-        provenance: provenanceOf(item.space), fromLevelId: level.id, ...(above ? { toLevelId: above.id } : {}),
+        provenance: provenanceOf(item.space), fromLevelId: level.id, ...(destination ? { toLevelId: destination.id } : {}),
       });
       evidence.set(item.space.id, item.source);
-      if (!above) report.assumptions.push(steps ? `${item.space.label}: a rise of 0.45 m is assumed.`
+      if (!destination) report.assumptions.push(steps ? `${item.space.label}: a rise of 0.45 m is assumed.`
         : "Stairs rise one assumed storey: no upper floor plan was supplied, so the upper floor is not modelled.");
     } else if (item.kind === "pergola") {
       const line = item.closed ? centreLine(item.points) : { path: item.points, width: 3 };
@@ -297,6 +417,41 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
 
   // 9. Doors and windows sit on the nearest wall of their level.
   const openings: Geometry["openings"] = [];
+  function placeOpening(id: string, label: string, kind: Geometry["openings"][number]["kind"], centre: P, span: number, wall: Wall, source: number, provenance: Provenance, traced = false) {
+    const path = wallPath(wall);
+    const length = path.length;
+    const along = path.project(centre).offset;
+    const width = Math.min(traced ? span : Math.max(kind === "window" ? 1.2 : 0.9, span), traced ? length : length * 0.9);
+    const offset = Math.min(Math.max(0, along - width / 2), length - width);
+    const opening = {
+      id, wallId: wall.id, kind, offset, width,
+      height: kind === "window" ? Math.min(1.5, storey * 0.5) : Math.min(2.1, storey * 0.75),
+      sill: kind === "window" ? Math.min(0.9, storey * 0.3) : 0, levelId: wall.levelId, provenance,
+    };
+    if (openings.some((o) => o.wallId === wall.id && o.offset < offset + width && offset < o.offset + o.width)) {
+      report.unplaced.push({ id, label, reason: "Overlaps another opening on the same wall." });
+      return;
+    }
+    openings.push(opening);
+    evidence.set(id, source);
+  }
+  for (const { layout, source } of activeLayouts) {
+    for (const [i, opening] of layout.openings.entries()) {
+      const id = wallKey(source, `opening-${i + 1}`);
+      const kind = opening.kind === "opening" ? "passage" : opening.kind;
+      const label = opening.kind === "opening" ? "Passage" : kind === "door" ? "Door" : "Window";
+      const wall = opening.wallId ? topologyWalls.get(wallKey(source, opening.wallId)) : undefined;
+      if (!wall) {
+        report.unplaced.push({ id, label, reason: "No host wall was found at the marked position." });
+        continue;
+      }
+      const ends = opening.ends?.map((p) => toWorld(source, p));
+      const path = wallPath(wall);
+      const width = ends ? Math.abs(path.project(ends[1]).offset - path.project(ends[0]).offset) : 0;
+      if (width <= 1e-6) report.assumptions.push("Plan opening widths are assumed where no jambs were traced.");
+      placeOpening(id, label, kind, toWorld(source, opening.at), width, wall, source, "observed", width > 1e-6);
+    }
+  }
   for (const item of placed.filter((p) => p.kind === "door" || p.kind === "window")) {
     const level = levelOf(item.level);
     // Glazing drawn as a line (often a curve) is a glass wall along that line, not a window in another wall.
@@ -318,29 +473,13 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
     const centre: P = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
     const span = Math.max(b.x1 - b.x0, b.y1 - b.y0);
     const wall = walls.filter((w) => (w.base ?? 0) === level.base)
-      .map((w) => ({ w, d: distanceToSegment(centre, w.a, w.b) }))
+      .map((w) => ({ w, d: wallPath(w).project(centre).distance }))
       .sort((x, y) => x.d - y.d)[0];
     if (!wall || wall.d > tolerance * 3) {
       report.unplaced.push({ id: item.space.id, label: item.space.label, reason: "Not on any wall of its floor." });
       continue;
     }
-    const { a, b: end } = wall.w;
-    const length = Math.hypot(end[0] - a[0], end[1] - a[1]);
-    const along = ((centre[0] - a[0]) * (end[0] - a[0]) + (centre[1] - a[1]) * (end[1] - a[1])) / length;
-    const width = Math.min(Math.max(item.kind === "door" ? 0.9 : 1.2, span), length * 0.9);
-    const offset = Math.min(Math.max(0, along - width / 2), length - width);
-    const door = item.kind === "door";
-    const opening = {
-      id: item.space.id, wallId: wall.w.id, kind: item.kind as "door" | "window", offset, width,
-      height: door ? Math.min(2.1, storey * 0.75) : Math.min(1.5, storey * 0.5), sill: door ? 0 : Math.min(0.9, storey * 0.3),
-      levelId: level.id, provenance: provenanceOf(item.space),
-    };
-    const clash = openings.some((o) => o.wallId === opening.wallId && o.offset < offset + width && offset < o.offset + o.width);
-    if (clash) report.unplaced.push({ id: item.space.id, label: item.space.label, reason: "Overlaps another opening on the same wall." });
-    else {
-      openings.push(opening);
-      evidence.set(opening.id, item.source);
-    }
+    placeOpening(item.space.id, item.space.label, item.kind as "door" | "window", centre, span, wall.w, item.source, provenanceOf(item.space));
   }
   if (openings.length) report.assumptions.push("Door and window heights and sills are assumed.");
 
@@ -357,7 +496,7 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
   const labelOf = new Map(model.spaces.map((space) => [space.id, space.label]));
   for (const wall of walls) {
     if (wall.provenance === "confirmed") continue;
-    const of = labelOf.get(wall.spaceId ?? "") ?? "its space";
+    const of = labelOf.get(wall.spaceId ?? "") ?? "the drawing";
     uncertainty.push(wall.provenance === "observed"
       ? { elementId: wall.id, level: "medium", reason: `Follows the traced outline of ${of}; thickness and height are assumed.`.slice(0, 200) }
       : { elementId: wall.id, level: "high", reason: `Follows the inferred outline of ${of}; thickness and height are assumed.`.slice(0, 200) });
@@ -372,7 +511,7 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
   const sourceLinks = [...evidence].map(([elementId, source]) => ({ elementId, source, note: `Outline from reference ${source + 1}.` }));
   const roomList = slabs.map((slab) => ({
     id: slab.spaceId, label: slab.label, levelId: slab.levelId!, slabId: slab.id,
-    wallIds: walls.filter((wall) => wall.spaceId === slab.spaceId).map((wall) => wall.id).slice(0, 160), provenance: slab.provenance,
+    wallIds: roomWalls.get(slab.spaceId) ?? walls.filter((wall) => wall.spaceId === slab.spaceId).map((wall) => wall.id), provenance: slab.provenance,
   }));
   return {
     geometry: {
@@ -389,6 +528,7 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
       sourceLinks: sourceLinks.slice(0, 2400),
     },
     report,
+    projectPlanPoint: (source, point) => transforms.has(source) && isPlanSource(source) ? toWorld(source, point) : null,
   };
 }
 

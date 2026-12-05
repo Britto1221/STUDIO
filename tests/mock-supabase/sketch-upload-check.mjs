@@ -1,7 +1,9 @@
 // Manual check against the local stand-in: uploads the four notebook photos to a new Vision session
 // on a phone-sized viewport, then reports the duplicate notice and the cleaned-sketch asset.
 import { chromium, devices } from "@playwright/test";
-const base = "http://localhost:3200", out = process.argv[2];
+import { mockApp as base, requireMockApp } from "./isolated-app.mjs";
+const out = process.argv[2];
+await requireMockApp();
 const files = ["school-plan-a.jpg", "school-pergola-plan.jpg", "school-plan-b.jpg", "school-curved-elevation.jpg"].map((f) => `tests/fixtures/sketches/${f}`);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices["iPhone 14"], viewport: { width: 390, height: 844 } });

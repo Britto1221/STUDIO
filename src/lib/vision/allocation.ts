@@ -1,3 +1,5 @@
+import type { Analysis } from "./schemas";
+
 // How one analysis spends its model calls. Pure and deterministic, so the rule can be tested without a model.
 //
 // The session allowance is fixed by configuration and is never raised here. One analysis may use at most
@@ -10,6 +12,15 @@ export const CORRECTION_RESERVE = 3;
 export const MIN_RECOGNITION_CALLS = 2;
 /** The calls a reference needs for its own understanding, inventory, coverage and outline passes. */
 export const FULL_RECOGNITION_CALLS = 4;
+
+/** Primary first, then plans and references with a closed outline, then the remaining possible plans. */
+export function recognitionSources(analysis: Pick<Analysis, "sources" | "elements">, count: number): number[] {
+  const view = (index: number) => analysis.sources?.find((source) => source.imageIndex === index)?.view ?? "";
+  const outlined = new Set(analysis.elements.filter((element) => element.shape && element.shape.kind !== "polyline" && element.shape.kind !== "arc")
+    .map((element) => element.imageIndex ?? 0));
+  const rank = (index: number) => index === 0 ? 0 : view(index) === "plan" || outlined.has(index) ? 1 : /elevation|section/.test(view(index)) ? -1 : 2;
+  return Array.from({ length: count }, (_, index) => index).filter((index) => rank(index) >= 0).sort((a, b) => rank(a) - rank(b) || a - b);
+}
 
 export type AllowanceInput = {
   /** Calls one analysis may use, the header call included. */
@@ -51,7 +62,8 @@ export function planRecognition(args: {
   const notes: string[] = [];
   const reused: RecognitionPlan["reused"] = [];
   const candidates: number[] = [];
-  for (const index of [...args.indexes].sort((a, b) => a - b)) {
+  // The order given is the priority: earlier references get calls first.
+  for (const index of args.indexes) {
     const twin = args.duplicates.find((pair) => (pair.a === index && candidates.includes(pair.b)) || (pair.b === index && candidates.includes(pair.a)));
     if (twin) {
       const of = twin.a === index ? twin.b : twin.a;

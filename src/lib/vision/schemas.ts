@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { DELIVERABLES, SHEET_SECTIONS } from "./deliverables";
+import { PlanLayout } from "./layout-schema";
+import { Form } from "@/lib/geometry/form-schema";
+import { ConstructionPlan } from "./construction-schema";
 
 export const DeliverableKinds = z.array(z.enum(DELIVERABLES)).max(DELIVERABLES.length);
 const sheetFields = Object.fromEntries(SHEET_SECTIONS.map((section) => [section, z.string().max(700).optional()])) as Record<typeof SHEET_SECTIONS[number], z.ZodOptional<z.ZodString>>;
@@ -323,6 +326,7 @@ export const Analysis = z.object({
   intent: IntentReading.optional(),
   /** The planner's decision, attached by the server after analysis. */
   plan: VisionPlan.optional(),
+  construction: ConstructionPlan.nullable().optional(),
   /** Handwritten or printed labels, read as written. */
   labels: z.array(z.object({
     text: z.string().max(80),
@@ -338,6 +342,18 @@ export const Analysis = z.object({
     region: Region.nullable(),
     note: z.string().max(160),
   })).max(30).optional(),
+  /**
+   * The walls-first layout of each plan reference that was read that way: walls joined into one graph, the rooms
+   * between them, and the labels given to those rooms afterwards (./layout). The rooms are also in `elements`.
+   */
+  layouts: z.array(PlanLayout).max(MAX_SOURCES).optional(),
+  planRegistrations: z.array(z.object({
+    from: sourceIndex, to: sourceIndex,
+    anchors: z.array(z.object({
+      from: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+      to: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+    })).min(3).max(6),
+  })).max(MAX_SOURCES).optional(),
 });
 export type Analysis = z.infer<typeof Analysis>;
 
@@ -409,6 +425,8 @@ export const Geometry = z.object({
         levelId: geometryId.optional(),
         /** Walls sampled from one drawn curve share an id, so the curve can be edited as one element. */
         curveId: geometryId.optional(),
+        /** Pascal signed midpoint offset, in model units. Openings are measured along the resulting arc. */
+        curveOffset: z.number().finite().optional(),
         /** A fully glazed wall: a curtain wall or a curved glass front. */
         glazed: z.boolean().optional(),
       }),
@@ -419,11 +437,14 @@ export const Geometry = z.object({
       z.object({
         id: geometryId,
         wallId: geometryId,
-        kind: z.enum(["door", "window"]),
+        kind: z.enum(["door", "window", "passage"]),
         offset: z.number().min(0),
         width: z.number().positive(),
         height: z.number().positive(),
         sill: z.number().min(0),
+        assembly: z.enum(["open", "glazed", "solid"]).optional(),
+        /** Offset from the host wall centre plane, along the positive wall normal in model units. */
+        recess: z.number().finite().optional(),
         levelId: geometryId.optional(),
         provenance: geometryProvenance.optional(),
       }),
@@ -444,8 +465,16 @@ export const Geometry = z.object({
       }),
     )
     .max(80),
+  forms: z.array(Form).max(40).optional(),
   ceiling: z.boolean(),
-  roof: z.object({ kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60) }),
+  roof: z.object({
+    kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
+    /** Plan axis along which the roof rises. Older models slope along Y. */
+    slopeAxis: z.enum(["x", "y"]).optional(),
+    /** Roof fit to the top envelope when its footprint differs from the ground floor. */
+    outline: z.array(pt).min(3).max(400).optional(),
+    provenance: geometryProvenance.optional(),
+  }),
   materials: z.object({
     floor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     walls: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -458,19 +487,20 @@ export const Geometry = z.object({
   levels: z.array(z.object({ id: geometryId, name: z.string().max(60), base: z.number().min(0), height: z.number().positive() })).max(8).optional(),
   /** Floor slab of one space on one level (curves sampled into the outline). */
   slabs: z.array(z.object({
-    id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(128),
+    id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(400),
+    holes: z.array(z.array(pt).min(3).max(400)).max(12).optional(),
     base: z.number().min(0), thickness: z.number().positive(), provenance: geometryProvenance,
     levelId: geometryId.optional(),
   })).max(160).optional(),
   /** Architectural rooms: one space on one storey, its floor slab and the walls around it. */
   rooms: z.array(z.object({
     id: geometryId, label: z.string().max(120), levelId: geometryId, slabId: geometryId.optional(),
-    wallIds: z.array(geometryId).max(160), provenance: geometryProvenance,
+    wallIds: z.array(geometryId).max(1200), provenance: geometryProvenance,
   })).max(160).optional(),
   /** Flight of steps along a straight or curved path, rising from base to top. */
   stairs: z.array(z.object({
     id: geometryId, label: z.string().max(120), path: z.array(pt).min(2).max(48), width: z.number().positive(),
-    base: z.number().min(0), top: z.number().positive(), provenance: geometryProvenance,
+    base: z.number().finite(), top: z.number().min(0), provenance: geometryProvenance,
     /** The storeys this stair connects; absent when the upper storey is not modelled. */
     fromLevelId: geometryId.optional(), toLevelId: geometryId.optional(),
   })).max(24).optional(),
@@ -632,6 +662,9 @@ export const SketchModel = z.object({
   calibration: z.object({ spaceId: z.string().max(40), axis: z.enum(["long", "short"]), metres: z.number().positive().max(2000) }).optional(),
   /** Floor-to-floor height in metres, when given. */
   storeyHeight: z.number().positive().max(20).optional(),
+  /** Walls-first layouts of plan references, as read or as corrected in the 2D review. They give the walls. */
+  layouts: z.array(PlanLayout).max(MAX_SOURCES).optional(),
+  planRegistrations: Analysis.shape.planRegistrations,
 });
 export type SketchModel = z.infer<typeof SketchModel>;
 

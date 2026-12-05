@@ -32,7 +32,8 @@ export function Scope({ analysis, annotations, onChange }: {
   annotations: Annotation[];
   onChange(items: Annotation[]): void;
 }) {
-  const elements = analysis?.elements ?? [];
+  // An element linked across references appears once per reference; it is one element to keep or change.
+  const elements = (analysis?.elements ?? []).filter((element, index, all) => all.findIndex((other) => other.id === element.id) === index);
   const initial = (intent: string) => annotations.filter((item) => item.id.startsWith(`text-${intent}-`)).map((item) => item.label).join("\n");
   function setIntent(element: (typeof elements)[number], intent: ElementIntent) {
     const current = annotations.find((item) => item.elementId === element.id);

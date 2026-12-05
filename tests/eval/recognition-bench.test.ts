@@ -2,7 +2,9 @@ import { it } from "vitest";
 import fs from "node:fs";
 import { generateJson } from "@/lib/gemini/provider";
 import { recogniseDrawing, sourceFromBase64, type ModelCall } from "@/lib/gemini/recognition";
+import sharp from "sharp";
 import { readEnv } from "./recognition-lab.test";
+import { overlaySvg, scoreOutlines, type Outline } from "./geometry-score";
 
 // Opt-in live benchmark of the multipass recognition (VITEST_EVAL=1 RECOG_BENCH=1 SKETCH_OUT=<dir>).
 // Scores the recognised elements against the reviewed expectations in tests/fixtures/sketches, by
@@ -85,7 +87,21 @@ it("recognition benchmark", async () => {
       corrections: result.corrections,
       limitations: result.limitations,
     };
-    fs.writeFileSync(`${out}/bench-${photo}-${model.replace(/[^a-z0-9.-]/gi, "_")}.json`, JSON.stringify(report, null, 2));
-    fs.appendFileSync(`${out}/bench-results.jsonl`, `${JSON.stringify({ photo, model, seconds: report.seconds, modelCalls, failures, tokensOut, ...metrics })}\n`);
+    // Geometry, where a manual annotation of the photo exists: outline IoU per room, false rooms, overlaps.
+    const tracePath = `tests/fixtures/sketches/${photo}.trace.json`;
+    const outlines = result.elements.filter((e) => e.shape).map((e) => ({ id: e.id, label: e.label, type: e.kind, shape: e.shape! }));
+    let geometry: ReturnType<typeof scoreOutlines>["summary"] | null = null;
+    const tag = model.replace(/[^a-z0-9.-]/gi, "_");
+    if (fs.existsSync(tracePath)) {
+      const trace = JSON.parse(fs.readFileSync(tracePath, "utf8")) as { aspect: number; model: { spaces: Outline[] } };
+      const scored = scoreOutlines(outlines, trace.model.spaces, trace.aspect);
+      geometry = scored.summary;
+      fs.writeFileSync(`${out}/geometry-${photo}-${tag}.json`, JSON.stringify(scored, null, 2));
+      const meta = await sharp(bytes).metadata();
+      const svg = overlaySvg(meta.width!, meta.height!, [{ outlines: trace.model.spaces, colour: "#1f7a3a", dash: true }, { outlines, colour: "#d4361b" }]);
+      await sharp(bytes).composite([{ input: Buffer.from(svg) }]).jpeg({ quality: 80 }).toFile(`${out}/overlay-${photo}-${tag}.jpg`);
+    }
+    fs.writeFileSync(`${out}/bench-${photo}-${tag}.json`, JSON.stringify({ ...report, outlines }, null, 2));
+    fs.appendFileSync(`${out}/bench-results.jsonl`, `${JSON.stringify({ photo, model, seconds: report.seconds, modelCalls, failures, tokensIn, tokensOut, ...metrics, geometry })}\n`);
   }
 }, 3_600_000);

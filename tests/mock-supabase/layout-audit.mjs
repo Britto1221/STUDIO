@@ -1,5 +1,7 @@
 import { chromium, devices } from "@playwright/test";
-const base = "http://localhost:3200", pid = "7468bf27-e741-4ff9-8c76-f3fb4c51a3b1", sid = "af450225-79a1-4af6-b015-dcb9c92f5c0d";
+import { mockApp as base, requireMockApp } from "./isolated-app.mjs";
+const pid = "7468bf27-e741-4ff9-8c76-f3fb4c51a3b1", sid = "af450225-79a1-4af6-b015-dcb9c92f5c0d";
+await requireMockApp();
 const routes = ["/app", "/app/measure", "/app/measure/staircase", "/app/measure/sheet-size", "/app/projects", `/app/projects/${pid}`,
   `/app/projects/${pid}/files`, `/app/projects/${pid}/feedback`, `/app/projects/${pid}/notes`, `/app/projects/${pid}/specifications`,
   "/app/vision", `/app/vision/${sid}`, "/app/settings"];

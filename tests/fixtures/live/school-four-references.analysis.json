@@ -1,0 +1,1668 @@
+{
+ "note": "Live gemini-3.5-flash-lite output through the Studio analyze route (multipass, joint reading), 2026-12-05, free tier. The four school notebook photographs as one building. Real model output, kept unedited as a regression input; it is not ground truth.",
+ "aspects": [
+  0.75,
+  0.75,
+  0.75,
+  0.75
+ ],
+ "analysis": {
+  "plan": {
+   "note": "Needs verticalGeometry, openings, facades, roof, reviewed before this scope is complete (model).",
+   "later": [
+    {
+     "id": "facade.shared.openings",
+     "text": "Describe the openings and entrances that the rear, left and right façades share.",
+     "sides": [
+      "rear",
+      "left",
+      "right"
+     ],
+     "stage": "facades",
+     "reason": "You said the façades are alike, so one description covers them.",
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "text",
+     "dependsOn": {
+      "equals": "yes",
+      "questionId": "facade.group"
+     }
+    },
+    {
+     "id": "facade.rear.openings",
+     "text": "Describe the openings and entrances on the rear façade.",
+     "sides": [
+      "rear"
+     ],
+     "stage": "facades",
+     "reason": "The rear façade is not shown in any reference.",
+     "upload": {
+      "side": "rear",
+      "view": "elevation"
+     },
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "text",
+     "dependsOn": {
+      "equals": "no",
+      "questionId": "facade.group"
+     }
+    },
+    {
+     "id": "facade.left.openings",
+     "text": "Describe the openings and entrances on the left façade.",
+     "sides": [
+      "left"
+     ],
+     "stage": "facades",
+     "reason": "The left façade is not shown in any reference.",
+     "upload": {
+      "side": "left",
+      "view": "elevation"
+     },
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "text",
+     "dependsOn": {
+      "equals": "no",
+      "questionId": "facade.group"
+     }
+    },
+    {
+     "id": "facade.right.openings",
+     "text": "Describe the openings and entrances on the right façade.",
+     "sides": [
+      "right"
+     ],
+     "stage": "facades",
+     "reason": "The right façade is not shown in any reference.",
+     "upload": {
+      "side": "right",
+      "view": "elevation"
+     },
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "text",
+     "dependsOn": {
+      "equals": "no",
+      "questionId": "facade.group"
+     }
+    },
+    {
+     "id": "roof.form",
+     "text": "What is the roof form?",
+     "stage": "roof",
+     "reason": "No reference shows the roof.",
+     "upload": {
+      "side": null,
+      "view": "section"
+     },
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "choice",
+     "options": [
+      "flat",
+      "pitched",
+      "hipped",
+      "mono-pitch",
+      "curved",
+      "mixed",
+      "not sure"
+     ]
+    },
+    {
+     "id": "feature.stair",
+     "text": "The drawing or request shows external stairs. Which façade do they belong to, and how many are there?",
+     "stage": "openings",
+     "reason": "External stairs appear in the references or request, so their position matters.",
+     "choices": [
+      "provide",
+      "skip"
+     ],
+     "control": "text"
+    }
+   ],
+   "ready": false,
+   "scope": "complete_building",
+   "blocking": [
+    "verticalGeometry",
+    "openings",
+    "facades",
+    "roof",
+    "reviewed"
+   ],
+   "modelling": "complete_geometry",
+   "questions": [
+    {
+     "id": "vertical.floors",
+     "text": "How many floors does the building have?",
+     "stage": "verticalGeometry",
+     "reason": "Levels are needed to stack the model.",
+     "upload": {
+      "side": null,
+      "view": "section"
+     },
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "number"
+    },
+    {
+     "id": "vertical.height",
+     "text": "What is the floor-to-floor height?",
+     "stage": "verticalGeometry",
+     "reason": "Storey height sets every vertical dimension.",
+     "choices": [
+      "provide",
+      "suggest",
+      "skip"
+     ],
+     "control": "measurement"
+    },
+    {
+     "id": "facade.group",
+     "text": "Do the rear, left and right façades share the same openings and wall treatment?",
+     "sides": [
+      "rear",
+      "left",
+      "right"
+     ],
+     "stage": "facades",
+     "reason": "Several façades are not shown. Asking once avoids repeating the same question for each side.",
+     "upload": {
+      "side": null,
+      "view": "elevation"
+     },
+     "choices": [
+      "provide",
+      "upload",
+      "suggest",
+      "skip"
+     ],
+     "control": "yes_no"
+    }
+   ],
+   "rendering": "generative_prompt",
+   "scopeSource": "model",
+   "proportional": true,
+   "contradictions": [
+    {
+     "kind": "type_conflict",
+     "message": "Reference 3 is given a façade side but is shown as a perspective, not an elevation.",
+     "sources": [
+      2
+     ]
+    }
+   ]
+  },
+  "scale": {
+   "note": "No scale bar or numeric dimensions are present on any of the sketches.",
+   "present": false
+  },
+  "intent": {
+   "summary": "Model the school as a single building using all provided plan and elevation sketches while maintaining drawn room shapes.",
+   "requestedScope": "complete_building",
+   "wantsConceptual": true
+  },
+  "labels": [
+   {
+    "text": "Toilet block",
+    "region": {
+     "h": 0.08,
+     "w": 0.15,
+     "x": 0.2,
+     "y": 0.14
+    },
+    "elementId": "toilet-block-top",
+    "confidence": "high",
+    "imageIndex": 0
+   },
+   {
+    "text": "Art room",
+    "region": {
+     "h": 0.08,
+     "w": 0.1,
+     "x": 0.45,
+     "y": 0.38
+    },
+    "elementId": "art-room",
+    "confidence": "high",
+    "imageIndex": 0
+   },
+   {
+    "text": "Staff room",
+    "region": {
+     "h": 0.08,
+     "w": 0.1,
+     "x": 0.7,
+     "y": 0.36
+    },
+    "elementId": "staff-room",
+    "confidence": "high",
+    "imageIndex": 0
+   },
+   {
+    "text": "Primary block",
+    "region": {
+     "h": 0.15,
+     "w": 0.2,
+     "x": 0.35,
+     "y": 0.5
+    },
+    "elementId": "primary-block",
+    "confidence": "high",
+    "imageIndex": 2
+   },
+   {
+    "text": "Pergola",
+    "region": {
+     "h": 0.08,
+     "w": 0.15,
+     "x": 0.6,
+     "y": 0.23
+    },
+    "elementId": "pergola",
+    "confidence": "high",
+    "imageIndex": 2
+   }
+  ],
+  "sources": [
+   {
+    "side": null,
+    "view": "plan",
+    "level": "ground floor",
+    "evidence": "Hand-drawn floor plan showing room layouts and labels.",
+    "imageIndex": 0,
+    "sameDrawingAs": 1,
+    "sameBuildingAs": null
+   },
+   {
+    "side": null,
+    "view": "plan",
+    "level": "ground floor",
+    "evidence": "Duplicate photo of the ground floor plan sketch.",
+    "imageIndex": 1,
+    "sameDrawingAs": 0,
+    "sameBuildingAs": null
+   },
+   {
+    "side": "front",
+    "view": "perspective",
+    "level": "exterior",
+    "evidence": "Perspective sketch showing Primary block and pergola.",
+    "imageIndex": 2,
+    "sameDrawingAs": null,
+    "sameBuildingAs": 0
+   },
+   {
+    "side": "front",
+    "view": "elevation",
+    "level": "ground and first floor",
+    "evidence": "Elevation sketch showing curved portion, glass facade, and curved stairs.",
+    "imageIndex": 3,
+    "sameDrawingAs": null,
+    "sameBuildingAs": 0
+   }
+  ],
+  "elements": [
+   {
+    "id": "toilet-1",
+    "type": "toilet",
+    "label": "Toilet block",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.092,
+       0.118
+      ],
+      [
+       0.435,
+       0.111
+      ],
+      [
+       0.427,
+       0.259
+      ],
+      [
+       0.222,
+       0.259
+      ],
+      [
+       0.222,
+       0.192
+      ],
+      [
+       0.092,
+       0.192
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.15400000000000003,
+     "w": 0.35,
+     "x": 0.091,
+     "y": 0.11
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-1",
+    "type": "classroom",
+    "label": "classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.438,
+       0.188
+      ],
+      [
+       0.579,
+       0.188
+      ],
+      [
+       0.58,
+       0.283
+      ],
+      [
+       0.438,
+       0.283
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.09300000000000003,
+     "w": 0.14699999999999996,
+     "x": 0.438,
+     "y": 0.188
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "stair-1",
+    "type": "stair",
+    "label": "Stairs",
+    "shape": {
+     "kind": "polyline",
+     "center": null,
+     "points": [
+      [
+       0.339,
+       0.231
+      ],
+      [
+       0.431,
+       0.231
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.047000000000000014,
+     "w": 0.09899999999999998,
+     "x": 0.333,
+     "y": 0.231
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-2",
+    "type": "classroom",
+    "label": "Classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.218,
+       0.281
+      ],
+      [
+       0.331,
+       0.281
+      ],
+      [
+       0.332,
+       0.429
+      ],
+      [
+       0.216,
+       0.429
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.06799999999999995,
+     "w": 0.12600000000000003,
+     "x": 0.205,
+     "y": 0.28
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "art-room-1",
+    "type": "art_room",
+    "label": "Art room",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.357,
+       0.361
+      ],
+      [
+       0.412,
+       0.283
+      ],
+      [
+       0.482,
+       0.257
+      ],
+      [
+       0.566,
+       0.286
+      ],
+      [
+       0.624,
+       0.353
+      ],
+      [
+       0.605,
+       0.425
+      ],
+      [
+       0.535,
+       0.453
+      ],
+      [
+       0.436,
+       0.454
+      ],
+      [
+       0.371,
+       0.428
+      ],
+      [
+       0.357,
+       0.364
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.17099999999999999,
+     "w": 0.301,
+     "x": 0.341,
+     "y": 0.281
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "stair-2",
+    "type": "stair",
+    "label": "Stairs",
+    "shape": {
+     "kind": "arc",
+     "center": null,
+     "points": [
+      [
+       0.591,
+       0.234
+      ],
+      [
+       0.645,
+       0.249
+      ],
+      [
+       0.709,
+       0.298
+      ],
+      [
+       0.753,
+       0.393
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.07899999999999996,
+     "w": 0.08099999999999996,
+     "x": 0.61,
+     "y": 0.278
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "staff-room-1",
+    "type": "staff_room",
+    "label": "Staff room",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.617,
+       0.365
+      ],
+      [
+       0.792,
+       0.366
+      ],
+      [
+       0.794,
+       0.435
+      ],
+      [
+       0.619,
+       0.439
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.07100000000000001,
+     "w": 0.17500000000000004,
+     "x": 0.611,
+     "y": 0.367
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "stair-3",
+    "type": "stair",
+    "label": "Stairs",
+    "shape": {
+     "kind": "polyline",
+     "center": null,
+     "points": [
+      [
+       0.792,
+       0.423
+      ],
+      [
+       0.863,
+       0.459
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.056999999999999995,
+     "w": 0.06699999999999995,
+     "x": 0.797,
+     "y": 0.422
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-3",
+    "type": "classroom",
+    "label": "classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.328,
+       0.477
+      ],
+      [
+       0.794,
+       0.48
+      ],
+      [
+       0.792,
+       0.586
+      ],
+      [
+       0.329,
+       0.585
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.10699999999999998,
+     "w": 0.48000000000000004,
+     "x": 0.32,
+     "y": 0.477
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "toilet-2",
+    "type": "toilet",
+    "label": "Toilet block",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.026,
+       0.473
+      ],
+      [
+       0.194,
+       0.473
+      ],
+      [
+       0.196,
+       0.593
+      ],
+      [
+       0.341,
+       0.592
+      ],
+      [
+       0.339,
+       0.688
+      ],
+      [
+       0.022,
+       0.687
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.09099999999999997,
+     "w": 0.317,
+     "x": 0.024,
+     "y": 0.597
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-4",
+    "type": "classroom",
+    "label": "Classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.022,
+       0.473
+      ],
+      [
+       0.194,
+       0.473
+      ],
+      [
+       0.196,
+       0.593
+      ],
+      [
+       0.026,
+       0.594
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.12499999999999994,
+     "w": 0.29000000000000004,
+     "x": 0.036,
+     "y": 0.467
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 0,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "medium",
+     "reason": "Outline traced from a plan; not checked against a printed dimension."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "toilet-1",
+    "type": "toilet",
+    "label": "Toilet block",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.103,
+       0.204
+      ],
+      [
+       0.444,
+       0.2
+      ],
+      [
+       0.444,
+       0.283
+      ],
+      [
+       0.223,
+       0.277
+      ],
+      [
+       0.223,
+       0.34
+      ],
+      [
+       0.103,
+       0.34
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.14300000000000002,
+     "w": 0.353,
+     "x": 0.094,
+     "y": 0.199
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-1",
+    "type": "classroom",
+    "label": "classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.22,
+       0.361
+      ],
+      [
+       0.353,
+       0.361
+      ],
+      [
+       0.353,
+       0.506
+      ],
+      [
+       0.22,
+       0.506
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.044999999999999984,
+     "w": 0.17099999999999999,
+     "x": 0.014,
+     "y": 0.363
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-2",
+    "type": "classroom",
+    "label": "Classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.011,
+       0.551
+      ],
+      [
+       0.339,
+       0.551
+      ],
+      [
+       0.339,
+       0.687
+      ],
+      [
+       0.011,
+       0.687
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.04400000000000004,
+     "w": 0.18300000000000002,
+     "x": 0.088,
+     "y": 0.611
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "toilet-2",
+    "type": "toilet",
+    "label": "Toilet block",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.003,
+       0.687
+      ],
+      [
+       0.341,
+       0.687
+      ],
+      [
+       0.341,
+       0.796
+      ],
+      [
+       0.003,
+       0.796
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.06800000000000006,
+     "w": 0.196,
+     "x": 0.073,
+     "y": 0.712
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "art-room-1",
+    "type": "art_room",
+    "label": "Art room",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.335,
+       0.366
+      ],
+      [
+       0.395,
+       0.368
+      ],
+      [
+       0.454,
+       0.387
+      ],
+      [
+       0.512,
+       0.398
+      ],
+      [
+       0.571,
+       0.398
+      ],
+      [
+       0.629,
+       0.387
+      ],
+      [
+       0.687,
+       0.368
+      ],
+      [
+       0.687,
+       0.526
+      ],
+      [
+       0.629,
+       0.506
+      ],
+      [
+       0.571,
+       0.496
+      ],
+      [
+       0.512,
+       0.496
+      ],
+      [
+       0.454,
+       0.506
+      ],
+      [
+       0.395,
+       0.526
+      ],
+      [
+       0.335,
+       0.526
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.031000000000000028,
+     "w": 0.09700000000000003,
+     "x": 0.461,
+     "y": 0.421
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "r1-classroom-3",
+    "type": "classroom",
+    "label": "classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.444,
+       0.283
+      ],
+      [
+       0.576,
+       0.283
+      ],
+      [
+       0.576,
+       0.368
+      ],
+      [
+       0.444,
+       0.368
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.028999999999999998,
+     "w": 0.139,
+     "x": 0.569,
+     "y": 0.226
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "medium",
+     "reason": "Outline traced from a plan; not checked against a printed dimension."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "staff-room-1",
+    "type": "staff_room",
+    "label": "Staff room",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.617,
+       0.453
+      ],
+      [
+       0.782,
+       0.453
+      ],
+      [
+       0.782,
+       0.516
+      ],
+      [
+       0.617,
+       0.516
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.040000000000000036,
+     "w": 0.10199999999999998,
+     "x": 0.778,
+     "y": 0.362
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "r1-classroom-4",
+    "type": "classroom",
+    "label": "classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.578,
+       0.569
+      ],
+      [
+       0.796,
+       0.569
+      ],
+      [
+       0.796,
+       0.68
+      ],
+      [
+       0.578,
+       0.68
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.020000000000000018,
+     "w": 0.126,
+     "x": 0.858,
+     "y": 0.607
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "medium",
+     "reason": "Outline traced from a plan; not checked against a printed dimension."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "classroom-3",
+    "type": "classroom",
+    "label": "classroom",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.335,
+       0.569
+      ],
+      [
+       0.576,
+       0.569
+      ],
+      [
+       0.576,
+       0.68
+      ],
+      [
+       0.335,
+       0.68
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.02300000000000002,
+     "w": 0.15500000000000003,
+     "x": 0.526,
+     "y": 0.719
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "stair-1",
+    "type": "stair",
+    "label": "Stairs",
+    "shape": {
+     "kind": "polyline",
+     "center": null,
+     "points": [
+      [
+       0.348,
+       0.313
+      ],
+      [
+       0.399,
+       0.313
+      ],
+      [
+       0.399,
+       0.381
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.019999999999999962,
+     "w": 0.07700000000000001,
+     "x": 0.36,
+     "y": 0.337
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "stair-2",
+    "type": "stair",
+    "label": "Stairs",
+    "shape": {
+     "kind": "polyline",
+     "center": null,
+     "points": [
+      [
+       0.615,
+       0.469
+      ],
+      [
+       0.682,
+       0.469
+      ],
+      [
+       0.682,
+       0.506
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.017000000000000015,
+     "w": 0.06300000000000006,
+     "x": 0.621,
+     "y": 0.376
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "stair-3",
+    "type": "stair",
+    "label": "Stairs",
+    "shape": {
+     "kind": "polyline",
+     "center": null,
+     "points": [
+      [
+       0.792,
+       0.506
+      ],
+      [
+       0.857,
+       0.506
+      ],
+      [
+       0.857,
+       0.567
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.02200000000000002,
+     "w": 0.07600000000000007,
+     "x": 0.832,
+     "y": 0.415
+    },
+    "evidence": "Label read from the drawing.",
+    "dimension": null,
+    "attributes": [],
+    "confidence": "high",
+    "imageIndex": 1,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "low",
+     "reason": "Outline traced from a plan; not checked against a printed dimension. Seen in 2 references."
+    },
+    "suggestedIntent": "unspecified"
+   },
+   {
+    "id": "primary-block",
+    "type": "room",
+    "label": "Primary block",
+    "level": "ground floor",
+    "shape": {
+     "kind": "polygon",
+     "center": null,
+     "points": [
+      [
+       0.3,
+       0.45
+      ],
+      [
+       0.75,
+       0.45
+      ],
+      [
+       0.75,
+       0.73
+      ],
+      [
+       0.3,
+       0.73
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.28,
+     "w": 0.45,
+     "x": 0.3,
+     "y": 0.45
+    },
+    "evidence": "Observed in source reference 3",
+    "dimension": null,
+    "attributes": [
+     "main block"
+    ],
+    "confidence": "high",
+    "imageIndex": 2,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "medium",
+     "reason": "Outline traced from a perspective view, not from a plan."
+    },
+    "suggestedIntent": "preserve"
+   },
+   {
+    "id": "pergola",
+    "type": "structure",
+    "label": "Pergola",
+    "level": "roof / exterior",
+    "shape": {
+     "kind": "arc",
+     "center": null,
+     "points": [
+      [
+       0.55,
+       0.38
+      ],
+      [
+       0.65,
+       0.32
+      ],
+      [
+       0.75,
+       0.35
+      ],
+      [
+       0.85,
+       0.42
+      ],
+      [
+       0.88,
+       0.48
+      ]
+     ],
+     "radiusX": null,
+     "radiusY": null
+    },
+    "region": {
+     "h": 0.25,
+     "w": 0.4,
+     "x": 0.5,
+     "y": 0.25
+    },
+    "evidence": "Observed in source reference 3",
+    "dimension": null,
+    "attributes": [
+     "curved",
+     "open"
+    ],
+    "confidence": "high",
+    "imageIndex": 2,
+    "provenance": "observed",
+    "uncertainty": {
+     "level": "medium",
+     "reason": "Outline traced from a perspective view, not from a plan."
+    },
+    "suggestedIntent": "preserve"
+   }
+  ],
+  "conflicts": [
+   {
+    "severity": "medium",
+    "description": "Reference 3 reads as a perspective in the first reading and as a plan when all references are read together."
+   },
+   {
+    "severity": "medium",
+    "description": "Reference 4 reads as a elevation in the first reading and as a perspective when all references are read together."
+   },
+   {
+    "severity": "low",
+    "description": "classroom-4 and r1-classroom-2: not linked, one of them is already linked to another element of that reference."
+   }
+  ],
+  "imageKind": "floor_plan",
+  "questions": [
+   {
+    "id": "q-1",
+    "max": 5,
+    "min": 2.4,
+    "step": 0.1,
+    "unit": "m",
+    "label": "Floor-to-ceiling height",
+    "depths": [
+     "guided",
+     "precision"
+    ],
+    "reason": "Needed for 3D volumetric massing and vertical extrusion.",
+    "control": "measurement",
+    "options": [],
+    "specKey": "floor.floor_to_ceiling_height",
+    "category": "ceiling",
+    "priority": 2,
+    "required": false,
+    "dependsOn": null,
+    "elementId": null,
+    "explanation": "What is the intended floor-to-ceiling height for the ground and first floors?",
+    "defaultValue": "3.0"
+   }
+  ],
+  "drawingType": "hand_sketch, rough plan and perspective",
+  "limitations": [
+   "Sketches lack precise dimensions and true scale; proportions are inferred visually.",
+   "Internal partitioning details outside of labelled rooms are ambiguous.",
+   "Read together: 10 elements linked across references."
+  ],
+  "preparation": [
+   {
+    "reason": "Remove notebook lines and adjust contrast for clearer edge extraction from hand-drawn sketches.",
+    "operation": "paper_cleanup"
+   }
+  ],
+  "deliverables": [
+   "rendered_floor_plan",
+   "axonometric_view"
+  ],
+  "designIntent": "Model the school building as a single cohesive structure incorporating the sketched floor plan layout, circular art room, classrooms, toilet blocks, and the exterior pergola and entrance elevation views.",
+  "relationships": [
+   "art-room is centrally positioned surrounded by classrooms and corridors",
+   "pergola connects primary block and upper curved areas",
+   "toilet blocks are located at opposing ends of the plan layout"
+  ],
+  "recommendedMode": "sketch_to_concept",
+  "requestedChanges": [
+   {
+    "id": "change-1",
+    "elementId": null,
+    "description": "Model the school as one building using all four drawings"
+   }
+  ],
+  "visibleDimensions": [],
+  "missingInformation": [
+   "Exact numerical dimensions for rooms and corridors",
+   "Specific material specifications beyond text notes (glass, etc.)",
+   "Roof type and pitch for the main classroom blocks",
+   "room (reference 3) is not located in any plan.",
+   "structure (reference 3) is not located in any plan."
+  ],
+  "ignoredInstructions": [],
+  "uncertainDimensions": [
+   {
+    "label": "Overall building width and length",
+    "reason": "Sketches are hand-drawn without explicit numerical dimensions or scale.",
+    "elementId": null
+   },
+   {
+    "label": "Floor-to-ceiling heights",
+    "reason": "Elevations and plans do not indicate specific vertical dimensions.",
+    "elementId": null
+   }
+  ],
+  "nonArchitecturalMarks": [
+   {
+    "kind": "notebook_line",
+    "note": "Horizontal ruled lines across the notebook page.",
+    "region": null,
+    "imageIndex": 0
+   },
+   {
+    "kind": "annotation_arrow",
+    "note": "Leader line pointing to classroom.",
+    "region": {
+     "h": 0.05,
+     "w": 0.1,
+     "x": 0.55,
+     "y": 0.21
+    },
+    "imageIndex": 0
+   }
+  ],
+  "visualisationRequirements": [
+   "Maintain the organic and curved relationships shown in the sketches",
+   "Accurately model the central circular Art room and curved stairs as indicated"
+  ]
+ }
+}

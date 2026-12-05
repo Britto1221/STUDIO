@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./local-test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SheetBoard } from "../../src/features/vision/sheets/board";

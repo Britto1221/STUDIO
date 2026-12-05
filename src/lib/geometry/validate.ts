@@ -1,5 +1,7 @@
 import type { Geometry } from "@/lib/vision/schemas";
 import { METRES_PER } from "./units";
+import { wallPath } from "./wall-path";
+import { Form as FormSchema } from "./form-schema";
 
 export type GeometryIssue = { path: string; message: string };
 export type GeometryValidation = { ok: boolean; errors: GeometryIssue[]; warnings: GeometryIssue[] };
@@ -83,6 +85,10 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     if (isSelfIntersecting(floor)) err("floor", "Floor outline crosses itself.");
   }
   const floorOk = !errors.some((e) => e.path === "floor");
+  const roof = g.roof.outline;
+  if (roof && (roof.length < 3 || Math.abs(polygonArea(roof)) < tol * tol || isSelfIntersecting(roof))) {
+    err("roof.outline", "Roof outline must be a simple ring with area.");
+  }
 
   // Duplicate ids within each collection
   for (const key of ["walls", "openings", "furniture"] as const) {
@@ -94,6 +100,36 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     });
   }
 
+  const elementIds = new Set<string>([
+    ...g.walls.map((item) => item.id), ...g.openings.map((item) => item.id), ...g.furniture.map((item) => item.id),
+    ...(g.slabs ?? []).map((item) => item.id), ...(g.stairs ?? []).map((item) => item.id),
+    ...(g.pergolas ?? []).map((item) => item.id), ...(g.columns ?? []).map((item) => item.id), ...(g.rooms ?? []).map((item) => item.id),
+  ]);
+  g.forms?.forEach((form, i) => {
+    const path = `forms[${i}]`;
+    if (elementIds.has(form.id)) err(`${path}.id`, `Duplicate element id "${form.id}".`);
+    elementIds.add(form.id);
+    const parsed = FormSchema.safeParse(form);
+    if (!parsed.success) for (const issue of parsed.error.issues) err(`${path}.${issue.path.join(".")}`, issue.message);
+    if (form.kind === "loft") {
+      for (const [index, profile] of form.profiles.entries()) {
+        if (isSelfIntersecting(profile.outline)) err(`${path}.profiles[${index}].outline`, "Loft profile crosses itself.");
+      }
+    } else if (form.kind === "revolve" && isSelfIntersecting(form.profile)) {
+      err(`${path}.profile`, "Revolve profile crosses itself.");
+    } else if (form.kind === "sweep") {
+      const points = form.spine.points;
+      if (form.spine.curve === "ellipse") {
+        const [centre, major, minor] = points;
+        if (segLength(centre, major) <= EPS || segLength(centre, minor) <= EPS) err(`${path}.spine`, "Ellipse radii must be greater than zero.");
+      } else if (form.spine.curve === "arc" && segLength(points[0], points[2]) <= EPS) {
+        err(`${path}.spine`, "An arc needs distinct endpoints.");
+      } else if (points.slice(1).every((point, index) => segLength(point, points[index]) <= EPS)) {
+        err(`${path}.spine`, "A sweep path must have nonzero length.");
+      }
+    }
+  });
+
   // Walls
   const walls = new Map<string, Geometry["walls"][number]>();
   g.walls.forEach((w, i) => {
@@ -103,6 +139,13 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     if (segLength(w.a, w.b) <= EPS) err(`${p}.b`, "Wall has zero length.");
     if (!(w.thickness > 0)) err(`${p}.thickness`, "Thickness must be greater than zero.");
     if (!(w.height > 0)) err(`${p}.height`, "Height must be greater than zero.");
+    if (w.curveOffset !== undefined) {
+      if (!Number.isFinite(w.curveOffset) || Math.abs(w.curveOffset) > segLength(w.a, w.b) / 2 + EPS)
+        err(`${p}.curveOffset`, "A wall arc must be at most a semicircle.");
+      const { arc } = wallPath(w, g.units);
+      if (arc && arc.radius <= w.thickness * METRES_PER[g.units] / 2)
+        err(`${p}.thickness`, "Wall thickness exceeds its inside bend radius.");
+    }
     // A building has interior walls by design; the floor outline is only its overall footprint.
     if (floorOk && !g.levels?.length) {
       const far = Math.max(w.thickness || 0, tol);
@@ -120,8 +163,12 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     if (!(o.height > 0)) err(`${p}.height`, "Height must be greater than zero.");
     if (o.offset < 0) err(`${p}.offset`, "Offset cannot be negative.");
     if (o.sill < 0) err(`${p}.sill`, "Sill cannot be negative.");
-    if (o.kind === "door" && o.sill !== 0) err(`${p}.sill`, "A door sill must be 0.");
-    const L = segLength(w.a, w.b);
+    if (o.kind !== "window" && o.sill !== 0) err(`${p}.sill`, "A doorway must start at floor level.");
+    if (o.recess !== undefined && (!Number.isFinite(o.recess) || Math.abs(o.recess) > w.thickness / 2 + EPS)) {
+      err(`${p}.recess`, "Opening recess must stay within the wall section.");
+    }
+    if (o.kind === "passage" && o.assembly && o.assembly !== "open") err(`${p}.assembly`, "A passage must stay open.");
+    const L = w.curveOffset ? wallPath(w, g.units).length : segLength(w.a, w.b);
     if (o.offset + o.width > L + EPS) err(`${p}.width`, `Offset + width (${+(o.offset + o.width).toFixed(3)}) exceeds wall length (${+L.toFixed(3)}).`);
     if (o.sill + o.height > w.height + EPS) err(`${p}.height`, `Sill + height (${+(o.sill + o.height).toFixed(3)}) exceeds wall height (${+w.height.toFixed(3)}).`);
   });
@@ -141,6 +188,12 @@ export function validateGeometry(g: Geometry): GeometryValidation {
   });
   g.slabs?.forEach((s, i) => {
     if (Math.abs(polygonArea(s.outline)) < tol * tol) err(`slabs[${i}].outline`, "Slab outline has no area.");
+    if (isSelfIntersecting(s.outline)) err(`slabs[${i}].outline`, "Slab outline crosses itself.");
+    for (const [j, hole] of (s.holes ?? []).entries()) {
+      const path = `slabs[${i}].holes[${j}]`;
+      if (Math.abs(polygonArea(hole)) < tol * tol || isSelfIntersecting(hole)) err(path, "Slab void must be a simple ring with area.");
+      if (hole.some((p) => !pointInPolygon(p, s.outline))) err(path, "Slab void must lie inside the slab outline.");
+    }
   });
 
   // Storeys and what stands on them. An element that names a storey must name one that exists.
@@ -161,6 +214,7 @@ export function validateGeometry(g: Geometry): GeometryValidation {
   g.slabs?.forEach((s, i) => onLevel(`slabs[${i}].levelId`, s.levelId, s.base));
   g.pergolas?.forEach((s, i) => onLevel(`pergolas[${i}].levelId`, s.levelId, s.base));
   g.columns?.forEach((s, i) => onLevel(`columns[${i}].levelId`, s.levelId, s.base));
+  g.forms?.forEach((form, i) => onLevel(`forms[${i}].levelId`, form.levelId, form.base));
   g.stairs?.forEach((s, i) => {
     onLevel(`stairs[${i}].fromLevelId`, s.fromLevelId, s.base);
     onLevel(`stairs[${i}].toLevelId`, s.toLevelId, s.top);

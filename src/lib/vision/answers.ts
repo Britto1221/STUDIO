@@ -80,13 +80,18 @@ const TO_METRES: Record<string, number> = { m: 1, cm: 0.01, mm: 0.001, ft: 0.304
  * The sketch model with the storey height the user confirmed (an answer, or a project fact), in metres. The
  * reconstruction then uses that height instead of assuming one. A value outside a plausible storey is ignored.
  */
-export function sketchWithAnswers(model: SketchModel, facts: SpecFact[]): SketchModel {
+export function confirmedStoreyHeight(facts: SpecFact[]): number | undefined {
   const height = facts.find((fact) => fact.provenance === "confirmed"
     && /(?:^|[._])floor_to_ceiling_height$|^floor_floor_to_ceiling_height$/.test(fact.key));
   const factor = height?.unit ? TO_METRES[height.unit] : undefined;
   const metres = height && factor !== undefined ? Number(height.value) * factor : NaN;
-  if (!Number.isFinite(metres) || metres < 1.8 || metres > 8) return model;
-  return { ...model, storeyHeight: Math.round(metres * 100) / 100 };
+  if (!Number.isFinite(metres) || metres < 1.8 || metres > 8) return undefined;
+  return Math.round(metres * 100) / 100;
+}
+
+export function sketchWithAnswers(model: SketchModel, facts: SpecFact[]): SketchModel {
+  const height = confirmedStoreyHeight(facts);
+  return height === undefined ? model : { ...model, storeyHeight: height };
 }
 
 /**

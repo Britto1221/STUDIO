@@ -1,6 +1,7 @@
 import { AnyNode, ColumnNode, DoorNode, WallNode, WindowNode, SlabNode, LevelNode, BuildingNode, SiteNode } from "@pascal-app/core";
 import type { Geometry } from "@/lib/vision/schemas";
 import { convertGeometry } from "@/lib/geometry/units";
+import { wallPath } from "@/lib/geometry/wall-path";
 
 // Adapter from Studio's canonical Geometry (the one contract shared with the Three.js fallback) to
 // Pascal's scene graph. Pascal draws walls (glazed ones as curtain walls), slabs, doors, windows, columns,
@@ -47,7 +48,15 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   });
 
   const building = BuildingNode.parse({ id: "building_main", parentId: null, children: levelNodes.map((n) => n.id) });
-  const site = SiteNode.parse({ id: "site_main", parentId: null, children: [building.id] });
+  // Pascal's default site is a 30 m square at the origin; the property line follows the building instead.
+  const plan = [...g.walls.flatMap((w) => wallPath(w).points()), ...(g.slabs ?? []).flatMap((s) => s.outline)];
+  const margin = 3;
+  const [x0, x1] = [Math.min(...plan.map((p) => p[0])) - margin, Math.max(...plan.map((p) => p[0])) + margin];
+  const [y0, y1] = [Math.min(...plan.map((p) => p[1])) - margin, Math.max(...plan.map((p) => p[1])) + margin];
+  const site = SiteNode.parse({
+    id: "site_main", parentId: null, children: [building.id],
+    ...(plan.length ? { polygon: { type: "polygon", points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] } } : {}),
+  });
   nodes[site.id] = site;
   nodes[building.id] = { ...building, parentId: site.id } as AnyNode;
   for (const level of levelNodes) {
@@ -62,7 +71,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     const level = levelId(wall.base ?? 0);
     const id = `wall_${safe(wall.id)}`;
     const own = materialOf.get(wall.id);
-    const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
+    const { length, curveOffset } = wallPath(wall);
     // Doors and windows are children of their wall, placed by their centre along it and their centre height.
     const children = g.openings.filter((opening) => opening.wallId === wall.id).map((opening) => {
       const centre = Math.min(Math.max(opening.offset + opening.width / 2, opening.width / 2), length - opening.width / 2);
@@ -70,8 +79,8 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
         parentId: id, wallId: id, width: opening.width, height: opening.height, rotation: [0, 0, 0] as [number, number, number],
         position: [centre, opening.sill + opening.height / 2, 0] as [number, number, number], name: opening.id,
       };
-      const node = opening.kind === "door"
-        ? DoorNode.parse({ ...common, id: `door_${safe(opening.id)}`, type: "door" })
+      const node = opening.kind !== "window"
+        ? DoorNode.parse({ ...common, id: `door_${safe(opening.id)}`, type: "door", ...(opening.kind === "passage" ? { openingKind: "opening" } : {}) })
         : WindowNode.parse({ ...common, id: `window_${safe(opening.id)}`, type: "window" });
       nodes[node.id] = node as AnyNode;
       return node.id;
@@ -79,6 +88,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     const node = WallNode.parse({
       id, parentId: level, start: wall.a, end: wall.b, thickness: wall.thickness, height: wall.height,
       frontSide: "unknown", backSide: "unknown", children,
+      ...(curveOffset ? { curveOffset } : {}),
       ...(wall.glazed ? { wallType: "curtain" } : {}),
       ...(own ? { material: pascalMaterial(own.material, own.color) } : {}),
     });
@@ -91,7 +101,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     const id = `slab_${safe(slab.spaceId)}`;
     // Pascal slabs are flat polygons; the walking surface sits at elevation above the level plane.
     const node = SlabNode.parse({
-      id, parentId: level, polygon: slab.outline, holes: [], elevation: slab.base,
+      id, parentId: level, polygon: slab.outline, holes: slab.holes ?? [], elevation: slab.base, thickness: slab.thickness,
     });
     nodes[id] = node as AnyNode;
     add(level, id);
@@ -110,6 +120,12 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     add(level, node.id);
   }
   for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension." });
+  for (const form of g.forms ?? []) unsupported.push({ id: form.id, kind: `parametric_${form.kind}`, reason: "Studio renders this parametric form from its editable parameters in the Three.js scene; Pascal has no matching native form node." });
+  for (const opening of g.openings) {
+    if (opening.assembly !== undefined || opening.recess) unsupported.push({
+      id: opening.id, kind: "opening_finish", reason: "The custom leaf and recess are shown in 3D studio. Pascal uses its standard opening assembly.",
+    });
+  }
   // Canonical fields this preview does not draw are reported here, never dropped silently.
   for (const facade of g.facades ?? []) unsupported.push({ id: `facade-${facade.side}`, kind: "facade", reason: "Façade description is kept in the model; the Pascal preview does not draw façades yet." });
   const wallIds = new Set(g.walls.map((wall) => wall.id));

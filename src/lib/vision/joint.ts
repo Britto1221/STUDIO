@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { kindOfLabel } from "./recognition";
-import type { Analysis, Element } from "./schemas";
+import { Analysis, type Element } from "./schemas";
 
 // Joint reading across references. One model pass sees every reference together, after each plan has been
 // recognised, and states how the references relate: which drawing shows which floor or façade, and which element
@@ -28,6 +28,7 @@ export const JointReading = z.object({
   })).max(60),
   /** Floors named across all references, lowest first. */
   levels: z.array(z.string().max(60)).max(8),
+  planRegistrations: Analysis.shape.planRegistrations,
   summary: z.string().max(400),
 });
 export type JointReading = z.infer<typeof JointReading>;
@@ -74,6 +75,9 @@ export function applyJointReading(analysis: Analysis, reading: JointReading): Jo
     if (!source.side && item.side) source.side = item.side;
   }
   sources.sort((a, b) => a.imageIndex - b.imageIndex);
+  const isPlan = (index: number) => sources.find((item) => item.imageIndex === index)?.view === "plan"
+    || analysis.layouts?.some((item) => item.imageIndex === index);
+  const registrations = reading.planRegistrations?.filter(({ from, to }) => from !== to && isPlan(from) && isPlan(to));
 
   const byId = new Map<string, Element[]>();
   for (const element of analysis.elements) byId.set(element.id, [...(byId.get(element.id) ?? []), element]);
@@ -128,6 +132,7 @@ export function applyJointReading(analysis: Analysis, reading: JointReading): Jo
     analysis: {
       ...analysis,
       sources: analysis.sources || sources.length ? sources : analysis.sources,
+      ...(registrations?.length ? { planRegistrations: registrations } : {}),
       elements,
       relationships: [...new Set(relationships)].slice(0, 20),
       conflicts: conflicts.slice(0, 20),

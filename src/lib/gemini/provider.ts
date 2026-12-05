@@ -23,6 +23,10 @@ function retryAfterSeconds(value: string | null) {
   return Number.isFinite(delay) ? Math.max(1, Math.min(delay, 86400)) : undefined;
 }
 
+const UNAVAILABLE = 503;
+/** Wait before the one retry of an overloaded request. Long enough for a demand spike to pass, short enough for the route timeout. */
+export const OVERLOAD_RETRY_MS = 5000;
+
 export async function generateJson<T>(input: {
   apiKey: string;
   model: string;
@@ -46,26 +50,50 @@ export async function generateJson<T>(input: {
     },
   });
   let response;
+  const send = () => client.models.generateContent({
+    model: input.model,
+    contents: [{ role: "user", parts: input.parts }],
+    config: {
+      systemInstruction: input.system,
+      abortSignal: input.signal,
+      responseMimeType: "application/json",
+      responseJsonSchema: toGeminiSchema(input.schema),
+      maxOutputTokens: input.maxOutputTokens,
+    },
+  });
   try {
     input.signal.throwIfAborted();
-    response = await client.models.generateContent({
-      model: input.model,
-      contents: [{ role: "user", parts: input.parts }],
-      config: {
-        systemInstruction: input.system,
-        abortSignal: input.signal,
-        responseMimeType: "application/json",
-        responseJsonSchema: toGeminiSchema(input.schema),
-        maxOutputTokens: input.maxOutputTokens,
-      },
+    response = await send().catch(async (error: unknown) => {
+      // 503 UNAVAILABLE ("high demand") is refused before the model reads anything, so no tokens are used.
+      // One later attempt inside the same budgeted call; every other failure goes straight to the caller.
+      if ((error as { status?: unknown })?.status !== UNAVAILABLE) throw error;
+      console.warn(`[gemini] 503, retrying in ${OVERLOAD_RETRY_MS / 1000} s`);
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, OVERLOAD_RETRY_MS);
+        input.signal.addEventListener("abort", () => { clearTimeout(timer); reject(input.signal.reason); }, { once: true });
+      });
+      return send();
     });
   } catch (error) {
     const result = classifyProviderError(error, input.signal.aborted);
+    // The status and the provider's own message (never the request or the key) are needed to tell a quota limit
+    // from a schema refusal or an outage; the stored request row keeps only the code.
+    const status = (error as { status?: unknown })?.status;
+    console.warn(`[gemini] ${result.code}${typeof status === "number" ? ` ${status}` : ""}: ${(error instanceof Error ? error.message : String(error)).slice(0, 300)}`);
     throw new ProviderAttemptError({ ...result, retryAfter: retryAfter ?? result.retryAfter });
   }
+  let data: T;
+  try {
+    data = parseModelOutput(response.text, input.schema);
+  } catch (error) {
+    // Why an answer could not be read (cut off at the token limit, or a refusal), without its content.
+    console.warn(`[gemini] invalid_output: finish ${response.candidates?.[0]?.finishReason ?? "unknown"}, ${response.text?.length ?? 0} chars, ${response.usageMetadata?.candidatesTokenCount ?? "?"} answer and ${response.usageMetadata?.thoughtsTokenCount ?? 0} thinking tokens`);
+    throw error;
+  }
   return {
-    data: parseModelOutput(response.text, input.schema),
+    data,
     tokensIn: response.usageMetadata?.promptTokenCount ?? null,
     tokensOut: response.usageMetadata?.candidatesTokenCount ?? null,
+    model: input.model,
   };
 }

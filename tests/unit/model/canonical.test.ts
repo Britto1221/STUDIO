@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdit, commit, confirmedIds, createHistory, preserveConfirmed, redo, undo } from "@/lib/model/canonical";
+import { applyEdit, commit, confirmedIds, createHistory, preserveConfirmed, redo, sameModel, undo } from "@/lib/model/canonical";
 import { Geometry } from "@/lib/vision/schemas";
 
 // A small fixture for the rules, not evidence about any building.
@@ -106,5 +106,19 @@ describe("undo and redo", () => {
     h = undo(h);
     h = commit(h, m0);
     expect(h.future).toEqual([]);
+  });
+});
+
+describe("comparing a session model with the saved project model", () => {
+  it("treats a copy read back with other key order and another revision as the same model", () => {
+    const saved = model();
+    const reordered = Object.fromEntries(Object.entries({ ...saved, revision: 4 }).reverse()) as Geometry;
+    expect(sameModel(saved, reordered)).toBe(true);
+  });
+
+  it("sees a material change and a geometry change", () => {
+    const saved = model();
+    expect(sameModel(saved, { ...saved, materials: { ...saved.materials, walls: "#a0522d" } })).toBe(false);
+    expect(sameModel(saved, { ...saved, walls: saved.walls.map((w, i) => (i === 1 ? { ...w, height: 3.3 } : w)) })).toBe(false);
   });
 });

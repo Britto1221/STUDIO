@@ -1,4 +1,6 @@
 import { ElementShape, type Analysis, type DesignSpec, type Element, type SketchModel, type SketchProvenance, type SketchSpace } from "./schemas";
+import { elementsFromLayout } from "./layout-elements";
+import type { PlanLayout } from "./layout-schema";
 
 export { SketchModel, SketchSpace, SKETCH_PROVENANCE } from "./schemas";
 export type { SketchProvenance } from "./schemas";
@@ -61,6 +63,44 @@ export function buildSketchModel(analysis: Analysis): SketchModel | null {
     hasScale: analysis.scale.present || analysis.visibleDimensions.length > 0,
     unresolved: [...analysis.missingInformation, ...analysis.uncertainDimensions.map((d) => `${d.label}: ${d.reason}`)].slice(0, 30),
     reviewed: false,
+    ...(analysis.layouts?.length ? { layouts: analysis.layouts } : {}),
+    ...(analysis.planRegistrations?.length ? { planRegistrations: analysis.planRegistrations } : {}),
+  };
+}
+
+export function replaceSketchLayout(model: SketchModel, previous: PlanLayout, next: PlanLayout): SketchModel | null {
+  const source = next.imageIndex;
+  const generated = elementsFromLayout(previous);
+  const previousIds = new Set(generated.map((element) => element.id));
+  const roomShape = (shape: ElementShape | undefined) => shape?.kind === "polygon"
+    ? shape.points.map(([x, y]) => `${x.toFixed(5)},${y.toFixed(5)}`).sort().join(" ")
+    : undefined;
+  const previousRoomByShape = new Map(generated.flatMap((element) =>
+    element.shape?.kind === "polygon" ? [[roomShape(element.shape), element.id] as const] : []));
+  const oldSpaces = new Map(model.spaces.filter((space) => space.source === source).map((space) => [space.id, space]));
+  const retained = model.spaces.filter((space) => space.source !== source || !previousIds.has(space.id));
+  const updated = elementsFromLayout(next).flatMap((element): SketchSpace[] => {
+    if (!element.shape) return [];
+    const oldId = element.shape.kind === "polygon" ? previousRoomByShape.get(roomShape(element.shape)) : element.id;
+    const old = oldId ? oldSpaces.get(oldId) : undefined;
+    return [{
+      id: element.id, source, label: old?.label === generated.find((item) => item.id === oldId)?.label || !old ? element.label : old.label,
+      type: element.type, shape: element.shape, provenance: old?.provenance ?? elementProvenance(element),
+      level: old?.level ?? (model.sources.find((item) => item.index === source)?.level || ""),
+      alsoIn: old?.alsoIn ?? [], ...(old?.views ? { views: old.views } : {}), note: element.evidence,
+    }];
+  });
+  // Leave a confirmed room in place unless the revision still contains that same room.
+  if (model.spaces.some((space) => space.source === source && previousIds.has(space.id) && space.provenance === "confirmed"
+    && !updated.some((item) => item.id === space.id && roomShape(item.shape) === roomShape(space.shape)))) return null;
+  const ids = new Set(retained.map((space) => space.id));
+  const spaces = [...updated.filter((space) => !ids.has(space.id)), ...retained];
+  const calibratedRoom = model.calibration && oldSpaces.get(model.calibration.spaceId);
+  return {
+    ...model, spaces, reviewed: false,
+    calibration: !calibratedRoom || spaces.some((space) => space.id === calibratedRoom.id && roomShape(space.shape) === roomShape(calibratedRoom.shape))
+      ? model.calibration : undefined,
+    layouts: model.layouts?.map((layout) => layout.imageIndex === source ? next : layout),
   };
 }
 

@@ -12,7 +12,7 @@ import {
   AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
   type AnalysisImage, type VisionResponse,
 } from "@/lib/vision/requests";
-import { analysisAllowance, callsFor, FULL_RECOGNITION_CALLS, planRecognition } from "@/lib/vision/allocation";
+import { analysisAllowance, callsFor, FULL_RECOGNITION_CALLS, planRecognition, recognitionSources } from "@/lib/vision/allocation";
 import { applyJointReading } from "@/lib/vision/joint";
 import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { reconcileAnalysis } from "@/lib/vision/reconcile";
@@ -24,6 +24,9 @@ import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha25
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError } from "./provider";
 import { readJointly } from "./joint";
+import { elementsFromLayout } from "@/lib/vision/layout-elements";
+import type { PlanLayout } from "@/lib/vision/layout-schema";
+import { readLayout } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
@@ -32,9 +35,11 @@ type LabeledImage = { name: string; image: AnalysisImage };
 type ModelInput<TModel, TResult> = {
   text: unknown;
   images?: LabeledImage[];
-  /** `pass` runs one recognition model call with budget, cache and seal; null when recognition is off. */
-  finish: (data: TModel, pass: ModelCall | null, usage: { session: number; sessionLimit: number }) => TResult | Promise<TResult>;
+  /** Recognition model calls with budget, cache and seal; null when recognition is off. */
+  finish: (data: TModel, passes: Passes | null, usage: { session: number; sessionLimit: number }) => TResult | Promise<TResult>;
 };
+/** `pass` runs one recognition call; `layout`, when the walls-first reading is on, one layout call on its own model. */
+type Passes = { pass: ModelCall; layout: ModelCall | null };
 
 const reservation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("call"), requestId: z.uuid(), today: z.number(), session: z.number() }),
@@ -133,6 +138,8 @@ async function finishRequest(
 type Claim = Extract<z.infer<typeof reservation>, { action: "call" | "cached" }>;
 type AnalysisData = z.infer<typeof Analysis>;
 const PASS_MAX_OUTPUT_TOKENS = 8_000;
+/** A dense plan's walls, labels and stairs, plus the thinking a stronger model spends before answering. */
+const LAYOUT_MAX_OUTPUT_TOKENS = 32_000;
 
 /** Reserves one model call against the daily and session budgets, or throws the budget's own error. */
 async function reserve(sb: DbClient, config: Config, sessionId: string, kind: AiKind, hash: string, token: string, timeoutMs: number): Promise<Claim> {
@@ -167,10 +174,15 @@ async function reserve(sb: DbClient, config: Config, sessionId: string, kind: Ai
  * One recognition pass as its own reserved, cached and sealed request. Each pass is a model call, so each
  * one counts against the budget exactly like the single analysis call does.
  */
-function passModelCall(args: { sb: DbClient; userId: string; sessionId: string; config: Config; requestSignal: AbortSignal }): ModelCall {
-  const { sb, userId, sessionId, config } = args;
+function passModelCall(args: {
+  sb: DbClient; userId: string; sessionId: string; config: Config; requestSignal: AbortSignal;
+  /** The layout call's own limits: a longer wait and answer, ended in time for the route to finish. */
+  limits?: { timeoutMs: number; maxOutputTokens: number; deadline: number };
+}): ModelCall {
+  const { sb, userId, sessionId, config, limits } = args;
   return async ({ system, prompt, schema, images }) => {
-    const timeoutMs = Math.min(config.timeoutMs, 50_000);
+    const timeoutMs = limits ? Math.min(limits.timeoutMs, limits.deadline - Date.now()) : Math.min(config.timeoutMs, 50_000);
+    if (timeoutMs < 20_000) throw new ProviderAttemptError({ code: "timeout", retryable: false });
     const hash = seal(config.apiKey, "pass", `${userId}\n${requestHash("analyze", config.model, {
       system, schemaVersion: 2, prompt, images: images.map((image) => image.label),
     }, images.map((image) => image.bytes))}`);
@@ -190,7 +202,7 @@ function passModelCall(args: { sb: DbClient; userId: string; sessionId: string; 
     ])];
     try {
       const generated = await generateJson({
-        apiKey: config.apiKey, model: config.model, system, parts, schema, maxOutputTokens: PASS_MAX_OUTPUT_TOKENS, signal,
+        apiKey: config.apiKey, model: config.model, system, parts, schema, maxOutputTokens: limits?.maxOutputTokens ?? PASS_MAX_OUTPUT_TOKENS, signal,
       });
       await finishRequest(sb, claim.requestId, token, {
         data: { data: generated.data, seal: responseSeal(generated.data) },
@@ -205,28 +217,18 @@ function passModelCall(args: { sb: DbClient; userId: string; sessionId: string; 
 }
 
 /**
- * The references recognition reads in full: the primary, and every other reference the single call reads as a plan.
- * Elevations, sections and photographs keep the single call's elements; their outlines are not traced.
- */
-function recognitionSources(analysis: AnalysisData, count: number): number[] {
-  const indexes = new Set<number>([0]);
-  for (const source of analysis.sources ?? []) {
-    if (source.view === "plan" && source.imageIndex < count) indexes.add(source.imageIndex);
-  }
-  return [...indexes].filter((index) => index < count).sort((a, b) => a - b);
-}
-
-/**
  * Replaces the single call's elements of each plan reference with its recognised elements, then reads all references
  * together. Calls come from one allowance: the per-analysis maximum, less the header, and never the calls the session
  * keeps for corrections. Duplicate photographs reuse the recognition of their drawing. A failed reference keeps the
  * single call's elements and says so.
  */
 async function withRecognition(
-  analysis: AnalysisData, images: AnalysisImage[], pass: ModelCall | null,
+  analysis: AnalysisData, images: AnalysisImage[], passes: Passes | null,
   options: { usage: { session: number; sessionLimit: number }; duplicates: { a: number; b: number }[] },
 ): Promise<AnalysisData> {
-  if (!pass || images.length === 0) return analysis;
+  if (!passes || images.length === 0) return analysis;
+  const { pass } = passes;
+  const layouts: PlanLayout[] = [];
   const allowance = analysisAllowance({ perAnalysis: RECOGNITION_BUDGET.maxCalls, sessionUsed: options.usage.session, sessionLimit: options.usage.sessionLimit });
   const plan = planRecognition({ indexes: recognitionSources(analysis, images.length), duplicates: options.duplicates, referenceCount: images.length, allowance });
   const limitations: string[] = [...plan.notes];
@@ -239,8 +241,30 @@ async function withRecognition(
       limitations.push(`Reference ${index + 1} kept the single analysis elements: no calls were left for it.`);
       continue;
     }
+    // Walls first: one call reads the drawing's walls, curved walls, labels, openings and stairs; the rooms are the
+    // spaces Pascal's room extraction finds between the joined walls, and labels are given to them afterwards.
+    if (passes.layout) {
+      remaining -= 1;
+      try {
+        const { planLayout } = await import("@/lib/vision/layout");
+        const source = await sourceFromBase64(images[index].data);
+        const layout = planLayout(await readLayout(source, passes.layout), index, source.size.width / source.size.height);
+        if (layout.rooms.length) {
+          layouts.push(layout);
+          replaced.add(index);
+          recognised.push(...elementsFromLayout(layout));
+          const open = layout.issues.filter((issue) => issue.kind !== "open_end").length;
+          limitations.push(`Reference ${index + 1} was read walls first: ${layout.rooms.length} spaces between ${layout.walls.length} walls${open ? `, ${open} to review in the 2D plan` : ""}.`);
+          continue;
+        }
+        limitations.push(`The walls read from reference ${index + 1} enclose no spaces, so it was read label by label.`);
+      } catch {
+        limitations.push(`The walls of reference ${index + 1} could not be read, so it was read label by label.`);
+      }
+      if (calls - 1 < 2) continue;
+    }
     try {
-      const result = await recogniseDrawing(await sourceFromBase64(images[index].data), pass, calls, calls < FULL_RECOGNITION_CALLS);
+      const result = await recogniseDrawing(await sourceFromBase64(images[index].data), pass, passes.layout ? calls - 1 : calls, calls < FULL_RECOGNITION_CALLS);
       remaining -= result.calls;
       limitations.push(...result.limitations);
       if (result.elements.length === 0) {
@@ -256,7 +280,10 @@ async function withRecognition(
   }
   // A duplicate photograph keeps no elements of its own once its drawing is recognised: they would be the same elements twice.
   for (const { index, of } of plan.reused) if (replaced.has(of)) replaced.add(index);
-  const joined = replaced.size === 0 ? analysis : mergeRecognised(analysis, recognised, replaced);
+  const supplementary = analysis.elements.filter((element) => layouts.some((layout) => layout.imageIndex === (element.imageIndex ?? 0))
+    && element.shape && /\b(pergola|canopy|trellis|column|pillar)s?\b/i.test(element.type));
+  const merged = replaced.size === 0 ? analysis : mergeRecognised(analysis, [...recognised, ...supplementary], replaced);
+  const joined = layouts.length ? { ...merged, layouts } : merged;
   const withLimits = { ...joined, limitations: [...analysis.limitations, ...limitations] };
   if (!plan.jointCalls || remaining < 1) return withLimits;
   try {
@@ -299,8 +326,15 @@ async function execute<TModel, TResult>(args: {
   const parts: Part[] = [{ text: JSON.stringify(input.text) }, ...images.flatMap(({ name, image }) => [
     { text: name }, { inlineData: { mimeType: image.mime, data: image.data } },
   ])];
-  const pass = config.recognition === "multipass"
-    ? passModelCall({ sb, userId, sessionId, config, requestSignal: args.requestSignal }) : null;
+  const started = Date.now();
+  const passes: Passes | null = config.recognition === "single" ? null : {
+    pass: passModelCall({ sb, userId, sessionId, config, requestSignal: args.requestSignal }),
+    layout: config.recognition === "layout" ? passModelCall({
+      sb, userId, sessionId, config: { ...config, model: config.layoutModel }, requestSignal: args.requestSignal,
+      // The route may run 300 s: the layout call ends in time for the header call before it and the steps after it.
+      limits: { timeoutMs: config.layoutTimeoutMs, maxOutputTokens: LAYOUT_MAX_OUTPUT_TOKENS, deadline: started + 230_000 },
+    }) : null,
+  };
 
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal.aborted) throw new ProviderAttemptError({ code: "timeout", retryable: false });
@@ -321,7 +355,7 @@ async function execute<TModel, TResult>(args: {
       generated = await generateJson({
         apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
       });
-      const checked = result.safeParse(await input.finish(generated.data, pass, { session: claim.session, sessionLimit: config.sessionLimit }));
+      const checked = result.safeParse(await input.finish(generated.data, passes, { session: claim.session, sessionLimit: config.sessionLimit }));
       if (!checked.success) throw invalidResult();
       valid = checked;
     } catch (failure) {
@@ -395,9 +429,15 @@ export const analyzeVision = visionRoute({
         ...images.map((image, index) => ({ name: index ? `Source reference ${index + 1}` : "Primary original reference", image })),
         ...(cleaned ? [{ name: "Cleaned supporting copy of the primary original", image: cleaned }] : []),
       ],
-      finish: async (data, pass, usage) => {
-        const duplicates = (localEvidence?.duplicates ?? []).filter((item) => item.verdict === "same_drawing").map((item) => ({ a: item.index, b: item.of }));
-        const read = await withRecognition(data, images, pass, { usage, duplicates });
+      finish: async (data, passes, usage) => {
+        // Same drawing: the fingerprint says so, or it finds the photographs similar and the reading of all references
+        // independently calls them the same drawing. Two agreeing signals; neither alone merges a "similar" pair.
+        const headerSame = (a: number, b: number) => (data.sources ?? []).some((source) =>
+          (source.imageIndex === a && source.sameDrawingAs === b) || (source.imageIndex === b && source.sameDrawingAs === a));
+        const duplicates = (localEvidence?.duplicates ?? [])
+          .filter((item) => item.verdict === "same_drawing" || headerSame(item.index, item.of))
+          .map((item) => ({ a: item.index, b: item.of }));
+        const read = await withRecognition(data, images, passes, { usage, duplicates });
         // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
         const recognised = reconcileAnalysis(read, { duplicates });
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);

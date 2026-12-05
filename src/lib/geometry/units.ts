@@ -1,10 +1,31 @@
 import type { Geometry, LengthUnit } from "@/lib/vision/schemas";
+import type { Form } from "./form-schema";
 
 export const METRES_PER: Record<LengthUnit, number> = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
 
 export const toMetres = (v: number, unit: LengthUnit) => v * METRES_PER[unit];
 export const fromMetres = (m: number, unit: LengthUnit) => m / METRES_PER[unit];
 export const convertLength = (v: number, from: LengthUnit, to: LengthUnit) => (v * METRES_PER[from]) / METRES_PER[to];
+
+function convertForm(form: Form, k: number): Form {
+  const p = ([x, y]: [number, number]): [number, number] => [x * k, y * k];
+  if (form.kind === "sweep") return {
+    ...form, base: form.base * k, width: form.width * k,
+    ...(form.endWidth !== undefined ? { endWidth: form.endWidth * k } : {}),
+    height: form.height * k,
+    ...(form.endHeight !== undefined ? { endHeight: form.endHeight * k } : {}),
+    ...(form.repeat !== undefined ? { repeat: form.repeat * k } : {}),
+    spine: { ...form.spine, points: form.spine.points.map(p) } as Extract<Form, { kind: "sweep" }>["spine"],
+  };
+  if (form.kind === "loft") return {
+    ...form, base: form.base * k,
+    profiles: form.profiles.map((profile) => ({ elevation: profile.elevation * k, outline: profile.outline.map(p) })),
+  };
+  return {
+    ...form, base: form.base * k, center: p(form.center),
+    profile: form.profile.map(([radius, elevation]) => [radius * k, elevation * k] as [number, number]),
+  };
+}
 
 /** Convert every length in a geometry (angles and colours untouched). */
 export function convertGeometry(g: Geometry, to: Geometry["units"]): Geometry {
@@ -15,13 +36,17 @@ export function convertGeometry(g: Geometry, to: Geometry["units"]): Geometry {
     ...g,
     units: to,
     floor: g.floor.map(p),
-    openings: g.openings.map((o) => ({ ...o, offset: o.offset * k, width: o.width * k, height: o.height * k, sill: o.sill * k })),
+    roof: g.roof.outline ? { ...g.roof, outline: g.roof.outline.map(p) } : g.roof,
+    openings: g.openings.map((o) => ({ ...o, offset: o.offset * k, width: o.width * k, height: o.height * k, sill: o.sill * k,
+      ...(o.recess === undefined ? {} : { recess: o.recess * k }) })),
     furniture: g.furniture.map((f) => ({ ...f, x: f.x * k, y: f.y * k, w: f.w * k, d: f.d * k, h: f.h * k })),
-    walls: g.walls.map((w) => ({ ...w, a: p(w.a), b: p(w.b), thickness: w.thickness * k, height: w.height * k, ...(w.base !== undefined ? { base: w.base * k } : {}) })),
+    walls: g.walls.map((w) => ({ ...w, a: p(w.a), b: p(w.b), thickness: w.thickness * k, height: w.height * k,
+      ...(w.base !== undefined ? { base: w.base * k } : {}), ...(w.curveOffset !== undefined ? { curveOffset: w.curveOffset * k } : {}) })),
     levels: g.levels?.map((l) => ({ ...l, base: l.base * k, height: l.height * k })),
-    slabs: g.slabs?.map((s) => ({ ...s, outline: s.outline.map(p), base: s.base * k, thickness: s.thickness * k })),
+    slabs: g.slabs?.map((s) => ({ ...s, outline: s.outline.map(p), ...(s.holes ? { holes: s.holes.map((ring) => ring.map(p)) } : {}), base: s.base * k, thickness: s.thickness * k })),
     stairs: g.stairs?.map((s) => ({ ...s, path: s.path.map(p), width: s.width * k, base: s.base * k, top: s.top * k })),
     pergolas: g.pergolas?.map((s) => ({ ...s, path: s.path.map(p), width: s.width * k, height: s.height * k, base: s.base * k })),
     columns: g.columns?.map((c) => ({ ...c, at: p(c.at), radius: c.radius * k, base: c.base * k, height: c.height * k })),
+    forms: g.forms?.map((form) => convertForm(form, k)),
   };
 }

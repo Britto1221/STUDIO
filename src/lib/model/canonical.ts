@@ -10,7 +10,7 @@ type Confirmable = { id: string; provenance?: string };
 /** Every element that carries provenance, across the element kinds the model holds. */
 function elements(model: Geometry): Confirmable[] {
   return [
-    ...model.walls, ...model.openings, ...(model.slabs ?? []), ...(model.stairs ?? []), ...(model.pergolas ?? []), ...(model.columns ?? []),
+    ...model.walls, ...model.openings, ...(model.slabs ?? []), ...(model.stairs ?? []), ...(model.pergolas ?? []), ...(model.columns ?? []), ...(model.forms ?? []),
   ];
 }
 
@@ -96,6 +96,7 @@ export function applyEdit(model: Geometry, edit: Edit): EditResult {
       if (next.stairs) next.stairs = next.stairs.filter((s) => s.id !== edit.elementId);
       if (next.pergolas) next.pergolas = next.pergolas.filter((p) => p.id !== edit.elementId);
       if (next.columns) next.columns = next.columns.filter((c) => c.id !== edit.elementId);
+      if (next.forms) next.forms = next.forms.filter((form) => form.id !== edit.elementId);
       next.elementMaterials = (next.elementMaterials ?? []).filter((item) => item.elementId !== edit.elementId);
       if (next.uncertainty) next.uncertainty = next.uncertainty.filter((item) => item.elementId !== edit.elementId);
       if (next.sourceLinks) next.sourceLinks = next.sourceLinks.filter((item) => item.elementId !== edit.elementId);
@@ -108,6 +109,19 @@ export function applyEdit(model: Geometry, edit: Edit): EditResult {
   const result = validateGeometry(next);
   if (!result.ok) return { ok: false, message: result.errors[0]?.message ?? "The change would make the model invalid." };
   return { ok: true, model: bump(next) };
+}
+
+/** JSON with object keys sorted, so a model read back from the database (jsonb reorders keys) compares equal. */
+function sortedJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(sortedJson).join(",")}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj).filter((k) => obj[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${sortedJson(obj[k])}`).join(",")}}`;
+}
+
+/** Whether two models describe the same architecture. The revision counter is bookkeeping and is ignored. */
+export function sameModel(a: Geometry, b: Geometry): boolean {
+  return a === b || sortedJson({ ...a, revision: undefined }) === sortedJson({ ...b, revision: undefined });
 }
 
 // ---- Undo and redo --------------------------------------------------------------------------------

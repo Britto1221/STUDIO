@@ -90,14 +90,14 @@ export function ModelCheck({ sessionId, model, sketch, aspect, imageUrl, imageWi
   return (
     <section aria-labelledby="model-check" className="grid gap-3 rounded-lg border border-line bg-raised p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="model-check" className="text-sm font-medium text-ink">Check against the references</h3>
+        <h3 id="model-check" className="text-sm font-medium text-ink">Check against the extracted plan</h3>
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run()}>
           {busy ? "Checking…" : shown ? "Check again" : "Run the check"}
         </Button>
       </div>
       <p className="text-xs text-ink-muted">
-        The check compares proportions, footprint, walls, stairs and openings with the reference drawing. It only reports;
-        nothing changes until you apply a correction. {uncertainCount} of {model.walls.length} walls are inferred or assumed rather than confirmed.
+        The check compares the model with Studio’s extracted plan. Use the source drawing to judge whether that plan is accurate.
+        {" "}{uncertainCount} of {model.walls.length} walls still need confirmation.
       </p>
       {stale ? <Notice tone="warn">The model has changed since the last check. Run the check again to see the current result.</Notice> : null}
       {error ? <Notice tone="warn">{error}</Notice> : null}
@@ -130,7 +130,7 @@ export function ModelCheck({ sessionId, model, sketch, aspect, imageUrl, imageWi
                         className={item.flagged ? "stroke-clay" : "stroke-ink-muted"} />
                     ))}
                     {shown.overlay.walls.map((wall) => (
-                      <line key={wall.id} x1={wall.a[0]} y1={wall.a[1]} x2={wall.b[0]} y2={wall.b[1]} vectorEffect="non-scaling-stroke"
+                      <polyline key={wall.id} points={(wall.points ?? [wall.a, wall.b]).map(([x, y]) => `${x},${y}`).join(" ")} fill="none" vectorEffect="non-scaling-stroke"
                         strokeWidth={wall.flagged ? 3 : 2} className={wall.flagged ? "stroke-clay" : "stroke-accent"} />
                     ))}
                   </svg>
@@ -150,7 +150,7 @@ export function ModelCheck({ sessionId, model, sketch, aspect, imageUrl, imageWi
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-ink-muted">No disagreement found with the reference.</p>
+            <p className="text-xs text-ink-muted">The model agrees with the extracted plan on these checks.</p>
           )}
           {shown.report.notes.map((note) => <p key={note} className="text-xs text-ink-faint">{note}</p>)}
 

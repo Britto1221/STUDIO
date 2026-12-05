@@ -1,4 +1,35 @@
 import * as THREE from "three";
+import type { Geometry } from "@/lib/vision/schemas";
+import { insidePoint } from "./lighting";
+import { convertGeometry } from "./units";
+import { pointInPolygon, polygonArea } from "./validate";
+
+/** Where the interior view stands: a point in the scene (x, z, metres) and the direction it faces (yaw, radians). */
+export type InteriorStation = { at: [number, number]; yaw: number };
+
+/**
+ * A place to stand inside the building: the largest room on the lowest storey, near one end of its long side,
+ * facing along it, so the view looks across the room rather than into the wall in front of the building's centre.
+ */
+export function interiorStation(input: Geometry): InteriorStation | null {
+  const geometry = convertGeometry(input, "m");
+  const lowest = Math.min(...(geometry.slabs ?? []).map((slab) => slab.base));
+  const room = (geometry.slabs ?? []).filter((slab) => slab.base === lowest)
+    .sort((a, b) => Math.abs(polygonArea(b.outline)) - Math.abs(polygonArea(a.outline)))[0];
+  if (!room) return null;
+  const [cx, cy] = insidePoint(room.outline, room.holes);
+  const xs = room.outline.map((p) => p[0]), ys = room.outline.map((p) => p[1]);
+  const alongX = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
+  const span = alongX ? Math.max(...xs) - Math.min(...xs) : Math.max(...ys) - Math.min(...ys);
+  // Step back from the inside point toward one end while staying inside the room, up to 40% of its length.
+  let at: [number, number] = [cx, cy];
+  for (let k = 0.4; k > 0; k -= 0.05) {
+    const p: [number, number] = alongX ? [cx - span * k, cy] : [cx, cy - span * k];
+    if (pointInPolygon(p, room.outline) && !room.holes?.some((hole) => pointInPolygon(p, hole))) { at = p; break; }
+  }
+  // Plan (x, y) is scene (x, -z); facing +x in plan is yaw 90°, facing +y is yaw 180°.
+  return { at: [at[0], -at[1]], yaw: alongX ? Math.PI / 2 : Math.PI };
+}
 
 const isometricElevation = THREE.MathUtils.radToDeg(Math.atan(1 / Math.SQRT2));
 
@@ -39,23 +70,27 @@ export function defaultOrientation(view: ReferenceView, section: SectionPlane): 
   return { azimuth, elevation: base.elevation };
 }
 
-/** A camera inside the building at eye height, looking along the azimuth. Its target is the look point. */
-function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, halfFrame: number) {
+/**
+ * A camera inside the building at eye height. It stands at the station when there is one (inside a room), else at the
+ * building's centre; the azimuth turns it from the station's own direction. Its target is the look point.
+ */
+function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, halfFrame: number, station?: InteriorStation | null) {
   const centre = bounds.getCenter(new THREE.Vector3());
+  const [x, z] = station?.at ?? [centre.x, centre.z];
   const eye = bounds.min.y + eyeHeight;
-  const yaw = THREE.MathUtils.degToRad(azimuth);
-  const camera = new THREE.PerspectiveCamera(perspectiveFov, 1, halfFrame / 1000, halfFrame * 50);
-  camera.position.set(centre.x, eye, centre.z);
-  const look = new THREE.Vector3(centre.x + Math.sin(yaw) * halfFrame, eye, centre.z + Math.cos(yaw) * halfFrame);
+  const yaw = (station?.yaw ?? 0) + THREE.MathUtils.degToRad(azimuth);
+  const camera = new THREE.PerspectiveCamera(perspectiveFov, 1, 0.05, halfFrame * 50);
+  camera.position.set(x, eye, z);
+  const look = new THREE.Vector3(x + Math.sin(yaw) * halfFrame, eye, z + Math.cos(yaw) * halfFrame);
   camera.lookAt(look);
   camera.updateMatrixWorld();
   return { camera, target: look, halfFrame, extent: undefined };
 }
 
-export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, orientation: Orientation, eyeHeight: number | null = null) {
+export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, orientation: Orientation, eyeHeight: number | null = null, station?: InteriorStation | null) {
   const target = bounds.getCenter(new THREE.Vector3());
   const halfFrame = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.25) * 1.12;
-  if (view === "interior") return interiorCamera(bounds, orientation.azimuth, eyeHeight ?? 1.6, halfFrame);
+  if (view === "interior") return interiorCamera(bounds, orientation.azimuth, eyeHeight ?? 1.6, halfFrame, station);
   const distance = halfFrame / Math.sin(THREE.MathUtils.degToRad(perspectiveFov / 2));
   const perspective = referenceViews[view].projection === "perspective";
   const camera = perspective

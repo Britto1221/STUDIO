@@ -76,13 +76,14 @@ list elements that already match so they are kept. No extra Gemini call is used;
 - **Building model from the drawings** (`src/lib/geometry/building.ts`). Gemini returns outlines only. Deterministic code turns the reviewed sketch model into `Geometry`, and Gemini-generated code is never run. The geometry has walls per room edge (shared walls merged), a slab per closed room, levels, stairs along their drawn path, pergolas, columns, and doors and windows placed on the nearest wall. The plan frame is the plan reference with the most elements. Other plan references are aligned through shared element ids (a similarity fit with two or more shared elements; one shared element gives an approximate placement). Elements seen only in elevations, sections or perspectives are reported as left out, never guessed into plan.
   - **Scale.** With no dimension, the model is labelled "Proportional model, not to scale". One known length (a room's longer or shorter side), entered under "Known dimensions", scales it. It is then labelled "Approximate scale", because every other size still follows the sketch. Storey height (3.3 m), wall thickness (0.23 m), opening heights and pergola depth are listed as assumptions.
   - **Viewer.** `GeometryStudio` renders it in Three.js with the existing views, section cut, capture and a storey filter. The captured model view goes into the rendering ZIP and has its own download.
+  - **Parametric forms.** Bounded sweeps, lofts and revolves can be added and edited as validated model elements. They use the Three.js scene and GLB preparation path; Pascal reports them as unsupported. Closed sweep and loft section cuts are filled; partial revolve cuts remain open.
   - **Gemini's own `geometry`** is used only for a single rectangular room with stated dimensions. Multi-room and curved buildings come from the outlines.
 - **No analysis, no pretence.** When Gemini is unavailable (no server key, AI off, or no consent), the page says which, and a prompt built without analysis is labelled "Built without drawing analysis".
 
 
 ## Multipass recognition (2026-12-04)
 
-Enabled by `AI_RECOGNITION=multipass`. The default is `single`, the original one-call analysis, until the owner decides (see PROGRESS.md).
+Enabled by `AI_RECOGNITION=multipass`. The default is `multipass` (since 2026-12-05); `AI_RECOGNITION=single` keeps the original one-call analysis.
 
 - **Header call** (the existing analysis, `ANALYZE_SYSTEM`) keeps the summary fields. Its elements are replaced when recognition returns elements.
 - **Passes** (`src/lib/gemini/recognition.ts`, orchestrated by `src/lib/vision/recognition.ts`): understanding, exhaustive inventory, coverage check, outlines. Locations come back as `box_2d` on a 0 to 1000 grid. Crowded plans add up to four overlapping tiles (2 by 2, 25% overlap). Tile results map back to full-image coordinates.
@@ -93,3 +94,9 @@ Enabled by `AI_RECOGNITION=multipass`. The default is `single`, the original one
 - **Route.** `maxDuration` is 300 s on `/api/vision/analyze`.
 
 Measured on the four school photos: see PROGRESS.md. These are indicative, not independent.
+
+## Concept construction from references
+
+The optional `analysis.construction` plan uses metres in one common building coordinate frame. Image-space observations remain in the existing analysis fields. Perimeters define native wall edges, hosted openings and slab boundaries. Forms use a storey base or the building top as their vertical datum and compile to the existing canonical sweep, loft and revolve types. Geometry evidence links only to supplied geometric or detail references. Unseen geometry is marked inferred and model coordinates remain estimates.
+
+Vision prefers usable reviewed plan topology. For references without a usable plan, it validates the construction proposal and offers **Build the model**. For mixed input, aligned landmarks can attach supplementary forms while preserving the reviewed native elements. The same canonical model feeds interactive viewing, scoped edits, persistence, still rendering and export.

@@ -1,6 +1,8 @@
 import type { ElementShape, Geometry, SketchModel } from "@/lib/vision/schemas";
 import { distanceToSegment, pointInPolygon } from "./validate";
 import type { ModelOperation } from "@/lib/model/operations";
+import { wallLine } from "@/lib/vision/layout-svg";
+import { wallPath } from "./wall-path";
 
 // Compares the canonical model with the reviewed reference drawing. Everything here is deterministic.
 // The comparison is scale-free: the reference is a drawing without a reliable scale, so the model and the
@@ -123,10 +125,13 @@ function classifySpaces(model: Geometry, reference: SketchModel, aspect: number)
  */
 export function verifyAgainstReference(model: Geometry, reference: SketchModel, aspect: number): VerificationReport {
   const findings: Finding[] = [];
-  const notes: string[] = [];
+  const notes: string[] = ["These checks use the extracted geometry. Compare the redraw with the original drawing to confirm its fidelity."];
   const empty = { footprintIou: null, proportionRatio: null, wallCoverage: null, unsupportedWallShare: null, openingsMatched: null, stairsMatched: null };
 
-  const { rooms, stairs, openings } = classifySpaces(model, reference, aspect);
+  const layout = reference.layouts?.find((item) => item.imageIndex === 0);
+  const traceAspect = layout?.aspect ?? aspect;
+  const toPlan = ([x, y]: P): P => [x * traceAspect, 1 - y];
+  const { rooms, stairs, openings } = classifySpaces(model, reference, traceAspect);
   if (rooms.length === 0) return { metrics: empty, findings, notes: ["The reference has no room outlines to compare with."] };
 
   // Model footprint: the slabs, with stairs as paths. Each side is normalised by its own bounds.
@@ -149,9 +154,17 @@ export function verifyAgainstReference(model: Geometry, reference: SketchModel, 
   }
 
   // Placement: model walls and reference outlines, each in its own unit square.
-  const modelWalls = model.walls.map((wall) => ({ wall, a: toModelUnit(wall.a), b: toModelUnit(wall.b) }));
-  const modelSegments = modelWalls.map((w): [P, P] => [w.a, w.b]);
-  const refSegments = [...rooms, ...stairs].flatMap((item) => edgesOf(item.outline.map(toRefUnit)));
+  const modelWalls = model.walls.map((wall) => {
+    const points = wallPath(wall, model.units).points().map(toModelUnit);
+    return { wall, segments: points.slice(1).map((p, i): [P, P] => [points[i], p]) };
+  });
+  const modelSegments = modelWalls.flatMap((w) => w.segments);
+  const refSegments = layout
+    ? layout.walls.flatMap((wall) => {
+      const points = wallLine(wall, traceAspect).map((point) => toRefUnit(toPlan(point)));
+      return points.slice(1).map((point, i): [P, P] => [points[i], point]);
+    })
+    : [...rooms, ...stairs].flatMap((item) => edgesOf(item.outline.map(toRefUnit)));
 
   let covered = 0, totalRefSamples = 0;
   for (const item of rooms) {
@@ -166,8 +179,8 @@ export function verifyAgainstReference(model: Geometry, reference: SketchModel, 
   const wallCoverage = totalRefSamples ? covered / totalRefSamples : null;
 
   let unsupported = 0;
-  for (const { wall, a, b } of modelWalls) {
-    const samples = sampleEdge(a, b);
+  for (const { wall, segments } of modelWalls) {
+    const samples = segments.flatMap(([a, b]) => sampleEdge(a, b, segments.length > 1 ? 1 : 8));
     const far = samples.filter((p) => distanceToNearest(p, refSegments) > TOLERANCE).length;
     if (far / samples.length >= 0.5) {
       unsupported++;
@@ -188,8 +201,8 @@ export function verifyAgainstReference(model: Geometry, reference: SketchModel, 
 
   // Openings: each model opening must sit where a reference door or window is drawn.
   let openingsMatched: number | null = null;
-  if (openings.length > 0) {
-    const centres = openings.map((space) => {
+  if (openings.length > 0 || layout?.openings.length) {
+    const centres = layout ? layout.openings.map((opening) => toRefUnit(toPlan(opening.at))) : openings.map((space) => {
       const outline = outlineOf(space.shape, aspect);
       const b = bounds(outline.length ? outline : [[0, 0]]);
       return toRefUnit([(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]);
@@ -198,9 +211,9 @@ export function verifyAgainstReference(model: Geometry, reference: SketchModel, 
     for (const opening of model.openings) {
       const wall = model.walls.find((w) => w.id === opening.wallId);
       if (!wall) continue;
-      const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
-      const t = length ? (opening.offset + opening.width / 2) / length : 0;
-      const planPoint: P = [wall.a[0] + (wall.b[0] - wall.a[0]) * t, wall.a[1] + (wall.b[1] - wall.a[1]) * t];
+      const path = wallPath(wall, model.units);
+      const t = path.length ? (opening.offset + opening.width / 2) / path.length : 0;
+      const planPoint = path.frame(t).point;
       const at = toModelUnit(planPoint);
       if (centres.some((c) => Math.hypot(c[0] - at[0], c[1] - at[1]) <= 0.08)) openingsMatched++;
       else findings.push({ kind: "opening_unmatched", label: opening.id, detail: "No opening in the reference is at this place on the wall.", basis: "inferred", elementId: opening.id });
@@ -252,7 +265,7 @@ export type Overlay = {
   /** Reference outlines in the image frame: x to the right and y down, each from 0 to 1. */
   references: OverlayShape[];
   /** Model walls in the same frame. Flagged walls are the ones the check finds unsupported. */
-  walls: { id: string; a: P; b: P; flagged: boolean }[];
+  walls: { id: string; a: P; b: P; points?: P[]; flagged: boolean }[];
 };
 
 /**
@@ -283,6 +296,7 @@ export function overlayFor(model: Geometry, reference: SketchModel, aspect: numb
     }),
     walls: model.walls.map((wall) => ({
       id: wall.id, a: toImage(modelToPlan(wall.a)), b: toImage(modelToPlan(wall.b)), flagged: flaggedWalls.has(wall.id),
+      ...(wall.curveOffset ? { points: wallPath(wall, model.units).points().map((p) => toImage(modelToPlan(p))) } : {}),
     })),
   };
 }

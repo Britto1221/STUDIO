@@ -53,6 +53,14 @@ describe("Pascal scene from Studio geometry", () => {
     expect(kinds).not.toContain("uncertainty");
   });
 
+  it("puts the site's property line around the building, not Pascal's default square at the origin", () => {
+    const site = scene.nodes.site_main as { polygon: { points: [number, number][] } };
+    const xs = site.polygon.points.map((p) => p[0]), ys = site.polygon.points.map((p) => p[1]);
+    for (const wall of geometry!.walls) for (const [x, y] of [wall.a, wall.b]) {
+      expect(x > Math.min(...xs) && x < Math.max(...xs) && y > Math.min(...ys) && y < Math.max(...ys)).toBe(true);
+    }
+  });
+
   it("draws every door and window as a Pascal node on its wall, and glazed walls as curtain walls", () => {
     const doors = Object.values(scene.nodes).filter((n) => n.type === "door");
     const windows = Object.values(scene.nodes).filter((n) => n.type === "window");

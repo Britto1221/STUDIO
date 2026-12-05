@@ -90,7 +90,7 @@ function splitTop(text) {
 const unquote = (v) => (v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v);
 
 // ---------------------------------------------------------------- server
-export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABASE_PORT ?? 54329), log = true } = {}) {
+export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABASE_PORT ?? 54329), host, log = true } = {}) {
   const db = new PGlite();
   await db.exec(STUBS);
   const dir = join(ROOT, "supabase", "migrations");
@@ -486,9 +486,20 @@ export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABAS
     res.writeHead(out.status, { ...cors, ...(out.raw ? {} : { "Content-Type": "application/json" }), ...(out.headers ?? {}) });
     res.end(out.raw ?? (out.json === null || out.json === undefined ? "" : JSON.stringify(out.json)));
   });
-  await new Promise((resolve) => server.listen(port, resolve));
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, host, () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+  } catch (error) {
+    await db.close();
+    throw error;
+  }
   const address = server.address();
-  return { url: `http://localhost:${address.port}`, close: () => new Promise((r) => server.close(() => db.close().then(r))) };
+  return { url: `http://${host ?? "localhost"}:${address.port}`, close: () => new Promise((r) => server.close(() => db.close().then(r))) };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

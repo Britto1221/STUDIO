@@ -130,6 +130,15 @@ describe("openings and new walls are checked against the wall", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("adds a curved glazed wall and hosts an opening past the chord distance", () => {
+    const result = applyOperations(base(), [
+      { kind: "add_wall", id: "curved", a: [0, -5], b: [4, -5], thickness: 0.2, height: 3, curveOffset: 2, glazed: true },
+      { kind: "add_opening", wallId: "curved", openingKind: "window", offset: 4.3, width: 0.8, height: 1, sill: 1 },
+    ]);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.model.walls.at(-1)).toMatchObject({ id: "curved", glazed: true, curveOffset: 2 });
+  });
+
   it("refuses a new wall shorter than 5 cm", () => {
     const result = applyOperations(base(), [{ kind: "add_wall", a: [0, 0], b: [0.01, 0], thickness: 0.2, height: 3 }]);
     expect(result.ok).toBe(false);

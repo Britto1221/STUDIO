@@ -16,7 +16,7 @@ type Preview = {
   selection: string[];
 };
 
-/** What a change can be limited to: storeys, rooms, curves, stairs and pergolas, by name. */
+/** What a change can be limited to: storeys, rooms, curves, stairs, pergolas and forms, by name. */
 function selectable(model: Geometry) {
   const curves = [...new Set(model.walls.flatMap((wall) => (wall.curveId ? [wall.curveId] : [])))];
   return [
@@ -25,6 +25,7 @@ function selectable(model: Geometry) {
     ...curves.map((id) => ({ id, label: `Curve · ${id.replace(/.curve$/, "").replace(/[._-]/g, " ")}` })),
     ...(model.stairs ?? []).map((stair) => ({ id: stair.id, label: `Stair · ${stair.label}` })),
     ...(model.pergolas ?? []).map((item) => ({ id: item.id, label: `Pergola · ${item.label}` })),
+    ...(model.forms ?? []).map((form) => ({ id: form.id, label: `Form · ${form.label}` })),
   ].slice(0, 200);
 }
 
@@ -33,18 +34,21 @@ function selectable(model: Geometry) {
  * and applied only as one atomic change. A change to confirmed architecture needs its own tick, and the server
  * already refused any acknowledgement the model wrote.
  */
-export function ChangeAssistant({ sessionId, model, onApply }: {
+export function ChangeAssistant({ sessionId, model, onApply, selection, onSelectionChange }: {
   sessionId: string;
   model: Geometry;
   onApply(next: Geometry, summary: string): void;
+  selection: string[];
+  onSelectionChange(ids: string[]): void;
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirmProtected, setConfirmProtected] = useState(false);
-  const [selection, setSelection] = useState<string[]>([]);
   const options = selectable(model);
+  const chosen = selection.filter((id) => options.some((option) => option.id === id)).slice(0, 12);
+  const previewCurrent = preview?.selection.join() === chosen.join();
 
   async function propose() {
     const request = text.trim();
@@ -53,7 +57,6 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
     setError("");
     setConfirmProtected(false);
     try {
-      const chosen = selection.filter((id) => options.some((option) => option.id === id)).slice(0, 12);
       const plan = await visionRequest<OperationPlan>("edit", { sessionId, model, request, ...(chosen.length ? { selection: chosen } : {}) });
       const interpreted = await interpretRequest(model, request, async () => plan);
       if (!interpreted.ok) {
@@ -74,10 +77,10 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
   const protectedIndexes = preview && !preview.result.ok
     ? preview.result.refusals.filter((refusal) => refusal.needsConfirmation).map((refusal) => refusal.index) : [];
   const blocking = preview && !preview.result.ok ? preview.result.refusals.filter((refusal) => !refusal.needsConfirmation) : [];
-  const canApply = Boolean(preview) && (preview?.result.ok ?? (protectedIndexes.length > 0 && blocking.length === 0 && confirmProtected));
+  const canApply = Boolean(preview && previewCurrent) && (preview?.result.ok ?? (protectedIndexes.length > 0 && blocking.length === 0 && confirmProtected));
 
   function apply() {
-    if (!preview) return;
+    if (!preview || !previewCurrent) return;
     const acknowledged = preview.operations.map((op, index) =>
       protectedIndexes.includes(index) ? ({ ...op, acknowledge: true } as ModelOperation) : op);
     const result = applyOperations(model, acknowledged, { selection: preview.selection });
@@ -104,8 +107,8 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
         <label className="grid gap-1 text-xs text-ink-muted">
           Limit the change to (optional, up to 12)
           <select multiple size={Math.min(6, options.length)} aria-label="Limit the change to" disabled={busy}
-            className="rounded-md border border-line bg-raised px-2 py-1 text-sm text-ink" value={selection}
-            onChange={(event) => { setSelection([...event.target.selectedOptions].map((option) => option.value).slice(0, 12)); setPreview(null); }}>
+            className="rounded-md border border-line bg-raised px-2 py-1 text-sm text-ink" value={chosen}
+            onChange={(event) => { onSelectionChange([...event.target.selectedOptions].map((option) => option.value).slice(0, 12)); setPreview(null); }}>
             {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </label>
@@ -117,7 +120,8 @@ export function ChangeAssistant({ sessionId, model, onApply }: {
       </Button>
       {error ? <Notice tone="warn">{error}</Notice> : null}
 
-      {preview ? (
+      {preview && !previewCurrent ? <p className="text-xs text-ink-muted">Selection changed. Preview the change again.</p> : null}
+      {preview && previewCurrent ? (
         <div className="grid gap-3 border-t border-line pt-3">
           <p className="text-sm text-ink">{preview.plan.summary || "Proposed change"}</p>
           {preview.result.ok ? (

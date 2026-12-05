@@ -101,3 +101,22 @@ describe("call allocation", () => {
     expect(callsFor({ remaining: 3, laterJobs: 0, jointCalls: 1, perReference: 9 })).toBe(2);
   });
 });
+
+describe("which references are recognised in full", () => {
+  it("orders references: primary, plans and outlined ones, then any other view; elevations and sections stay out", async () => {
+    const { recognitionSources } = await import("@/lib/vision/allocation");
+    const square = { kind: "polygon" as const, center: null, points: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]] as [number, number][], radiusX: null, radiusY: null };
+    const line = { ...square, kind: "polyline" as const };
+    const views = ["perspective", "axonometric", "plan", "elevation", "perspective", "section"];
+    const sources = views.map((view, imageIndex) => ({ imageIndex, view }));
+    // Reference 5 is called a perspective but has a closed outline; reference 4 (an elevation) has only a line.
+    const elements = [element("a", 0), element("b", 4, { shape: square }), element("c", 3, { type: "stair", shape: line })];
+    expect(recognitionSources({ sources, elements } as never, 6)).toEqual([0, 2, 4, 1]);
+  });
+
+  it("gives calls in the given order, so the last reference is the one left out", () => {
+    const plan = planRecognition({ indexes: [0, 2, 1], duplicates: [], referenceCount: 3, allowance: 5 });
+    expect(plan.jobs).toEqual([0, 2]);
+    expect(plan.skipped).toEqual([1]);
+  });
+});

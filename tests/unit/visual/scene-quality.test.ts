@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import trace from "../../fixtures/sketches/school-plan-a.trace.json";
 import { buildingFromSketch } from "@/lib/geometry/building";
-import { createReferenceCamera, createSectionPlane, defaultOrientation, referenceViews, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
+import { createReferenceCamera, createSectionPlane, defaultOrientation, interiorStation, referenceViews, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
 import { surfacePattern } from "@/lib/geometry/pbr";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
-import { pointInPolygon } from "@/lib/geometry/validate";
+import { pointInPolygon, polygonArea } from "@/lib/geometry/validate";
 import { pascalSceneFromGeometry } from "@/lib/pascal/scene";
 import { SketchModel, type Geometry } from "@/lib/vision/schemas";
 
@@ -134,6 +134,19 @@ describe("every view sees the building", () => {
     // Exterior views frame the whole building; the interior view stands inside it and sees part of it.
     if (view === "interior") expect(seen).toBeGreaterThan(0);
     else expect(seen / walls.length).toBeGreaterThan(0.9);
+  });
+
+  it("stands the interior view inside the largest room, not in the wall at the building's centre", () => {
+    const station = interiorStation(g)!;
+    const largest = [...g.slabs!].sort((a, b) => Math.abs(polygonArea(b.outline)) - Math.abs(polygonArea(a.outline)))[0];
+    expect(pointInPolygon([station.at[0], -station.at[1]], largest.outline)).toBe(true);
+    const { camera, halfFrame, extent } = createReferenceCamera(bounds, "interior", { azimuth: 0, elevation: 0 }, null, station);
+    sizeReferenceCamera(camera, 16 / 9, halfFrame, extent);
+    camera.updateMatrixWorld();
+    // Looking along the room: the nearest wall straight ahead is at least a metre away.
+    const ray = new THREE.Raycaster(camera.position, camera.getWorldDirection(new THREE.Vector3()));
+    const hit = ray.intersectObjects(walls, false)[0];
+    expect(hit?.distance ?? Infinity).toBeGreaterThan(1);
   });
 
   it("cuts walls and floor slabs in section", () => {
