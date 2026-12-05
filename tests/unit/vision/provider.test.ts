@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { generateJson } from "@/lib/gemini/provider";
+import { generateJson, generateWithTools } from "@/lib/gemini/provider";
+import { AiError } from "@/lib/gemini/policy";
 
 const schema = z.object({ summary: z.string().max(150) });
 const input = {
@@ -12,6 +13,29 @@ const input = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Gemini SDK adapter", () => {
+  it("requires a reservation around every tool-loop provider call and stops when quota is denied", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
+      candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "inspect", args: {} } }] }, finishReason: "STOP" }],
+      usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6 },
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const reserved: number[] = [];
+    const tool = vi.fn().mockReturnValue({ ok: true });
+    const result = generateWithTools({
+      apiKey: input.apiKey, model: input.model, system: input.system, parts: input.parts,
+      declarations: [], onToolCall: tool, maxOutputTokens: 200, signal: input.signal,
+      runProviderCall: async (turn, send) => {
+        reserved.push(turn);
+        if (turn === 1) throw new AiError("budget_session", "Limit reached.");
+        return send();
+      },
+    });
+    await expect(result).rejects.toMatchObject({ code: "budget_session" });
+    expect(reserved).toEqual([0, 1]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(tool).toHaveBeenCalledOnce();
+  });
+
   it("sends labelled multimodal structured output through the SDK and parses token usage", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ text: "{\"summary\":\"Studio plan\"}" }] }, finishReason: "STOP" }],

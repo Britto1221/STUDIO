@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI, type Content, type FunctionDeclaration, type Part } from "@google/genai";
+import { GoogleGenAI, type Content, type FunctionDeclaration, type GenerateContentResponse, type Part } from "@google/genai";
 import type { z } from "zod";
 import { AiError, classifyProviderError, parseModelOutput, toGeminiSchema } from "./policy";
 
@@ -109,6 +109,8 @@ export async function generateWithTools(input: {
   parts: Part[];
   declarations: FunctionDeclaration[];
   onToolCall: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>;
+  /** Reserve and record one provider request before invoking send; called once for every turn. */
+  runProviderCall: (turn: number, send: () => Promise<GenerateContentResponse>) => Promise<GenerateContentResponse>;
   maxTurns?: number;
   maxOutputTokens: number;
   signal: AbortSignal;
@@ -136,7 +138,7 @@ export async function generateWithTools(input: {
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
       input.signal.throwIfAborted();
-      const response = await client.models.generateContent({
+      const response = await input.runProviderCall(turn, () => client.models.generateContent({
         model: input.model,
         contents,
         config: {
@@ -145,7 +147,7 @@ export async function generateWithTools(input: {
           tools: [{ functionDeclarations: input.declarations }],
           maxOutputTokens: input.maxOutputTokens,
         },
-      });
+      }));
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
       if (response.text) lastText = response.text;
@@ -175,6 +177,7 @@ export async function generateWithTools(input: {
       contents.push({ role: "user", parts: responseParts });
     }
   } catch (error) {
+    if (error instanceof AiError) throw error;
     const result = classifyProviderError(error, input.signal.aborted);
     throw new ProviderAttemptError({ ...result, retryAfter: retryAfter ?? result.retryAfter });
   }
