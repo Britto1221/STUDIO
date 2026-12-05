@@ -3,6 +3,7 @@ import type { Form } from "../geometry/form-schema";
 import { ELEMENTS } from "./concepts/elements";
 import { FORMS, PRINCIPLES, TYPOLOGIES } from "./concepts/principles";
 import { STYLES } from "./concepts/styles";
+import AAT from "./data/aat.json";
 import { Concept, type GeometryMapping } from "./schema";
 
 // The Architectural Knowledge Engine: a local, searchable library of architectural concepts and the bridge from
@@ -21,6 +22,17 @@ export function concept(id: string): Concept | undefined {
   return BY_ID.get(id);
 }
 
+// ------------------------------------------------------------------ Getty AAT
+
+/** A Studio concept's Getty Art & Architecture Thesaurus entry: id, preferred label, English alternates, broader term. */
+export type AatEntry = { aat: string; label: string; alt: string[]; broader?: string };
+const AAT_ENTRIES = AAT.concepts as Record<string, AatEntry>;
+/** Required ODC-By attribution for the AAT data, shown wherever AAT terms are. */
+export const AAT_ATTRIBUTION = AAT.attribution;
+export const aatFor = (id: string): AatEntry | undefined => AAT_ENTRIES[id];
+/** An AAT label without its qualifier: "drums (wall components)" reads "drums". */
+const bareLabel = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "");
+
 // ------------------------------------------------------------------ search
 
 /** Lower case, accents removed, punctuation to spaces, simple plurals reduced: "Louvres" and "louvre" match. */
@@ -36,9 +48,16 @@ function singular(word: string) {
 }
 
 type Phrase = { tokens: string[]; id: string };
-const PHRASES: Phrase[] = CONCEPTS.flatMap(({ id, term, synonyms }) =>
+const OWN_PHRASES: Phrase[] = CONCEPTS.flatMap(({ id, term, synonyms }) =>
   [...new Set([term, ...synonyms, id.replace(/-/g, " ")].map((item) => normalise(item).join(" ")))]
     .filter(Boolean).map((phrase) => ({ tokens: phrase.split(" "), id })));
+// AAT preferred and alternate labels widen recognition ("meshrebeeyeh", "stalactite work", "cradle vaults"), except
+// inverted index forms ("arches, pointed") and any phrase Studio already gives another concept.
+const OWN = new Map(OWN_PHRASES.map(({ tokens, id }) => [tokens.join(" "), id]));
+const AAT_PHRASES: Phrase[] = Object.entries(AAT_ENTRIES).filter(([id]) => BY_ID.has(id)).flatMap(([id, entry]) =>
+  [...new Set([bareLabel(entry.label), ...entry.alt].filter((label) => !/[,()]/.test(label)).map((label) => normalise(label).join(" ")))]
+    .filter((phrase) => phrase && (OWN.get(phrase) ?? id) === id && !OWN.has(phrase)).map((phrase) => ({ tokens: phrase.split(" "), id })));
+const PHRASES: Phrase[] = [...OWN_PHRASES, ...AAT_PHRASES];
 const BY_FIRST = new Map<string, Phrase[]>();
 for (const phrase of PHRASES) {
   const list = BY_FIRST.get(phrase.tokens[0]) ?? [];

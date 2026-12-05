@@ -1,0 +1,865 @@
+{
+ "source": "Getty Art & Architecture Thesaurus (AAT), https://www.getty.edu/research/tools/vocabularies/aat/",
+ "licence": "Open Data Commons Attribution License (ODC-By) 1.0",
+ "attribution": "Contains information from the Art & Architecture Thesaurus (AAT)®, which is made available under the ODC Attribution License.",
+ "retrieved": "2026-12-05",
+ "concepts": {
+  "podium": {
+   "aat": "300000976",
+   "label": "podiums (building divisions)",
+   "alt": [
+    "podium (building division)",
+    "podia (building divisions)"
+   ],
+   "broader": "built work divisions"
+  },
+  "plinth": {
+   "aat": "300001749",
+   "label": "plinths",
+   "alt": [
+    "plinth"
+   ],
+   "broader": "<supporting and resisting elements>"
+  },
+  "pedestal": {
+   "aat": "300001744",
+   "label": "pedestals",
+   "alt": [
+    "pedestal",
+    "pedestal supports",
+    "supports, pedestal",
+    "piedistallo"
+   ],
+   "broader": "<pedestals and pedestal components>"
+  },
+  "cantilever": {
+   "aat": "300001845",
+   "label": "cantilevers",
+   "alt": [
+    "cantilever"
+   ],
+   "broader": "<spanning and projecting structural elements>"
+  },
+  "setback": {
+   "aat": "300081341",
+   "label": "setbacks (building divisions)",
+   "alt": [
+    "setback (building division)",
+    "step-backs"
+   ],
+   "broader": "built work divisions"
+  },
+  "overhang": {
+   "aat": "300002713",
+   "label": "overhangs",
+   "alt": [
+    "overhang"
+   ],
+   "broader": "built work divisions"
+  },
+  "atrium": {
+   "aat": "300080798",
+   "label": "atriums (interior spaces)",
+   "alt": [
+    "atrium (interior space)",
+    "atria (interior spaces)"
+   ],
+   "broader": "interior spaces (spaces by location)"
+  },
+  "courtyard": {
+   "aat": "300004095",
+   "label": "courtyards (uncovered spaces)",
+   "alt": [
+    "courtyard",
+    "patio",
+    "cortile",
+    "court (enclosed area)",
+    "courts (enclosed areas)",
+    "court-yards"
+   ],
+   "broader": "uncovered spaces"
+  },
+  "pavilion": {
+   "aat": "300448947",
+   "label": "pavilions (light buildings)",
+   "alt": [
+    "pavilion (light building)"
+   ],
+   "broader": "light construction (building )"
+  },
+  "rotunda": {
+   "aat": "300004842",
+   "label": "rotundas (buildings)",
+   "alt": [
+    "rotunda (building)",
+    "rotondas (buildings)"
+   ],
+   "broader": "<single built works by form: massing or shape>"
+  },
+  "portico": {
+   "aat": "300004145",
+   "label": "porticoes",
+   "alt": [],
+   "broader": "exterior covered spaces"
+  },
+  "loggia": {
+   "aat": "300004137",
+   "label": "loggias",
+   "alt": [
+    "loggia"
+   ],
+   "broader": "exterior covered spaces"
+  },
+  "colonnade": {
+   "aat": "300002613",
+   "label": "colonnades",
+   "alt": [
+    "colonnade",
+    "orthostyles"
+   ],
+   "broader": "structural assemblies"
+  },
+  "arcade": {
+   "aat": "300002580",
+   "label": "arcades (structural assemblies)",
+   "alt": [
+    "arcade (structural assembly)",
+    "arcading (structural assemblies)"
+   ],
+   "broader": "structural assemblies"
+  },
+  "clerestory": {
+   "aat": "300002655",
+   "label": "clerestories",
+   "alt": [
+    "clerestory",
+    "clearstories"
+   ],
+   "broader": "stories (building divisions)"
+  },
+  "monumental-gateway": {
+   "aat": "300069189",
+   "label": "gateways",
+   "alt": [
+    "gateway"
+   ],
+   "broader": "<gateways and gateway components>"
+  },
+  "ziggurat": {
+   "aat": "300007626",
+   "label": "ziggurats",
+   "alt": [
+    "ziggurat",
+    "temple towers",
+    "towers, temple",
+    "zikkurats",
+    "zikurats"
+   ],
+   "broader": "religious structures"
+  },
+  "pylon": {
+   "aat": "300005091",
+   "label": "pylons (gateways)",
+   "alt": [
+    "pylon (gateway)"
+   ],
+   "broader": "gate structures"
+  },
+  "obelisk": {
+   "aat": "300007021",
+   "label": "obelisks (monumental pillars)",
+   "alt": [
+    "obelisk (monumental pillar)",
+    "guglias (monumental pillars)"
+   ],
+   "broader": "monumental pillars"
+  },
+  "hypostyle-hall": {
+   "aat": "300004425",
+   "label": "hypostyle halls",
+   "alt": [
+    "hypostyle hall",
+    "halls, hypostyle",
+    "halls, pillared",
+    "hypostyle rooms",
+    "hypostyles",
+    "pillared halls"
+   ],
+   "broader": "halls (interior rooms)"
+  },
+  "balcony": {
+   "aat": "300002588",
+   "label": "balconies",
+   "alt": [
+    "balcony",
+    "balconi"
+   ],
+   "broader": "<rooms and spaces by form>"
+  },
+  "chhatri": {
+   "aat": "300458703",
+   "label": "chhatris",
+   "alt": [
+    "chhatri"
+   ],
+   "broader": "pavilions (light buildings)"
+  },
+  "iwan": {
+   "aat": "300075830",
+   "label": "iwans",
+   "alt": [
+    "iwan",
+    "aiwans"
+   ],
+   "broader": "exterior covered spaces"
+  },
+  "pishtaq": {
+   "aat": "300127083",
+   "label": "pishtaqs",
+   "alt": [
+    "pishtaq",
+    "pishtaks",
+    "pish taqs",
+    "pistaqs"
+   ],
+   "broader": "gate structures"
+  },
+  "muqarnas": {
+   "aat": "300081762",
+   "label": "muqarnas",
+   "alt": [
+    "honeycomb work",
+    "mukarnas",
+    "stalactite work"
+   ],
+   "broader": "surface elements (architectural)"
+  },
+  "mashrabiya": {
+   "aat": "300002696",
+   "label": "meshrebeeyehs",
+   "alt": [
+    "meshrebeeyeh",
+    "masharabiyyas",
+    "mashrabeyas",
+    "mashrabiyahs",
+    "mashrabiyas",
+    "mashrebeeyehs"
+   ],
+   "broader": "<windows by form>"
+  },
+  "jaali": {
+   "aat": "300250984",
+   "label": "jali (lattices)",
+   "alt": [
+    "jālī",
+    "jalee",
+    "jalee work",
+    "work, jalee"
+   ],
+   "broader": "lattices"
+  },
+  "minaret": {
+   "aat": "300007535",
+   "label": "minarets",
+   "alt": [
+    "minaret"
+   ],
+   "broader": "religious structures"
+  },
+  "mihrab": {
+   "aat": "300076155",
+   "label": "mihrabs",
+   "alt": [
+    "mihrab",
+    "mehrab"
+   ],
+   "broader": "Islamic religious building fixtures"
+  },
+  "finial": {
+   "aat": "300002280",
+   "label": "finials",
+   "alt": [
+    "finial",
+    "guglias (ornaments)"
+   ],
+   "broader": "<culminating and edge ornaments>"
+  },
+  "pendentive": {
+   "aat": "300001319",
+   "label": "pendentives",
+   "alt": [
+    "pendentive"
+   ],
+   "broader": "<supporting and resisting elements>"
+  },
+  "squinch": {
+   "aat": "300001322",
+   "label": "squinches",
+   "alt": [
+    "squinch",
+    "arches, squinch",
+    "arches, trumpet",
+    "squinch arches",
+    "trumpet arches"
+   ],
+   "broader": "<supporting and resisting elements>"
+  },
+  "cornice": {
+   "aat": "300001788",
+   "label": "cornices",
+   "alt": [
+    "cornice",
+    "geisons"
+   ],
+   "broader": "<cornices and cornice components>"
+  },
+  "entablature": {
+   "aat": "300001770",
+   "label": "entablatures",
+   "alt": [
+    "entablature"
+   ],
+   "broader": "<entablatures and entablature components>"
+  },
+  "architrave": {
+   "aat": "300001780",
+   "label": "architraves (entablature)",
+   "alt": [
+    "architrave (entablature)",
+    "epistyles",
+    "epistylia",
+    "epistylium"
+   ],
+   "broader": "<architraves and architrave components>"
+  },
+  "frieze": {
+   "aat": "300001816",
+   "label": "friezes (entablature components)",
+   "alt": [
+    "frieze (entablature component)"
+   ],
+   "broader": "<friezes and frieze components>"
+  },
+  "pediment": {
+   "aat": "300002726",
+   "label": "pediments",
+   "alt": [
+    "pediment"
+   ],
+   "broader": "<wall components by location or context>"
+  },
+  "pilaster": {
+   "aat": "300002737",
+   "label": "pilasters (wall components)",
+   "alt": [
+    "pilaster (wall component)"
+   ],
+   "broader": "<wall components by form or function>"
+  },
+  "buttress": {
+   "aat": "300000891",
+   "label": "buttresses",
+   "alt": [
+    "buttress"
+   ],
+   "broader": "<supporting and resisting elements>"
+  },
+  "flying-buttress": {
+   "aat": "300000905",
+   "label": "flying buttresses",
+   "alt": [
+    "flying buttress",
+    "flyers (buttresses)",
+    "arch buttresses",
+    "arched butments",
+    "arched buttresses",
+    "arched buttress"
+   ],
+   "broader": "buttresses"
+  },
+  "pinnacle": {
+   "aat": "300002351",
+   "label": "pinnacles (ornaments)",
+   "alt": [
+    "pinnacle (ornament)"
+   ],
+   "broader": "<culminating and edge ornaments for architectural elements>"
+  },
+  "spire": {
+   "aat": "300002360",
+   "label": "spires",
+   "alt": [
+    "spire"
+   ],
+   "broader": "steeple components"
+  },
+  "tower": {
+   "aat": "300004847",
+   "label": "towers (single built works)",
+   "alt": [
+    "tower (single built work)"
+   ],
+   "broader": "<single built works by form: massing or shape>"
+  },
+  "tracery": {
+   "aat": "300003184",
+   "label": "tracery",
+   "alt": [],
+   "broader": "<tracery and tracery components>"
+  },
+  "quoin": {
+   "aat": "300002748",
+   "label": "quoins",
+   "alt": [
+    "quoin",
+    "coignes",
+    "coigns",
+    "coillons",
+    "coins (wall components)",
+    "coyning"
+   ],
+   "broader": "<wall components by location or context>"
+  },
+  "balustrade": {
+   "aat": "300001989",
+   "label": "balustrades",
+   "alt": [
+    "balustrade"
+   ],
+   "broader": "<balustrades, railings and their components>"
+  },
+  "crenellation": {
+   "aat": "300002595",
+   "label": "battlements",
+   "alt": [
+    "battlement",
+    "castellations",
+    "crenelated parapets",
+    "crenelations",
+    "crenellations",
+    "embattlements"
+   ],
+   "broader": "<battlements and battlement components>"
+  },
+  "semicircular-arch": {
+   "aat": "300001062",
+   "label": "semicircular arches",
+   "alt": [
+    "semicircular arch",
+    "arches, barrel",
+    "arches, circular",
+    "arches, compass-headed",
+    "arches, Roman",
+    "arches, round"
+   ],
+   "broader": "<arches by form>"
+  },
+  "segmental-arch": {
+   "aat": "300001059",
+   "label": "segmental arches",
+   "alt": [
+    "segmental arch",
+    "arches, segment",
+    "arches, segmental",
+    "segment arches"
+   ],
+   "broader": "<arches by form>"
+  },
+  "pointed-arch": {
+   "aat": "300001072",
+   "label": "pointed arches",
+   "alt": [
+    "pointed arch",
+    "arches, pointed",
+    "Gothic arches",
+    "peak arches"
+   ],
+   "broader": "<arches by form>"
+  },
+  "lancet-arch": {
+   "aat": "300001081",
+   "label": "lancet arches",
+   "alt": [
+    "lancet arch",
+    "acute arches",
+    "arches, acute",
+    "arches, lancet",
+    "arco a lancetta",
+    "arco a sesto acuto"
+   ],
+   "broader": "pointed arches"
+  },
+  "horseshoe-arch": {
+   "aat": "300001053",
+   "label": "horseshoe arches",
+   "alt": [
+    "horseshoe arch",
+    "Arabic arches",
+    "Byzantine arches",
+    "crescent arches",
+    "Moorish arches",
+    "keyhole arches"
+   ],
+   "broader": "<arches by form>"
+  },
+  "ogee-arch": {
+   "aat": "300001032",
+   "label": "ogee arches",
+   "alt": [
+    "ogee arch",
+    "arches, ogee",
+    "contrasted arches",
+    "keel arches",
+    "ogival arches",
+    "arco a fiamma"
+   ],
+   "broader": "pointed arches"
+  },
+  "tudor-arch": {
+   "aat": "300001040",
+   "label": "Tudor arches",
+   "alt": [
+    "Tudor arch",
+    "arches, Tudor"
+   ],
+   "broader": "pointed arches"
+  },
+  "multifoil-arch": {
+   "aat": "300438623",
+   "label": "multifoil arches",
+   "alt": [
+    "multifoil arch",
+    "arches, multifoil"
+   ],
+   "broader": "<arches by form>"
+  },
+  "elliptical-arch": {
+   "aat": "300001013",
+   "label": "elliptical arches",
+   "alt": [
+    "elliptical arch",
+    "arches, elliptical",
+    "arches, semielliptical",
+    "semielliptical arches"
+   ],
+   "broader": "<arches by form>"
+  },
+  "parabolic-arch": {
+   "aat": "300457758",
+   "label": "parabolic arches",
+   "alt": [
+    "parabolic arch"
+   ],
+   "broader": "<arches by form>"
+  },
+  "flat-arch": {
+   "aat": "300001015",
+   "label": "flat arches",
+   "alt": [
+    "flat arch",
+    "arches, flat",
+    "arches, jack",
+    "arches, straight",
+    "jack arches",
+    "straight arches"
+   ],
+   "broader": "<arches by form: construction>"
+  },
+  "onion-dome": {
+   "aat": "300001285",
+   "label": "onion domes",
+   "alt": [
+    "onion dome",
+    "domes, onion",
+    "bulbous domes",
+    "Turkish domes"
+   ],
+   "broader": "domes (architectural elements)"
+  },
+  "ribbed-dome": {
+   "aat": "300001308",
+   "label": "ribbed domes",
+   "alt": [
+    "ribbed dome",
+    "domes, ribbed"
+   ],
+   "broader": "domes (architectural elements)"
+  },
+  "geodesic-dome": {
+   "aat": "300001288",
+   "label": "geodesic domes",
+   "alt": [
+    "geodesic dome",
+    "domes, geodesic"
+   ],
+   "broader": "domes (architectural elements)"
+  },
+  "barrel-vault": {
+   "aat": "300001363",
+   "label": "barrel vaults",
+   "alt": [
+    "barrel vault",
+    "cradle vaults",
+    "tunnel vaults",
+    "vaults, barrel",
+    "vaults, cradle",
+    "vaults, tunnel"
+   ],
+   "broader": "simple vaults"
+  },
+  "groin-vault": {
+   "aat": "300001347",
+   "label": "groined vaults",
+   "alt": [
+    "groined vault",
+    "cross vaulting",
+    "cross vaults",
+    "groin vaulting",
+    "groin vaults",
+    "vaulting, cross"
+   ],
+   "broader": "<compound vaults by form: profile>"
+  },
+  "ribbed-vault": {
+   "aat": "300001393",
+   "label": "ribbed vaults",
+   "alt": [
+    "ribbed vault",
+    "ribbed vaulting",
+    "rib vaults",
+    "vaults, ribbed"
+   ],
+   "broader": "<vaults by construction>"
+  },
+  "cloister-vault": {
+   "aat": "300001341",
+   "label": "cloister vaults",
+   "alt": [
+    "cloister vault",
+    "cloistered vaults",
+    "coved vaults",
+    "cove vaults",
+    "vaults, cloister",
+    "vaults, cloistered"
+   ],
+   "broader": "<compound vaults by form: profile>"
+  },
+  "fan-vault": {
+   "aat": "300001396",
+   "label": "fan vaults",
+   "alt": [
+    "fan vault",
+    "fan groining",
+    "fan vaulting",
+    "groining, fan",
+    "vaults, fan"
+   ],
+   "broader": "ribbed vaults"
+  },
+  "doric": {
+   "aat": "300067406",
+   "label": "Doric order",
+   "alt": [
+    "order, Doric"
+   ],
+   "broader": "classical orders"
+  },
+  "tuscan": {
+   "aat": "300067420",
+   "label": "Tuscan order",
+   "alt": [
+    "order, Tuscan",
+    "ordine tuscanico",
+    "ordine toscano"
+   ],
+   "broader": "classical orders"
+  },
+  "ionic": {
+   "aat": "300067423",
+   "label": "Ionic order",
+   "alt": [
+    "order, Ionic"
+   ],
+   "broader": "classical orders"
+  },
+  "corinthian": {
+   "aat": "300067417",
+   "label": "Corinthian order",
+   "alt": [
+    "order, Corinthian"
+   ],
+   "broader": "classical orders"
+  },
+  "composite": {
+   "aat": "300067415",
+   "label": "Composite order",
+   "alt": [
+    "Italic (Composite order)",
+    "Italica (Composite order)",
+    "italic order",
+    "order, Composite",
+    "order, Roman",
+    "Roman order"
+   ],
+   "broader": "classical orders"
+  },
+  "column-shaft": {
+   "aat": "300001754",
+   "label": "shafts (column components)",
+   "alt": [
+    "shaft (column component)"
+   ],
+   "broader": "<shafts and shaft components>"
+  },
+  "capital": {
+   "aat": "300001662",
+   "label": "capitals (column components)",
+   "alt": [
+    "capital (column component)",
+    "chapiters"
+   ],
+   "broader": "<capitals and capital components>"
+  },
+  "fluting": {
+   "aat": "300010233",
+   "label": "fluting",
+   "alt": [
+    "fluted",
+    "flutes (surfacing pattern)"
+   ],
+   "broader": "<edging and surfacing patterns>"
+  },
+  "entasis": {
+   "aat": "300056268",
+   "label": "entasis",
+   "alt": [],
+   "broader": "optical correction"
+  },
+  "curtain-wall": {
+   "aat": "300002563",
+   "label": "curtain walls (nonbearing walls)",
+   "alt": [
+    "curtain wall (nonbearing wall)",
+    "enclosure walls",
+    "walls, curtain (nonbearing walls)",
+    "window walls"
+   ],
+   "broader": "nonbearing walls"
+  },
+  "mullion": {
+   "aat": "300003092",
+   "label": "mullions",
+   "alt": [
+    "mullion",
+    "monelles",
+    "monials",
+    "monyals",
+    "moynalls",
+    "moynels"
+   ],
+   "broader": "opening components"
+  },
+  "transom": {
+   "aat": "300069796",
+   "label": "transoms (opening components)",
+   "alt": [
+    "transom (opening component)",
+    "transom bars"
+   ],
+   "broader": "opening components"
+  },
+  "brise-soleil": {
+   "aat": "300003113",
+   "label": "brise-soleils",
+   "alt": [
+    "brise-soleil",
+    "brise soleils",
+    "sun breakers"
+   ],
+   "broader": "<surface elements and surface element components>"
+  },
+  "louvers": {
+   "aat": "300003166",
+   "label": "louvers",
+   "alt": [],
+   "broader": "<louvers and louver components>"
+  },
+  "diagrid": {
+   "aat": "300310120",
+   "label": "diagrids",
+   "alt": [
+    "diagrid"
+   ],
+   "broader": "<supporting and resisting elements>"
+  },
+  "space-frame": {
+   "aat": "300001249",
+   "label": "space frames",
+   "alt": [
+    "space frame",
+    "frames, grid space",
+    "frames, space",
+    "frame structures, space",
+    "grid space frames",
+    "space-frames"
+   ],
+   "broader": "<trusses by construction>"
+  },
+  "shell-structure": {
+   "aat": "300001276",
+   "label": "shell structures",
+   "alt": [
+    "shell structure",
+    "construction, shell",
+    "construction, thin shell",
+    "roofs, shell",
+    "shell construction",
+    "shell roofs"
+   ],
+   "broader": "enclosing structural elements"
+  },
+  "tensile-membrane": {
+   "aat": "300124728",
+   "label": "tensile structures",
+   "alt": [
+    "tensile structure",
+    "structures, tensile",
+    "structures, tension",
+    "tension structures"
+   ],
+   "broader": "<structures by property>"
+  },
+  "half-dome": {
+   "aat": "300001297",
+   "label": "semidomes",
+   "alt": [
+    "semidome",
+    "conches (domes)",
+    "cul de fours",
+    "cul-de-fours",
+    "domes, half",
+    "half-domes"
+   ],
+   "broader": "domes (architectural elements)"
+  },
+  "dentil": {
+   "aat": "300458729",
+   "label": "dentils (motifs)",
+   "alt": [
+    "dentil (motif)"
+   ],
+   "broader": "motifs"
+  },
+  "archivolt": {
+   "aat": "300001152",
+   "label": "archivolts",
+   "alt": [
+    "archivolt",
+    "circular architrave",
+    "arch bands",
+    "archbands"
+   ],
+   "broader": "arch components"
+  }
+ }
+}
