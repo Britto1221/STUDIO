@@ -1,0 +1,2252 @@
+[
+  {
+    "id": "qutub-minar",
+    "ok": true,
+    "meshes": 340,
+    "triangles": 58682,
+    "bytes": 3295111,
+    "geometries": 338,
+    "materials": 22,
+    "instances": 52
+  },
+  {
+    "id": "gateway-of-india",
+    "ok": true,
+    "meshes": 92,
+    "triangles": 147076,
+    "bytes": 6434257,
+    "geometries": 92,
+    "materials": 33,
+    "instances": 822
+  },
+  {
+    "id": "taj-mahal",
+    "ok": true,
+    "meshes": 428,
+    "triangles": 297534,
+    "bytes": 13319873,
+    "geometries": 325,
+    "materials": 28,
+    "instances": 298
+  },
+  {
+    "id": "charminar",
+    "ok": true,
+    "meshes": 146,
+    "triangles": 169688,
+    "bytes": 7443019,
+    "geometries": 145,
+    "materials": 21,
+    "instances": 4150
+  },
+  {
+    "id": "ram-mandir",
+    "ok": true,
+    "meshes": 935,
+    "triangles": 290248,
+    "bytes": 12024993,
+    "geometries": 931,
+    "materials": 26,
+    "instances": 383
+  },
+  {
+    "id": "brihadeeswara-temple",
+    "ok": true,
+    "meshes": 324,
+    "triangles": 297487,
+    "bytes": 4473390,
+    "geometries": 276,
+    "materials": 37,
+    "instances": 755
+  },
+  {
+    "id": "india-gate",
+    "ok": true,
+    "meshes": 90,
+    "triangles": 105599,
+    "bytes": 2871014,
+    "geometries": 88,
+    "materials": 18,
+    "instances": 108
+  },
+  {
+    "id": "statue-of-unity",
+    "ok": true,
+    "meshes": 82,
+    "triangles": 243844,
+    "bytes": 5009988,
+    "geometries": 75,
+    "materials": 31,
+    "instances": 369
+  },
+  {
+    "id": "howrah-bridge",
+    "ok": true,
+    "meshes": 462,
+    "triangles": 148374,
+    "bytes": 1435572,
+    "geometries": 461,
+    "materials": 22,
+    "instances": 8122
+  },
+  {
+    "id": "jagannath-puri-temple",
+    "ok": true,
+    "meshes": 308,
+    "triangles": 270352,
+    "bytes": 4929407,
+    "geometries": 287,
+    "materials": 26,
+    "instances": 2212
+  },
+  {
+    "id": "golden-temple",
+    "ok": true,
+    "meshes": 372,
+    "triangles": 70220,
+    "bytes": 2842094,
+    "geometries": 355,
+    "materials": 26,
+    "instances": 114
+  },
+  {
+    "id": "hawa-mahal",
+    "ok": true,
+    "meshes": 237,
+    "triangles": 109650,
+    "bytes": 4755876,
+    "geometries": 184,
+    "materials": 13,
+    "instances": 1105
+  },
+  {
+    "id": "konark-sun-temple",
+    "ok": true,
+    "meshes": 211,
+    "triangles": 247986,
+    "bytes": 3245197,
+    "geometries": 176,
+    "materials": 20,
+    "instances": 105
+  },
+  {
+    "id": "meenakshi-temple",
+    "ok": true,
+    "meshes": 689,
+    "triangles": 282368,
+    "bytes": 4755600,
+    "geometries": 635,
+    "materials": 58,
+    "instances": 6569
+  },
+  {
+    "id": "lotus-temple",
+    "ok": true,
+    "meshes": 106,
+    "triangles": 77512,
+    "bytes": 1787176,
+    "geometries": 104,
+    "materials": 13,
+    "instances": 252
+  },
+  {
+    "id": "gol-gumbaz",
+    "ok": true,
+    "meshes": 228,
+    "triangles": 105110,
+    "bytes": 6401832,
+    "geometries": 226,
+    "materials": 16,
+    "instances": 44
+  },
+  {
+    "id": "mysore-palace",
+    "ok": true,
+    "meshes": 301,
+    "triangles": 281255,
+    "bytes": 8164572,
+    "geometries": 275,
+    "materials": 43,
+    "instances": 446
+  },
+  {
+    "id": "sanchi-stupa",
+    "ok": true,
+    "meshes": 141,
+    "triangles": 118918,
+    "bytes": 4017780,
+    "geometries": 139,
+    "materials": 11,
+    "instances": 228
+  },
+  {
+    "id": "mahabodhi-temple",
+    "ok": true,
+    "meshes": 324,
+    "triangles": 200188,
+    "bytes": 7718850,
+    "geometries": 324,
+    "materials": 13,
+    "instances": 99
+  },
+  {
+    "id": "red-fort",
+    "ok": true,
+    "meshes": 934,
+    "triangles": 293874,
+    "bytes": 14842520,
+    "geometries": 836,
+    "materials": 35,
+    "instances": 529
+  },
+  {
+    "id": "old-parliament-house",
+    "ok": true,
+    "meshes": 66,
+    "triangles": 135424,
+    "bytes": 4556427,
+    "geometries": 64,
+    "materials": 18,
+    "instances": 956
+  },
+  {
+    "id": "rashtrapati-bhavan",
+    "ok": true,
+    "meshes": 155,
+    "triangles": 115284,
+    "bytes": 3446544,
+    "geometries": 150,
+    "materials": 25,
+    "instances": 594
+  },
+  {
+    "id": "humayuns-tomb",
+    "ok": true,
+    "meshes": 224,
+    "triangles": 120338,
+    "bytes": 6532220,
+    "geometries": 221,
+    "materials": 19,
+    "instances": 112
+  },
+  {
+    "id": "jama-masjid",
+    "ok": true,
+    "meshes": 302,
+    "triangles": 175132,
+    "bytes": 3884286,
+    "geometries": 301,
+    "materials": 23,
+    "instances": 8567
+  },
+  {
+    "id": "new-parliament-house",
+    "ok": true,
+    "meshes": 119,
+    "triangles": 162216,
+    "bytes": 1180340,
+    "geometries": 102,
+    "materials": 24,
+    "instances": 301
+  },
+  {
+    "id": "dilwara-temples",
+    "ok": true,
+    "meshes": 397,
+    "triangles": 137192,
+    "bytes": 2424423,
+    "geometries": 356,
+    "materials": 19,
+    "instances": 568
+  },
+  {
+    "id": "akshardham",
+    "ok": true,
+    "meshes": 290,
+    "triangles": 239586,
+    "bytes": 4061389,
+    "geometries": 249,
+    "materials": 29,
+    "instances": 931
+  },
+  {
+    "id": "kandariya-mahadeva",
+    "ok": true,
+    "meshes": 957,
+    "triangles": 185986,
+    "bytes": 2730695,
+    "geometries": 953,
+    "materials": 18,
+    "instances": 276
+  },
+  {
+    "id": "ranakpur-jain-temple",
+    "ok": true,
+    "meshes": 399,
+    "triangles": 169628,
+    "bytes": 2328932,
+    "geometries": 397,
+    "materials": 16,
+    "instances": 1026
+  },
+  {
+    "id": "chennakesava-temple",
+    "ok": true,
+    "meshes": 139,
+    "triangles": 97302,
+    "bytes": 3001264,
+    "geometries": 137,
+    "materials": 27,
+    "instances": 348
+  },
+  {
+    "id": "victoria-memorial",
+    "ok": true,
+    "meshes": 212,
+    "triangles": 277256,
+    "bytes": 8436362,
+    "geometries": 182,
+    "materials": 19,
+    "instances": 184
+  },
+  {
+    "id": "csmt",
+    "ok": true,
+    "meshes": 231,
+    "triangles": 243362,
+    "bytes": 6116919,
+    "geometries": 221,
+    "materials": 34,
+    "instances": 9630
+  },
+  {
+    "id": "kailasa-temple",
+    "ok": true,
+    "meshes": 210,
+    "triangles": 191990,
+    "bytes": 4257096,
+    "geometries": 171,
+    "materials": 22,
+    "instances": 143
+  },
+  {
+    "id": "vittala-temple-hampi",
+    "ok": true,
+    "meshes": 263,
+    "triangles": 250820,
+    "bytes": 9515115,
+    "geometries": 157,
+    "materials": 26,
+    "instances": 290
+  },
+  {
+    "id": "padmanabhaswamy-temple",
+    "ok": true,
+    "meshes": 145,
+    "triangles": 178880,
+    "bytes": 1605296,
+    "geometries": 144,
+    "materials": 36,
+    "instances": 8206
+  },
+  {
+    "id": "basilica-of-bom-jesus",
+    "ok": true,
+    "meshes": 62,
+    "triangles": 50080,
+    "bytes": 2181623,
+    "geometries": 62,
+    "materials": 24,
+    "instances": 134
+  },
+  {
+    "id": "kamakhya-temple",
+    "ok": true,
+    "meshes": 146,
+    "triangles": 76238,
+    "bytes": 1791044,
+    "geometries": 144,
+    "materials": 24,
+    "instances": 136
+  },
+  {
+    "id": "tawang-monastery",
+    "ok": true,
+    "meshes": 611,
+    "triangles": 175118,
+    "bytes": 3436260,
+    "geometries": 592,
+    "materials": 48,
+    "instances": 2013
+  },
+  {
+    "id": "amber-fort",
+    "ok": true,
+    "meshes": 429,
+    "triangles": 296572,
+    "bytes": 5445508,
+    "geometries": 396,
+    "materials": 33,
+    "instances": 533
+  },
+  {
+    "id": "rani-ki-vav",
+    "ok": true,
+    "meshes": 74,
+    "triangles": 172322,
+    "bytes": 9128088,
+    "geometries": 72,
+    "materials": 16,
+    "instances": 288
+  },
+  {
+    "id": "ramappa-temple",
+    "ok": true,
+    "meshes": 74,
+    "triangles": 59833,
+    "bytes": 2452380,
+    "geometries": 72,
+    "materials": 24,
+    "instances": 128
+  },
+  {
+    "id": "kedarnath-temple",
+    "ok": true,
+    "meshes": 252,
+    "triangles": 128933,
+    "bytes": 2869795,
+    "geometries": 210,
+    "materials": 35,
+    "instances": 794
+  },
+  {
+    "id": "hazratbal-shrine",
+    "ok": true,
+    "meshes": 91,
+    "triangles": 45817,
+    "bytes": 1945552,
+    "geometries": 89,
+    "materials": 25,
+    "instances": 120
+  },
+  {
+    "id": "shore-temple",
+    "ok": true,
+    "meshes": 195,
+    "triangles": 180352,
+    "bytes": 2088958,
+    "geometries": 125,
+    "materials": 31,
+    "instances": 264
+  },
+  {
+    "id": "gwalior-fort",
+    "ok": true,
+    "meshes": 283,
+    "triangles": 167572,
+    "bytes": 4852512,
+    "geometries": 280,
+    "materials": 24,
+    "instances": 351
+  },
+  {
+    "id": "nalanda-mahavihara",
+    "ok": true,
+    "meshes": 120,
+    "triangles": 45550,
+    "bytes": 1481644,
+    "geometries": 118,
+    "materials": 16,
+    "instances": 1347
+  },
+  {
+    "id": "tirumala-venkateswara-temple",
+    "ok": true,
+    "meshes": 167,
+    "triangles": 155572,
+    "bytes": 2724917,
+    "geometries": 156,
+    "materials": 38,
+    "instances": 4410
+  },
+  {
+    "id": "capitol-complex",
+    "ok": true,
+    "meshes": 99,
+    "triangles": 25696,
+    "bytes": 549768,
+    "geometries": 97,
+    "materials": 47,
+    "instances": 309
+  },
+  {
+    "id": "hidimba-devi-temple",
+    "ok": true,
+    "meshes": 107,
+    "triangles": 48580,
+    "bytes": 817564,
+    "geometries": 71,
+    "materials": 25,
+    "instances": 248
+  },
+  {
+    "id": "bandra-worli-sea-link",
+    "ok": true,
+    "meshes": 145,
+    "triangles": 163206,
+    "bytes": 3182132,
+    "geometries": 145,
+    "materials": 22,
+    "instances": 1048
+  },
+  {
+    "id": "buland-darwaza",
+    "ok": true,
+    "meshes": 1079,
+    "triangles": 142836,
+    "bytes": 6431559,
+    "geometries": 818,
+    "materials": 18,
+    "instances": 16
+  },
+  {
+    "id": "panch-mahal",
+    "ok": true,
+    "meshes": 50,
+    "triangles": 50626,
+    "bytes": 1219804,
+    "geometries": 48,
+    "materials": 11,
+    "instances": 1080
+  },
+  {
+    "id": "bara-imambara",
+    "ok": true,
+    "meshes": 350,
+    "triangles": 117284,
+    "bytes": 5233188,
+    "geometries": 345,
+    "materials": 26,
+    "instances": 233
+  },
+  {
+    "id": "rumi-darwaza",
+    "ok": true,
+    "meshes": 75,
+    "triangles": 38728,
+    "bytes": 1265200,
+    "geometries": 73,
+    "materials": 15,
+    "instances": 119
+  },
+  {
+    "id": "chota-imambara",
+    "ok": true,
+    "meshes": 212,
+    "triangles": 78014,
+    "bytes": 3274564,
+    "geometries": 210,
+    "materials": 25,
+    "instances": 110
+  },
+  {
+    "id": "itmad-ud-daulah",
+    "ok": true,
+    "meshes": 199,
+    "triangles": 105142,
+    "bytes": 4917236,
+    "geometries": 197,
+    "materials": 31,
+    "instances": 238
+  },
+  {
+    "id": "akbars-tomb",
+    "ok": true,
+    "meshes": 617,
+    "triangles": 199324,
+    "bytes": 7795699,
+    "geometries": 609,
+    "materials": 27,
+    "instances": 107
+  },
+  {
+    "id": "agra-fort",
+    "ok": true,
+    "meshes": 231,
+    "triangles": 134420,
+    "bytes": 6467506,
+    "geometries": 191,
+    "materials": 28,
+    "instances": 407
+  },
+  {
+    "id": "bibi-ka-maqbara",
+    "ok": true,
+    "meshes": 250,
+    "triangles": 108766,
+    "bytes": 5217898,
+    "geometries": 246,
+    "materials": 24,
+    "instances": 142
+  },
+  {
+    "id": "safdarjung-tomb",
+    "ok": true,
+    "meshes": 235,
+    "triangles": 93126,
+    "bytes": 4980350,
+    "geometries": 232,
+    "materials": 22,
+    "instances": 78
+  },
+  {
+    "id": "somnath-temple",
+    "ok": true,
+    "meshes": 447,
+    "triangles": 152530,
+    "bytes": 5397387,
+    "geometries": 441,
+    "materials": 31,
+    "instances": 129
+  },
+  {
+    "id": "mallikarjuna-temple",
+    "ok": true,
+    "meshes": 327,
+    "triangles": 292624,
+    "bytes": 2666940,
+    "geometries": 263,
+    "materials": 37,
+    "instances": 1812
+  },
+  {
+    "id": "mahakaleshwar-temple",
+    "ok": true,
+    "meshes": 209,
+    "triangles": 231516,
+    "bytes": 2003745,
+    "geometries": 181,
+    "materials": 44,
+    "instances": 6584
+  },
+  {
+    "id": "omkareshwar-temple",
+    "ok": true,
+    "meshes": 1294,
+    "triangles": 290200,
+    "bytes": 6688261,
+    "geometries": 1260,
+    "materials": 41,
+    "instances": 254
+  },
+  {
+    "id": "bhimashankar-temple",
+    "ok": true,
+    "meshes": 317,
+    "triangles": 202369,
+    "bytes": 2961622,
+    "geometries": 296,
+    "materials": 30,
+    "instances": 617
+  },
+  {
+    "id": "kashi-vishwanath-temple",
+    "ok": true,
+    "meshes": 492,
+    "triangles": 287222,
+    "bytes": 8219101,
+    "geometries": 471,
+    "materials": 38,
+    "instances": 7439
+  },
+  {
+    "id": "trimbakeshwar-temple",
+    "ok": true,
+    "meshes": 380,
+    "triangles": 231545,
+    "bytes": 3322986,
+    "geometries": 354,
+    "materials": 39,
+    "instances": 2782
+  },
+  {
+    "id": "baidyanath-temple",
+    "ok": true,
+    "meshes": 1563,
+    "triangles": 279520,
+    "bytes": 7766061,
+    "geometries": 1545,
+    "materials": 28,
+    "instances": 1792
+  },
+  {
+    "id": "nageshwar-temple",
+    "ok": true,
+    "meshes": 298,
+    "triangles": 268675,
+    "bytes": 8841868,
+    "geometries": 278,
+    "materials": 45,
+    "instances": 162
+  },
+  {
+    "id": "ramanathaswamy-temple",
+    "ok": true,
+    "meshes": 276,
+    "triangles": 191271,
+    "bytes": 2612928,
+    "geometries": 264,
+    "materials": 39,
+    "instances": 3855
+  },
+  {
+    "id": "grishneshwar-temple",
+    "ok": true,
+    "meshes": 356,
+    "triangles": 136520,
+    "bytes": 1824177,
+    "geometries": 336,
+    "materials": 29,
+    "instances": 419
+  },
+  {
+    "id": "dhamek-stupa",
+    "ok": true,
+    "meshes": 50,
+    "triangles": 71302,
+    "bytes": 1149228,
+    "geometries": 48,
+    "materials": 20,
+    "instances": 391
+  },
+  {
+    "id": "ajanta-caves",
+    "ok": true,
+    "meshes": 161,
+    "triangles": 178730,
+    "bytes": 4180386,
+    "geometries": 153,
+    "materials": 19,
+    "instances": 629
+  },
+  {
+    "id": "rumtek-monastery",
+    "ok": true,
+    "meshes": 336,
+    "triangles": 52912,
+    "bytes": 1410455,
+    "geometries": 320,
+    "materials": 44,
+    "instances": 931
+  },
+  {
+    "id": "thiksey-monastery",
+    "ok": true,
+    "meshes": 429,
+    "triangles": 124266,
+    "bytes": 2937950,
+    "geometries": 374,
+    "materials": 43,
+    "instances": 1909
+  },
+  {
+    "id": "key-monastery",
+    "ok": true,
+    "meshes": 222,
+    "triangles": 229964,
+    "bytes": 4166438,
+    "geometries": 162,
+    "materials": 42,
+    "instances": 4352
+  },
+  {
+    "id": "gommateshwara",
+    "ok": true,
+    "meshes": 87,
+    "triangles": 234195,
+    "bytes": 3223237,
+    "geometries": 63,
+    "materials": 20,
+    "instances": 1152
+  },
+  {
+    "id": "palitana-temples",
+    "ok": true,
+    "meshes": 289,
+    "triangles": 229856,
+    "bytes": 3869488,
+    "geometries": 261,
+    "materials": 27,
+    "instances": 1146
+  },
+  {
+    "id": "shikharji",
+    "ok": true,
+    "meshes": 506,
+    "triangles": 254556,
+    "bytes": 3805315,
+    "geometries": 473,
+    "materials": 22,
+    "instances": 1096
+  },
+  {
+    "id": "parshvanath-temple-khajuraho",
+    "ok": true,
+    "meshes": 325,
+    "triangles": 178958,
+    "bytes": 2130123,
+    "geometries": 300,
+    "materials": 22,
+    "instances": 291
+  },
+  {
+    "id": "soniji-ki-nasiyan",
+    "ok": true,
+    "meshes": 177,
+    "triangles": 58190,
+    "bytes": 1484693,
+    "geometries": 175,
+    "materials": 26,
+    "instances": 235
+  },
+  {
+    "id": "mehrangarh-fort",
+    "ok": true,
+    "meshes": 185,
+    "triangles": 203400,
+    "bytes": 6454516,
+    "geometries": 184,
+    "materials": 21,
+    "instances": 4265
+  },
+  {
+    "id": "chittorgarh-fort",
+    "ok": true,
+    "meshes": 214,
+    "triangles": 155494,
+    "bytes": 6624946,
+    "geometries": 212,
+    "materials": 24,
+    "instances": 2237
+  },
+  {
+    "id": "jaisalmer-fort",
+    "ok": true,
+    "meshes": 183,
+    "triangles": 298912,
+    "bytes": 8776436,
+    "geometries": 175,
+    "materials": 25,
+    "instances": 6143
+  },
+  {
+    "id": "golconda-fort",
+    "ok": true,
+    "meshes": 168,
+    "triangles": 101812,
+    "bytes": 3422468,
+    "geometries": 132,
+    "materials": 24,
+    "instances": 977
+  },
+  {
+    "id": "daulatabad-fort",
+    "ok": true,
+    "meshes": 96,
+    "triangles": 151580,
+    "bytes": 4477841,
+    "geometries": 70,
+    "materials": 25,
+    "instances": 1629
+  },
+  {
+    "id": "city-palace-udaipur",
+    "ok": true,
+    "meshes": 934,
+    "triangles": 191230,
+    "bytes": 10939872,
+    "geometries": 932,
+    "materials": 17,
+    "instances": 129
+  },
+  {
+    "id": "laxmi-vilas-palace",
+    "ok": true,
+    "meshes": 1619,
+    "triangles": 287156,
+    "bytes": 14943918,
+    "geometries": 1329,
+    "materials": 32,
+    "instances": 206
+  },
+  {
+    "id": "fort-aguada",
+    "ok": true,
+    "meshes": 58,
+    "triangles": 90236,
+    "bytes": 3175374,
+    "geometries": 58,
+    "materials": 24,
+    "instances": 85
+  },
+  {
+    "id": "bekal-fort",
+    "ok": true,
+    "meshes": 74,
+    "triangles": 53728,
+    "bytes": 1529848,
+    "geometries": 69,
+    "materials": 30,
+    "instances": 553
+  },
+  {
+    "id": "cooch-behar-palace",
+    "ok": true,
+    "meshes": 765,
+    "triangles": 217690,
+    "bytes": 8062278,
+    "geometries": 427,
+    "materials": 18,
+    "instances": 119
+  },
+  {
+    "id": "sher-shah-suri-tomb",
+    "ok": true,
+    "meshes": 414,
+    "triangles": 96788,
+    "bytes": 5710788,
+    "geometries": 412,
+    "materials": 20,
+    "instances": 50
+  },
+  {
+    "id": "cellular-jail",
+    "ok": true,
+    "meshes": 82,
+    "triangles": 83594,
+    "bytes": 3001268,
+    "geometries": 82,
+    "materials": 23,
+    "instances": 879
+  },
+  {
+    "id": "shaheed-minar",
+    "ok": true,
+    "meshes": 26,
+    "triangles": 22864,
+    "bytes": 409456,
+    "geometries": 24,
+    "materials": 15,
+    "instances": 124
+  },
+  {
+    "id": "tipu-sultan-gumbaz",
+    "ok": true,
+    "meshes": 70,
+    "triangles": 43126,
+    "bytes": 2093960,
+    "geometries": 67,
+    "materials": 21,
+    "instances": 156
+  },
+  {
+    "id": "qutb-shahi-tombs",
+    "ok": true,
+    "meshes": 394,
+    "triangles": 216052,
+    "bytes": 11609436,
+    "geometries": 392,
+    "materials": 17,
+    "instances": 148
+  },
+  {
+    "id": "vivekananda-rock-memorial",
+    "ok": true,
+    "meshes": 99,
+    "triangles": 65778,
+    "bytes": 1577721,
+    "geometries": 97,
+    "materials": 29,
+    "instances": 229
+  },
+  {
+    "id": "jallianwala-bagh",
+    "ok": true,
+    "meshes": 44,
+    "triangles": 44464,
+    "bytes": 576328,
+    "geometries": 41,
+    "materials": 31,
+    "instances": 1516
+  },
+  {
+    "id": "kargil-war-memorial",
+    "ok": true,
+    "meshes": 805,
+    "triangles": 138504,
+    "bytes": 3519586,
+    "geometries": 797,
+    "materials": 61,
+    "instances": 528
+  },
+  {
+    "id": "national-war-memorial",
+    "ok": true,
+    "meshes": 173,
+    "triangles": 134748,
+    "bytes": 1315256,
+    "geometries": 168,
+    "materials": 23,
+    "instances": 783
+  },
+  {
+    "id": "kirti-mandir",
+    "ok": true,
+    "meshes": 246,
+    "triangles": 71336,
+    "bytes": 1967468,
+    "geometries": 243,
+    "materials": 27,
+    "instances": 2080
+  },
+  {
+    "id": "lingaraja-temple",
+    "ok": true,
+    "meshes": 329,
+    "triangles": 278194,
+    "bytes": 5559577,
+    "geometries": 310,
+    "materials": 33,
+    "instances": 1558
+  },
+  {
+    "id": "modhera-sun-temple",
+    "ok": true,
+    "meshes": 126,
+    "triangles": 146004,
+    "bytes": 2383603,
+    "geometries": 120,
+    "materials": 22,
+    "instances": 867
+  },
+  {
+    "id": "dwarkadhish-temple",
+    "ok": true,
+    "meshes": 2230,
+    "triangles": 258490,
+    "bytes": 9098796,
+    "geometries": 2161,
+    "materials": 43,
+    "instances": 1167
+  },
+  {
+    "id": "badrinath-temple",
+    "ok": true,
+    "meshes": 103,
+    "triangles": 101978,
+    "bytes": 2027781,
+    "geometries": 92,
+    "materials": 47,
+    "instances": 3725
+  },
+  {
+    "id": "jantar-mantar-jaipur",
+    "ok": true,
+    "meshes": 179,
+    "triangles": 128206,
+    "bytes": 6140481,
+    "geometries": 173,
+    "materials": 37,
+    "instances": 1751
+  },
+  {
+    "id": "chand-baori",
+    "ok": true,
+    "meshes": 116,
+    "triangles": 42264,
+    "bytes": 1527570,
+    "geometries": 107,
+    "materials": 36,
+    "instances": 436
+  },
+  {
+    "id": "bishnupur-temples",
+    "ok": true,
+    "meshes": 121,
+    "triangles": 88166,
+    "bytes": 3287316,
+    "geometries": 113,
+    "materials": 29,
+    "instances": 296
+  },
+  {
+    "id": "dakshineswar-kali-temple",
+    "ok": true,
+    "meshes": 180,
+    "triangles": 124470,
+    "bytes": 3191887,
+    "geometries": 165,
+    "materials": 32,
+    "instances": 391
+  },
+  {
+    "id": "rang-ghar",
+    "ok": true,
+    "meshes": 94,
+    "triangles": 66372,
+    "bytes": 2043668,
+    "geometries": 86,
+    "materials": 29,
+    "instances": 238
+  },
+  {
+    "id": "ujjayanta-palace",
+    "ok": true,
+    "meshes": 122,
+    "triangles": 217288,
+    "bytes": 6042269,
+    "geometries": 114,
+    "materials": 28,
+    "instances": 492
+  },
+  {
+    "id": "bhoramdeo-temple",
+    "ok": true,
+    "meshes": 173,
+    "triangles": 195792,
+    "bytes": 1994123,
+    "geometries": 156,
+    "materials": 23,
+    "instances": 526
+  },
+  {
+    "id": "leh-palace",
+    "ok": true,
+    "meshes": 206,
+    "triangles": 116874,
+    "bytes": 2127191,
+    "geometries": 169,
+    "materials": 56,
+    "instances": 3139
+  },
+  {
+    "id": "virupaksha-temple-hampi",
+    "ok": true,
+    "meshes": 331,
+    "triangles": 204738,
+    "bytes": 5066183,
+    "geometries": 276,
+    "materials": 57,
+    "instances": 1490
+  },
+  {
+    "id": "howrah-station",
+    "ok": true,
+    "meshes": 562,
+    "triangles": 226930,
+    "bytes": 7816153,
+    "geometries": 540,
+    "materials": 293,
+    "instances": 7661
+  },
+  {
+    "id": "chennai-central",
+    "ok": true,
+    "meshes": 669,
+    "triangles": 177622,
+    "bytes": 6697253,
+    "geometries": 652,
+    "materials": 368,
+    "instances": 4249
+  },
+  {
+    "id": "charbagh-station",
+    "ok": true,
+    "meshes": 536,
+    "triangles": 287092,
+    "bytes": 9474706,
+    "geometries": 448,
+    "materials": 234,
+    "instances": 5086
+  },
+  {
+    "id": "mumbai-airport-t2",
+    "ok": true,
+    "meshes": 385,
+    "triangles": 246318,
+    "bytes": 1967956,
+    "geometries": 379,
+    "materials": 93,
+    "instances": 5247
+  },
+  {
+    "id": "bengaluru-airport-t2",
+    "ok": true,
+    "meshes": 270,
+    "triangles": 224938,
+    "bytes": 1589068,
+    "geometries": 248,
+    "materials": 77,
+    "instances": 2435
+  },
+  {
+    "id": "chenab-rail-bridge",
+    "ok": true,
+    "meshes": 218,
+    "triangles": 136398,
+    "bytes": 2786408,
+    "geometries": 216,
+    "materials": 50,
+    "instances": 2709
+  },
+  {
+    "id": "new-pamban-bridge",
+    "ok": true,
+    "meshes": 277,
+    "triangles": 199226,
+    "bytes": 1971192,
+    "geometries": 269,
+    "materials": 79,
+    "instances": 8788
+  },
+  {
+    "id": "vidhana-soudha",
+    "ok": true,
+    "meshes": 277,
+    "triangles": 269612,
+    "bytes": 10516006,
+    "geometries": 263,
+    "materials": 31,
+    "instances": 2038
+  },
+  {
+    "id": "matrimandir",
+    "ok": true,
+    "meshes": 120,
+    "triangles": 159860,
+    "bytes": 1266264,
+    "geometries": 68,
+    "materials": 28,
+    "instances": 1713
+  },
+  {
+    "id": "statue-of-equality",
+    "ok": true,
+    "meshes": 354,
+    "triangles": 288032,
+    "bytes": 1666412,
+    "geometries": 169,
+    "materials": 30,
+    "instances": 2977
+  },
+  {
+    "id": "satish-dhawan-space-centre",
+    "ok": true,
+    "meshes": 111,
+    "triangles": 144850,
+    "bytes": 643497,
+    "geometries": 107,
+    "materials": 28,
+    "instances": 2994
+  },
+  {
+    "id": "prem-mandir",
+    "ok": true,
+    "meshes": 905,
+    "triangles": 171730,
+    "bytes": 3879464,
+    "geometries": 789,
+    "materials": 28,
+    "instances": 348
+  },
+  {
+    "id": "iskcon-temple-bangalore",
+    "ok": true,
+    "meshes": 219,
+    "triangles": 147316,
+    "bytes": 2774940,
+    "geometries": 214,
+    "materials": 40,
+    "instances": 2208
+  },
+  {
+    "id": "adiyogi",
+    "ok": true,
+    "meshes": 46,
+    "triangles": 184266,
+    "bytes": 3862408,
+    "geometries": 44,
+    "materials": 26,
+    "instances": 246
+  },
+  {
+    "id": "sheikh-chilli-tomb",
+    "ok": true,
+    "meshes": 473,
+    "triangles": 119144,
+    "bytes": 5299722,
+    "geometries": 369,
+    "materials": 33,
+    "instances": 676
+  },
+  {
+    "id": "martand-sun-temple",
+    "ok": true,
+    "meshes": 79,
+    "triangles": 71671,
+    "bytes": 1825202,
+    "geometries": 70,
+    "materials": 15,
+    "instances": 572
+  },
+  {
+    "id": "jahaz-mahal",
+    "ok": true,
+    "meshes": 159,
+    "triangles": 108686,
+    "bytes": 4811330,
+    "geometries": 154,
+    "materials": 22,
+    "instances": 116
+  },
+  {
+    "id": "pancha-rathas",
+    "ok": true,
+    "meshes": 289,
+    "triangles": 89305,
+    "bytes": 3207767,
+    "geometries": 273,
+    "materials": 20,
+    "instances": 241
+  },
+  {
+    "id": "airavatesvara-temple",
+    "ok": true,
+    "meshes": 438,
+    "triangles": 170673,
+    "bytes": 3763871,
+    "geometries": 369,
+    "materials": 34,
+    "instances": 434
+  },
+  {
+    "id": "mukteswara-temple",
+    "ok": true,
+    "meshes": 206,
+    "triangles": 39008,
+    "bytes": 1552011,
+    "geometries": 168,
+    "materials": 28,
+    "instances": 100
+  },
+  {
+    "id": "kumbhalgarh-fort",
+    "ok": true,
+    "meshes": 83,
+    "triangles": 196604,
+    "bytes": 3325070,
+    "geometries": 72,
+    "materials": 22,
+    "instances": 3426
+  },
+  {
+    "id": "warangal-fort",
+    "ok": true,
+    "meshes": 102,
+    "triangles": 78925,
+    "bytes": 2494362,
+    "geometries": 94,
+    "materials": 21,
+    "instances": 306
+  },
+  {
+    "id": "lepakshi-temple",
+    "ok": true,
+    "meshes": 453,
+    "triangles": 187093,
+    "bytes": 3350678,
+    "geometries": 194,
+    "materials": 37,
+    "instances": 399
+  },
+  {
+    "id": "jageshwar-temples",
+    "ok": true,
+    "meshes": 199,
+    "triangles": 86092,
+    "bytes": 2075624,
+    "geometries": 197,
+    "materials": 26,
+    "instances": 437
+  },
+  {
+    "id": "hazarduari-palace",
+    "ok": true,
+    "meshes": 250,
+    "triangles": 173258,
+    "bytes": 8164496,
+    "geometries": 247,
+    "materials": 28,
+    "instances": 206
+  },
+  {
+    "id": "shaniwar-wada",
+    "ok": true,
+    "meshes": 105,
+    "triangles": 109662,
+    "bytes": 1962360,
+    "geometries": 99,
+    "materials": 35,
+    "instances": 5640
+  },
+  {
+    "id": "kangra-fort",
+    "ok": true,
+    "meshes": 229,
+    "triangles": 205482,
+    "bytes": 5666739,
+    "geometries": 223,
+    "materials": 30,
+    "instances": 2166
+  },
+  {
+    "id": "talatal-ghar",
+    "ok": true,
+    "meshes": 51,
+    "triangles": 93588,
+    "bytes": 4777790,
+    "geometries": 43,
+    "materials": 22,
+    "instances": 224
+  },
+  {
+    "id": "mattancherry-palace",
+    "ok": true,
+    "meshes": 125,
+    "triangles": 40742,
+    "bytes": 1375180,
+    "geometries": 122,
+    "materials": 33,
+    "instances": 454
+  },
+  {
+    "id": "se-cathedral",
+    "ok": true,
+    "meshes": 75,
+    "triangles": 54912,
+    "bytes": 2299478,
+    "geometries": 73,
+    "materials": 26,
+    "instances": 172
+  },
+  {
+    "id": "laxman-temple-sirpur",
+    "ok": true,
+    "meshes": 215,
+    "triangles": 41142,
+    "bytes": 1704624,
+    "geometries": 174,
+    "materials": 25,
+    "instances": 122
+  },
+  {
+    "id": "purana-qila",
+    "ok": true,
+    "meshes": 815,
+    "triangles": 186166,
+    "bytes": 5988558,
+    "geometries": 564,
+    "materials": 34,
+    "instances": 1918
+  },
+  {
+    "id": "pattadakal-temples",
+    "ok": true,
+    "meshes": 1457,
+    "triangles": 214703,
+    "bytes": 5458292,
+    "geometries": 1035,
+    "materials": 29,
+    "instances": 181
+  },
+  {
+    "id": "vikramshila-mahavihara",
+    "ok": true,
+    "meshes": 88,
+    "triangles": 35882,
+    "bytes": 979860,
+    "geometries": 80,
+    "materials": 24,
+    "instances": 980
+  },
+  {
+    "id": "jahangir-mahal-orchha",
+    "ok": true,
+    "meshes": 370,
+    "triangles": 197170,
+    "bytes": 8446678,
+    "geometries": 364,
+    "materials": 27,
+    "instances": 200
+  },
+  {
+    "id": "bhojeshwar-temple",
+    "ok": true,
+    "meshes": 106,
+    "triangles": 52228,
+    "bytes": 1798728,
+    "geometries": 101,
+    "materials": 18,
+    "instances": 126
+  },
+  {
+    "id": "lotus-mahal-hampi",
+    "ok": true,
+    "meshes": 301,
+    "triangles": 78170,
+    "bytes": 2269837,
+    "geometries": 263,
+    "materials": 19,
+    "instances": 220
+  },
+  {
+    "id": "takht-sri-hazur-sahib",
+    "ok": true,
+    "meshes": 73,
+    "triangles": 166350,
+    "bytes": 7026572,
+    "geometries": 70,
+    "materials": 26,
+    "instances": 1133
+  },
+  {
+    "id": "takht-sri-patna-sahib",
+    "ok": true,
+    "meshes": 73,
+    "triangles": 246540,
+    "bytes": 9774440,
+    "geometries": 71,
+    "materials": 29,
+    "instances": 1844
+  },
+  {
+    "id": "takht-sri-keshgarh-sahib",
+    "ok": true,
+    "meshes": 40,
+    "triangles": 248424,
+    "bytes": 10463914,
+    "geometries": 35,
+    "materials": 26,
+    "instances": 941
+  },
+  {
+    "id": "gurudwara-bangla-sahib",
+    "ok": true,
+    "meshes": 88,
+    "triangles": 196592,
+    "bytes": 7639835,
+    "geometries": 82,
+    "materials": 30,
+    "instances": 2413
+  },
+  {
+    "id": "hemkund-sahib",
+    "ok": true,
+    "meshes": 65,
+    "triangles": 83114,
+    "bytes": 2238749,
+    "geometries": 61,
+    "materials": 35,
+    "instances": 556
+  },
+  {
+    "id": "st-pauls-cathedral-kolkata",
+    "ok": true,
+    "meshes": 70,
+    "triangles": 201424,
+    "bytes": 7786186,
+    "geometries": 64,
+    "materials": 38,
+    "instances": 1843
+  },
+  {
+    "id": "san-thome-basilica",
+    "ok": true,
+    "meshes": 54,
+    "triangles": 193970,
+    "bytes": 7691639,
+    "geometries": 51,
+    "materials": 34,
+    "instances": 926
+  },
+  {
+    "id": "christ-church-shimla",
+    "ok": true,
+    "meshes": 59,
+    "triangles": 118464,
+    "bytes": 2708394,
+    "geometries": 57,
+    "materials": 36,
+    "instances": 2608
+  },
+  {
+    "id": "immaculate-conception-panaji",
+    "ok": true,
+    "meshes": 66,
+    "triangles": 131860,
+    "bytes": 2798657,
+    "geometries": 55,
+    "materials": 38,
+    "instances": 1403
+  },
+  {
+    "id": "solomons-temple-aizawl",
+    "ok": true,
+    "meshes": 44,
+    "triangles": 212480,
+    "bytes": 4355268,
+    "geometries": 36,
+    "materials": 24,
+    "instances": 4350
+  },
+  {
+    "id": "st-francis-church-kochi",
+    "ok": true,
+    "meshes": 92,
+    "triangles": 42870,
+    "bytes": 1663824,
+    "geometries": 81,
+    "materials": 38,
+    "instances": 865
+  },
+  {
+    "id": "taj-ul-masajid",
+    "ok": true,
+    "meshes": 934,
+    "triangles": 253964,
+    "bytes": 11426708,
+    "geometries": 448,
+    "materials": 37,
+    "instances": 990
+  },
+  {
+    "id": "mecca-masjid-hyderabad",
+    "ok": true,
+    "meshes": 211,
+    "triangles": 103510,
+    "bytes": 5179780,
+    "geometries": 178,
+    "materials": 23,
+    "instances": 1679
+  },
+  {
+    "id": "adhai-din-ka-jhonpra",
+    "ok": true,
+    "meshes": 91,
+    "triangles": 66538,
+    "bytes": 2241372,
+    "geometries": 82,
+    "materials": 20,
+    "instances": 1055
+  },
+  {
+    "id": "cheraman-juma-masjid",
+    "ok": true,
+    "meshes": 76,
+    "triangles": 90944,
+    "bytes": 774775,
+    "geometries": 62,
+    "materials": 41,
+    "instances": 1431
+  },
+  {
+    "id": "sidi-saiyyed-mosque",
+    "ok": true,
+    "meshes": 87,
+    "triangles": 45058,
+    "bytes": 9643836,
+    "geometries": 73,
+    "materials": 39,
+    "instances": 694
+  },
+  {
+    "id": "paradesi-synagogue",
+    "ok": true,
+    "meshes": 65,
+    "triangles": 34929,
+    "bytes": 936159,
+    "geometries": 54,
+    "materials": 39,
+    "instances": 792
+  },
+  {
+    "id": "knesseth-eliyahoo-synagogue",
+    "ok": true,
+    "meshes": 39,
+    "triangles": 100356,
+    "bytes": 4186048,
+    "geometries": 32,
+    "materials": 26,
+    "instances": 719
+  },
+  {
+    "id": "wadiaji-atash-behram",
+    "ok": true,
+    "meshes": 46,
+    "triangles": 23616,
+    "bytes": 895958,
+    "geometries": 37,
+    "materials": 26,
+    "instances": 568
+  },
+  {
+    "id": "namdroling-monastery",
+    "ok": true,
+    "meshes": 1205,
+    "triangles": 149112,
+    "bytes": 2339795,
+    "geometries": 1109,
+    "materials": 69,
+    "instances": 1888
+  },
+  {
+    "id": "dholavira",
+    "ok": true,
+    "meshes": 124,
+    "triangles": 127144,
+    "bytes": 2221736,
+    "geometries": 116,
+    "materials": 22,
+    "instances": 1767
+  },
+  {
+    "id": "lothal",
+    "ok": true,
+    "meshes": 150,
+    "triangles": 81936,
+    "bytes": 1738756,
+    "geometries": 139,
+    "materials": 22,
+    "instances": 1218
+  },
+  {
+    "id": "barabar-caves",
+    "ok": true,
+    "meshes": 116,
+    "triangles": 113526,
+    "bytes": 2507448,
+    "geometries": 108,
+    "materials": 27,
+    "instances": 300
+  },
+  {
+    "id": "ashokan-pillar-vaishali",
+    "ok": true,
+    "meshes": 83,
+    "triangles": 80592,
+    "bytes": 1870032,
+    "geometries": 73,
+    "materials": 24,
+    "instances": 654
+  },
+  {
+    "id": "karla-caves",
+    "ok": true,
+    "meshes": 262,
+    "triangles": 222058,
+    "bytes": 3180282,
+    "geometries": 196,
+    "materials": 27,
+    "instances": 721
+  },
+  {
+    "id": "elephanta-caves",
+    "ok": true,
+    "meshes": 150,
+    "triangles": 176204,
+    "bytes": 5748477,
+    "geometries": 115,
+    "materials": 23,
+    "instances": 221
+  },
+  {
+    "id": "gangaikonda-cholapuram",
+    "ok": true,
+    "meshes": 152,
+    "triangles": 221915,
+    "bytes": 7061396,
+    "geometries": 144,
+    "materials": 35,
+    "instances": 393
+  },
+  {
+    "id": "kailasanathar-temple",
+    "ok": true,
+    "meshes": 74,
+    "triangles": 220411,
+    "bytes": 3317289,
+    "geometries": 71,
+    "materials": 24,
+    "instances": 725
+  },
+  {
+    "id": "hoysaleswara-temple",
+    "ok": true,
+    "meshes": 196,
+    "triangles": 177818,
+    "bytes": 3882224,
+    "geometries": 189,
+    "materials": 41,
+    "instances": 466
+  },
+  {
+    "id": "durga-temple-aihole",
+    "ok": true,
+    "meshes": 216,
+    "triangles": 69320,
+    "bytes": 3594590,
+    "geometries": 178,
+    "materials": 35,
+    "instances": 46
+  },
+  {
+    "id": "teli-ka-mandir",
+    "ok": true,
+    "meshes": 79,
+    "triangles": 131218,
+    "bytes": 5195435,
+    "geometries": 71,
+    "materials": 50,
+    "instances": 218
+  },
+  {
+    "id": "vadakkunnathan-temple",
+    "ok": true,
+    "meshes": 649,
+    "triangles": 121705,
+    "bytes": 2468051,
+    "geometries": 522,
+    "materials": 38,
+    "instances": 2798
+  },
+  {
+    "id": "masrur-temples",
+    "ok": true,
+    "meshes": 52,
+    "triangles": 85978,
+    "bytes": 2957124,
+    "geometries": 45,
+    "materials": 28,
+    "instances": 353
+  },
+  {
+    "id": "bateshwar-temples",
+    "ok": true,
+    "meshes": 108,
+    "triangles": 251612,
+    "bytes": 2947050,
+    "geometries": 65,
+    "materials": 28,
+    "instances": 1028
+  },
+  {
+    "id": "adalaj-stepwell",
+    "ok": true,
+    "meshes": 47,
+    "triangles": 67244,
+    "bytes": 1520624,
+    "geometries": 40,
+    "materials": 20,
+    "instances": 305
+  },
+  {
+    "id": "agrasen-ki-baoli",
+    "ok": true,
+    "meshes": 43,
+    "triangles": 69962,
+    "bytes": 1514996,
+    "geometries": 38,
+    "materials": 20,
+    "instances": 3857
+  },
+  {
+    "id": "tughlaqabad-fort",
+    "ok": true,
+    "meshes": 247,
+    "triangles": 147866,
+    "bytes": 2526325,
+    "geometries": 171,
+    "materials": 24,
+    "instances": 3112
+  },
+  {
+    "id": "mahmud-gawan-madrasa",
+    "ok": true,
+    "meshes": 62,
+    "triangles": 81986,
+    "bytes": 4360094,
+    "geometries": 59,
+    "materials": 36,
+    "instances": 1075
+  },
+  {
+    "id": "ibrahim-rauza",
+    "ok": true,
+    "meshes": 66,
+    "triangles": 178252,
+    "bytes": 8643828,
+    "geometries": 64,
+    "materials": 30,
+    "instances": 235
+  },
+  {
+    "id": "bara-gumbad",
+    "ok": true,
+    "meshes": 50,
+    "triangles": 92832,
+    "bytes": 5032322,
+    "geometries": 45,
+    "materials": 31,
+    "instances": 266
+  },
+  {
+    "id": "viceregal-lodge-shimla",
+    "ok": true,
+    "meshes": 38,
+    "triangles": 106208,
+    "bytes": 2330159,
+    "geometries": 37,
+    "materials": 30,
+    "instances": 2025
+  },
+  {
+    "id": "eros-cinema",
+    "ok": true,
+    "meshes": 74,
+    "triangles": 55520,
+    "bytes": 1476637,
+    "geometries": 49,
+    "materials": 24,
+    "instances": 1838
+  },
+  {
+    "id": "umaid-bhawan-palace",
+    "ok": true,
+    "meshes": 87,
+    "triangles": 174910,
+    "bytes": 2695024,
+    "geometries": 81,
+    "materials": 34,
+    "instances": 6327
+  },
+  {
+    "id": "iim-ahmedabad",
+    "ok": true,
+    "meshes": 33,
+    "triangles": 84708,
+    "bytes": 2128980,
+    "geometries": 27,
+    "materials": 16,
+    "instances": 2801
+  },
+  {
+    "id": "falaknuma-palace",
+    "ok": true,
+    "meshes": 60,
+    "triangles": 224076,
+    "bytes": 7743140,
+    "geometries": 54,
+    "materials": 30,
+    "instances": 2112
+  },
+  {
+    "id": "kangla-fort",
+    "ok": true,
+    "meshes": 140,
+    "triangles": 248876,
+    "bytes": 3783997,
+    "geometries": 121,
+    "materials": 49,
+    "instances": 5438
+  },
+  {
+    "id": "living-root-bridge-nongriat",
+    "ok": true,
+    "meshes": 82,
+    "triangles": 178180,
+    "bytes": 2439068,
+    "geometries": 65,
+    "materials": 21,
+    "instances": 880
+  },
+  {
+    "id": "kohima-war-cemetery",
+    "ok": true,
+    "meshes": 83,
+    "triangles": 259924,
+    "bytes": 1416496,
+    "geometries": 75,
+    "materials": 33,
+    "instances": 3900
+  },
+  {
+    "id": "moti-daman-fort",
+    "ok": true,
+    "meshes": 134,
+    "triangles": 125730,
+    "bytes": 1901512,
+    "geometries": 119,
+    "materials": 49,
+    "instances": 6575
+  },
+  {
+    "id": "aayi-mandapam",
+    "ok": true,
+    "meshes": 358,
+    "triangles": 116436,
+    "bytes": 2191816,
+    "geometries": 344,
+    "materials": 192,
+    "instances": 1303
+  },
+  {
+    "id": "bombay-high-court",
+    "ok": true,
+    "meshes": 120,
+    "triangles": 236072,
+    "bytes": 9508809,
+    "geometries": 105,
+    "materials": 35,
+    "instances": 2105
+  },
+  {
+    "id": "rajabai-clock-tower",
+    "ok": true,
+    "meshes": 90,
+    "triangles": 175844,
+    "bytes": 5762102,
+    "geometries": 81,
+    "materials": 37,
+    "instances": 1948
+  },
+  {
+    "id": "bmc-building",
+    "ok": true,
+    "meshes": 90,
+    "triangles": 252276,
+    "bytes": 12868997,
+    "geometries": 66,
+    "materials": 34,
+    "instances": 3136
+  },
+  {
+    "id": "mumbai-gpo",
+    "ok": true,
+    "meshes": 108,
+    "triangles": 197160,
+    "bytes": 9103222,
+    "geometries": 89,
+    "materials": 34,
+    "instances": 1800
+  },
+  {
+    "id": "asiatic-society-town-hall",
+    "ok": true,
+    "meshes": 148,
+    "triangles": 101736,
+    "bytes": 2273003,
+    "geometries": 131,
+    "materials": 52,
+    "instances": 2753
+  },
+  {
+    "id": "telangana-high-court",
+    "ok": true,
+    "meshes": 116,
+    "triangles": 181826,
+    "bytes": 7021077,
+    "geometries": 97,
+    "materials": 49,
+    "instances": 1368
+  },
+  {
+    "id": "calcutta-high-court",
+    "ok": true,
+    "meshes": 108,
+    "triangles": 262498,
+    "bytes": 9929794,
+    "geometries": 99,
+    "materials": 37,
+    "instances": 2468
+  },
+  {
+    "id": "writers-building",
+    "ok": true,
+    "meshes": 72,
+    "triangles": 177848,
+    "bytes": 5941940,
+    "geometries": 66,
+    "materials": 36,
+    "instances": 3213
+  },
+  {
+    "id": "kolkata-gpo",
+    "ok": true,
+    "meshes": 81,
+    "triangles": 145698,
+    "bytes": 4614099,
+    "geometries": 60,
+    "materials": 40,
+    "instances": 1905
+  },
+  {
+    "id": "raj-bhavan-kolkata",
+    "ok": true,
+    "meshes": 153,
+    "triangles": 186076,
+    "bytes": 3732021,
+    "geometries": 141,
+    "materials": 37,
+    "instances": 4826
+  },
+  {
+    "id": "patna-high-court",
+    "ok": true,
+    "meshes": 119,
+    "triangles": 139574,
+    "bytes": 3515246,
+    "geometries": 105,
+    "materials": 33,
+    "instances": 987
+  },
+  {
+    "id": "la-martiniere-lucknow",
+    "ok": true,
+    "meshes": 85,
+    "triangles": 207104,
+    "bytes": 8044394,
+    "geometries": 72,
+    "materials": 25,
+    "instances": 402
+  },
+  {
+    "id": "madras-high-court",
+    "ok": true,
+    "meshes": 524,
+    "triangles": 289144,
+    "bytes": 9341266,
+    "geometries": 460,
+    "materials": 46,
+    "instances": 3294
+  },
+  {
+    "id": "senate-house-chennai",
+    "ok": true,
+    "meshes": 156,
+    "triangles": 213470,
+    "bytes": 10170880,
+    "geometries": 147,
+    "materials": 43,
+    "instances": 1662
+  },
+  {
+    "id": "ripon-building",
+    "ok": true,
+    "meshes": 323,
+    "triangles": 159560,
+    "bytes": 3149826,
+    "geometries": 279,
+    "materials": 50,
+    "instances": 3062
+  },
+  {
+    "id": "fort-st-george",
+    "ok": true,
+    "meshes": 232,
+    "triangles": 224312,
+    "bytes": 5793297,
+    "geometries": 214,
+    "materials": 67,
+    "instances": 6072
+  },
+  {
+    "id": "karnataka-high-court",
+    "ok": true,
+    "meshes": 250,
+    "triangles": 195368,
+    "bytes": 3964988,
+    "geometries": 161,
+    "materials": 32,
+    "instances": 2104
+  },
+  {
+    "id": "iisc-bangalore",
+    "ok": true,
+    "meshes": 94,
+    "triangles": 152562,
+    "bytes": 4728260,
+    "geometries": 74,
+    "materials": 24,
+    "instances": 498
+  },
+  {
+    "id": "supreme-court-of-india",
+    "ok": true,
+    "meshes": 193,
+    "triangles": 145944,
+    "bytes": 2658874,
+    "geometries": 179,
+    "materials": 33,
+    "instances": 2914
+  },
+  {
+    "id": "secretariat-new-delhi",
+    "ok": true,
+    "meshes": 599,
+    "triangles": 227988,
+    "bytes": 5015510,
+    "geometries": 489,
+    "materials": 28,
+    "instances": 2230
+  },
+  {
+    "id": "st-stephens-college",
+    "ok": true,
+    "meshes": 224,
+    "triangles": 125296,
+    "bytes": 4114525,
+    "geometries": 210,
+    "materials": 27,
+    "instances": 1228
+  },
+  {
+    "id": "allahabad-high-court",
+    "ok": true,
+    "meshes": 131,
+    "triangles": 159852,
+    "bytes": 4128709,
+    "geometries": 113,
+    "materials": 39,
+    "instances": 1675
+  },
+  {
+    "id": "iit-roorkee",
+    "ok": true,
+    "meshes": 118,
+    "triangles": 203972,
+    "bytes": 3038855,
+    "geometries": 106,
+    "materials": 31,
+    "instances": 919
+  },
+  {
+    "id": "forest-research-institute",
+    "ok": true,
+    "meshes": 109,
+    "triangles": 252064,
+    "bytes": 7424272,
+    "geometries": 97,
+    "materials": 31,
+    "instances": 2059
+  }
+]

@@ -6,6 +6,7 @@ import { retrieveKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
 import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
+import { buildTajDome } from "@/lib/architecture/taj-dome";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -312,6 +313,22 @@ const TOOLS: AnyToolSpec[] = [
         programs: { definitions, instances: ctx.plan.programs?.instances ?? [] },
       };
       return { ok: true, data: { registered: true, key: parsed.data.key, definitionCount: definitions.length } };
+    },
+  }),
+  defineTool({
+    name: "place_taj_dome_shell",
+    description: "Place the actual Taj Mahal upstream dome shell on a newly constructed model, scaled and positioned in metres. The source's separate crown, drum and finial are not included.",
+    schema: z.object({ id: z.string().min(1).max(60), radius: z.number().positive().max(1000), center: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]), base: z.number().min(0).max(100000) }),
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "Construct a model before placing the dome shell." };
+      if (ctx.model.units !== "m") return { ok: false, error: "The source dome placement currently requires model units in metres." };
+      const form = buildTajDome(args);
+      const operation: ModelOperation = { kind: "add_form", form };
+      const result = applyOperations(ctx.model, [operation]);
+      if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
+      ctx.model = result.model;
+      if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), operation];
+      return { ok: true, data: { id: form.id, source: form.kind === "mesh" ? form.sourceProgram : undefined, scope: "dome shell only" } };
     },
   }),
   defineTool({

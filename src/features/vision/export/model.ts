@@ -2,7 +2,14 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { PHOTO_SURFACES, type SurfaceKind } from "@/lib/geometry/pbr";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { DataTexture, InstancedMesh, Mesh, MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
+import { DataTexture, InstancedMesh, Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D, type Texture } from "three";
+
+/** Export an already-built scene without disposing resources owned by its interactive viewer. */
+export async function exportSceneGlb(object: Object3D): Promise<Blob> {
+  const file = await new GLTFExporter().parseAsync(object, { binary: true });
+  if (!(file instanceof ArrayBuffer)) throw new Error("Studio could not export a binary model.");
+  return new Blob([file], { type: "model/gltf-binary" });
+}
 
 /** Export the same world-scale meshes as the interactive view, including walls with cutouts and pierced slabs. */
 export async function exportModelGlb(model: Geometry, { materialLibrary }: { materialLibrary?: string } = {}) {
@@ -41,9 +48,7 @@ export async function exportModelGlb(model: Geometry, { materialLibrary }: { mat
       }
       object.userData.materials = "Photographic finishes use the bundled CC0 Poly Haven library.";
     }
-    const file = await new GLTFExporter().parseAsync(object, { binary: true });
-    if (!(file instanceof ArrayBuffer)) throw new Error("Studio could not export a binary model.");
-    return new Blob([file], { type: "model/gltf-binary" });
+    return await exportSceneGlb(object);
   } finally {
     const geometries = new Set<BufferGeometry>();
     object.traverse((node) => {
