@@ -1,0 +1,386 @@
+import type { FunctionDeclaration } from "@google/genai";
+import { z } from "zod";
+import { toGeminiSchema } from "@/lib/gemini/policy";
+import { inspectModel } from "@/lib/architecture/inspect";
+import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
+import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
+import { componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
+import { validateGeometry } from "@/lib/geometry/validate";
+import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
+import { applyOperations, describeModel, normaliseOperation, selectionScope, WireOperation, type ModelOperation } from "@/lib/model/operations";
+import { compileConstruction } from "./construction";
+import { ConstructionPlan, Programs } from "./construction-schema";
+import type { Analysis, Geometry, SketchModel, SpecFact } from "./schemas";
+
+/** Shared mutable tool-execution state for one bounded architectural reasoning session. */
+export type ArchitecturalToolContext = {
+  sourceCount: number;
+  facts?: SpecFact[];
+  reference?: SketchModel;
+  aspect?: number;
+  analysis?: Analysis;
+  plan?: ConstructionPlan;
+  model?: Geometry;
+};
+
+export type ToolCallResult =
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; error: string };
+
+type AnyToolSpec = {
+  name: string;
+  description: string;
+  schema: z.ZodTypeAny;
+  run: (args: unknown, ctx: ArchitecturalToolContext) => Record<string, unknown> | ToolCallResult;
+};
+
+function defineTool<TArgs>(spec: {
+  name: string;
+  description: string;
+  schema: z.ZodType<TArgs>;
+  run: (args: TArgs, ctx: ArchitecturalToolContext) => Record<string, unknown> | ToolCallResult;
+}): AnyToolSpec {
+  return spec as AnyToolSpec;
+}
+
+const emptySchema = z.object({});
+
+const TOOLS: AnyToolSpec[] = [
+  defineTool({
+    name: "inspect_reference",
+    description: "Inspect the analysed architectural references, extracted spaces, confirmed dimensions, and unresolved ambiguities.",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.analysis && !ctx.reference) {
+        return { ok: false, error: "No reference analysis or sketch model is attached to this session." };
+      }
+      const spaces = ctx.reference?.spaces ?? [];
+      const counts = {
+        confirmed: spaces.filter((s) => s.provenance === "confirmed").length,
+        observed: spaces.filter((s) => s.provenance === "observed").length,
+        inferred: spaces.filter((s) => s.provenance === "inferred").length,
+      };
+      return {
+        ok: true,
+        data: {
+          sourceCount: ctx.sourceCount,
+          hasScale: ctx.reference?.hasScale ?? Boolean(ctx.analysis?.visibleDimensions.length),
+          levels: ctx.reference?.levels ?? [],
+          spaceCount: spaces.length,
+          provenanceCounts: counts,
+          spaces: spaces.slice(0, 24).map((s) => ({ id: s.id, label: s.label, type: s.type, level: s.level, provenance: s.provenance })),
+          unresolved: ctx.reference?.unresolved ?? [],
+          visibleDimensions: ctx.analysis?.visibleDimensions ?? [],
+          facts: (ctx.facts ?? []).slice(0, 24),
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "retrieve_architectural_knowledge",
+    description: "Retrieve verified architectural terminology, spatial principles, structural systems, and geometric construction recipes for the design.",
+    schema: z.object({
+      query: z.string().min(1).max(400),
+      include: z.array(z.string().max(40)).max(8).optional(),
+      limit: z.number().int().min(1).max(16).optional(),
+    }),
+    run: (args) => {
+      const { concepts, digest } = retrieveKnowledge(args.query, { include: args.include, limit: args.limit ?? 8, maxChars: 2400 });
+      return {
+        ok: true,
+        data: {
+          count: concepts.length,
+          concepts: concepts.map((c) => ({ id: c.id, term: c.term, category: c.category, geometry: c.geometry, definition: c.definition })),
+          digest,
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "retrieve_precedents",
+    description: "Retrieve documented architectural precedents (with Wikidata items) and compositional strategies matching the query and styles.",
+    schema: z.object({
+      query: z.string().min(1).max(400),
+      styles: z.array(z.string().max(40)).max(4).optional(),
+      limit: z.number().int().min(1).max(6).optional(),
+    }),
+    run: (args) => {
+      const matches = precedentsForText(args.query, args.styles ?? [], args.limit ?? 3);
+      return {
+        ok: true,
+        data: {
+          count: matches.length,
+          precedents: matches.map(({ precedent, reasons }) => ({
+            id: precedent.id,
+            name: precedent.name,
+            wikidata: precedent.wikidata,
+            built: precedent.built,
+            place: precedent.place,
+            reasons,
+            strategies: precedent.strategies.map((s) => ({ strategy: s.strategy, goal: s.goal })),
+          })),
+          digest: describePrecedents(matches, 1200),
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "inspect_geometry",
+    description: "Inspect the current compiled 3D model inventory (levels, walls, openings, slabs, parametric forms, assemblies, and structural validity).",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet. Execute a construction program first." };
+      const validation = validateGeometry(ctx.model);
+      return {
+        ok: true,
+        data: {
+          summary: describeModel(ctx.model),
+          validation,
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "inspect_spatial_relationships",
+    description: "Inspect hierarchical assemblies, vertical stacking (restsOn), storey footprints, and room-wall topology in the current model.",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const m = ctx.model;
+      return {
+        ok: true,
+        data: {
+          levels: m.levels ?? [],
+          assemblies: m.assemblies ?? [],
+          footprints: (m.footprints ?? []).map((fp) => ({ id: fp.id, base: fp.base, height: fp.height, void: Boolean(fp.void), vertices: fp.outline.length })),
+          rooms: (m.rooms ?? []).map((r) => ({ id: r.id, label: r.label, levelId: r.levelId, wallIds: r.wallIds })),
+          restsOnGraph: (m.forms ?? []).filter((f) => f.restsOn).map((f) => ({ id: f.id, restsOn: f.restsOn, base: f.base })),
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "inspect_model_dimensions",
+    description: "Compute overall width, depth, height, storey count, and element counts of the current compiled model.",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect });
+      return { ok: true, data: { dimensions: report.dimensions, units: ctx.model.units } };
+    },
+  }),
+  defineTool({
+    name: "inspect_component_relationships",
+    description: "Inspect parametric components, seating capacities, GPU instancing counts, custom mesh limitations, and component extents.",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const forms = (ctx.model.forms ?? []).map((form) => ({
+        id: form.id,
+        kind: form.kind,
+        role: form.role,
+        base: form.base,
+        assemblyId: form.assemblyId,
+        restsOn: form.restsOn,
+        instanceCount: form.instances?.length ?? 1,
+        semanticEditable: form.kind !== "mesh",
+        ...(form.kind === "component" ? {
+          componentType: form.component.type,
+          extent: componentExtent(form.component),
+          ...(form.component.type === "seating" ? { seats: seatingCapacity(form.component) } : {}),
+        } : {}),
+        ...(form.kind === "mesh" ? { sourceProgram: form.sourceProgram ?? null } : {}),
+      }));
+      return { ok: true, data: { formCount: forms.length, forms } };
+    },
+  }),
+  defineTool({
+    name: "inspect_selections",
+    description: "Resolve the exact affected element scope (dependent storeys, rooms, assemblies, restsOn children) for selected element ids.",
+    schema: z.object({ selection: z.array(z.string().min(1).max(60)).min(1).max(20) }),
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const scope = [...selectionScope(ctx.model, args.selection)];
+      return { ok: true, data: { selection: args.selection, expandedScope: scope } };
+    },
+  }),
+  defineTool({
+    name: "create_architectural_program",
+    description: "Validate and stage a structured ConstructionPlan architectural program (levels, masses, forms, programs, components, design intent).",
+    schema: z.object({ plan: z.record(z.string(), z.unknown()) }),
+    run: (args, ctx) => {
+      const parsed = ConstructionPlan.safeParse(args.plan);
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+      }
+      ctx.plan = parsed.data;
+      return {
+        ok: true,
+        data: {
+          title: parsed.data.title,
+          levels: parsed.data.levels.length,
+          masses: parsed.data.masses?.length ?? 0,
+          forms: parsed.data.forms?.length ?? 0,
+          programDefinitions: parsed.data.programs?.definitions.length ?? 0,
+          programInstances: parsed.data.programs?.instances.length ?? 0,
+          components: parsed.data.components?.length ?? 0,
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "create_reusable_assembly",
+    description: "Validate and register or update a reusable parametric assembly definition in the staged architectural program.",
+    schema: z.object({ definition: z.record(z.string(), z.unknown()) }),
+    run: (args, ctx) => {
+      const parsed = Programs.shape.definitions.element.safeParse(args.definition);
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+      }
+      if (!ctx.plan) {
+        return {
+          ok: true,
+          data: { validated: true, key: parsed.data.key, note: "Validated definition; attach inside plan.programs to compile." },
+        };
+      }
+      const existing = ctx.plan.programs?.definitions ?? [];
+      const definitions = [...existing.filter((d) => d.key !== parsed.data.key), parsed.data];
+      ctx.plan = {
+        ...ctx.plan,
+        programs: { definitions, instances: ctx.plan.programs?.instances ?? [] },
+      };
+      return { ok: true, data: { registered: true, key: parsed.data.key, definitionCount: definitions.length } };
+    },
+  }),
+  defineTool({
+    name: "execute_construction_program",
+    description: "Compile the staged ConstructionPlan (or provided plan) into validated deterministic 3D geometry.",
+    schema: z.object({ plan: z.record(z.string(), z.unknown()).optional() }),
+    run: (args, ctx) => {
+      let plan = ctx.plan;
+      if (args.plan) {
+        const parsed = ConstructionPlan.safeParse(args.plan);
+        if (!parsed.success) {
+          return { ok: false, error: parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+        }
+        plan = parsed.data;
+        ctx.plan = plan;
+      }
+      if (!plan) return { ok: false, error: "No construction plan has been created yet." };
+      const compiled = compileConstruction(plan, ctx.sourceCount, ctx.facts ?? []);
+      if (!compiled.geometry) {
+        return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
+      }
+      ctx.model = compiled.geometry;
+      const report = inspectModel(compiled.geometry, { reference: ctx.reference, aspect: ctx.aspect });
+      return {
+        ok: true,
+        data: {
+          warnings: compiled.issues,
+          dimensions: report.dimensions,
+          inspectionOk: report.ok,
+          counts: report.counts,
+          findings: report.findings.slice(0, 12).map((f) => ({ category: f.category, severity: f.severity, message: f.message, elementIds: f.elementIds })),
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "validate_geometry",
+    description: "Run architectural & geometric self-inspection on the current 3D model (all 13 geometry, topology, intersection, level, roof, and detail checks).",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect });
+      return { ok: true, data: report };
+    },
+  }),
+  defineTool({
+    name: "capture_model_viewpoints",
+    description: "Compute canonical inspection camera viewpoints (perspective, elevations, axonometric, interior station) for the current model.",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const station = interiorStation(ctx.model);
+      return {
+        ok: true,
+        data: {
+          views: Object.entries(referenceViews).map(([id, spec]) => ({ id, ...spec })),
+          interiorStation: station,
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "compare_model_against_reference",
+    description: "Compare the compiled 3D model proportionally against the reviewed reference sketch model and produce overlay alignment metrics.",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      if (!ctx.reference) return { ok: false, error: "No reference SketchModel is attached to compare against." };
+      const aspect = ctx.aspect ?? 1.333;
+      const report = verifyAgainstReference(ctx.model, ctx.reference, aspect);
+      const overlay = overlayFor(ctx.model, ctx.reference, aspect, report);
+      return {
+        ok: true,
+        data: {
+          metrics: report.metrics,
+          findings: report.findings,
+          overlayWallCount: overlay.walls.length,
+          flaggedWallCount: overlay.walls.filter((w) => w.flagged).length,
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "apply_targeted_correction",
+    description: "Apply validated, atomic targeted edit operations to fix defects in the current 3D model while protecting unrelated or confirmed elements.",
+    schema: z.object({
+      operations: z.array(WireOperation).min(1).max(12),
+      selection: z.array(z.string().min(1).max(60)).max(12).optional(),
+    }),
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const ops: ModelOperation[] = [];
+      for (const wire of args.operations) {
+        const checked = normaliseOperation(wire);
+        if (!checked.ok) return { ok: false, error: checked.message };
+        ops.push(checked.operation);
+      }
+      const applied = applyOperations(ctx.model, ops, { selection: args.selection });
+      if (!applied.ok) {
+        return { ok: false, error: applied.refusals.map((r) => r.message).join(" | ") };
+      }
+      ctx.model = applied.model;
+      return {
+        ok: true,
+        data: {
+          applied: applied.applied,
+          dimensions: inspectModel(applied.model, { reference: ctx.reference, aspect: ctx.aspect }).dimensions,
+        },
+      };
+    },
+  }),
+];
+
+const TOOL_MAP = new Map<string, AnyToolSpec>(TOOLS.map((tool) => [tool.name, tool]));
+
+/** Gemini-compatible FunctionDeclaration list derived directly from Zod schemas. */
+export const ARCHITECTURAL_TOOL_DECLARATIONS: FunctionDeclaration[] = TOOLS.map((tool) => ({
+  name: tool.name,
+  description: tool.description,
+  parametersJsonSchema: toGeminiSchema(tool.schema),
+}));
+
+/** Deterministic dispatcher executing one architectural tool call with schema validation. */
+export function executeArchitecturalTool(name: string, rawArgs: unknown, ctx: ArchitecturalToolContext): ToolCallResult {
+  const tool = TOOL_MAP.get(name);
+  if (!tool) return { ok: false, error: `Unknown architectural tool "${name}".` };
+  const parsed = tool.schema.safeParse(rawArgs ?? {});
+  if (!parsed.success) {
+    return { ok: false, error: `${name}: ${parsed.error.issues[0]?.message ?? "invalid arguments"}` };
+  }
+  const out = tool.run(parsed.data, ctx);
+  return "ok" in out && typeof out.ok === "boolean" ? out as ToolCallResult : { ok: true, data: out };
+}

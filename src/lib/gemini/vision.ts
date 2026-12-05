@@ -28,8 +28,9 @@ import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
 import { readLayout } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
-import { conceptsForForm, retrieveKnowledge } from "@/lib/architecture/knowledge";
-import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
+import { conceptsForForm } from "@/lib/architecture/knowledge";
+import { inspectModel } from "@/lib/architecture/inspect";
+import { deriveKnowledgeContext } from "@/lib/vision/pipeline";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
 type Config = Extract<AiConfig, { enabled: true }>;
@@ -422,13 +423,18 @@ export const analyzeVision = visionRoute({
         ? { ...localEvidence.structure, relativeDepthAvailable: false } : localEvidence.structure,
     } : undefined;
     const cleaned = localEvidence?.cleaned;
+    const knowledge = deriveKnowledgeContext({
+      text: `${instruction} ${preferences ? JSON.stringify(preferences) : ""}`,
+      knowledgeChars: 2400,
+      precedentChars: 1200,
+    });
     return {
       text: {
         instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence, referenceCount: images.length,
         // Only the library entries the request names, within a fixed budget: never the whole library.
-        architecturalKnowledge: retrieveKnowledge(`${instruction} ${preferences ? JSON.stringify(preferences) : ""}`).digest || undefined,
+        architecturalKnowledge: knowledge.knowledgeDigest,
         // At most two documented precedents whose design strategies match, as strategy → goal lines.
-        architecturalPrecedents: describePrecedents(precedentsForText(`${instruction} ${preferences ? JSON.stringify(preferences) : ""}`), 1200) || undefined,
+        architecturalPrecedents: knowledge.precedentDigest,
         requestedDeliverables, supportedDeliverables: DELIVERABLES, deliverableRules: deliveryDirections(requestedDeliverables),
       },
       images: [
@@ -540,13 +546,24 @@ const EditRequest = z.object({
 
 export const editVision = visionRoute({
   kind: "edit", system: INTERPRETER_SYSTEM, request: EditRequest, schema: OperationPlan, result: OperationPlan, maxOutputTokens: 4_000,
-  prepare: ({ model, request, selection, point }) => ({
-    text: { model: describeModel(model), request, selection: selection ?? [],
-      ...(point && selection?.includes(point.elementId) ? { point } : {}),
-      // What the request names, plus what the selected elements are (an onion dome, a jaali), within a fixed budget.
-      architecturalKnowledge: retrieveKnowledge(request, { include: [...(model.design?.styles ?? []), ...(model.forms ?? [])
-        .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))] }).digest || undefined,
-      architecturalPrecedents: describePrecedents(precedentsForText(request, model.design?.styles ?? [], 1), 700) || undefined },
-    finish: (plan) => sanitisePlan(plan),
-  }),
+  prepare: ({ model, request, selection, point }) => {
+    const knowledge = deriveKnowledgeContext({
+      text: request,
+      include: [...(model.design?.styles ?? []), ...(model.forms ?? [])
+        .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))],
+      styles: model.design?.styles ?? [],
+      knowledgeChars: 2400,
+      precedentChars: 700,
+    });
+    const inspection = inspectModel(model);
+    return {
+      text: { model: describeModel(model), request, selection: selection ?? [],
+        ...(point && selection?.includes(point.elementId) ? { point } : {}),
+        ...(inspection.findings.length ? { architecturalInspection: inspection.findings.slice(0, 6).map((f) => `${f.severity} (${f.category}): ${f.message}`) } : {}),
+        // What the request names, plus what the selected elements are (an onion dome, a jaali), within a fixed budget.
+        architecturalKnowledge: knowledge.knowledgeDigest,
+        architecturalPrecedents: knowledge.precedentDigest },
+      finish: (plan) => sanitisePlan(plan),
+    };
+  },
 });
