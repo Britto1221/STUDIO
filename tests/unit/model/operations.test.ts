@@ -4,11 +4,32 @@ import { buildingFromSketch } from "@/lib/geometry/building";
 import { SketchModel, type Geometry } from "@/lib/vision/schemas";
 import { applyOperations, changedTargets, interpretRequest, normaliseOperation, WireOperation, type ModelOperation } from "@/lib/model/operations";
 import { materialColour } from "@/lib/model/materials";
+import { exteriorSide } from "@/lib/geometry/exterior-side";
 
 // The operation layer is tested on a real building from the school fixture, not on a toy rectangle.
 const base = (): Geometry => buildingFromSketch(SketchModel.parse(trace.model), [trace.aspect]).geometry!;
 
 describe("a plan changes only its own targets", () => {
+  it("allows a selected façade wall to override the building's glazing without changing other walls", () => {
+    const before = base();
+    const wall = before.walls.find((item) => !item.curveOffset && exteriorSide(item, before))!;
+    const wire = WireOperation.parse({ kind: "set_facade", wallId: wall.id, facadeField: "glazing", option: "lattice" });
+    const edit = normaliseOperation(wire);
+    expect(edit.ok).toBe(true);
+    if (!edit.ok) return;
+    const result = applyOperations(before, [edit.operation], { selection: [wall.id] });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(changedTargets(before, result.model)).toEqual([wall.id]);
+    expect(result.model.walls.find(({ id }) => id === wall.id)?.facade).toEqual({ glazing: "lattice", provenance: "confirmed" });
+    expect(applyOperations(result.model, [edit.operation], { selection: [wall.id] })).toMatchObject({
+      ok: false, refusals: [{ needsConfirmation: true, elementIds: [wall.id] }],
+    });
+    expect(applyOperations(before, [{ kind: "set_facade", facadeField: "glazing", option: "lattice" }], { selection: [wall.id] })).toMatchObject({
+      ok: false, refusals: [{ elementIds: ["facade"] }],
+    });
+  });
+
   it("changing one wall's height touches that wall and nothing else", () => {
     const before = base();
     const target = before.walls[0]!.id;

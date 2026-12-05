@@ -268,8 +268,12 @@ async function editSheet(id: string, cell: [number, number]) {
     "R-contemporary-tower": { kind: "set_facade", facadeField: "fins", value: 0.9 },
     "D-organic": { kind: "set_facade", facadeField: "fins", value: 0.6 },
   };
-  const facadeOp = facadeEdit[id] ?? { kind: "set_facade", facadeField: "surround", option: "archivolt" };
-  if (facadeOp.kind === "set_facade") steps.push({ label: `Façade: ${facadeOp.facadeField} → ${facadeOp.option ?? facadeOp.value ?? facadeOp.flag}`, ops: [facadeOp] });
+  const selectedWall = id === "S-composed-institute" ? frontWall(before)?.id : undefined;
+  const facadeOp: ModelOperation = facadeEdit[id] ?? { kind: "set_facade", facadeField: "surround", option: "archivolt", wallId: selectedWall };
+  if (facadeOp.kind === "set_facade") steps.push({
+    label: `Façade: ${facadeOp.facadeField} → ${facadeOp.option ?? facadeOp.value ?? facadeOp.flag}`,
+    ops: [facadeOp], ...(selectedWall ? { selection: [selectedWall] } : {}),
+  });
   let model = before;
   const notes: string[] = [];
   const models = [before];
@@ -293,9 +297,11 @@ async function editSheet(id: string, cell: [number, number]) {
   notes.forEach((note, index) => context.fillText(note.slice(0, 190), 16, 56 + index * 26));
   const top = 44 + 26 * notes.length;
   const cameras: [string, Shot["camera"]][] = [["Perspective", reference("perspective", 0.72)], ["Façade close-up", close(0.22, 0.12, 9)]];
+  let originalBounds: THREE.Box3 | undefined;
   for (const [row, [name, cameraFor]] of cameras.entries()) for (const [column, item] of models.slice(0, 3).entries()) {
     const { scene, bounds } = await stage(item, "clay", 4);
-    const camera = cameraFor(item, bounds, cell[0] / cell[1]);
+    originalBounds ??= bounds;
+    const camera = cameraFor(before, originalBounds, cell[0] / cell[1]);
     const x = column * cell[0], y = top + row * cell[1];
     context.drawImage(shoot(scene, camera, cell[0], cell[1]), x, y);
     context.fillStyle = "rgba(20,18,16,0.72)";

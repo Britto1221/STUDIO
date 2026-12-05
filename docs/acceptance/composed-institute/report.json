@@ -1,19 +1,19 @@
 [
   {
     "id": "S-composed-institute",
-    "milliseconds": 12449,
-    "triangles": 22876,
+    "milliseconds": 14944,
+    "triangles": 23516,
     "forms": 1,
     "walls": 44,
     "openings": 120,
     "edit": [
       "Selected Hall barrel roof: crown raised 0.6 m — targets: mass-7-hall-roof-form",
-      "Façade: surround → archivolt — targets: facade"
+      "Façade: surround → archivolt — targets: level-1-wall-1"
     ],
     "glb": {
-      "bytes": 2652164,
-      "meshes": 506,
-      "triangles": 22876
+      "bytes": 2750000,
+      "meshes": 556,
+      "triangles": 23516
     }
   }
 ]

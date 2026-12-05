@@ -113,13 +113,13 @@ beforeAll(async () => {
   ({ analyzeVision } = await import("@/lib/gemini/vision"));
 }, 60_000);
 
-async function analyse() {
-  const bytes = fs.readFileSync("tests/fixtures/sketches/school-plan-a.jpg");
+async function analyse(textOnly = false) {
+  const images = textOnly ? [] : [{ mime: "image/jpeg", data: fs.readFileSync("tests/fixtures/sketches/school-plan-a.jpg", "base64") }];
   const body = JSON.stringify({
     sessionId: "22222222-2222-4222-8222-222222222222",
-    images: [{ mime: "image/jpeg", data: bytes.toString("base64") }],
-    instruction: "Understand this school plan",
-    taskMode: "render_floor_plan",
+    images,
+    instruction: textOnly ? "Design a two-storey clinic with a courtyard" : "Understand this school plan",
+    taskMode: textOnly ? "custom" : "render_floor_plan",
     depth: "guided",
   });
   const request = new Request("http://localhost/api/vision/analyze", {
@@ -143,6 +143,14 @@ beforeEach(async () => {
 });
 
 describe("analyze route with multipass recognition", () => {
+  it("plans from a written idea without making image recognition calls", async () => {
+    const { status, json } = await analyse(true);
+    expect(status).toBe(200);
+    expect(json.data?.plan).toMatchObject({ scope: "concept_text", modelling: "conceptual" });
+    expect(state.calls).toEqual(["header"]);
+    expect(state.reservations).toBe(1);
+  });
+
   it("replaces the single call's elements with recognised ones and reserves every model call", async () => {
     const { status, json } = await analyse();
     expect(status).toBe(200);

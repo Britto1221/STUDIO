@@ -52,7 +52,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     uncertainty.push({ elementId: id, level: valid.length ? "medium" : "high", reason: valid.length
       ? "Feature read from the reference; position and dimensions are estimates."
       : "Proposed from the architectural context; no direct reference was identified." });
-    return valid.length ? "observed" as const : "inferred" as const;
+    return valid.length ? "observed" as const : sourceCount ? "inferred" as const : "proposed" as const;
   };
 
   const floorCount = facts.find((fact) => fact.provenance === "confirmed" && /^building[._]floor_count$/.test(fact.key));
@@ -353,7 +353,7 @@ type Placement = {
   top: number;
   levels: { id: string; base: number }[];
   ground: Point[];
-  evidence(id: string, sources?: number[]): "observed" | "inferred";
+  evidence(id: string, sources?: number[]): "observed" | "inferred" | "proposed";
   finish(id: string, value?: { material: MaterialName; color?: string }): void;
   issues: string[];
   uncertainty: NonNullable<Geometry["uncertainty"]>;

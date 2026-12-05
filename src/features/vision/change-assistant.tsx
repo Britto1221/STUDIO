@@ -15,7 +15,10 @@ type Preview = {
   operations: ModelOperation[];
   result: OperationResult;
   selection: string[];
+  point?: PickedPoint;
 };
+
+export type PickedPoint = { elementId: string; coordinates: [number, number, number] };
 
 /** What a change can be limited to: storeys, rooms, curves, stairs, pergolas and forms, by name. */
 function selectable(model: Geometry, selection: string[]) {
@@ -41,11 +44,12 @@ function selectable(model: Geometry, selection: string[]) {
  * and applied only as one atomic change. A change to confirmed architecture needs its own tick, and the server
  * already refused any acknowledgement the model wrote.
  */
-export function ChangeAssistant({ sessionId, model, onApply, selection, onSelectionChange }: {
+export function ChangeAssistant({ sessionId, model, onApply, selection, pickedPoint, onSelectionChange }: {
   sessionId: string;
   model: Geometry;
   onApply(next: Geometry, summary: string): void;
   selection: string[];
+  pickedPoint?: PickedPoint;
   onSelectionChange(ids: string[]): void;
 }) {
   const [text, setText] = useState("");
@@ -55,7 +59,8 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
   const [confirmProtected, setConfirmProtected] = useState(false);
   const options = selectable(model, selection);
   const chosen = selection.filter((id) => options.some((option) => option.id === id)).slice(0, 12);
-  const previewCurrent = preview?.selection.join() === chosen.join();
+  const point = pickedPoint && chosen.includes(pickedPoint.elementId) ? pickedPoint : undefined;
+  const previewCurrent = preview?.selection.join() === chosen.join() && preview?.point === point;
   // What the selected elements are called, from the knowledge library: no request needed.
   const named = (model.forms ?? []).filter(({ id }) => chosen.includes(id)).slice(0, 3)
     .flatMap((form) => conceptsForForm(form).slice(0, 1).map((item) => ({ form, item })));
@@ -67,14 +72,16 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
     setError("");
     setConfirmProtected(false);
     try {
-      const plan = await visionRequest<OperationPlan>("edit", { sessionId, model, request, ...(chosen.length ? { selection: chosen } : {}) });
+      const plan = await visionRequest<OperationPlan>("edit", { sessionId, model, request, ...(chosen.length ? { selection: chosen } : {}),
+        ...(point ? { point } : {}) });
       const interpreted = await interpretRequest(model, request, async () => plan);
       if (!interpreted.ok) {
         setPreview(null);
         setError(interpreted.message);
         return;
       }
-      setPreview({ request, plan, operations: interpreted.operations, result: applyOperations(model, interpreted.operations, { selection: chosen }), selection: chosen });
+      setPreview({ request, plan, operations: interpreted.operations, result: applyOperations(model, interpreted.operations, { selection: chosen }),
+        selection: chosen, point });
     } catch (failure) {
       setPreview(null);
       setError(failure instanceof Error ? failure.message : "The change could not be prepared. Nothing was changed.");

@@ -7,6 +7,7 @@ import { buildFormMesh } from "./parametric-form";
 import type { ComponentSlot } from "./components";
 import { buildFacadeWall, type FacadeDetail } from "./facade";
 import { facadeFor } from "./facade-schema";
+import { exteriorSide } from "./exterior-side";
 import { distanceToSegment } from "./validate";
 
 /** A colour darkened (factor < 1) or lightened (factor > 1), for accents in the same material. */
@@ -20,35 +21,6 @@ function shade(hex: string, factor: number) {
 
 const FRAME = "#3d3a36";
 const GLASS = "#cfe3ea";
-
-/** Which side of a straight wall is outside: +1 for its right (local +z), -1 for its left, 0 when neither or both. */
-function exteriorSide(wall: Geometry["walls"][number], walls: Geometry["walls"], footprints?: Geometry["footprints"]) {
-  const peers = walls.filter((other) => Math.abs((other.base ?? 0) - (wall.base ?? 0)) < 0.05);
-  const within = (ring: [number, number][], [px, py]: [number, number]) => {
-    let crossings = 0;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length];
-      if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
-    }
-    return crossings % 2 === 1;
-  };
-  // With composed volumes, a point is inside when it is in a solid of this storey and not in a void; the wall
-  // parity alone misreads walls where volumes interlock.
-  const here = footprints?.filter((item) => Math.abs(item.base - (wall.base ?? 0)) < 0.05);
-  const inside = here?.length
-    ? (p: [number, number]) => here.some((item) => !item.void && within(item.outline, p)) && !here.some((item) => item.void && within(item.outline, p))
-    : ([px, py]: [number, number]) => {
-      let crossings = 0;
-      for (const { a, b } of peers) if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
-      return crossings % 2 === 1;
-    };
-  const dx = wall.b[0] - wall.a[0], dy = wall.b[1] - wall.a[1], length = Math.hypot(dx, dy) || 1;
-  const mid: [number, number] = [(wall.a[0] + wall.b[0]) / 2, (wall.a[1] + wall.b[1]) / 2];
-  const reach = wall.thickness / 2 + 0.3;
-  const right = inside([mid[0] + dy / length * reach, mid[1] - dx / length * reach]);
-  const left = inside([mid[0] - dy / length * reach, mid[1] + dx / length * reach]);
-  return right === left ? 0 : right ? -1 : 1;
-}
 
 /**
  * Detail levels of the one model: 1 massing, 2 walls with framed openings and glass, 3 the façade grammar's
@@ -117,7 +89,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
 
   const detail = options.detail ?? 4;
   const styles = geometry.design?.styles ?? [];
-  const facade = geometry.facade || styles.length ? facadeFor(styles, geometry.facade ?? {}) : null;
+  const defaultFacade = geometry.facade || styles.length ? facadeFor(styles, geometry.facade ?? {}) : null;
   const levelBases = [...new Set(geometry.walls.map(({ base }) => Math.round((base ?? 0) * 100) / 100))].sort((a, b) => a - b);
   for (const wall of geometry.walls) {
     const [x, y] = wall.a;
@@ -136,7 +108,8 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
 
     const surface = surfaceOf(wall.id);
     const glazed = wall.glazed || surface.kind === "glass";
-    const out = facade && detail >= 3 && !path.arc ? exteriorSide(wall, geometry.walls, geometry.footprints) : 0;
+    const facade = wall.facade ? facadeFor(styles, { ...geometry.facade, ...wall.facade }) : defaultFacade;
+    const out = facade && detail >= 3 && !path.arc ? exteriorSide(wall, geometry) : 0;
     if (facade && out) {
       const base = wall.base ?? 0, top = base + wall.height;
       const above = geometry.walls.some((other) => Math.abs((other.base ?? 0) - top) < 0.05

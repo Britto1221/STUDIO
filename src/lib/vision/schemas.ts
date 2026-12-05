@@ -433,6 +433,7 @@ export const Geometry = z.object({
         curveOffset: z.number().finite().optional(),
         /** A fully glazed wall: a curtain wall or a curved glass front. */
         glazed: z.boolean().optional(),
+        facade: FacadeSpec.extend({ provenance: geometryProvenance.optional() }).optional(),
       }),
     )
     .max(1200),

@@ -158,10 +158,10 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
   }
 
   await section.getByRole("tab", { name: "Pascal preview" }).click();
-  await expect(section.getByTestId("pascal-preview-status")).toHaveText("Scene ready.", { timeout: 35_000 });
-  await expect(section.getByRole("list", { name: "Drawn by Studio inside the Pascal view" })).toContainText("parametric_sweep");
   const pascalViewport = section.locator("[data-pascal-viewer]");
   await pascalViewport.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await expect(section.getByTestId("pascal-preview-status")).toHaveText("Scene ready.", { timeout: 35_000 });
+  await expect(section.getByRole("list", { name: "Drawn by Studio inside the Pascal view" })).toContainText("parametric_sweep");
   const box = await pascalViewport.boundingBox();
   expect(box).not.toBeNull();
   await page.screenshot({

@@ -67,7 +67,10 @@ export function ExtensionLayer({ geometry }: { geometry: Geometry }) {
     const { object, materials, textures } = buildReferenceScene(geometry, { textures: false });
     const group = new Group();
     group.name = "Studio extensions";
-    for (const child of [...object.children]) if (EXTENSION_KINDS.has(child.userData.kind)) group.add(child);
+    const facadeWalls = new Set(geometry.walls.filter(({ facade }) => facade).map(({ id }) => id));
+    for (const child of [...object.children]) {
+      if (EXTENSION_KINDS.has(child.userData.kind) || facadeWalls.has(child.name)) group.add(child);
+    }
     object.traverse((node) => { if (node instanceof Mesh && !group.getObjectById(node.id)) node.geometry.dispose(); });
     return { group, materials, textures };
   }, [geometry]);

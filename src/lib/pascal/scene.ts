@@ -41,8 +41,10 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   };
   const levelNodes = levels.map((l, index) => {
     const id = levelId(l.base);
+    const below = levels[index - 1];
     return LevelNode.parse({
-      id, name: l.name, level: index, children: [], height: l.height, baseElevation: l.base,
+      id, name: l.name, level: index, children: [], height: l.height,
+      baseElevation: l.base - (below ? below.base + below.height : 0),
       parentId: null,
     });
   });
@@ -68,6 +70,10 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
 
   const materialOf = new Map((g.elementMaterials ?? []).map((item) => [item.elementId, item]));
   for (const wall of g.walls) {
+    if (wall.facade) {
+      unsupported.push({ id: wall.id, kind: "wall_facade", reason: "Studio draws this wall's customised façade inside the Pascal view." });
+      continue;
+    }
     const level = levelId(wall.base ?? 0);
     const id = `wall_${safe(wall.id)}`;
     const own = materialOf.get(wall.id);
@@ -97,11 +103,12 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   }
 
   for (const slab of g.slabs ?? []) {
-    const level = levelId(slab.base);
+    const host = levels.findLast(({ base }) => base <= slab.base + 1e-6) ?? levels[0];
+    const level = levelId(host.base);
     const id = `slab_${safe(slab.id)}`;
     // Pascal slabs are flat polygons; the walking surface sits at elevation above the level plane.
     const node = SlabNode.parse({
-      id, parentId: level, polygon: slab.outline, holes: slab.holes ?? [], elevation: slab.base, thickness: slab.thickness,
+      id, parentId: level, polygon: slab.outline, holes: slab.holes ?? [], elevation: slab.base - host.base, thickness: slab.thickness,
     });
     nodes[id] = node as AnyNode;
     add(level, id);

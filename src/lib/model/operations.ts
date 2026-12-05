@@ -7,6 +7,7 @@ import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles }
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
 import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
 import { FACADE_FIELDS, FacadeSpec, facadeFor } from "@/lib/geometry/facade-schema";
+import { exteriorSide } from "@/lib/geometry/exterior-side";
 import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/form-stack";
 import { concept, expandConcept } from "@/lib/architecture/knowledge";
 import { applyEdit, isConfirmed } from "./canonical";
@@ -71,7 +72,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   }),
   // The façade grammar: one choice at a time (opening heads, surrounds, sills, glazing, base, cornice, niches, joints, fins).
   z.object({
-    kind: z.literal("set_facade"), facadeField: z.enum(FACADE_FIELDS), option: z.string().max(40).optional(),
+    kind: z.literal("set_facade"), facadeField: z.enum(FACADE_FIELDS), wallId: Id.optional(), option: z.string().max(40).optional(),
     value: z.number().finite().optional(), flag: z.boolean().optional(), acknowledge: z.boolean().optional(),
   }),
   // A named library element (a chhatri, a minaret, a portico), expanded into seated components.
@@ -585,18 +586,26 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge });
     }
     case "set_facade": {
-      if (origin.facade?.provenance === "confirmed" && !op.acknowledge) {
-        return { ok: false, message: "The façade treatment was confirmed. Confirm the change.", needsConfirmation: true, elementIds: ["facade"] };
+      const target = op.wallId ?? "facade";
+      const wall = op.wallId ? model.walls.find(({ id }) => id === op.wallId) : undefined;
+      if (op.wallId && (!wall || wallPath(wall, model.units).arc || !exteriorSide(wall, model))) {
+        return { ok: false, message: "Choose a straight exterior wall for a local façade change." };
       }
+      const protectedFacade = op.wallId ? origin.walls.find(({ id }) => id === op.wallId)?.facade : origin.facade;
+      if (protectedFacade?.provenance === "confirmed" && !op.acknowledge) {
+        return { ok: false, message: "The façade treatment was confirmed. Confirm the change.", needsConfirmation: true, elementIds: [target] };
+      }
+      const blocked = wall ? refuseConfirmed(origin, wall.id, op.acknowledge) : null;
+      if (blocked) return blocked;
       const value = op.option ?? op.value ?? op.flag;
       if (value === undefined) return { ok: false, message: `Give a value for ${op.facadeField}.` };
-      const { provenance: _provenance, ...current } = model.facade ?? {};
-      void _provenance;
-      const parsed = FacadeSpec.safeParse({ ...current, [op.facadeField]: value });
+      const parsed = FacadeSpec.safeParse({ ...(wall ? wall.facade : model.facade), [op.facadeField]: value });
       if (!parsed.success) return { ok: false, message: `Façade ${op.facadeField}: ${parsed.error.issues[0]?.message ?? "invalid value"}.` };
       const next = structuredClone(model);
-      next.facade = { ...parsed.data, provenance: "confirmed" };
-      return { ok: true, model: next, targets: ["facade"], summary: `Set the façade ${op.facadeField} to ${value}.` };
+      const facade = { ...parsed.data, provenance: "confirmed" as const };
+      if (wall) next.walls = next.walls.map((item) => item.id === wall.id ? { ...item, facade, provenance: "confirmed" } : item);
+      else next.facade = facade;
+      return { ok: true, model: next, targets: [target], summary: `Set the façade ${op.facadeField}${wall ? ` on wall ${wall.id}` : ""} to ${value}.` };
     }
     case "add_concept": {
       const item = concept(op.concept);
@@ -829,7 +838,8 @@ export const INTERPRETER_SYSTEM = [
   "Add a named architectural element with add_concept: concept is a library id (chhatri, minaret, portico, rotunda, pavilion, colonnade, arcade, jaali, onion-dome, flying-buttress and others in architecturalKnowledge), center its plan position, optional size in metres, rotation, option for an arch shape or profile, and restsOn the id of the form it stands on (a chhatri on a roof terrace stands on a level: give levelId and base instead). Studio builds its parts and seats them on one another.",
   "architecturalKnowledge, when given, describes the terms in the request and the selected elements: use it to choose operations that keep the existing design language. To make a design more of a style, change the elements its profile names (arch shapes, profiles, ornament) rather than adding elements it lists as foreign. A question such as \"what is this called?\" needs no operation: answer it in summary from architecturalKnowledge.",
   "architecturalPrecedents, when given, is a documented building whose strategies match the model's language. For \"how can I improve this?\" propose operations that follow one of its strategies where this design lacks it, and name the precedent in summary; never copy its dimensions.",
-  "When a selection is given, change only the selected elements and what they contain.",
+  "When a selection is given, change only the selected elements and what they contain. Use wallId in set_facade for a selected exterior wall; when changing several walls provide one operation per wall. Omit wallId only for a requested building-wide façade change.",
+  "A picked point gives [plan x, plan y, elevation] in model units on the named selected element. Use it to locate a request such as 'add a screen here'.",
   "Put in \"unsupported\" any part of the request no operation can express.",
   "Set acknowledge to true only when the user explicitly asked to change a confirmed element.",
 ].join(" ");

@@ -116,5 +116,11 @@ describe("massing composition", () => {
     const doors = model.openings.filter(({ kind }) => kind === "door").map(({ wallId }) => wallId);
     expect(doors).toContain("level-1-wall-3");
     expect(doors.some((id) => id.startsWith("mass-3-rear-range"))).toBe(true);
+    expect(model.stairs?.map(({ fromLevelId, toLevelId }) => [fromLevelId, toLevelId]))
+      .toEqual([["level-1", "level-2"], ["level-2", "level-3"]]);
+    for (const stair of model.stairs ?? []) {
+      expect(slabs.some(({ levelId, holes }) => levelId === stair.toLevelId
+        && holes?.some((hole) => pointInPolygon(stair.path.at(-1)!, hole)))).toBe(true);
+    }
   });
 });

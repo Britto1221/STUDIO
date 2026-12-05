@@ -143,15 +143,16 @@ test.describe("disposable Studio account", () => {
       await expect(page.getByLabel("Project (optional)", { exact: true })).toHaveValue(projectId);
       await createSession(page, sessionName);
       await uploadSource(page);
-      await page.getByLabel("What do you want to change?", { exact: true }).fill("Add a muted ochre wall finish in soft morning light.");
+      await page.getByLabel("What do you want?", { exact: true }).fill("Add a muted ochre wall finish in soft morning light.");
 
-      await page.getByText("Mark regions on the drawing", { exact: true }).click();
+      await page.getByText("Edit the sketch and regions", { exact: true }).click();
       const regions = page.getByRole("region", { name: "Image constraints" });
       await regions.getByRole("button", { name: "Add centred rectangle", exact: true }).click();
       await regions.getByLabel("Element label", { exact: true }).fill(aperture);
       await regions.getByLabel("Treatment", { exact: true }).selectOption("preserve");
       await expect(regions.getByRole("button", { name: /Front window arrangement · Preserve/ })).toBeVisible();
 
+      await page.getByText("Advanced settings", { exact: true }).click();
       await page.getByText("Prepare reference images", { exact: true }).click();
       await page.getByText("Advanced preparation", { exact: true }).click();
       const prepare = page.getByRole("region", { name: "Prepare references" });
@@ -162,7 +163,7 @@ test.describe("disposable Studio account", () => {
     });
 
     await test.step("Compile, validate ZIP contents, and restore the saved session after reload", async () => {
-      await page.getByRole("button", { name: "Build prompt manually", exact: true }).click();
+      await page.getByRole("button", { name: "Build the brief from my request", exact: true }).click();
       const enhanced = page.getByLabel("Enhanced prompt", { exact: true });
       await expect(enhanced).toHaveValue(/muted ochre wall finish/i);
       await expect(enhanced).toHaveValue(/Roof span[^\n]+6\.2 m/i);
@@ -215,7 +216,7 @@ test.describe("disposable Studio account", () => {
     await page.goto("/app/vision");
     await createSession(page, name);
     await uploadSource(page);
-    await page.getByLabel("What do you want to change?", { exact: true }).fill("Render this elevation. Preserve the roofline and both front window openings. If the surface finish or view needs clarification, ask before choosing it.");
+    await page.getByLabel("What do you want?", { exact: true }).fill("Render this elevation. Preserve the roofline and both front window openings. If the surface finish or view needs clarification, ask before choosing it.");
     await expect(page.getByRole("button", { name: "Analyse references", exact: true }), "Enable Gemini and grant consent for the disposable account.").toBeEnabled();
 
     const [analysis] = await Promise.all([

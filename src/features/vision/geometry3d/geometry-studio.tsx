@@ -41,7 +41,7 @@ type Props = {
   savedRenders?: VisionAsset[];
   comparisons?: { asset: VisionAsset; source: number; view?: ReferenceView }[];
   selectedFormId?: string;
-  onSelectElement?(id?: string, extend?: boolean): void;
+  onSelectElement?(id?: string, extend?: boolean, point?: [number, number, number]): void;
   onSaveRender?(blob: Blob): Promise<void>;
 };
 type ViewSettings = { context: string; view?: ReferenceView; orientation?: Orientation; sectionEnabled?: boolean; eyeHeight?: string };
@@ -593,10 +593,12 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     });
     const known = [...geometry.walls, ...geometry.openings, ...(geometry.forms ?? []), ...(geometry.slabs ?? []),
       ...(geometry.columns ?? []), ...(geometry.stairs ?? []), ...(geometry.pergolas ?? [])];
-    for (let part: THREE.Object3D | null | undefined = first?.object; part; part = part.parent) {
+    if (!first) return;
+    for (let part: THREE.Object3D | null = first.object; part; part = part.parent) {
       const id = part.userData.id;
       if (typeof id === "string" && known.some((item) => item.id === id)) {
-        onSelectElement(id, event.shiftKey);
+        const toModel = (value: number) => Number((value / METRES_PER[geometry.units]).toPrecision(6));
+        onSelectElement(id, event.shiftKey, [toModel(first.point.x), toModel(-first.point.z), toModel(first.point.y)]);
         return;
       }
     }

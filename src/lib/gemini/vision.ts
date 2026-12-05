@@ -424,7 +424,7 @@ export const analyzeVision = visionRoute({
     const cleaned = localEvidence?.cleaned;
     return {
       text: {
-        instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence,
+        instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence, referenceCount: images.length,
         // Only the library entries the request names, within a fixed budget: never the whole library.
         architecturalKnowledge: retrieveKnowledge(`${instruction} ${preferences ? JSON.stringify(preferences) : ""}`).digest || undefined,
         // At most two documented precedents whose design strategies match, as strategy → goal lines.
@@ -445,7 +445,7 @@ export const analyzeVision = visionRoute({
           .map((item) => ({ a: item.index, b: item.of }));
         const read = await withRecognition(data, images, passes, { usage, duplicates });
         // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
-        const recognised = reconcileAnalysis(read, { duplicates });
+        const recognised = reconcileAnalysis(images.length ? read : { ...read, sources: [], imageKind: "other", drawingType: "Written design brief" }, { duplicates });
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);
         const missing = unseenGeometryNote(deliverables, recognised.imageKind);
         // Analysis plans from the request alone. Answers arrive later and re-plan on the client, from the same store.
@@ -535,12 +535,14 @@ const EditRequest = z.object({
   model: Geometry,
   request: z.string().trim().min(1).max(600),
   selection: z.array(z.string().min(1).max(60)).max(12).optional(),
+  point: z.object({ elementId: z.string().min(1).max(60), coordinates: z.tuple([z.number(), z.number(), z.number()]) }).optional(),
 });
 
 export const editVision = visionRoute({
   kind: "edit", system: INTERPRETER_SYSTEM, request: EditRequest, schema: OperationPlan, result: OperationPlan, maxOutputTokens: 4_000,
-  prepare: ({ model, request, selection }) => ({
+  prepare: ({ model, request, selection, point }) => ({
     text: { model: describeModel(model), request, selection: selection ?? [],
+      ...(point && selection?.includes(point.elementId) ? { point } : {}),
       // What the request names, plus what the selected elements are (an onion dome, a jaali), within a fixed budget.
       architecturalKnowledge: retrieveKnowledge(request, { include: [...(model.design?.styles ?? []), ...(model.forms ?? [])
         .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))] }).digest || undefined,

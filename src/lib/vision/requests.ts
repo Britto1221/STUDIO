@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DELIVERABLES, intendedDeliverables, isSheetDeliverable } from "./deliverables";
+import { DELIVERABLES } from "./deliverables";
 import { Analysis, Annotation, Answers, CompiledPrompt, Depth, DesignSpec, MAX_SOURCES, Region, TaskMode } from "./schemas";
 import type { AiErrorCode } from "@/lib/gemini/policy";
 
@@ -60,8 +60,8 @@ export const AnalyzeRequest = z.object({
   preferences: z.string().trim().max(600).optional(),
   deliverableOverride: z.enum(DELIVERABLES).optional(),
   /** Answers to the clarification questions from an earlier analysis, keyed by question id. */
-}).refine((request) => request.images.length + Number(Boolean(request.localEvidence?.cleaned)) <= MAX_SOURCES
-  && (request.images.length > 0 || intendedDeliverables(request.instruction, [], request.deliverableOverride).some(isSheetDeliverable)));
+}).refine(({ images, localEvidence }) => images.length + Number(Boolean(localEvidence?.cleaned)) <= MAX_SOURCES
+  && (images.length > 0 || localEvidence === undefined));
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;
 
 export const ResolveRequest = z.object({

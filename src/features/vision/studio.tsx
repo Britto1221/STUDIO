@@ -28,7 +28,7 @@ import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveV
 import { downloadFile, encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
 import { BuildingPanel } from "./building-panel";
 import { SketchModelPanel } from "./sketch-model-panel";
-import { ChangeAssistant } from "./change-assistant";
+import { ChangeAssistant, type PickedPoint } from "./change-assistant";
 import { ModelCheck } from "./model-check";
 import { RevisionHistory } from "./revision-history";
 import { applySketchModel, buildSketchModel } from "@/lib/vision/sketch-model";
@@ -112,6 +112,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const [prepared, setPrepared] = useState<PreparedAsset[]>([]);
   const [geometryCapture, setGeometryCapture] = useState<Blob>();
   const [changeSelection, setChangeSelection] = useState<string[]>([]);
+  const [pickedPoint, setPickedPoint] = useState<PickedPoint>();
   const [projectModel, setProjectModel] = useState(sharedModel);
   const [evidence, setEvidence] = useState<StructuralEvidence>();
   const [shareEvidence, setShareEvidence] = useState(false);
@@ -214,7 +215,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
     deliverables, imageKind: kind, planStyleAvailable: Boolean(planStyle),
     geometryReady: Boolean(canonical && validateGeometry(canonical).ok),
   });
-  const canAnalyse = sources.length > 0 || Boolean(sheet && projectFacts.length);
 
   const updateState = (patch: Partial<VisionInput["state"]>) =>
     update((current) => ({ ...current, state: { ...current.state, ...patch } }));
@@ -291,7 +291,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
 
   function analyze() {
     void run("Understanding your references…", async (signal) => {
-      if (!draft.instruction.trim() || !canAnalyse) throw new Error("Describe what you want and add a reference, or a project with confirmed sheet content.");
+      if (!draft.instruction.trim()) throw new Error("Describe the architectural idea or change you want.");
       if (!await flush()) throw new Error("Save this session before analysing it.");
       const images: AnalyzeRequest["images"] = [];
       const adapted = prepared.find((asset) => asset.role === "sketch_clean") ?? prepared.find((asset) => asset.role === "cleaned" || asset.role === "line_art");
@@ -433,9 +433,9 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }
 
   // The steps the page offers, in order. Used by the phone's next-step bar.
-  const nextStep = !sources.length ? "upload"
+  const nextStep = !sources.length && !draft.instruction.trim() ? "upload"
     : !draft.instruction.trim() ? "describe"
-    : !analysis && aiAvailable && canAnalyse ? "analyse"
+    : !analysis && aiAvailable ? "analyse"
     : analysis && !canonical && modelCandidate ? "build"
     : compiled ? "prompt"
     : "brief";
@@ -500,8 +500,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             {geometryNote && !analysis?.limitations.includes(geometryNote) ? <Notice>{geometryNote}</Notice> : null}
             {aiAvailable ? (
               <>
-                <p className="text-xs text-ink-muted">Understanding sends your request and references to Google Gemini under your AI privacy settings.</p>
-                <Button variant="primary" disabled={Boolean(pending) || !draft.instruction.trim() || (!analysis && !canAnalyse)} className="justify-self-start" onClick={() => analysis ? buildPrompt(false) : analyze()}>
+                <p className="text-xs text-ink-muted">Understanding sends your request and any references to Google Gemini under your AI privacy settings.</p>
+                <Button variant="primary" disabled={Boolean(pending) || !draft.instruction.trim()} className="justify-self-start" onClick={() => analysis ? buildPrompt(false) : analyze()}>
                   <ScanLine aria-hidden />{analysis ? "Update the brief" : sources.length ? "Understand the references" : "Understand the brief"}
                 </Button>
               </>
@@ -589,7 +589,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
           </section>
         ) : null}
 
-        {(analysis || canonical || state.sketchModel) ? (
+        {(analysis || canonical || state.sketchModel || reference) ? (
           <section aria-labelledby="step-model" className="grid gap-4">
             <h2 id="step-model" className="font-display text-xl text-ink">The model</h2>
             {canonical ? (
@@ -616,11 +616,14 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                   recommendedView={deliverables.map((type) => DELIVERY_PROFILES[type].view).find(Boolean) ?? "perspective"}
                   onChange={changeModel} onCapture={setGeometryCapture}
                   selectedFormId={changeSelection.length === 1 ? changeSelection[0] : undefined}
-                  onSelectElement={(id, extend) => setChangeSelection((current) => {
-                    if (!id) return [];
-                    if (!extend) return [id];
-                    return current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(0, 12);
-                  })}
+                  onSelectElement={(id, extend, point) => {
+                    setPickedPoint(id && point ? { elementId: id, coordinates: point } : undefined);
+                    setChangeSelection((current) => {
+                      if (!id) return [];
+                      if (!extend) return [id];
+                      return current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(0, 12);
+                    });
+                  }}
                   comparisons={analysis ? sources.map((asset, index) => {
                     const source = analysis.sources?.find((item) => item.imageIndex === index);
                     const side = source?.side ?? canonical.facades?.find((item) => item.source === index)?.side;
@@ -641,7 +644,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building’s size.</Notice>
             ) : null}
 
-            {canonical ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} onSelectionChange={setChangeSelection}
+            {canonical ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} pickedPoint={pickedPoint}
+              onSelectionChange={(ids) => { setPickedPoint(undefined); setChangeSelection(ids); }}
               onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
             {canonical ? <DesignCheck model={canonical} onSelect={setChangeSelection}
               onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
@@ -717,7 +721,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
           </section>
         ) : null}
 
-        {(analysis || spec) ? (
+        {(analysis || spec || draft.instruction.trim()) ? (
           <section aria-labelledby="step-export" className="grid gap-4">
             <h2 id="step-export" className="font-display text-xl text-ink">Brief and export</h2>
             {!spec ? <div className="flex flex-wrap gap-2">
@@ -767,7 +771,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             field?.scrollIntoView({ behavior: scrollBehaviour(), block: "center" });
             field?.focus({ preventScroll: true });
           } }
-        : nextStep === "analyse" ? { label: "Understand the references", icon: <ScanLine aria-hidden />, run: analyze }
+        : nextStep === "analyse" ? { label: sources.length ? "Understand the references" : "Understand the brief", icon: <ScanLine aria-hidden />, run: analyze }
         : nextStep === "build" ? { label: "Build the model", run: buildModelFromDrawings }
         : nextStep === "prompt" ? { label: "Open the brief", run: () => document.getElementById("vision-prompt")?.scrollIntoView({ behavior: scrollBehaviour() }) }
         : { label: "Build the brief", after: <ArrowRight aria-hidden />, run: () => buildPrompt(Boolean(aiAvailable && analysis)) }

@@ -40,11 +40,15 @@ const S: Benchmark = {
     },
     levels: [
       storey("Ground", [...windows(36, 4, 2.2, 2.6, 0.6, [4]), { ...courtDoor, visibleIn: [0] }], [courtDoor]),
-      storey("First", windows(36, 4, 2.2, 2.4, 0.9)),
-      storey("Second", windows(36, 4, 2.2, 2.4, 0.9)),
+      { ...storey("First", windows(36, 4, 2.2, 2.4, 0.9)), voids: [rect(2.2, 2.9, 10.9, 8.4)] },
+      { ...storey("Second", windows(36, 4, 2.2, 2.4, 0.9)), voids: [rect(10.9, 2.9, 19.2, 8.4)] },
     ],
     roof: { kind: "flat", pitchDeg: 0 },
     materials: { floor: "#cfc8bd", walls: "#e6e0d6", ceiling: "#e2ded8", roof: "#7b7772" },
+    stairs: [
+      { name: "Ground to studios", from: 0, width: 1.4, path: [[3, 4], [10, 4], [10, 7.5]] },
+      { name: "Studios to review level", from: 1, width: 1.4, path: [[11.8, 7.5], [18.3, 7.5], [18.3, 3.8]] },
+    ],
     masses: [
       { label: "West studio wing", outline: rect(0, 12, 10, 40), from: 0, to: 1, bay: 4, rationale: "Encloses the court on the west." },
       { label: "East studio wing", outline: rect(26, 12, 36, 40), from: 0, to: 1, bay: 4, rationale: "Mirrors the west wing about the axis." },

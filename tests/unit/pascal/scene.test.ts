@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { AnyNode } from "@pascal-app/core";
+import { AnyNode, getLevelElevations } from "@pascal-app/core";
 import trace from "../../fixtures/sketches/school-plan-a.trace.json";
 import { SketchModel } from "@/lib/vision/schemas";
 import { buildingFromSketch } from "@/lib/geometry/building";
 import { pascalSceneFromGeometry } from "@/lib/pascal/scene";
+import { compileConstruction } from "@/lib/vision/construction";
+import { compositionBenchmarks } from "../../fixtures/architecture/composition";
 
 describe("Pascal scene from Studio geometry", () => {
   const model = SketchModel.parse(trace.model);
@@ -22,6 +24,20 @@ describe("Pascal scene from Studio geometry", () => {
     expect(scene.rootNodeIds).toEqual(["site_main"]);
     const level = Object.values(scene.nodes).find((n) => n.type === "level")!;
     expect(level.parentId).toBe("building_main");
+  });
+
+  it("places composed floor and roof slabs at their canonical heights in Pascal", () => {
+    const [fixture] = compositionBenchmarks;
+    const composed = compileConstruction(fixture.plan, fixture.sources).geometry!;
+    const pascal = pascalSceneFromGeometry(composed);
+    const elevations = getLevelElevations(pascal.nodes);
+    for (const slab of composed.slabs ?? []) {
+      const node = pascal.nodes[`slab_${slab.id}`];
+      expect(node.type).toBe("slab");
+      if (node.type !== "slab") continue;
+      expect((elevations.get(node.parentId!)?.baseY ?? 0) + node.elevation).toBeCloseTo(slab.base, 6);
+      expect(node.holes).toEqual(slab.holes ?? []);
+    }
   });
 
   it("reports what Pascal does not model instead of dropping it", () => {

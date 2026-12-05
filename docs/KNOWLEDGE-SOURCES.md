@@ -48,6 +48,13 @@ These resources were not opened, so nothing from them is in Studio. The notes re
 
 The UI shows AAT terms with their attribution, and precedents with their Wikidata id, so the student can follow them up.
 
+## Runtime use verified in Studio
+
+- Getty AAT preferred and alternate labels expand the phrase index in [knowledge.ts](../src/lib/architecture/knowledge.ts). The local retrieval suite checks synonyms outside Studio's editorial vocabulary. Recognition and editing receive a bounded terminology digest, and selection explanations show the AAT attribution.
+- [develop.ts](../src/lib/vision/develop.ts) retrieves precedent strategies and applies them to sides left open by a reference and the user's brief. The [precedent tests](../tests/unit/architecture/precedents.test.ts) compare the side and its resulting openings with retrieval enabled and disabled. WikiArch helps identify cases for the curated library. Wikidata identifies the buildings, and the actionable strategy text is authored in Studio.
+- ArchLogicRAG informed the design-logic retrieval approach. Styles in Stone supported provenance checks. MonuMAI informed the vocabulary checklist. ProceduralBuildingsThreeJS, ShapeML, Arch Generator and the Autodesk standards served as development references. The star-and-cross screen is a local implementation informed by the Islamic Patterns study.
+- Archnet and The Grammar of Ornament have no runtime integration. The four deterministic visual benchmarks verify geometry from authored plans. They provide no measurement of live interpretation of an unfamiliar reference.
+
 ## AAT concepts without an exact match
 
 Left out rather than guessed:

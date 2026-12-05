@@ -28,6 +28,7 @@ Conventions:
 export const ANALYZE_SYSTEM = `${COMMON}
 
 Task: analyse the user's instruction, the primary reference and any supporting drawings when supplied. Decide whether anything must be asked before preparing the requested architectural output.
+When referenceCount is zero, work from the written design brief and project facts. For a request to design a building, give one coherent conceptual construction plan with an empty references array. Treat proposed dimensions as estimates and do not attach image evidence.
 
 Report:
 - imageKind and drawingType (e.g. "ground floor plan, CAD, 1:100").

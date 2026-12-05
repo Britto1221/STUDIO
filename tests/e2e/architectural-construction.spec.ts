@@ -16,7 +16,10 @@ test.use({
 });
 
 async function openConstruction(page: Page, fixture: (typeof architecturalFixtures)[number]) {
-  await page.route("**/api/vision/analyze", (route) => route.fulfill({ json: { ok: true, data: fixtureAnalysis(fixture) } }));
+  await page.route("**/api/vision/analyze", (route) => {
+    if (!fixture.inputs.length) expect(route.request().postDataJSON().images).toEqual([]);
+    return route.fulfill({ json: { ok: true, data: fixtureAnalysis(fixture) } });
+  });
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_TEST_EMAIL!);
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_TEST_PASSWORD!);
@@ -36,10 +39,12 @@ async function openConstruction(page: Page, fixture: (typeof architecturalFixtur
   const images = await Promise.all(fixture.inputs.map(async ({ name, drawing }) => ({
     name, mimeType: "image/png", buffer: await sharp(Buffer.from(drawing)).png().toBuffer(),
   })));
-  await page.getByLabel("Upload source images", { exact: true }).setInputFiles(images);
+  if (images.length) await page.getByLabel("Upload source images", { exact: true }).setInputFiles(images);
   for (const image of images) await expect(page.getByText(image.name, { exact: true }).first()).toBeVisible();
-  await page.getByLabel("What do you want?").fill(`Build the complete ${fixture.plan.title.toLowerCase()} as drawn.`);
-  await page.getByRole("button", { name: "Understand the references", exact: true }).first().click();
+  await page.getByLabel("What do you want?").fill(images.length
+    ? `Build the complete ${fixture.plan.title.toLowerCase()} as drawn.`
+    : `Design a ${fixture.plan.title.toLowerCase()} from my written brief.`);
+  await page.getByRole("button", { name: images.length ? "Understand the references" : "Understand the brief", exact: true }).first().click();
   const section = page.getByRole("region", { name: "The model" });
   await section.getByRole("button", { name: "Build the model", exact: true }).click();
   const viewer = page.getByRole("region", { name: "3D reference" });
@@ -112,6 +117,26 @@ for (const fixture of architecturalFixtures) test(`constructs and exports the ${
   }
 });
 
+test("builds and exports a conceptual model from a written idea", async ({ page }, info) => {
+  test.skip(!local || info.project.name !== "desktop", "Uses the isolated provider on desktop.");
+  test.setTimeout(150_000);
+  const { plan, ...fixture } = architecturalFixtures.find(({ id }) => id === "conventional")!;
+  const { section } = await openConstruction(page, {
+    ...fixture, inputs: [], plan: {
+      ...plan, references: [], roof: { ...plan.roof, visibleIn: undefined },
+      levels: plan.levels.map((level) => ({ ...level, perimeter: level.perimeter.map((wall) => ({
+        ...wall, visibleIn: undefined, openings: wall.openings?.map((opening) => ({ ...opening, visibleIn: undefined })),
+      })) })),
+    },
+  });
+  const pending = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Download editable model data" }).click();
+  const model = JSON.parse(await readFile((await (await pending).path())!, "utf8")) as Geometry;
+  expect(model.walls).toHaveLength(fixture.truth.walls);
+  expect(model.walls.every(({ provenance }) => provenance === "proposed")).toBe(true);
+  expect(model.sourceLinks ?? []).toEqual([]);
+});
+
 test("picks a façade in the viewer and applies a scoped chat edit", async ({ page }, info) => {
   test.skip(!local, "Uses the isolated provider and project store.");
   test.setTimeout(150_000);
@@ -131,7 +156,9 @@ test("picks a façade in the viewer and applies a scoped chat edit", async ({ pa
   }
   await expect(scope).toHaveValues([wallId]);
   await page.route("**/api/vision/edit", (route) => {
-    expect(route.request().postDataJSON().selection).toEqual([wallId]);
+    const request = route.request().postDataJSON();
+    expect(request.selection).toEqual([wallId]);
+    expect(request.point).toEqual({ elementId: wallId, coordinates: [expect.any(Number), expect.any(Number), expect.any(Number)] });
     return route.fulfill({ json: { ok: true, data: {
       operations: [{ kind: "set_element_material", elementId: wallId, material: "sandstone" }],
       summary: "Clad the selected wall in sandstone.", unsupported: [],
@@ -182,9 +209,12 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
   });
   if (hardwareChrome) {
     const hardware = await page.evaluate(async () => {
-      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ info?: { isFallbackAdapter?: boolean; vendor?: string } } | null> } }).gpu;
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{
+        info?: { isFallbackAdapter?: boolean; vendor?: string; architecture?: string; device?: string; description?: string };
+      } | null> } }).gpu;
       const adapter = await gpu?.requestAdapter();
-      return adapter?.info ? { fallback: adapter.info.isFallbackAdapter, vendor: adapter.info.vendor } : null;
+      return adapter?.info ? { backend: "WebGPU", fallback: adapter.info.isFallbackAdapter, vendor: adapter.info.vendor,
+        architecture: adapter.info.architecture, device: adapter.info.device, description: adapter.info.description } : null;
     });
     await info.attach("WebGPU hardware adapter", { body: JSON.stringify(hardware), contentType: "application/json" });
     expect(hardware?.fallback).toBe(false);
@@ -204,7 +234,12 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
     buffer: Buffer.concat([Buffer.from("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n"), hdr]),
   });
   await viewer.getByLabel("Reduce grain after rendering", { exact: true }).check();
-  await viewer.getByRole("button", { name: "Render still", exact: true }).click();
+  const render = viewer.getByRole("button", { name: "Render still", exact: true });
+  await render.click();
+  await viewer.getByRole("region", { name: "Still render" }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(viewer.getByText("Still render cancelled.", { exact: true })).toBeVisible();
+  const started = Date.now();
+  await render.click();
   const image = viewer.getByRole("img", { name: "Path-traced architectural still render" });
   const error = viewer.getByRole("region", { name: "Still render" }).getByRole("alert");
   try {
@@ -219,6 +254,10 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
   const result = info.outputPath(`${fixture.id}-path-traced.png`);
   await png.saveAs(result);
   const metadata = await sharp(result).metadata();
+  await info.attach("Verified still settings", { body: JSON.stringify({
+    width: metadata.width, height: metadata.height, samples, milliseconds: Date.now() - started,
+    environment: "synthetic-studio-sky.hdr", denoising: true,
+  }), contentType: "application/json" });
   expect(metadata.format).toBe("png");
   expect(samples === 16 ? [1280] : [1280, 1920]).toContain(metadata.width);
   await expect(viewer.getByText(new RegExp(`${samples} samples.*Grain reduced`))).toBeVisible();
