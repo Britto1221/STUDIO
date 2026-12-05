@@ -76,12 +76,12 @@ export function measurePath(points: Point[]) {
 
 /** Repeated rectangular sections keep all architectural elements tied to one editable spine. */
 export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
-  slots?: (slot: ComponentSlot) => T.Material, detail = 0): T.Group {
+  slots?: (slot: ComponentSlot) => T.Material, detail = 0, chairs?: Map<string, T.BufferGeometry>): T.Group {
   // Members (ribs, rings, mullions, frames) from detail 3; intermediate members only at 4.
   const articulate = detail >= 3;
   if (form.kind === "component") {
     const group = buildComponentMeshes(form.component, { center: form.center, base: form.base, rotation: form.rotation },
-      (slot) => slots?.(slot) ?? material, textureTile, form.id, form.role);
+      (slot) => slots?.(slot) ?? material, textureTile, form.id, form.role, detail, chairs);
     group.name = form.label;
     return group;
   }
@@ -107,7 +107,12 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
       // with edge arches where a partial revolution is cut open.
       const lines: Vertex[][] = [];
       const reach = Math.max(...form.profile.map(([r]) => r));
-      const at = ([r, y]: Point, a: number): Vertex => [form.center[0] + (r + 0.08) * Math.cos(a), form.base + y, -form.center[1] - (r + 0.08) * Math.sin(a)];
+      const memberWidth = Math.max(0.12, reach * 0.012);
+      const at = ([r, y]: Point, a: number): Vertex => {
+        const radius = r + memberWidth * 0.35;
+        // Match LatheGeometry: the sweep starts on +z and progresses toward +x.
+        return [form.center[0] + radius * Math.sin(a), form.base + y, -form.center[1] + radius * Math.cos(a)];
+      };
       const ribs = Math.max(6, Math.min(72, Math.round(radians * reach / 2.6)));
       for (let k = 0; k <= ribs - Number(form.angle === 360); k++) lines.push(form.profile.map((p) => at(p, radians * k / ribs)));
       const top = Math.max(...form.profile.map(([, y]) => y)), bottom = Math.min(...form.profile.map(([, y]) => y));
@@ -118,7 +123,7 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
         const r = y1 === y0 ? r1 : r0 + (r1 - r0) * (y - y0) / (y1 - y0);
         lines.push(Array.from({ length: Math.max(8, Math.ceil(ribs * 2)) + 1 }, (_, k) => at([r, y], radians * k / Math.max(8, Math.ceil(ribs * 2)))));
       }
-      addStruts(lines, Math.max(0.12, reach * 0.012));
+      addStruts(lines, memberWidth);
     }
     return object;
   }

@@ -71,6 +71,9 @@ export const Concept = z.object({
   parameters: z.array(text(40)).max(10).optional(),
   materials: z.array(material).max(5).optional(),
   principles: z.array(id).max(6).optional(),
+  placement: text(260).optional(),
+  check: text(260).optional(),
+  sources: z.array(z.url()).max(4).optional(),
   limits: text(220).optional(),
   profile: StyleProfile.optional(),
 });

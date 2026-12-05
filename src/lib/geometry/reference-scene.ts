@@ -227,9 +227,11 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   });
 
   const formRoof = (geometry.forms ?? []).some((form) => form.role === "roof");
+  const chairs = new Map<string, THREE.BufferGeometry>();
   for (const form of geometry.forms ?? []) {
     const custom = own.get(form.id);
     const component = form.kind === "component";
+    const seating = component && form.component.type === "seating";
     // Masonry components default to the building's wall colour in stone; domes and spires take the roof colour.
     const kind: SurfaceKind = custom ? surfaceKind(custom.material) : component ? (form.role === "screen" ? "stone" : "stone")
       : form.role === "screen" || form.role === "rail" ? "frame"
@@ -238,9 +240,11 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       ? geometry.materials.roof : geometry.materials.walls
       : form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);
     const body = surfaces.get(kind, color);
-    const slots = (slot: ComponentSlot) => slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
+    const slots = (slot: ComponentSlot) => seating ? slot === "body" ? surfaces.get("concrete", geometry.materials.floor)
+      : surfaces.get(custom ? kind : "frame", custom?.color ?? "#506779")
+      : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
-    const group = buildFormMesh(form, body, tileSize(kind), slots, detail);
+    const group = buildFormMesh(form, body, tileSize(kind), slots, detail, chairs);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
     object.add(group);
   }

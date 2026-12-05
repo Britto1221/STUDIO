@@ -193,7 +193,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const construction = useMemo(() => {
     const proposed = analysis?.construction && option !== null ? applyAlternative(analysis.construction, option) : analysis?.construction;
     if (!proposed) return null;
-    if (building?.geometry) return proposed.forms?.length || proposed.components?.length || proposed.concepts?.length || proposed.masses?.length
+    if (building?.geometry) return proposed.forms?.length || proposed.components?.length || proposed.concepts?.length || proposed.masses?.length || proposed.programs?.instances.length
       ? attachConstructionForms(building, proposed, sources.length) : null;
     return compileConstruction(proposed, sources.length, confirmedFacts);
   }, [analysis?.construction, option, building, confirmedFacts, sources.length]);
@@ -602,7 +602,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                   {savedToProject ? <span className="text-xs text-ink-muted">Saved to the project</span> : null}
                   <Button size="sm" variant="secondary" disabled={Boolean(pending)} onClick={() => void run("Exporting the 3D model…", async (signal) => {
                     const { exportModelGlb } = await import("./export/model");
-                    const file = await exportModelGlb(canonical);
+                    const file = await exportModelGlb(canonical, { materialLibrary: "/materials" });
                     if (!signal.aborted) downloadFile(file, "studio-building.glb");
                   })}>Export 3D model (GLB)</Button>
                   <Button size="sm" variant="ghost" onClick={() => downloadFile(

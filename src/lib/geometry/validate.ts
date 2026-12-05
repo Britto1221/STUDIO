@@ -2,6 +2,7 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { METRES_PER } from "./units";
 import { wallPath } from "./wall-path";
 import { Form as FormSchema } from "./form-schema";
+import { seatingCapacity } from "./component-schema";
 
 export type GeometryIssue = { path: string; message: string };
 export type GeometryValidation = { ok: boolean; errors: GeometryIssue[]; warnings: GeometryIssue[] };
@@ -105,6 +106,7 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     ...(g.slabs ?? []).map((item) => item.id), ...(g.stairs ?? []).map((item) => item.id),
     ...(g.pergolas ?? []).map((item) => item.id), ...(g.columns ?? []).map((item) => item.id), ...(g.rooms ?? []).map((item) => item.id),
   ]);
+  let seats = 0;
   g.forms?.forEach((form, i) => {
     const path = `forms[${i}]`;
     if (elementIds.has(form.id)) err(`${path}.id`, `Duplicate element id "${form.id}".`);
@@ -117,6 +119,7 @@ export function validateGeometry(g: Geometry): GeometryValidation {
       }
     } else if (form.kind === "component") {
       if (form.component.type === "moulding" && isSelfIntersecting(form.component.outline)) err(`${path}.component.outline`, "Moulding outline crosses itself.");
+      if (parsed.success && form.component.type === "seating") seats += seatingCapacity(form.component);
     } else if (form.kind === "revolve" && isSelfIntersecting(form.profile)) {
       err(`${path}.profile`, "Revolve profile crosses itself.");
     } else if (form.kind === "sweep") {
@@ -131,6 +134,7 @@ export function validateGeometry(g: Geometry): GeometryValidation {
       }
     }
   });
+  if (seats > 64000) err("forms", "The model exceeds the interactive geometry budget of 64,000 generated seats.");
 
   // Assemblies and supports: the hierarchy must name real parents without loops, and forms real assemblies.
   const assemblies = new Map((g.assemblies ?? []).map((item) => [item.id, item]));

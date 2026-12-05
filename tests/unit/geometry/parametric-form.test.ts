@@ -110,6 +110,19 @@ describe("parametric architectural forms", () => {
     expect(sampleSpine({ curve: "polyline", points: corners })).toEqual(corners);
   });
 
+  it("keeps a partial revolution's ribs within the shell's sweep sector", () => {
+    const sector: Form = { ...revolve, angle: 90, role: "shell", center: [0, 0], profile: [[2, 0], [2, 4], [1, 5]] };
+    const model = buildFormMesh(sector, new MeshStandardMaterial(), 1, undefined, 4);
+    expect(model.children).toHaveLength(2);
+    const ribs = model.children[1] as Mesh;
+    ribs.geometry.computeBoundingBox();
+    const { min, max } = ribs.geometry.boundingBox!;
+    expect(min.x).toBeGreaterThan(-0.12);
+    expect(min.z).toBeGreaterThan(-0.12);
+    expect(max.x).toBeGreaterThan(2);
+    expect(max.z).toBeGreaterThan(2);
+  });
+
   it("validates corresponding loft profiles and rejects duplicate ids", () => {
     const model = { ...room(), forms: [loft] };
     expect(validateGeometry(model).ok).toBe(true);

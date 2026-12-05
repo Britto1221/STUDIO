@@ -382,6 +382,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       const surfaces = new Set<THREE.Material>([...materials, ...display.materials]);
       object.traverse((node) => {
         if (!(node instanceof THREE.Mesh)) return;
+        if (node instanceof THREE.InstancedMesh) node.dispose();
         released.add(node.geometry);
         for (const surface of Array.isArray(node.material) ? node.material : [node.material]) surfaces.add(surface);
       });

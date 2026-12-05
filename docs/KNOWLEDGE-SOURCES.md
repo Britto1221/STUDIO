@@ -32,13 +32,12 @@ Licence details for what ships are in [LICENSES.md](LICENSES.md).
 | islamic-patterns | 6b3815b6757c | MIT | independent implementation | The star-and-cross screen (`pattern: "star-cross"`) is Studio's own octagram and cross geometry; the girih code was not ported. |
 | Autodesk Open Architecture Standards | e54861c10999 | Apache-2.0 | dev-only | Its agent skills for core, geometry, layout, program, render and extensions were read. Nothing is adapted yet; if it is, the Apache-2.0 notice goes in LICENSES.md. |
 
-## Not investigated in this phase
+## Use and reuse of architectural references
 
-These resources were not opened, so nothing from them is in Studio. The notes record what must be checked before any use.
-
-- **Archnet**: before any use, check its terms of use for reuse of text and images. No content is used.
-- **The Grammar of Ornament** (Owen Jones, 1856): the work is in the public domain, but modern scans can carry their own terms. Check the specific scan's terms before using any plate as a reference for ornament motifs. Nothing is used.
-- **HABS/HAER/HALS** (Library of Congress): these are generally US government works. Check each record's rights statement before using measured drawings for benchmark proportions. Nothing is used.
+- Archnet lists CC BY-NC 4.0 for eligible material and identifies additional restrictions for some collections. Studio ships no Archnet images or text. [Archnet terms](https://next.archnet.org/pages/terms).
+- The Smithsonian scan endpoint rejected access during this audit. The Library of Congress catalog identifies the nineteenth-century work. Any future use of a scan or plate needs the specific item's rights statement. [Library of Congress catalog](https://www.loc.gov/pictures/item/04011692/).
+- NPS states that material created for HABS, HAER or HALS is in the public domain. Check rights for the individual record, especially donated material, before placing a drawing in the held-out set. No record has been added yet. [NPS collection](https://www.nps.gov/subjects/heritagedocumentation/collection.htm).
+- The venue concepts use original descriptions and modelling instructions for seating, spectator circulation, accessible viewing, and distinct room and stage programs. The sources are reading references. Studio ships no excerpts, drawings, or compliance tables from them. [FIFA stadium guidelines](https://football-technology.fifa.com/innovation/stadium-guidelines), [U.S. Access Board assembly areas](https://www.access-board.gov/ada/), [WBDG auditorium](https://legacy.wbdg.org/space-types/auditorium).
 
 ## Sourced knowledge and Studio heuristics
 
@@ -54,6 +53,7 @@ The UI shows AAT terms with their attribution, and precedents with their Wikidat
 - [develop.ts](../src/lib/vision/develop.ts) retrieves precedent strategies and applies them to sides left open by a reference and the user's brief. The [precedent tests](../tests/unit/architecture/precedents.test.ts) compare the side and its resulting openings with retrieval enabled and disabled. WikiArch helps identify cases for the curated library. Wikidata identifies the buildings, and the actionable strategy text is authored in Studio.
 - ArchLogicRAG informed the design-logic retrieval approach. Styles in Stone supported provenance checks. MonuMAI informed the vocabulary checklist. ProceduralBuildingsThreeJS, ShapeML, Arch Generator and the Autodesk standards served as development references. The star-and-cross screen is a local implementation informed by the Islamic Patterns study.
 - Archnet and The Grammar of Ornament have no runtime integration. The four deterministic visual benchmarks verify geometry from authored plans. They provide no measurement of live interpretation of an unfamiliar reference.
+- [Assembly concepts](../src/lib/architecture/concepts/assemblies.ts) add planning relationships, geometry mappings and review checks for stadiums, cinemas and performing arts theatres. A seating block maps to an executable component. A vomitory maps to a hosted opening coordinated with an aisle and passage. Retrieval tests verify the mappings are included in the prompt digest. The held-out retrieval comparison still requires live evaluation after the gate.
 
 ## AAT concepts without an exact match
 

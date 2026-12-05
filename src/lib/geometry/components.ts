@@ -1,7 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  archBulge, archCurve, archRise, drumSides, type ArchShape, type ComponentSpec,
+  archBulge, archCurve, archRise, drumSides, seatsInRow, type ArchShape, type ComponentSpec, type SeatingSpec,
 } from "./component-schema";
 import { ruledSurface } from "./ruled-surface";
 
@@ -778,10 +778,81 @@ export function insideWithMargin([x, y]: [number, number], outline: Profile, mar
 
 /** Meshes of a placed component: plan (x, y) becomes scene (x, -y), rotation is anticlockwise in plan. */
 export function buildComponentMeshes(spec: ComponentSpec, place: { center: [number, number]; base: number; rotation: number },
-  materials: (slot: ComponentSlot) => T.Material, tile: number, id: string, role: string): T.Group {
+  materials: (slot: ComponentSlot) => T.Material, tile: number, id: string, role: string, detail = 4,
+  chairs?: Map<string, T.BufferGeometry>): T.Group {
   const group = new T.Group();
-  for (const mesh of buildComponent(spec, tile).build(materials, id, role)) group.add(mesh);
+  const parts = spec.type === "seating" ? buildSeating(spec, materials, tile, id, detail, chairs)
+    : buildComponent(spec, tile).build(materials, id, role);
+  group.add(...parts);
   group.position.set(place.center[0], place.base, -place.center[1]);
   group.rotation.y = T.MathUtils.degToRad(place.rotation);
   return group;
+}
+
+function chairGeometry(width: number, depth: number, height: number, tile: number) {
+  const seat = box(width, height * 0.12, depth, tile).translate(0, height * 0.48, 0);
+  const backrest = box(width, height * 0.51, depth * 0.14, tile)
+    .rotateX(-0.13).translate(0, height * 0.745, -depth * 0.39);
+  const base = box(width * 0.38, height * 0.44, depth * 0.54, tile).translate(0, height * 0.22, 0);
+  const geometry = mergeGeometries([seat, backrest, base])!;
+  seat.dispose(); backrest.dispose(); base.dispose();
+  return geometry;
+}
+
+function buildSeating(spec: SeatingSpec, materials: (slot: ComponentSlot) => T.Material, tile: number, id: string, detail: number,
+  sharedChairs?: Map<string, T.BufferGeometry>) {
+  const { rows, rowSpacing, stepHeight, thickness, seatWidth, seatDepth, seatHeight } = spec;
+  const run = rows * rowSpacing;
+  const back = (rows - 1) * stepHeight;
+  const profile: Profile = [[0, 0]];
+  if (rows > 2 && stepHeight > 0) profile.push([rowSpacing, 0]);
+  profile.push([run, Math.max(0, back - stepHeight)]);
+  for (let row = rows - 1; row >= 0; row--) {
+    const elevation = row * stepHeight + thickness;
+    profile.push([(row + 1) * rowSpacing, elevation], [row * rowSpacing, elevation]);
+    if (stepHeight === 0) break;
+  }
+  if (stepHeight === 0) profile[profile.length - 1][0] = 0;
+
+  const sweep = (spec.sweep ?? 0) * Math.PI / 180, ring = spec.ring ?? 0;
+  const outer = ring + run;
+  const segments = sweep ? Math.max(2, Math.min(160,
+    Math.ceil(sweep / (2 * Math.acos(Math.max(-1, 1 - 0.004 / outer)))))) : 1;
+  const treadRings = Array.from({ length: segments + 1 }, (_, i) => {
+    const t = i / segments;
+    const angle = (t - 0.5) * sweep;
+    return profile.map(([depth, height]): [number, number, number] => sweep
+      ? [(ring + depth) * Math.sin(angle), height, -(ring + depth) * Math.cos(angle)]
+      : [(t - 0.5) * (spec.width ?? 0), height, -depth]);
+  });
+  const treads = new T.Mesh(ruledSurface(treadRings, false, tile), materials("body"));
+  treads.userData = { id, kind: "seating", sectionSolid: true, slot: "body" };
+  treads.castShadow = treads.receiveShadow = true;
+  if (detail < 2) return [treads];
+
+  const key = [seatWidth, seatDepth, seatHeight, tile].join("/");
+  let chair = sharedChairs?.get(key);
+  if (!chair) {
+    chair = chairGeometry(seatWidth, seatDepth, seatHeight, tile);
+    sharedChairs?.set(key, chair);
+  }
+  const layout = Array.from({ length: rows }, (_, row) => seatsInRow(spec, row));
+  const chairs = new T.InstancedMesh(chair, materials("accent"), layout.reduce((total, row) => total + row.count, 0));
+  const rowStarts: number[] = [];
+  let index = 0;
+  for (const [row, { radius, count, spacing }] of layout.entries()) {
+    rowStarts.push(index);
+    for (let seat = 0; seat < count; seat++) {
+      const station = (seat - (count - 1) / 2) * spacing;
+      const angle = sweep ? station / radius : 0;
+      const x = sweep ? radius * Math.sin(angle) : station;
+      const z = sweep ? -radius * Math.cos(angle) : -radius;
+      chairs.setMatrixAt(index++, at(x, thickness + row * stepHeight, z, -angle));
+    }
+  }
+  chairs.computeBoundingBox();
+  chairs.computeBoundingSphere();
+  chairs.castShadow = chairs.receiveShadow = true;
+  chairs.userData = { id, kind: "seat", section: false, slot: "accent", rowStarts };
+  return [treads, chairs];
 }

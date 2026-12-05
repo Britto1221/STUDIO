@@ -48,6 +48,47 @@ const wall = z.object({
   visibleIn,
 });
 
+const formInstruction = z.object({
+  label, kind: z.enum(["sweep", "loft", "revolve"]), role: z.enum(formRoles),
+  level: levelIndex.optional(), offset: z.number().min(-20).max(400).optional(),
+  curve: z.enum(formCurveKinds).optional(), points: z.array(point).min(2).max(24).optional(),
+  width: distance.optional(), height: distance.optional(), endWidth: distance.optional(), endHeight: distance.optional(), repeat: distance.optional(),
+  profiles: z.array(formProfile).min(2).max(6).optional(), smooth: z.boolean().optional(), center: point.optional(),
+  profile: z.array(point).min(2).max(32).optional(), angle: z.number().min(5).max(360).optional(),
+  finish: finish.optional(), visibleIn, ...placement,
+});
+
+const programKey = z.string().regex(/^[a-z][a-z0-9]{0,8}$/);
+const scalar = z.number().min(-1000).max(1000);
+const programPlacement = z.strictObject({
+  key: programKey, definition: programKey, at: point, offset: coordinate.optional(),
+  rotation: z.number().min(-360).max(360).optional(), scale: z.number().min(0.05).max(10).optional(),
+  mirror: z.boolean().optional(),
+  arguments: z.array(z.strictObject({ name: programKey, value: scalar.optional(), variable: programKey.optional() })).max(8).optional(),
+  linear: z.strictObject({ count: z.number().int().min(2).max(16), step: point }).optional(),
+  radial: z.strictObject({ count: z.number().int().min(2).max(16), radius: distance,
+    step: z.number().min(1).max(180) }).optional(),
+});
+const programs = z.strictObject({
+  definitions: z.array(z.strictObject({
+    key: programKey, label, role: z.enum(ASSEMBLY).optional(),
+    variables: z.array(z.strictObject({ name: programKey, initial: scalar, min: scalar, max: scalar })).max(8).optional(),
+    forms: z.array(z.strictObject({
+      key: programKey, observed: z.boolean().optional(),
+      form: formInstruction.omit({ level: true, assembly: true, visibleIn: true }),
+      bindings: z.array(z.strictObject({
+        field: z.enum(["width", "height", "endWidth", "endHeight", "angle", "offset"]),
+        variable: programKey, factor: scalar.optional(), add: scalar.optional(),
+      })).max(6).optional(),
+    })).max(12).optional(),
+    instances: z.array(programPlacement).max(12).optional(),
+  })).max(12),
+  instances: z.array(programPlacement.extend({
+    level: levelIndex.optional(), assembly: label.optional(), visibleIn,
+    arguments: z.array(z.strictObject({ name: programKey, value: scalar })).max(8).optional(),
+  })).max(12),
+});
+
 /** Metre-based construction instructions, separate from image coordinates and measured evidence. */
 export const ConstructionPlan = z.object({
   title: label,
@@ -112,17 +153,9 @@ export const ConstructionPlan = z.object({
     name: label, level: levelIndex, path: z.array(point).min(2).max(24),
     width: distance, height: z.number().min(2).max(15), visibleIn,
   })).max(12).optional(),
-  forms: z.array(z.object({
-    label, kind: z.enum(["sweep", "loft", "revolve"]), role: z.enum(formRoles),
-    // If omitted, the datum is the top of the building. Offset adds height above that datum.
-    level: levelIndex.optional(), offset: z.number().min(-20).max(400).optional(),
-    curve: z.enum(formCurveKinds).optional(), points: z.array(point).min(2).max(24).optional(),
-    width: distance.optional(), height: distance.optional(), endWidth: distance.optional(), endHeight: distance.optional(), repeat: distance.optional(),
-    profiles: z.array(formProfile).min(2).max(6).optional(), smooth: z.boolean().optional(), center: point.optional(),
-    profile: z.array(point).min(2).max(32).optional(), angle: z.number().min(5).max(360).optional(),
-    finish: finish.optional(),
-    visibleIn, ...placement,
-  })).max(24).optional(),
+  forms: z.array(formInstruction).max(24).optional(),
+  /** Locally defined reusable assemblies using the same form instructions and deterministic compiler. */
+  programs: programs.optional(),
   /**
    * The massing composition beyond the drawn storeys: wings, interlocking and additive blocks, stepped terraces
    * (setback per storey), cantilevered upper volumes (a mass starting above ground that overhangs), and voids

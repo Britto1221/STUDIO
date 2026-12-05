@@ -13,6 +13,7 @@ import { critiqueFacade } from "../architecture/assess";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
 import { compileMasses } from "./massing";
+import { expandAssemblyPrograms } from "./assembly-program";
 import polygon from "polygon-clipping";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
@@ -297,6 +298,7 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   const forms: Form[] = [];
   const idMap = new Map<string, string>();
   const planLevels = result.geometry.levels ?? [];
+  const programLevels = new Map(expandAssemblyPrograms(plan).forms.map(({ id, level }) => [id, level]));
   const planTop = Math.max(...planLevels.map(({ base, height }) => base + height));
   const turn = Math.atan2(x[1] - origin[1], x[0] - origin[0]) * 180 / Math.PI;
   const registeredMaterials: NonNullable<Geometry["elementMaterials"]> = [];
@@ -349,11 +351,11 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   if (composed?.issues.length || issueList.length) return { geometry: null, issues: [...(composed?.issues ?? []), ...issueList] };
   for (const form of result.geometry.forms ?? []) {
     // Keep each element's height above its own datum (a storey or the top), scaled to the reviewed plan.
-    const levelIndex = form.levelId ? planLevels.findIndex(({ id }) => id === form.levelId) : -1;
+    const levelIndex = programLevels.get(form.id) ?? (form.levelId ? planLevels.findIndex(({ id }) => id === form.levelId) : -1);
     const planDatum = levelIndex >= 0 ? planLevels[levelIndex].base : planTop;
     const datum = levelIndex >= 0 ? levels[levelIndex].base : top;
     const common = { id: `detail-${form.id}`, base: datum + (form.base - planDatum) * scale,
-      levelId: levelIndex >= 0 ? levels[levelIndex].id : undefined,
+      levelId: form.levelId && levelIndex >= 0 ? levels[levelIndex].id : undefined,
       ...(form.restsOn ? { restsOn: `detail-${form.restsOn}` } : {}),
       ...(form.assemblyId ? { assemblyId: `detail-${form.assemblyId}` } : {}) };
     idMap.set(form.id, common.id);
@@ -461,6 +463,14 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
     }
     if (!assemblyIds.has(strategy.primary)) issues.push(`The primary assembly ${strategy.primary} is not in the hierarchy.`);
   }
+  const expanded = expandAssemblyPrograms(plan);
+  issues.push(...expanded.issues);
+  for (const { id, label, parentId, parentName, role } of expanded.assemblies) {
+    const parent = parentId ?? (parentName ? assemblyIds.get(parentName) : undefined);
+    if (parentName && !parent) issues.push(`${label} names an unknown parent assembly, ${parentName}.`);
+    assemblies.push({ id, label, role, ...(parent ? { parentId: parent } : {}) });
+    assemblyIds.set(id, id);
+  }
   const assemblyOf = (label: string, name?: string) => {
     if (!name) return undefined;
     const id = assemblyIds.get(name);
@@ -469,8 +479,9 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
   };
 
   type Item = { label: string; on?: string; kind: "form" | "component"; index: number };
+  const instructions = [...(plan.forms ?? []).map((form, index) => ({ ...form, id: `form-${index + 1}`, displayLabel: form.label })), ...expanded.forms];
   const items: Item[] = [
-    ...(plan.forms ?? []).map((form, index): Item => ({ label: form.label, on: form.on, kind: "form", index })),
+    ...instructions.map((form, index): Item => ({ label: form.label, on: form.on, kind: "form", index })),
     ...(plan.components ?? []).map((component, index): Item => ({ label: component.label, on: component.on, kind: "component", index })),
   ];
   const byLabel = new Map<string, Item>();
@@ -513,17 +524,19 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
   const forms: Form[] = [];
   for (const item of order) {
     if (item.kind === "form") {
-      const form = plan.forms![item.index];
-      const id = `form-${item.index + 1}`;
+      const form = instructions[item.index];
+      const { id } = form;
       const datum = datumFor(item, form.level, form.offset);
-      if (!datum) { issues.push(`${form.label} refers to an unavailable storey or support.`); continue; }
+      if (!datum) { issues.push(`${form.displayLabel} refers to an unavailable storey or support.`); continue; }
       const parsed = Form.safeParse({
-        ...form, id, base: datum.base, provenance: context.evidence(id, form.visibleIn),
+        ...form, label: form.displayLabel, base: datum.base, provenance: context.evidence(id, form.visibleIn),
+        ...(form.level !== undefined && context.levels[form.level] && Math.abs(datum.base - context.levels[form.level].base) < 1e-6
+          ? { levelId: context.levels[form.level].id } : {}),
         ...(datum.restsOn ? { restsOn: datum.restsOn } : {}),
         ...(form.assembly ? { assemblyId: assemblyOf(form.label, form.assembly) } : {}),
         ...(form.kind === "sweep" ? { spine: { curve: form.curve, points: form.points } } : {}),
       });
-      if (!parsed.success) { issues.push(`${form.label}: ${parsed.error.issues[0].message}`); continue; }
+      if (!parsed.success) { issues.push(`${form.displayLabel}: ${parsed.error.issues[0].message}`); continue; }
       context.finish(id, form.finish);
       instances.set(form.label, [parsed.data]);
       forms.push(parsed.data);
@@ -534,6 +547,11 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
     if (!spec.ok) { issues.push(`${component.label}: ${spec.message}`); continue; }
     const centre = component.about ?? about;
     const rotation = component.rotation ?? 0;
+    const seatingSweep = spec.spec.type === "seating" ? spec.spec.sweep : undefined;
+    if (seatingSweep !== undefined && component.radial && seatingSweep > 360 / component.radial) {
+      issues.push(`${component.label}: the seating blocks overlap. Reduce the sweep or the radial count.`);
+      continue;
+    }
     let places: { at: Point; rotation: number }[] = [{ at: component.at, rotation }];
     // Facing (sin r, -cos r) in plan: a reflection across x turns r into -r, across y into 180 - r.
     const mirror = component.mirror ?? "none";
@@ -547,7 +565,8 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
           rotation: place.rotation + 360 * k / turns };
       }));
     }
-    places = places.filter((place, i) => places.findIndex((other) => segLength(other.at, place.at) < 1e-6) === i).slice(0, 32);
+    places = places.filter((place, i) => places.findIndex((other) => segLength(other.at, place.at) < 1e-6
+      && (seatingSweep === undefined || Math.abs(Math.sin((other.rotation - place.rotation) * Math.PI / 360)) < 1e-6)) === i).slice(0, 32);
     const level = component.level !== undefined ? context.levels[component.level] : undefined;
     const assemblyId = assemblyOf(component.label, component.assembly);
     const placedInstances: Form[] = [];

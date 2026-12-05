@@ -316,7 +316,7 @@ async function editSheet(id: string, cell: [number, number]) {
 /** The product's own GLB export of a benchmark, with what it holds. */
 async function glb(id: string) {
   const { result } = compiled(id);
-  const blob = await exportModelGlb(result.geometry!);
+  const blob = await exportModelGlb(result.geometry!, { materialLibrary: "/materials" });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

@@ -137,6 +137,53 @@ test("builds and exports a conceptual model from a written idea", async ({ page 
   expect(model.sourceLinks ?? []).toEqual([]);
 });
 
+test("builds and edits a reusable construction program in the model viewer", async ({ page }, info) => {
+  test.skip(!local || info.project.name !== "desktop", "Uses an isolated construction response.");
+  test.setTimeout(150_000);
+  const fixture = architecturalFixtures.find(({ id }) => id === "conventional")!;
+  const { section, viewer } = await openConstruction(page, {
+    ...fixture, plan: { ...fixture.plan, programs: {
+      definitions: [{ key: "ribbon", label: "Canopy module", forms: [{
+        key: "blade", form: { label: "Bent blade", kind: "sweep", role: "canopy", curve: "bezier",
+          points: [[0, 0], [0.9, -0.4], [1.7, -0.7], [2.8, -0.6]], width: 0.7, height: 0.3 },
+      }] }],
+      instances: [{ key: "entry", definition: "ribbon", at: [1, -1], level: 0, offset: 2.4, linear: { count: 2, step: [3.3, 0] } }],
+    } },
+  });
+  const first = "prog.entry.blade";
+  const second = "prog.entry-2.blade";
+  const downloadModel = async (): Promise<Geometry> => {
+    const pending = page.waitForEvent("download");
+    await section.getByRole("button", { name: "Download editable model data" }).click();
+    return JSON.parse(await readFile((await (await pending).path())!, "utf8")) as Geometry;
+  };
+  const before = await downloadModel();
+  expect(before.forms?.find(({ id }) => id === first)).toMatchObject({ width: 0.7 });
+  expect(before.forms?.find(({ id }) => id === second)).toMatchObject({ width: 0.7 });
+  await page.getByRole("listbox", { name: "Limit the change to" }).selectOption(first);
+  await page.route("**/api/vision/edit", (route) => {
+    expect(route.request().postDataJSON().selection).toEqual([first]);
+    return route.fulfill({ json: { ok: true, data: {
+      operations: [{ kind: "set_form_parameter", formId: first, parameter: "width", value: 0.85 }],
+      summary: "Widen the selected canopy blade.", unsupported: [],
+    } } });
+  });
+  await page.getByLabel("Describe the change", { exact: true }).fill("Widen this canopy blade.");
+  await page.getByRole("button", { name: "Preview the change", exact: true }).click();
+  await page.getByRole("button", { name: "Apply the change", exact: true }).click();
+  const after = await downloadModel();
+  expect(after.forms?.find(({ id }) => id === first)).toMatchObject({ width: 0.85 });
+  expect(after.forms?.find(({ id }) => id === second)).toEqual(before.forms?.find(({ id }) => id === second));
+  expect(after.walls).toEqual(before.walls);
+  await viewer.getByLabel("View", { exact: true }).selectOption("axonometric");
+  const drawing = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download preview PNG", exact: true }).click();
+  const preview = await drawing;
+  await preview.saveAs(info.outputPath("construction-program.png"));
+  const stats = await sharp((await preview.path())!).stats();
+  expect(stats.channels.slice(0, 3).some(({ stdev }) => stdev > 8)).toBe(true);
+});
+
 test("picks a façade in the viewer and applies a scoped chat edit", async ({ page }, info) => {
   test.skip(!local, "Uses the isolated provider and project store.");
   test.setTimeout(150_000);

@@ -20,7 +20,7 @@ export const MOULDING_PROFILES = ["fillet", "torus", "cornice", "cyma", "chhajja
 export const COLUMN_ORDERS = ["plain", "tuscan", "doric", "ionic", "corinthian", "composite", "lotus"] as const;
 export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star", "balusters", "tracery", "star-cross"] as const;
 export const COMPONENT_TYPES = [
-  "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress",
+  "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress", "seating",
 ] as const;
 export type ArchShape = (typeof ARCH_SHAPES)[number];
 export type ComponentType = (typeof COMPONENT_TYPES)[number];
@@ -66,13 +66,36 @@ export const ComponentSpec = z.discriminatedUnion("type", [
   // A pier against a wall, set back in stages; `flying` stands it clear of the wall with a strut arching back to it.
   z.object({ type: z.literal("buttress"), height: length, width: length, depth: length,
     stages: z.number().int().min(1).max(4), flying: offset.optional() }),
+  z.object({
+    type: z.literal("seating"), width: length.optional(), rows: z.number().int().min(1).max(64),
+    rowSpacing: length, stepHeight: offset, seatSpacing: length, seatWidth: length,
+    seatDepth: length, seatHeight: length, thickness: length, aisleWidth: offset,
+    ring: length.optional(), sweep: z.number().min(1).max(120).optional(),
+  }),
 ]);
 export type ComponentSpec = z.infer<typeof ComponentSpec>;
+export type SeatingSpec = Extract<ComponentSpec, { type: "seating" }>;
+
+export function seatsInRow(spec: SeatingSpec, index: number) {
+  const radius = (spec.ring ?? 0) + (index + 0.5) * spec.rowSpacing;
+  const width = spec.sweep ? radius * spec.sweep * Math.PI / 180 : spec.width ?? 0;
+  // Tangential spacing on a curve must accommodate the chair at its nearest edge to the focus.
+  const spacing = spec.sweep ? Math.max(spec.seatSpacing,
+    2 * radius * Math.atan2(spec.seatWidth / 2, radius - spec.seatDepth / 2)) : spec.seatSpacing;
+  return { radius, width, spacing, count: Math.max(0, Math.floor((width - 2 * spec.aisleWidth + 1e-8 * width) / spacing)) };
+}
+
+export function seatingCapacity(spec: SeatingSpec) {
+  let total = 0;
+  for (let i = 0; i < spec.rows; i++) total += seatsInRow(spec, i).count;
+  return total;
+}
 
 /** Fields of each component that are lengths: they scale with unit conversion. Everything else is a count, angle or choice. */
 export const COMPONENT_LENGTHS = new Set([
   "radius", "rise", "thickness", "finial", "height", "openingWidth", "openingHeight", "topRadius", "capHeight", "length",
   "depth", "springing", "pierWidth", "width", "span", "stepHeight", "inset", "entablature", "ring", "size", "cell", "flying", "pediment",
+  "rowSpacing", "seatSpacing", "seatWidth", "seatDepth", "seatHeight", "aisleWidth",
 ]);
 
 export function scaleComponent(spec: ComponentSpec, k: number): ComponentSpec {
@@ -200,6 +223,10 @@ export function componentExtent(spec: ComponentSpec): { height: number; radius: 
     case "moulding": return { height: spec.size * (spec.profile === "crenellation" ? 1.6 : 1),
       radius: Math.max(...spec.outline.map(([x, y]) => Math.hypot(x, y))) + spec.size * 1.6 };
     case "screen": return { height: spec.height, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
+    case "seating": return {
+      height: spec.thickness + (spec.rows - 1) * spec.stepHeight + spec.seatHeight,
+      radius: spec.ring ? spec.ring + spec.rows * spec.rowSpacing : Math.hypot((spec.width ?? 0) / 2, spec.rows * spec.rowSpacing),
+    };
   }
 }
 
@@ -263,6 +290,15 @@ export function componentIssues(spec: ComponentSpec): string[] {
       if (cells > 900) issues.push("Screen: the pattern is too fine for the screen size. Use a larger cell.");
       break;
     }
+    case "seating": {
+      if (Boolean(spec.ring) !== Boolean(spec.sweep)) issues.push("Seating: an arc needs both an inner radius and a sweep angle.");
+      if (Boolean(spec.width) === Boolean(spec.ring)) issues.push("Seating: set width for straight rows or radius and angle for radial rows.");
+      if (spec.seatWidth > spec.seatSpacing || spec.seatDepth >= spec.rowSpacing)
+        issues.push("Seating: chair dimensions must fit the seat spacing and leave depth for row access.");
+      if (!seatsInRow(spec, 0).count) issues.push("Seating: the first row has no room for seats after the edge aisles.");
+      if (seatingCapacity(spec) > 4000) issues.push("Seating: use multiple blocks and circulation breaks for more than 4,000 seats.");
+      break;
+    }
     case "spire": case "buttress": break;
   }
   return issues;
@@ -301,6 +337,7 @@ export const ComponentWire = z.object({
   radius: n, topRadius: n, height: n, rise: n, width: n, length: n, depth: n, span: n, thickness: n, springing: n,
   pierWidth: n, stepHeight: n, inset: n, size: n, cell: n, entablature: n, ring: n, openingWidth: n, openingHeight: n,
   capHeight: n, finial: n, count: n, sides: n, ribs: n, bands: n, layers: n, pediment: n,
+  rows: n, rowSpacing: n, seatSpacing: n, seatWidth: n, seatDepth: n, seatHeight: n, aisleWidth: n, sweep: n,
   balconies: z.array(z.object({ height: z.number(), projection: z.number() })).max(4).nullable().optional(),
   outline: z.array(point).max(32).nullable().optional(),
   blind: z.boolean().nullable().optional(), columns: z.boolean().nullable().optional(),
@@ -337,6 +374,13 @@ export function componentFromWire(wire: ComponentWire): Result {
     case "screen": candidate = { width: w.width, height: w.height, depth: w.depth ?? 0.08, pattern: choice(SCREEN_PATTERNS, "star"),
       cell: w.cell, arch: w.arch }; break;
     case "buttress": candidate = { height: w.height, width: w.width, depth: w.depth, stages: int(w.count) ?? 2, flying: w.span }; break;
+    case "seating": candidate = {
+      width: w.width,
+      rows: int(w.rows ?? w.count), rowSpacing: w.rowSpacing ?? 0.9, stepHeight: w.stepHeight ?? 0.27,
+      seatSpacing: w.seatSpacing ?? 0.55, seatWidth: w.seatWidth ?? 0.49, seatDepth: w.seatDepth ?? 0.46,
+      seatHeight: w.seatHeight ?? 0.86, thickness: w.thickness ?? 0.22, aisleWidth: w.aisleWidth ?? 0,
+      ring: w.ring, sweep: w.sweep,
+    }; break;
   }
   const clean = Object.fromEntries(Object.entries({ type: w.type, ...candidate }).filter(([, v]) => v !== undefined));
   const parsed = ComponentSpec.safeParse(clean);

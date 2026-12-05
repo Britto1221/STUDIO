@@ -3,6 +3,7 @@ import type { Form } from "../geometry/form-schema";
 import { ELEMENTS } from "./concepts/elements";
 import { FORMS, PRINCIPLES, TYPOLOGIES } from "./concepts/principles";
 import { STYLES } from "./concepts/styles";
+import { ASSEMBLY_CONCEPTS } from "./concepts/assemblies";
 import AAT from "./data/aat.json";
 import { Concept, type GeometryMapping } from "./schema";
 
@@ -10,7 +11,7 @@ import { Concept, type GeometryMapping } from "./schema";
 // words (professional or everyday) to Studio's buildable geometry. Pure and deterministic. Only the concepts a
 // request needs are retrieved, so a Gemini request carries a few hundred tokens of knowledge, never the library.
 
-export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES];
+export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS];
 const BY_ID = new Map(CONCEPTS.map((concept) => [concept.id, concept]));
 
 export const STYLE_IDS = STYLES.map(({ id }) => id) as [string, ...string[]];
@@ -118,7 +119,9 @@ export function describeConcept(item: Concept): string {
   }
   const build = item.geometry ? ` Build: ${describeMapping(item.geometry)}` : "";
   const rel = item.relations ? Object.entries(item.relations).map(([k, ids]) => `${k} ${ids!.map((id) => BY_ID.get(id)?.term ?? id).join("/")}`).join("; ") : "";
-  return `${item.term} [${item.id}, ${item.category}]: ${item.definition}${build}${rel ? ` Relations: ${rel}.` : ""}${item.limits ? ` Limit: ${item.limits}` : ""}`;
+  return `${item.term} [${item.id}, ${item.category}]: ${item.definition}${build}${rel ? ` Relations: ${rel}.` : ""}`
+    + (item.placement ? ` Placement: ${item.placement}` : "") + (item.check ? ` Check: ${item.check}` : "")
+    + (item.limits ? ` Limit: ${item.limits}` : "");
 }
 
 export type Retrieved = { concepts: Concept[]; digest: string };
@@ -163,6 +166,7 @@ export function conceptsForComponent(spec: ComponentSpec): Concept[] {
     case "moulding": ids.push(spec.profile === "chhajja" ? "chhajja" : spec.profile === "crenellation" ? "crenellation" : "cornice"); break;
     case "screen": ids.push(spec.pattern === "balusters" ? "balustrade" : spec.pattern === "tracery" ? "tracery" : spec.pattern === "grid" ? "mashrabiya" : "jaali"); break;
     case "buttress": ids.push(spec.flying ? "flying-buttress" : "buttress"); break;
+    case "seating": ids.push("seating-block"); break;
   }
   return ids.map((id) => BY_ID.get(id)).filter((item): item is Concept => Boolean(item));
 }

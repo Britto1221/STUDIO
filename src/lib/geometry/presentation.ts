@@ -34,8 +34,8 @@ export function applyPresentation(object: THREE.Object3D, style: ModelPresentati
     const kind = node.userData.kind;
     node.material = kind === "glass" ? glass
       : kind === "floor" || kind === "slab" ? floor
-        : kind === "frame" || kind === "roof" || kind === "furniture" ? trim : wall;
-    if (ink && kind !== "glass") {
+      : kind === "frame" || kind === "roof" || kind === "furniture" || kind === "seat" ? trim : wall;
+    if (ink && kind !== "glass" && !(node instanceof THREE.InstancedMesh)) {
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(node.geometry, 24), ink);
       node.add(edges);
       lines.push(edges);
