@@ -5,6 +5,7 @@ import { inspectModel } from "@/lib/architecture/inspect";
 import { retrieveKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
+import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -97,13 +98,15 @@ const TOOLS: AnyToolSpec[] = [
     run: (args) => {
       const { concepts, digest } = retrieveKnowledge(args.query, { include: args.include, limit: args.limit ?? 8, maxChars: 2400 });
       const ref = retrieveReferenceIntelligence(args.query, { limit: 2, maxChars: 1400 });
+      const monuments = retrieveMonuments(args.query);
       return {
         ok: true,
         data: {
           count: concepts.length,
           concepts: concepts.map((c) => ({ id: c.id, term: c.term, category: c.category, geometry: c.geometry, definition: c.definition })),
           blueprints: ref.blueprints.map((b) => ({ id: b.id, typology: b.typology, ifcClass: b.ifcClass })),
-          digest: [digest, ref.digest].filter(Boolean).join("\n\n"),
+          monuments,
+          digest: [digest, ref.digest, describeMonuments(monuments)].filter(Boolean).join("\n\n"),
         },
       };
     },

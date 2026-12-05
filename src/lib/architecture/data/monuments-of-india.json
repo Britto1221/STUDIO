@@ -1,0 +1,3207 @@
+[
+  {
+    "id": "qutub-minar",
+    "state": "Delhi",
+    "type": "memorial",
+    "name": "Qutub Minar",
+    "place": "Mehrauli, Delhi",
+    "built": "1199–1220",
+    "style": "Indo-Islamic",
+    "material": "Red sandstone and marble",
+    "parts": [
+      {
+        "kind": "parapet",
+        "name": "Summit"
+      },
+      {
+        "kind": "storey",
+        "name": "Fifth storey"
+      },
+      {
+        "kind": "storey",
+        "name": "Fourth storey"
+      },
+      {
+        "kind": "fluting",
+        "name": "Third storey"
+      },
+      {
+        "kind": "fluting",
+        "name": "Second storey"
+      },
+      {
+        "kind": "fluting",
+        "name": "First storey"
+      },
+      {
+        "kind": "muqarnas",
+        "name": "Balcony"
+      },
+      {
+        "kind": "inscription",
+        "name": "Inscription band"
+      },
+      {
+        "kind": "doorway",
+        "name": "Balcony door"
+      },
+      {
+        "kind": "plinth",
+        "name": "Base"
+      },
+      {
+        "kind": "cupola",
+        "name": "Smith’s cupola"
+      },
+      {
+        "kind": "pillar",
+        "name": "Iron Pillar"
+      },
+      {
+        "kind": "screen",
+        "name": "Mosque screen"
+      },
+      {
+        "kind": "cloister",
+        "name": "Cloisters"
+      },
+      {
+        "kind": "gateway",
+        "name": "Alai Darwaza"
+      },
+      {
+        "kind": "tomb",
+        "name": "Iltutmish’s tomb"
+      },
+      {
+        "kind": "ruin",
+        "name": "Alai Minar"
+      }
+    ]
+  },
+  {
+    "id": "gateway-of-india",
+    "state": "Maharashtra",
+    "type": "memorial",
+    "name": "Gateway of India",
+    "place": "Apollo Bunder, Mumbai",
+    "built": "1913–1924",
+    "style": "Indo-Saracenic",
+    "material": "Yellow basalt and concrete",
+    "parts": [
+      {
+        "kind": "dome",
+        "name": "Domes"
+      },
+      {
+        "kind": "hall",
+        "name": "Halls"
+      }
+    ]
+  },
+  {
+    "id": "taj-mahal",
+    "state": "Uttar Pradesh",
+    "type": "memorial",
+    "name": "Taj Mahal",
+    "place": "Agra, Uttar Pradesh",
+    "built": "1632–1653",
+    "style": "Mughal",
+    "material": "White Makrana marble",
+    "parts": [
+      {
+        "kind": "finial",
+        "name": "Finial"
+      },
+      {
+        "kind": "lotus",
+        "name": "Lotus crown"
+      },
+      {
+        "kind": "dome",
+        "name": "Main dome"
+      },
+      {
+        "kind": "drum",
+        "name": "Drum"
+      },
+      {
+        "kind": "chhatri",
+        "name": "Chhatri"
+      },
+      {
+        "kind": "parapet",
+        "name": "Parapet"
+      },
+      {
+        "kind": "pishtaq",
+        "name": "Pishtaq"
+      },
+      {
+        "kind": "calligraphy",
+        "name": "Calligraphy"
+      },
+      {
+        "kind": "guldasta",
+        "name": "Guldasta"
+      },
+      {
+        "kind": "alcove",
+        "name": "Alcove"
+      },
+      {
+        "kind": "chamber",
+        "name": "Tomb chamber"
+      },
+      {
+        "kind": "minaret",
+        "name": "Minaret"
+      },
+      {
+        "kind": "balcony",
+        "name": "Balcony"
+      },
+      {
+        "kind": "plinth",
+        "name": "Plinth"
+      },
+      {
+        "kind": "mosque",
+        "name": "Mosque"
+      },
+      {
+        "kind": "jawab",
+        "name": "Jawab"
+      },
+      {
+        "kind": "gateway",
+        "name": "Great gate"
+      },
+      {
+        "kind": "charbagh",
+        "name": "Charbagh"
+      },
+      {
+        "kind": "pool",
+        "name": "Reflecting pool"
+      }
+    ]
+  },
+  {
+    "id": "charminar",
+    "state": "Telangana",
+    "type": "memorial",
+    "name": "Charminar",
+    "place": "Hyderabad, Telangana",
+    "built": "1591",
+    "style": "Qutb Shahi",
+    "material": "Granite, limestone and lime mortar",
+    "parts": [
+      {
+        "kind": "mosque",
+        "name": "Rooftop mosque"
+      }
+    ]
+  },
+  {
+    "id": "ram-mandir",
+    "state": "Uttar Pradesh",
+    "type": "sacred",
+    "name": "Ram Mandir",
+    "place": "Ayodhya, Uttar Pradesh",
+    "built": "2020–2024",
+    "style": "Nagara",
+    "material": "Pink Bansi Paharpur sandstone",
+    "parts": [
+      {
+        "kind": "shikhara",
+        "name": "Spires"
+      },
+      {
+        "kind": "pidaroof",
+        "name": "Mandapa roofs"
+      },
+      {
+        "kind": "steps",
+        "name": "Singh Dwar steps"
+      }
+    ]
+  },
+  {
+    "id": "brihadeeswara-temple",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Brihadeeswara Temple",
+    "place": "Thanjavur, Tamil Nadu",
+    "built": "1003–1010 CE",
+    "style": "Dravidian (Chola)",
+    "material": "Granite",
+    "parts": [
+      {
+        "kind": "vimana",
+        "name": "Sri Vimana"
+      },
+      {
+        "kind": "sikhara",
+        "name": "Crowning dome"
+      },
+      {
+        "kind": "nandi",
+        "name": "Nandi Mandapa"
+      },
+      {
+        "kind": "gopuram",
+        "name": "Keralantakan and Rajarajan gopurams"
+      }
+    ]
+  },
+  {
+    "id": "india-gate",
+    "state": "Delhi",
+    "type": "memorial",
+    "name": "India Gate",
+    "place": "Kartavya Path, New Delhi",
+    "built": "1921–1931",
+    "style": "Memorial arch",
+    "material": "Red and buff Bharatpur sandstone",
+    "parts": [
+      {
+        "kind": "inscription",
+        "name": "Inscriptions"
+      },
+      {
+        "kind": "chhatri",
+        "name": "Canopy"
+      }
+    ]
+  },
+  {
+    "id": "statue-of-unity",
+    "state": "Gujarat",
+    "type": "memorial",
+    "name": "Statue of Unity",
+    "place": "Ekta Nagar, Gujarat",
+    "built": "2013–2018",
+    "style": "Monumental statue",
+    "material": "Bronze cladding over steel and concrete",
+    "parts": []
+  },
+  {
+    "id": "howrah-bridge",
+    "state": "West Bengal",
+    "type": "civic",
+    "name": "Howrah Bridge",
+    "place": "Kolkata, West Bengal",
+    "built": "1936–1943",
+    "style": "Cantilever truss",
+    "material": "Riveted high-tensile steel",
+    "parts": [
+      {
+        "kind": "tower",
+        "name": "Main towers"
+      },
+      {
+        "kind": "truss",
+        "name": "Cantilever and anchor arms"
+      },
+      {
+        "kind": "span",
+        "name": "Suspended span"
+      },
+      {
+        "kind": "deck",
+        "name": "Roadway"
+      }
+    ]
+  },
+  {
+    "id": "jagannath-puri-temple",
+    "state": "Odisha",
+    "type": "sacred",
+    "name": "Jagannath Puri Temple",
+    "place": "Puri, Odisha",
+    "built": "12th century",
+    "style": "Kalinga",
+    "material": "Khondalite stone",
+    "parts": [
+      {
+        "kind": "garbhagriha",
+        "name": "Bada Deula"
+      },
+      {
+        "kind": "mandapa",
+        "name": "Jagamohana, Nata Mandapa and Bhoga Mandapa"
+      },
+      {
+        "kind": "jagati",
+        "name": "Kurma Bedha"
+      },
+      {
+        "kind": "gateway",
+        "name": "Singhadwara and the other gates"
+      }
+    ]
+  },
+  {
+    "id": "golden-temple",
+    "state": "Punjab",
+    "type": "sacred",
+    "name": "Golden Temple",
+    "place": "Amritsar, Punjab",
+    "built": "1581–1604",
+    "style": "Sikh",
+    "material": "Marble and gilded copper",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "Darshani Deori"
+      },
+      {
+        "kind": "arcade",
+        "name": "Parikrama"
+      }
+    ]
+  },
+  {
+    "id": "hawa-mahal",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Hawa Mahal",
+    "place": "Jaipur, Rajasthan",
+    "built": "1799",
+    "style": "Rajput",
+    "material": "Red and pink sandstone",
+    "parts": []
+  },
+  {
+    "id": "konark-sun-temple",
+    "state": "Odisha",
+    "type": "sacred",
+    "name": "Konark Sun Temple",
+    "place": "Konark, Odisha",
+    "built": "c. 1250 CE",
+    "style": "Kalinga",
+    "material": "Khondalite stone",
+    "parts": [
+      {
+        "kind": "mandapa",
+        "name": "Jagamohana"
+      },
+      {
+        "kind": "pidaroof",
+        "name": "Pidha roof"
+      },
+      {
+        "kind": "garbhagriha",
+        "name": "Deul (fallen)"
+      },
+      {
+        "kind": "mandapa",
+        "name": "Nata Mandira"
+      },
+      {
+        "kind": "jagati",
+        "name": "Chariot plinth"
+      }
+    ]
+  },
+  {
+    "id": "meenakshi-temple",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Meenakshi Temple",
+    "place": "Madurai, Tamil Nadu",
+    "built": "16th–17th c.",
+    "style": "Dravidian (Nayak)",
+    "material": "Granite and painted stucco",
+    "parts": [
+      {
+        "kind": "gopuram",
+        "name": "Gopurams"
+      },
+      {
+        "kind": "vimana",
+        "name": "Gilded vimanas"
+      },
+      {
+        "kind": "mandapa",
+        "name": "Thousand Pillar Hall"
+      },
+      {
+        "kind": "tank",
+        "name": "Golden Lotus Tank"
+      }
+    ]
+  },
+  {
+    "id": "lotus-temple",
+    "state": "Delhi",
+    "type": "sacred",
+    "name": "Lotus Temple",
+    "place": "Kalkaji, New Delhi",
+    "built": "1980–1986",
+    "style": "Expressionist",
+    "material": "Greek Pentelic marble on concrete",
+    "parts": []
+  },
+  {
+    "id": "gol-gumbaz",
+    "state": "Karnataka",
+    "type": "memorial",
+    "name": "Gol Gumbaz",
+    "place": "Vijayapura, Karnataka",
+    "built": "1626–1656",
+    "style": "Deccan (Adil Shahi)",
+    "material": "Dark basalt with lime plaster",
+    "parts": [
+      {
+        "kind": "dome",
+        "name": "Domes"
+      },
+      {
+        "kind": "tower",
+        "name": "Corner towers"
+      }
+    ]
+  },
+  {
+    "id": "mysore-palace",
+    "state": "Karnataka",
+    "type": "fort",
+    "name": "Mysore Palace",
+    "place": "Mysuru, Karnataka",
+    "built": "1897–1912",
+    "style": "Indo-Saracenic",
+    "material": "Grey granite with pink marble domes",
+    "parts": [
+      {
+        "kind": "mahal",
+        "name": "Main block"
+      },
+      {
+        "kind": "tower",
+        "name": "Towers"
+      },
+      {
+        "kind": "arcade",
+        "name": "Arcades"
+      }
+    ]
+  },
+  {
+    "id": "sanchi-stupa",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Sanchi Stupa",
+    "place": "Sanchi, Madhya Pradesh",
+    "built": "3rd c. BCE",
+    "style": "Buddhist (Mauryan)",
+    "material": "Sandstone",
+    "parts": [
+      {
+        "kind": "drum",
+        "name": "Medhi"
+      }
+    ]
+  },
+  {
+    "id": "mahabodhi-temple",
+    "state": "Bihar",
+    "type": "sacred",
+    "name": "Mahabodhi Temple",
+    "place": "Bodh Gaya, Bihar",
+    "built": "5th–6th c. CE",
+    "style": "Gupta-era brick",
+    "material": "Brick with stucco",
+    "parts": [
+      {
+        "kind": "shikhara",
+        "name": "Towers"
+      },
+      {
+        "kind": "tank",
+        "name": "Lotus pond"
+      },
+      {
+        "kind": "stupa",
+        "name": "Votive stupas"
+      }
+    ]
+  },
+  {
+    "id": "red-fort",
+    "state": "Delhi",
+    "type": "fort",
+    "name": "Red Fort",
+    "place": "Old Delhi",
+    "built": "1639–1648",
+    "style": "Mughal",
+    "material": "Red sandstone",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "Lahori Gate"
+      },
+      {
+        "kind": "barbican",
+        "name": "Barbican"
+      }
+    ]
+  },
+  {
+    "id": "old-parliament-house",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "Old Parliament House",
+    "place": "Sansad Marg, New Delhi",
+    "built": "1921–1927",
+    "style": "Lutyens’ Delhi",
+    "material": "Red and buff sandstone",
+    "parts": []
+  },
+  {
+    "id": "rashtrapati-bhavan",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "Rashtrapati Bhavan",
+    "place": "Raisina Hill, New Delhi",
+    "built": "1912–1929",
+    "style": "Lutyens’ Delhi",
+    "material": "Cream and red Dholpur sandstone",
+    "parts": [
+      {
+        "kind": "dome",
+        "name": "Domes"
+      },
+      {
+        "kind": "portico",
+        "name": "Forecourt portico"
+      },
+      {
+        "kind": "chhatri",
+        "name": "Chhatris"
+      }
+    ]
+  },
+  {
+    "id": "humayuns-tomb",
+    "state": "Delhi",
+    "type": "memorial",
+    "name": "Humayun’s Tomb",
+    "place": "Nizamuddin, New Delhi",
+    "built": "1565–1572",
+    "style": "Mughal",
+    "material": "Red sandstone and white marble",
+    "parts": [
+      {
+        "kind": "dome",
+        "name": "Double dome"
+      },
+      {
+        "kind": "plinth",
+        "name": "Terrace"
+      },
+      {
+        "kind": "chhatri",
+        "name": "Roof chhatris"
+      }
+    ]
+  },
+  {
+    "id": "jama-masjid",
+    "state": "Delhi",
+    "type": "sacred",
+    "name": "Jama Masjid",
+    "place": "Chandni Chowk, Old Delhi",
+    "built": "1650–1656",
+    "style": "Mughal",
+    "material": "Red sandstone and white marble",
+    "parts": [
+      {
+        "kind": "prayerhall",
+        "name": "Prayer hall"
+      },
+      {
+        "kind": "minaret",
+        "name": "Minarets"
+      },
+      {
+        "kind": "gateway",
+        "name": "The three gates"
+      }
+    ]
+  },
+  {
+    "id": "new-parliament-house",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "New Parliament House",
+    "place": "Sansad Marg, New Delhi",
+    "built": "2020–2023",
+    "style": "Contemporary",
+    "material": "Red and buff sandstone",
+    "parts": []
+  },
+  {
+    "id": "dilwara-temples",
+    "state": "Rajasthan",
+    "type": "sacred",
+    "name": "Dilwara Temples",
+    "place": "Mount Abu, Rajasthan",
+    "built": "11th–16th c.",
+    "style": "Jain (Maru-Gurjara)",
+    "material": "White marble; one temple in grey stone",
+    "parts": []
+  },
+  {
+    "id": "akshardham",
+    "state": "Delhi",
+    "type": "sacred",
+    "name": "Swaminarayan Akshardham",
+    "place": "New Delhi",
+    "built": "2000–2005",
+    "style": "Maru-Gurjara",
+    "material": "Pink sandstone and Italian marble",
+    "parts": [
+      {
+        "kind": "mandapa",
+        "name": "Mandir"
+      },
+      {
+        "kind": "jagati",
+        "name": "Gajendra Peeth"
+      },
+      {
+        "kind": "cloister",
+        "name": "Colonnade"
+      }
+    ]
+  },
+  {
+    "id": "kandariya-mahadeva",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Kandariya Mahadeva Temple",
+    "place": "Khajuraho, Madhya Pradesh",
+    "built": "c. 1030 CE",
+    "style": "Nagara (Chandela)",
+    "material": "Sandstone",
+    "parts": [
+      {
+        "kind": "shikhara",
+        "name": "Main spire"
+      },
+      {
+        "kind": "ardhamandapa",
+        "name": "Entrance porch"
+      },
+      {
+        "kind": "jagati",
+        "name": "Platform"
+      }
+    ]
+  },
+  {
+    "id": "ranakpur-jain-temple",
+    "state": "Rajasthan",
+    "type": "sacred",
+    "name": "Ranakpur Jain Temple",
+    "place": "Ranakpur, Rajasthan",
+    "built": "15th century",
+    "style": "Jain (Maru-Gurjara)",
+    "material": "Light marble",
+    "parts": []
+  },
+  {
+    "id": "chennakesava-temple",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Chennakesava Temple",
+    "place": "Somanathapura, Karnataka",
+    "built": "1258",
+    "style": "Hoysala",
+    "material": "Soapstone",
+    "parts": []
+  },
+  {
+    "id": "victoria-memorial",
+    "state": "West Bengal",
+    "type": "memorial",
+    "name": "Victoria Memorial",
+    "place": "Maidan, Kolkata",
+    "built": "1906–1921",
+    "style": "Indo-Saracenic",
+    "material": "White Makrana marble",
+    "parts": [
+      {
+        "kind": "pedestal",
+        "name": "Queen Victoria"
+      }
+    ]
+  },
+  {
+    "id": "csmt",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Chhatrapati Shivaji Maharaj Terminus",
+    "place": "Fort, Mumbai",
+    "built": "1878–1888",
+    "style": "Victorian Gothic",
+    "material": "Sandstone and limestone",
+    "parts": [
+      {
+        "kind": "portal",
+        "name": "Main entrance"
+      },
+      {
+        "kind": "clock",
+        "name": "Clock"
+      }
+    ]
+  },
+  {
+    "id": "kailasa-temple",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Kailasa Temple, Ellora",
+    "place": "Ellora, Maharashtra",
+    "built": "8th century",
+    "style": "Dravidian (Rashtrakuta)",
+    "material": "Basalt, carved from one rock",
+    "parts": [
+      {
+        "kind": "pillar",
+        "name": "Dhvajastambhas"
+      }
+    ]
+  },
+  {
+    "id": "vittala-temple-hampi",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Vittala Temple, Hampi",
+    "place": "Hampi, Karnataka",
+    "built": "15th–16th c.",
+    "style": "Vijayanagara",
+    "material": "Granite",
+    "parts": [
+      {
+        "kind": "ratha",
+        "name": "Stone chariot"
+      }
+    ]
+  },
+  {
+    "id": "padmanabhaswamy-temple",
+    "state": "Kerala",
+    "type": "sacred",
+    "name": "Padmanabhaswamy Temple",
+    "place": "Thiruvananthapuram, Kerala",
+    "built": "16th–18th c.",
+    "style": "Dravidian and Kerala",
+    "material": "Granite",
+    "parts": [
+      {
+        "kind": "tank",
+        "name": "Padma Theertham"
+      }
+    ]
+  },
+  {
+    "id": "basilica-of-bom-jesus",
+    "state": "Goa",
+    "type": "sacred",
+    "name": "Basilica of Bom Jesus",
+    "place": "Old Goa, Goa",
+    "built": "1594–1605",
+    "style": "Baroque",
+    "material": "Laterite and basalt",
+    "parts": []
+  },
+  {
+    "id": "kamakhya-temple",
+    "state": "Assam",
+    "type": "sacred",
+    "name": "Kamakhya Temple",
+    "place": "Nilachal Hill, Guwahati",
+    "built": "Rebuilt 1565",
+    "style": "Nilachal",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "tawang-monastery",
+    "state": "Arunachal Pradesh",
+    "type": "sacred",
+    "name": "Tawang Monastery",
+    "place": "Tawang, Arunachal Pradesh",
+    "built": "1680–1681",
+    "style": "Tibetan Buddhist",
+    "material": "Stone, timber and lime",
+    "parts": []
+  },
+  {
+    "id": "amber-fort",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Amber Fort",
+    "place": "Amer, Jaipur",
+    "built": "16th–18th c.",
+    "style": "Rajput and Mughal",
+    "material": "Sandstone and marble",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "Ganesh Pol"
+      },
+      {
+        "kind": "courtyard",
+        "name": "Jaleb Chowk"
+      },
+      {
+        "kind": "durbar",
+        "name": "Diwan-i-Aam"
+      }
+    ]
+  },
+  {
+    "id": "rani-ki-vav",
+    "state": "Gujarat",
+    "type": "civic",
+    "name": "Rani ki Vav",
+    "place": "Patan, Gujarat",
+    "built": "11th century",
+    "style": "Maru-Gurjara",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "ramappa-temple",
+    "state": "Telangana",
+    "type": "sacred",
+    "name": "Ramappa Temple",
+    "place": "Palampet, Telangana",
+    "built": "1213 CE",
+    "style": "Kakatiya",
+    "material": "Sandstone, dolerite and light brick",
+    "parts": []
+  },
+  {
+    "id": "kedarnath-temple",
+    "state": "Uttarakhand",
+    "type": "sacred",
+    "name": "Kedarnath Temple",
+    "place": "Kedarnath, Uttarakhand",
+    "built": "8th c. (by tradition)",
+    "style": "Himalayan Nagara",
+    "material": "Grey stone slabs",
+    "parts": [
+      {
+        "kind": "garbhagriha",
+        "name": "Sanctum"
+      },
+      {
+        "kind": "mandapa",
+        "name": "Assembly hall"
+      },
+      {
+        "kind": "portico",
+        "name": "Entrance porch"
+      }
+    ]
+  },
+  {
+    "id": "hazratbal-shrine",
+    "state": "Jammu and Kashmir",
+    "type": "sacred",
+    "name": "Hazratbal Shrine",
+    "place": "Srinagar, Jammu and Kashmir",
+    "built": "1968–1979",
+    "style": "Mughal-inspired",
+    "material": "White marble",
+    "parts": []
+  },
+  {
+    "id": "shore-temple",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Shore Temple",
+    "place": "Mahabalipuram, Tamil Nadu",
+    "built": "c. 700–728 CE",
+    "style": "Dravidian (Pallava)",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "gwalior-fort",
+    "state": "Madhya Pradesh",
+    "type": "fort",
+    "name": "Gwalior Fort",
+    "place": "Gwalior, Madhya Pradesh",
+    "built": "8th–16th c.",
+    "style": "Rajput (Tomar)",
+    "material": "Sandstone with glazed tiles",
+    "parts": [
+      {
+        "kind": "mahal",
+        "name": "Man Mandir Palace"
+      }
+    ]
+  },
+  {
+    "id": "nalanda-mahavihara",
+    "state": "Bihar",
+    "type": "sacred",
+    "name": "Nalanda Mahavihara",
+    "place": "Nalanda, Bihar",
+    "built": "5th–12th c.",
+    "style": "Gupta and Pala brick",
+    "material": "Brick",
+    "parts": [
+      {
+        "kind": "stupa",
+        "name": "Temple 3"
+      }
+    ]
+  },
+  {
+    "id": "tirumala-venkateswara-temple",
+    "state": "Andhra Pradesh",
+    "type": "sacred",
+    "name": "Tirumala Venkateswara Temple",
+    "place": "Tirumala, Andhra Pradesh",
+    "built": "Expanded 9th–16th c.",
+    "style": "Dravidian",
+    "material": "Granite with gilded copper",
+    "parts": [
+      {
+        "kind": "garbhagriha",
+        "name": "Ananda Nilayam"
+      },
+      {
+        "kind": "tank",
+        "name": "Swami Pushkarini"
+      }
+    ]
+  },
+  {
+    "id": "capitol-complex",
+    "state": "Chandigarh",
+    "type": "civic",
+    "name": "Capitol Complex, Chandigarh",
+    "place": "Sector 1, Chandigarh",
+    "built": "1951–1965",
+    "style": "Modernist",
+    "material": "Raw concrete",
+    "parts": [
+      {
+        "kind": "hall",
+        "name": "Palace of Assembly"
+      },
+      {
+        "kind": "portico",
+        "name": "Assembly portico"
+      },
+      {
+        "kind": "tower",
+        "name": "Assembly chamber tower"
+      },
+      {
+        "kind": "skylight",
+        "name": "Council chamber pyramid"
+      },
+      {
+        "kind": "brisesoleil",
+        "name": "Secretariat"
+      },
+      {
+        "kind": "canopy",
+        "name": "High Court roof"
+      },
+      {
+        "kind": "pylon",
+        "name": "High Court pylons"
+      },
+      {
+        "kind": "sculpture",
+        "name": "Open Hand"
+      },
+      {
+        "kind": "pavilion",
+        "name": "Tower of Shadows"
+      }
+    ]
+  },
+  {
+    "id": "hidimba-devi-temple",
+    "state": "Himachal Pradesh",
+    "type": "sacred",
+    "name": "Hidimba Devi Temple",
+    "place": "Manali, Himachal Pradesh",
+    "built": "1553",
+    "style": "Himalayan pagoda",
+    "material": "Stone and deodar wood",
+    "parts": []
+  },
+  {
+    "id": "bandra-worli-sea-link",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Bandra–Worli Sea Link",
+    "place": "Mumbai, Maharashtra",
+    "built": "2000–2009",
+    "style": "Cable-stayed bridge",
+    "material": "Steel and concrete",
+    "parts": []
+  },
+  {
+    "id": "buland-darwaza",
+    "state": "Uttar Pradesh",
+    "type": "memorial",
+    "name": "Buland Darwaza",
+    "place": "Fatehpur Sikri, Uttar Pradesh",
+    "built": "c. 1575–1601",
+    "style": "Mughal",
+    "material": "Red sandstone and white marble",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "Buland Darwaza"
+      },
+      {
+        "kind": "steps",
+        "name": "The steps"
+      },
+      {
+        "kind": "arcade",
+        "name": "Mosque cloisters"
+      }
+    ]
+  },
+  {
+    "id": "panch-mahal",
+    "state": "Uttar Pradesh",
+    "type": "fort",
+    "name": "Panch Mahal",
+    "place": "Fatehpur Sikri, Uttar Pradesh",
+    "built": "1570s",
+    "style": "Mughal",
+    "material": "Red sandstone",
+    "parts": [
+      {
+        "kind": "pavilion",
+        "name": "The five storeys"
+      },
+      {
+        "kind": "chhatri",
+        "name": "Top kiosk"
+      }
+    ]
+  },
+  {
+    "id": "bara-imambara",
+    "state": "Uttar Pradesh",
+    "type": "sacred",
+    "name": "Bara Imambara",
+    "place": "Lucknow, Uttar Pradesh",
+    "built": "1784–1791",
+    "style": "Nawabi (Awadhi)",
+    "material": "Lakhauri brick and lime plaster",
+    "parts": [
+      {
+        "kind": "hall",
+        "name": "Central hall"
+      },
+      {
+        "kind": "mosque",
+        "name": "Asafi Mosque"
+      }
+    ]
+  },
+  {
+    "id": "rumi-darwaza",
+    "state": "Uttar Pradesh",
+    "type": "memorial",
+    "name": "Rumi Darwaza",
+    "place": "Lucknow, Uttar Pradesh",
+    "built": "1784",
+    "style": "Nawabi (Awadhi)",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "chota-imambara",
+    "state": "Uttar Pradesh",
+    "type": "sacred",
+    "name": "Chota Imambara",
+    "place": "Lucknow, Uttar Pradesh",
+    "built": "1837–1838",
+    "style": "Nawabi (Awadhi)",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "itmad-ud-daulah",
+    "state": "Uttar Pradesh",
+    "type": "memorial",
+    "name": "Itmad-ud-Daulah’s Tomb",
+    "place": "Agra, Uttar Pradesh",
+    "built": "1622–1628",
+    "style": "Mughal",
+    "material": "White marble with pietra dura",
+    "parts": [
+      {
+        "kind": "chamber",
+        "name": "Tomb"
+      },
+      {
+        "kind": "pavilion",
+        "name": "Roof pavilion"
+      }
+    ]
+  },
+  {
+    "id": "akbars-tomb",
+    "state": "Uttar Pradesh",
+    "type": "memorial",
+    "name": "Akbar’s Tomb",
+    "place": "Sikandra, Agra",
+    "built": "1605–1613",
+    "style": "Mughal",
+    "material": "Red sandstone and white marble",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "South gateway"
+      },
+      {
+        "kind": "minaret",
+        "name": "Gateway minarets"
+      },
+      {
+        "kind": "terrace",
+        "name": "Marble top storey"
+      }
+    ]
+  },
+  {
+    "id": "agra-fort",
+    "state": "Uttar Pradesh",
+    "type": "fort",
+    "name": "Agra Fort",
+    "place": "Agra, Uttar Pradesh",
+    "built": "1565–1573",
+    "style": "Mughal",
+    "material": "Red sandstone and white marble",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "Amar Singh Gate"
+      },
+      {
+        "kind": "mahal",
+        "name": "Khas Mahal and its pavilions"
+      },
+      {
+        "kind": "tower",
+        "name": "Musamman Burj"
+      },
+      {
+        "kind": "durbar",
+        "name": "Diwan-i-Am"
+      }
+    ]
+  },
+  {
+    "id": "bibi-ka-maqbara",
+    "state": "Maharashtra",
+    "type": "memorial",
+    "name": "Bibi Ka Maqbara",
+    "place": "Chhatrapati Sambhajinagar, Maharashtra",
+    "built": "1660s",
+    "style": "Mughal",
+    "material": "Marble, basalt and lime plaster",
+    "parts": [
+      {
+        "kind": "chamber",
+        "name": "Tomb"
+      },
+      {
+        "kind": "dome",
+        "name": "Dome"
+      },
+      {
+        "kind": "minaret",
+        "name": "Minarets"
+      }
+    ]
+  },
+  {
+    "id": "safdarjung-tomb",
+    "state": "Delhi",
+    "type": "memorial",
+    "name": "Safdarjung’s Tomb",
+    "place": "Lodhi Road, New Delhi",
+    "built": "1754",
+    "style": "Late Mughal",
+    "material": "Red and buff sandstone, marble",
+    "parts": [
+      {
+        "kind": "plinth",
+        "name": "Terrace"
+      }
+    ]
+  },
+  {
+    "id": "somnath-temple",
+    "state": "Gujarat",
+    "type": "sacred",
+    "name": "Somnath Temple",
+    "place": "Prabhas Patan, Gujarat",
+    "built": "Rebuilt 1951",
+    "style": "Maru-Gurjara (Chalukya)",
+    "material": "Sandstone",
+    "parts": [
+      {
+        "kind": "shikhara",
+        "name": "Spire"
+      },
+      {
+        "kind": "pidaroof",
+        "name": "Hall roofs"
+      },
+      {
+        "kind": "gateway",
+        "name": "Digvijay Dwar"
+      }
+    ]
+  },
+  {
+    "id": "mallikarjuna-temple",
+    "state": "Andhra Pradesh",
+    "type": "sacred",
+    "name": "Mallikarjuna Temple",
+    "place": "Srisailam, Andhra Pradesh",
+    "built": "Expanded 14th–16th c.",
+    "style": "Dravidian",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "mahakaleshwar-temple",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Mahakaleshwar Temple",
+    "place": "Ujjain, Madhya Pradesh",
+    "built": "Rebuilt 18th c.",
+    "style": "Bhumija and Maratha",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "omkareshwar-temple",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Omkareshwar Temple",
+    "place": "Mandhata island, Madhya Pradesh",
+    "built": "Rebuilt 18th c.",
+    "style": "Nagara",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "bhimashankar-temple",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Bhimashankar Temple",
+    "place": "Sahyadri hills, Maharashtra",
+    "built": "13th–18th c.",
+    "style": "Nagara",
+    "material": "Black basalt",
+    "parts": []
+  },
+  {
+    "id": "kashi-vishwanath-temple",
+    "state": "Uttar Pradesh",
+    "type": "sacred",
+    "name": "Kashi Vishwanath Temple",
+    "place": "Varanasi, Uttar Pradesh",
+    "built": "1780",
+    "style": "Nagara",
+    "material": "Stone with gold plating",
+    "parts": []
+  },
+  {
+    "id": "trimbakeshwar-temple",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Trimbakeshwar Temple",
+    "place": "Trimbak, Nashik",
+    "built": "1755–1786",
+    "style": "Nagara",
+    "material": "Black basalt",
+    "parts": []
+  },
+  {
+    "id": "baidyanath-temple",
+    "state": "Jharkhand",
+    "type": "sacred",
+    "name": "Baidyanath Temple",
+    "place": "Deoghar, Jharkhand",
+    "built": "16th c. (present form)",
+    "style": "Nagara",
+    "material": "Stone and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "nageshwar-temple",
+    "state": "Gujarat",
+    "type": "sacred",
+    "name": "Nageshwar Temple",
+    "place": "Dwarka, Gujarat",
+    "built": "Rebuilt 1990s",
+    "style": "Nagara",
+    "material": "Pink stone",
+    "parts": []
+  },
+  {
+    "id": "ramanathaswamy-temple",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Ramanathaswamy Temple",
+    "place": "Rameswaram, Tamil Nadu",
+    "built": "12th–17th c.",
+    "style": "Dravidian",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "grishneshwar-temple",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Grishneshwar Temple",
+    "place": "Verul, near Ellora",
+    "built": "18th century",
+    "style": "Nagara (Maratha)",
+    "material": "Red basalt",
+    "parts": []
+  },
+  {
+    "id": "dhamek-stupa",
+    "state": "Uttar Pradesh",
+    "type": "sacred",
+    "name": "Dhamek Stupa",
+    "place": "Sarnath, Uttar Pradesh",
+    "built": "c. 500 CE",
+    "style": "Gupta",
+    "material": "Stone and brick",
+    "parts": []
+  },
+  {
+    "id": "ajanta-caves",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Ajanta Caves",
+    "place": "Ajanta, Maharashtra",
+    "built": "2nd c. BCE–c. 480 CE",
+    "style": "Rock-cut Buddhist",
+    "material": "Basalt",
+    "parts": []
+  },
+  {
+    "id": "rumtek-monastery",
+    "state": "Sikkim",
+    "type": "sacred",
+    "name": "Rumtek Monastery",
+    "place": "Near Gangtok, Sikkim",
+    "built": "1960s",
+    "style": "Tibetan Buddhist",
+    "material": "Stone, timber and gilt",
+    "parts": []
+  },
+  {
+    "id": "thiksey-monastery",
+    "state": "Ladakh",
+    "type": "sacred",
+    "name": "Thiksey Monastery",
+    "place": "Near Leh, Ladakh",
+    "built": "15th century",
+    "style": "Tibetan Buddhist (Gelug)",
+    "material": "Stone, mud brick and timber",
+    "parts": []
+  },
+  {
+    "id": "key-monastery",
+    "state": "Himachal Pradesh",
+    "type": "sacred",
+    "name": "Key Monastery",
+    "place": "Spiti Valley, Himachal Pradesh",
+    "built": "Founded c. 11th c.",
+    "style": "Tibetan Buddhist",
+    "material": "Stone and mud brick",
+    "parts": []
+  },
+  {
+    "id": "gommateshwara",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Gommateshwara Statue",
+    "place": "Shravanabelagola, Karnataka",
+    "built": "c. 983 CE",
+    "style": "Monolithic statue",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "palitana-temples",
+    "state": "Gujarat",
+    "type": "sacred",
+    "name": "Palitana Temples",
+    "place": "Shatrunjaya hill, Gujarat",
+    "built": "11th–20th c.",
+    "style": "Maru-Gurjara",
+    "material": "Marble",
+    "parts": []
+  },
+  {
+    "id": "shikharji",
+    "state": "Jharkhand",
+    "type": "sacred",
+    "name": "Shikharji",
+    "place": "Parasnath Hill, Jharkhand",
+    "built": "18th c. onward",
+    "style": "Jain",
+    "material": "Marble and stone",
+    "parts": []
+  },
+  {
+    "id": "parshvanath-temple-khajuraho",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Parshvanath Temple, Khajuraho",
+    "place": "Khajuraho, Madhya Pradesh",
+    "built": "c. 950–970 CE",
+    "style": "Nagara (Chandela)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "soniji-ki-nasiyan",
+    "state": "Rajasthan",
+    "type": "sacred",
+    "name": "Soniji Ki Nasiyan",
+    "place": "Ajmer, Rajasthan",
+    "built": "1864–1895",
+    "style": "Jain",
+    "material": "Red sandstone and gilded wood",
+    "parts": []
+  },
+  {
+    "id": "mehrangarh-fort",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Mehrangarh Fort",
+    "place": "Jodhpur, Rajasthan",
+    "built": "From 1459",
+    "style": "Rajput",
+    "material": "Red sandstone",
+    "parts": [
+      {
+        "kind": "mahal",
+        "name": "Phool Mahal, Moti Mahal and Sheesh Mahal"
+      },
+      {
+        "kind": "gateway",
+        "name": "Jai Pol"
+      }
+    ]
+  },
+  {
+    "id": "chittorgarh-fort",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Chittorgarh Fort",
+    "place": "Chittorgarh, Rajasthan",
+    "built": "7th–16th c.",
+    "style": "Rajput",
+    "material": "Stone",
+    "parts": [
+      {
+        "kind": "mahal",
+        "name": "Padmini’s Palace"
+      },
+      {
+        "kind": "gateway",
+        "name": "The seven pols"
+      }
+    ]
+  },
+  {
+    "id": "jaisalmer-fort",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Jaisalmer Fort",
+    "place": "Jaisalmer, Rajasthan",
+    "built": "From 1156",
+    "style": "Rajput",
+    "material": "Yellow sandstone",
+    "parts": [
+      {
+        "kind": "mahal",
+        "name": "Raj Mahal"
+      }
+    ]
+  },
+  {
+    "id": "golconda-fort",
+    "state": "Telangana",
+    "type": "fort",
+    "name": "Golconda Fort",
+    "place": "Hyderabad, Telangana",
+    "built": "13th–17th c.",
+    "style": "Deccan",
+    "material": "Granite",
+    "parts": [
+      {
+        "kind": "pavilion",
+        "name": "Bala Hissar pavilion"
+      },
+      {
+        "kind": "gateway",
+        "name": "Fateh Darwaza"
+      }
+    ]
+  },
+  {
+    "id": "daulatabad-fort",
+    "state": "Maharashtra",
+    "type": "fort",
+    "name": "Daulatabad Fort",
+    "place": "Near Chhatrapati Sambhajinagar, Maharashtra",
+    "built": "12th–15th c.",
+    "style": "Deccan",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "city-palace-udaipur",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "City Palace, Udaipur",
+    "place": "Udaipur, Rajasthan",
+    "built": "From 1559",
+    "style": "Rajput",
+    "material": "Granite and marble",
+    "parts": []
+  },
+  {
+    "id": "laxmi-vilas-palace",
+    "state": "Gujarat",
+    "type": "fort",
+    "name": "Laxmi Vilas Palace",
+    "place": "Vadodara, Gujarat",
+    "built": "1878–1890",
+    "style": "Indo-Saracenic",
+    "material": "Sandstone and marble",
+    "parts": []
+  },
+  {
+    "id": "fort-aguada",
+    "state": "Goa",
+    "type": "fort",
+    "name": "Fort Aguada",
+    "place": "Candolim, Goa",
+    "built": "1612",
+    "style": "Portuguese",
+    "material": "Laterite",
+    "parts": []
+  },
+  {
+    "id": "bekal-fort",
+    "state": "Kerala",
+    "type": "fort",
+    "name": "Bekal Fort",
+    "place": "Kasaragod, Kerala",
+    "built": "c. 1650",
+    "style": "Keladi",
+    "material": "Laterite",
+    "parts": []
+  },
+  {
+    "id": "cooch-behar-palace",
+    "state": "West Bengal",
+    "type": "fort",
+    "name": "Cooch Behar Palace",
+    "place": "Cooch Behar, West Bengal",
+    "built": "1887",
+    "style": "Italian Renaissance",
+    "material": "Brick",
+    "parts": []
+  },
+  {
+    "id": "sher-shah-suri-tomb",
+    "state": "Bihar",
+    "type": "memorial",
+    "name": "Sher Shah Suri’s Tomb",
+    "place": "Sasaram, Bihar",
+    "built": "1540–1545",
+    "style": "Indo-Afghan (Sur)",
+    "material": "Red sandstone",
+    "parts": []
+  },
+  {
+    "id": "cellular-jail",
+    "state": "Andaman and Nicobar",
+    "type": "memorial",
+    "name": "Cellular Jail",
+    "place": "Port Blair, Andaman Islands",
+    "built": "1896–1906",
+    "style": "Colonial prison",
+    "material": "Brick",
+    "parts": []
+  },
+  {
+    "id": "shaheed-minar",
+    "state": "West Bengal",
+    "type": "memorial",
+    "name": "Shaheed Minar",
+    "place": "Maidan, Kolkata",
+    "built": "1828",
+    "style": "Mixed (Egyptian, Syrian, Turkish)",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "tipu-sultan-gumbaz",
+    "state": "Karnataka",
+    "type": "memorial",
+    "name": "Tipu Sultan’s Gumbaz",
+    "place": "Srirangapatna, Karnataka",
+    "built": "1782–1784",
+    "style": "Indo-Islamic",
+    "material": "Lime plaster and granite",
+    "parts": []
+  },
+  {
+    "id": "qutb-shahi-tombs",
+    "state": "Telangana",
+    "type": "memorial",
+    "name": "Qutb Shahi Tombs",
+    "place": "Hyderabad, Telangana",
+    "built": "16th–17th c.",
+    "style": "Qutb Shahi",
+    "material": "Granite and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "vivekananda-rock-memorial",
+    "state": "Tamil Nadu",
+    "type": "memorial",
+    "name": "Vivekananda Rock Memorial",
+    "place": "Kanyakumari, Tamil Nadu",
+    "built": "1970",
+    "style": "Mixed Indian temple styles",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "jallianwala-bagh",
+    "state": "Punjab",
+    "type": "memorial",
+    "name": "Jallianwala Bagh",
+    "place": "Amritsar, Punjab",
+    "built": "Memorial 1961",
+    "style": "Modern memorial",
+    "material": "Red sandstone",
+    "parts": []
+  },
+  {
+    "id": "kargil-war-memorial",
+    "state": "Ladakh",
+    "type": "memorial",
+    "name": "Kargil War Memorial",
+    "place": "Dras, Ladakh",
+    "built": "Opened 2004",
+    "style": "Modern memorial",
+    "material": "Pink sandstone and brass",
+    "parts": []
+  },
+  {
+    "id": "national-war-memorial",
+    "state": "Delhi",
+    "type": "memorial",
+    "name": "National War Memorial",
+    "place": "Kartavya Path, New Delhi",
+    "built": "2019",
+    "style": "Modern memorial",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "kirti-mandir",
+    "state": "Gujarat",
+    "type": "memorial",
+    "name": "Kirti Mandir",
+    "place": "Porbandar, Gujarat",
+    "built": "1947–1950",
+    "style": "Mixed",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "lingaraja-temple",
+    "state": "Odisha",
+    "type": "sacred",
+    "name": "Lingaraja Temple",
+    "place": "Bhubaneswar, Odisha",
+    "built": "11th century",
+    "style": "Kalinga",
+    "material": "Sandstone and laterite",
+    "parts": [
+      {
+        "kind": "garbhagriha",
+        "name": "Sri Mandira"
+      },
+      {
+        "kind": "mandapa",
+        "name": "Jagamohana, Natamandira and Bhogamandapa"
+      }
+    ]
+  },
+  {
+    "id": "modhera-sun-temple",
+    "state": "Gujarat",
+    "type": "sacred",
+    "name": "Sun Temple, Modhera",
+    "place": "Modhera, Gujarat",
+    "built": "1026–1027 CE",
+    "style": "Maru-Gurjara",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "dwarkadhish-temple",
+    "state": "Gujarat",
+    "type": "sacred",
+    "name": "Dwarkadhish Temple",
+    "place": "Dwarka, Gujarat",
+    "built": "15th–16th c.",
+    "style": "Maru-Gurjara",
+    "material": "Limestone",
+    "parts": []
+  },
+  {
+    "id": "badrinath-temple",
+    "state": "Uttarakhand",
+    "type": "sacred",
+    "name": "Badrinath Temple",
+    "place": "Badrinath, Uttarakhand",
+    "built": "9th century, rebuilt often",
+    "style": "Nagara (Garhwali)",
+    "material": "Stone with a painted façade",
+    "parts": []
+  },
+  {
+    "id": "jantar-mantar-jaipur",
+    "state": "Rajasthan",
+    "type": "civic",
+    "name": "Jantar Mantar, Jaipur",
+    "place": "Jaipur, Rajasthan",
+    "built": "1728–1734",
+    "style": "Rajput observatory",
+    "material": "Local stone, marble and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "chand-baori",
+    "state": "Rajasthan",
+    "type": "civic",
+    "name": "Chand Baori",
+    "place": "Abhaneri, Rajasthan",
+    "built": "8th–9th c.",
+    "style": "Rajput (Gurjara-Pratihara) stepwell",
+    "material": "Local stone",
+    "parts": []
+  },
+  {
+    "id": "bishnupur-temples",
+    "state": "West Bengal",
+    "type": "sacred",
+    "name": "Bishnupur Temples",
+    "place": "Bishnupur, West Bengal",
+    "built": "1600–1694",
+    "style": "Bengal temple (chala and ratna)",
+    "material": "Brick and terracotta on laterite",
+    "parts": []
+  },
+  {
+    "id": "dakshineswar-kali-temple",
+    "state": "West Bengal",
+    "type": "sacred",
+    "name": "Dakshineswar Kali Temple",
+    "place": "Dakshineswar, Kolkata",
+    "built": "1847–1855",
+    "style": "Bengal navaratna",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "rang-ghar",
+    "state": "Assam",
+    "type": "civic",
+    "name": "Rang Ghar",
+    "place": "Sivasagar, Assam",
+    "built": "1744–1750",
+    "style": "Ahom",
+    "material": "Brick and lime",
+    "parts": []
+  },
+  {
+    "id": "ujjayanta-palace",
+    "state": "Tripura",
+    "type": "fort",
+    "name": "Ujjayanta Palace",
+    "place": "Agartala, Tripura",
+    "built": "1899–1901",
+    "style": "Indo-Saracenic",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "bhoramdeo-temple",
+    "state": "Chhattisgarh",
+    "type": "sacred",
+    "name": "Bhoramdeo Temple",
+    "place": "Kabirdham, Chhattisgarh",
+    "built": "c. 1089 CE",
+    "style": "Nagara",
+    "material": "Carved stone",
+    "parts": []
+  },
+  {
+    "id": "leh-palace",
+    "state": "Ladakh",
+    "type": "fort",
+    "name": "Leh Palace",
+    "place": "Leh, Ladakh",
+    "built": "c. 1600",
+    "style": "Ladakhi (Tibetan)",
+    "material": "Stone, mud brick and poplar timber",
+    "parts": []
+  },
+  {
+    "id": "virupaksha-temple-hampi",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Virupaksha Temple, Hampi",
+    "place": "Hampi, Karnataka",
+    "built": "7th c.; enlarged 15th–16th c.",
+    "style": "Dravidian (Vijayanagara)",
+    "material": "Granite, brick and stucco",
+    "parts": []
+  },
+  {
+    "id": "howrah-station",
+    "state": "West Bengal",
+    "type": "civic",
+    "name": "Howrah Station",
+    "place": "Howrah, West Bengal",
+    "built": "1901–1905",
+    "style": "Colonial (Romanesque Revival)",
+    "material": "Red brick",
+    "parts": []
+  },
+  {
+    "id": "chennai-central",
+    "state": "Tamil Nadu",
+    "type": "civic",
+    "name": "Chennai Central",
+    "place": "Park Town, Chennai",
+    "built": "1873",
+    "style": "Gothic Revival",
+    "material": "Red brick",
+    "parts": []
+  },
+  {
+    "id": "charbagh-station",
+    "state": "Uttar Pradesh",
+    "type": "civic",
+    "name": "Charbagh Station",
+    "place": "Lucknow, Uttar Pradesh",
+    "built": "1914–1926",
+    "style": "Indo-Saracenic",
+    "material": "Brick and lime plaster, painted red and white",
+    "parts": []
+  },
+  {
+    "id": "mumbai-airport-t2",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Mumbai Airport Terminal 2",
+    "place": "Sahar, Mumbai",
+    "built": "2007–2014",
+    "style": "Contemporary",
+    "material": "Steel, glass and concrete",
+    "parts": []
+  },
+  {
+    "id": "bengaluru-airport-t2",
+    "state": "Karnataka",
+    "type": "civic",
+    "name": "Bengaluru Airport Terminal 2",
+    "place": "Devanahalli, Bengaluru",
+    "built": "2018–2022",
+    "style": "Contemporary",
+    "material": "Steel, glass and engineered bamboo",
+    "parts": []
+  },
+  {
+    "id": "chenab-rail-bridge",
+    "state": "Jammu and Kashmir",
+    "type": "civic",
+    "name": "Chenab Rail Bridge",
+    "place": "Reasi, Jammu and Kashmir",
+    "built": "2004–2022",
+    "style": "Steel arch bridge",
+    "material": "Steel and concrete",
+    "parts": []
+  },
+  {
+    "id": "new-pamban-bridge",
+    "state": "Tamil Nadu",
+    "type": "civic",
+    "name": "New Pamban Bridge",
+    "place": "Rameswaram, Tamil Nadu",
+    "built": "2019–2025",
+    "style": "Vertical-lift bridge",
+    "material": "Steel and concrete",
+    "parts": []
+  },
+  {
+    "id": "vidhana-soudha",
+    "state": "Karnataka",
+    "type": "civic",
+    "name": "Vidhana Soudha",
+    "place": "Bengaluru, Karnataka",
+    "built": "1951–1956",
+    "style": "Neo-Dravidian",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "matrimandir",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Matrimandir",
+    "place": "Auroville, Tamil Nadu",
+    "built": "1971–2008",
+    "style": "Modernist",
+    "material": "Concrete and steel with gilded discs",
+    "parts": []
+  },
+  {
+    "id": "statue-of-equality",
+    "state": "Telangana",
+    "type": "memorial",
+    "name": "Statue of Equality",
+    "place": "Muchintal, Hyderabad",
+    "built": "2014–2022",
+    "style": "Monumental statue",
+    "material": "Panchaloha (five-metal alloy) on a concrete base",
+    "parts": []
+  },
+  {
+    "id": "satish-dhawan-space-centre",
+    "state": "Andhra Pradesh",
+    "type": "civic",
+    "name": "Satish Dhawan Space Centre",
+    "place": "Sriharikota, Andhra Pradesh",
+    "built": "1971; second pad 2005",
+    "style": "Contemporary",
+    "material": "Steel and concrete",
+    "parts": []
+  },
+  {
+    "id": "prem-mandir",
+    "state": "Uttar Pradesh",
+    "type": "sacred",
+    "name": "Prem Mandir",
+    "place": "Vrindavan, Mathura, Uttar Pradesh",
+    "built": "2001–2012",
+    "style": "Contemporary Nagara",
+    "material": "White Italian marble",
+    "parts": []
+  },
+  {
+    "id": "iskcon-temple-bangalore",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "ISKCON Temple Bangalore",
+    "place": "Hare Krishna Hill, Rajajinagar, Bengaluru",
+    "built": "1997",
+    "style": "Contemporary, with a Dravidian gopuram",
+    "material": "Granite and concrete, with gilded towers and glass",
+    "parts": []
+  },
+  {
+    "id": "adiyogi",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Adiyogi Shiva Statue",
+    "place": "Isha Yoga Centre, Coimbatore, Tamil Nadu",
+    "built": "2017",
+    "style": "Monumental statue",
+    "material": "Steel",
+    "parts": []
+  },
+  {
+    "id": "sheikh-chilli-tomb",
+    "state": "Haryana",
+    "type": "memorial",
+    "name": "Sheikh Chilli’s Tomb",
+    "place": "Thanesar, Kurukshetra, Haryana",
+    "built": "c. 1650",
+    "style": "Mughal",
+    "material": "White marble and red sandstone",
+    "parts": []
+  },
+  {
+    "id": "martand-sun-temple",
+    "state": "Jammu and Kashmir",
+    "type": "sacred",
+    "name": "Martand Sun Temple",
+    "place": "Mattan, Anantnag, Jammu and Kashmir",
+    "built": "8th century",
+    "style": "Kashmiri (Karkota)",
+    "material": "Grey limestone",
+    "parts": []
+  },
+  {
+    "id": "jahaz-mahal",
+    "state": "Madhya Pradesh",
+    "type": "fort",
+    "name": "Jahaz Mahal",
+    "place": "Mandu, Dhar, Madhya Pradesh",
+    "built": "Late 15th century",
+    "style": "Indo-Islamic (Malwa Sultanate)",
+    "material": "Local stone and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "pancha-rathas",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Pancha Rathas",
+    "place": "Mamallapuram, Tamil Nadu",
+    "built": "7th century",
+    "style": "Dravidian (Pallava)",
+    "material": "Granite, carved from one outcrop",
+    "parts": []
+  },
+  {
+    "id": "airavatesvara-temple",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Airavatesvara Temple",
+    "place": "Darasuram, Kumbakonam, Tamil Nadu",
+    "built": "12th century",
+    "style": "Dravidian (Chola)",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "mukteswara-temple",
+    "state": "Odisha",
+    "type": "sacred",
+    "name": "Mukteswara Temple",
+    "place": "Bhubaneswar, Odisha",
+    "built": "c. 950 CE",
+    "style": "Kalinga",
+    "material": "Red sandstone",
+    "parts": []
+  },
+  {
+    "id": "kumbhalgarh-fort",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Kumbhalgarh Fort",
+    "place": "Rajsamand, Rajasthan",
+    "built": "15th century",
+    "style": "Rajput",
+    "material": "Stone and lime",
+    "parts": [
+      {
+        "kind": "rampart",
+        "name": "The great wall"
+      },
+      {
+        "kind": "gateway",
+        "name": "Ram Pol"
+      },
+      {
+        "kind": "citadel",
+        "name": "Badal Mahal"
+      }
+    ]
+  },
+  {
+    "id": "warangal-fort",
+    "state": "Telangana",
+    "type": "fort",
+    "name": "Warangal Fort",
+    "place": "Warangal, Telangana",
+    "built": "13th century",
+    "style": "Kakatiya",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "lepakshi-temple",
+    "state": "Andhra Pradesh",
+    "type": "sacred",
+    "name": "Lepakshi Temple",
+    "place": "Lepakshi, Sri Sathya Sai, Andhra Pradesh",
+    "built": "1530s",
+    "style": "Vijayanagara",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "jageshwar-temples",
+    "state": "Uttarakhand",
+    "type": "sacred",
+    "name": "Jageshwar Temples",
+    "place": "Jageshwar, Almora, Uttarakhand",
+    "built": "7th–12th centuries",
+    "style": "Nagara (Katyuri)",
+    "material": "Local stone",
+    "parts": []
+  },
+  {
+    "id": "hazarduari-palace",
+    "state": "West Bengal",
+    "type": "fort",
+    "name": "Hazarduari Palace",
+    "place": "Murshidabad, West Bengal",
+    "built": "1829–1837",
+    "style": "Colonial (Greek Revival)",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "shaniwar-wada",
+    "state": "Maharashtra",
+    "type": "fort",
+    "name": "Shaniwar Wada",
+    "place": "Pune, Maharashtra",
+    "built": "1730–1732",
+    "style": "Maratha wada",
+    "material": "Stone and brick",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "Delhi Darwaza"
+      }
+    ]
+  },
+  {
+    "id": "kangra-fort",
+    "state": "Himachal Pradesh",
+    "type": "fort",
+    "name": "Kangra Fort",
+    "place": "Kangra, Himachal Pradesh",
+    "built": "Recorded by 1009 CE",
+    "style": "Rajput (Katoch)",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "talatal-ghar",
+    "state": "Assam",
+    "type": "fort",
+    "name": "Talatal Ghar",
+    "place": "Sivasagar, Assam",
+    "built": "1751–1769",
+    "style": "Ahom",
+    "material": "Brick and lime",
+    "parts": []
+  },
+  {
+    "id": "mattancherry-palace",
+    "state": "Kerala",
+    "type": "fort",
+    "name": "Mattancherry Palace",
+    "place": "Mattancherry, Kochi, Kerala",
+    "built": "c. 1555; rebuilt 1663",
+    "style": "Mixed (Kerala and Portuguese)",
+    "material": "Laterite, lime plaster and timber",
+    "parts": [
+      {
+        "kind": "garbhagriha",
+        "name": "Bhagavathi shrine"
+      }
+    ]
+  },
+  {
+    "id": "se-cathedral",
+    "state": "Goa",
+    "type": "sacred",
+    "name": "Sé Cathedral",
+    "place": "Old Goa, Goa",
+    "built": "1562–1619",
+    "style": "Portuguese Manueline, Tuscan outside",
+    "material": "Laterite and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "laxman-temple-sirpur",
+    "state": "Chhattisgarh",
+    "type": "sacred",
+    "name": "Laxman Temple, Sirpur",
+    "place": "Sirpur, Mahasamund, Chhattisgarh",
+    "built": "7th century",
+    "style": "Nagara (Panduvamshi brick)",
+    "material": "Brick on a stone platform",
+    "parts": []
+  },
+  {
+    "id": "purana-qila",
+    "state": "Delhi",
+    "type": "fort",
+    "name": "Purana Qila",
+    "place": "Mathura Road, New Delhi",
+    "built": "1538–1545",
+    "style": "Indo-Afghan (Sur)",
+    "material": "Red sandstone, quartzite and marble",
+    "parts": [
+      {
+        "kind": "gateway",
+        "name": "The three gates"
+      },
+      {
+        "kind": "iwan",
+        "name": "Mosque arches"
+      },
+      {
+        "kind": "rampart",
+        "name": "Walls"
+      }
+    ]
+  },
+  {
+    "id": "pattadakal-temples",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Pattadakal Temples",
+    "place": "Pattadakal, Bagalkot, Karnataka",
+    "built": "7th–8th centuries",
+    "style": "Dravidian and Nagara (Chalukya)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "vikramshila-mahavihara",
+    "state": "Bihar",
+    "type": "sacred",
+    "name": "Vikramshila Mahavihara",
+    "place": "Antichak, Bhagalpur, Bihar",
+    "built": "Late 8th–9th centuries",
+    "style": "Buddhist (Pala)",
+    "material": "Brick with terracotta plaques",
+    "parts": []
+  },
+  {
+    "id": "jahangir-mahal-orchha",
+    "state": "Madhya Pradesh",
+    "type": "fort",
+    "name": "Jahangir Mahal",
+    "place": "Orchha, Niwari, Madhya Pradesh",
+    "built": "Early 17th century",
+    "style": "Rajput and Mughal (Bundela)",
+    "material": "Stone and lime plaster with glazed tiles",
+    "parts": []
+  },
+  {
+    "id": "bhojeshwar-temple",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Bhojeshwar Temple",
+    "place": "Bhojpur, Raisen, Madhya Pradesh",
+    "built": "11th century (unfinished)",
+    "style": "Bhumija (Paramara, unfinished)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "lotus-mahal-hampi",
+    "state": "Karnataka",
+    "type": "fort",
+    "name": "Lotus Mahal",
+    "place": "Zenana Enclosure, Hampi, Karnataka",
+    "built": "16th century",
+    "style": "Vijayanagara and Indo-Islamic",
+    "material": "Brick, stucco and granite",
+    "parts": []
+  },
+  {
+    "id": "takht-sri-hazur-sahib",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Takht Sri Hazur Sahib",
+    "place": "Nanded, Maharashtra",
+    "built": "1832–1837",
+    "style": "Sikh",
+    "material": "White marble and gilded copper",
+    "parts": []
+  },
+  {
+    "id": "takht-sri-patna-sahib",
+    "state": "Bihar",
+    "type": "sacred",
+    "name": "Takht Sri Patna Sahib",
+    "place": "Patna City, Bihar",
+    "built": "Rebuilt 1954–1957",
+    "style": "Sikh",
+    "material": "White marble",
+    "parts": []
+  },
+  {
+    "id": "takht-sri-keshgarh-sahib",
+    "state": "Punjab",
+    "type": "sacred",
+    "name": "Takht Sri Keshgarh Sahib",
+    "place": "Anandpur Sahib, Punjab",
+    "built": "Rebuilt 1936–1944",
+    "style": "Sikh",
+    "material": "White marble and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "gurudwara-bangla-sahib",
+    "state": "Delhi",
+    "type": "sacred",
+    "name": "Gurudwara Bangla Sahib",
+    "place": "Connaught Place, New Delhi",
+    "built": "Shrine from 1783; rebuilt 20th century",
+    "style": "Sikh",
+    "material": "White marble with a gilded dome",
+    "parts": []
+  },
+  {
+    "id": "hemkund-sahib",
+    "state": "Uttarakhand",
+    "type": "sacred",
+    "name": "Hemkund Sahib",
+    "place": "Chamoli, Uttarakhand",
+    "built": "Mid-1960s",
+    "style": "Sikh, modern",
+    "material": "Concrete and stone",
+    "parts": []
+  },
+  {
+    "id": "st-pauls-cathedral-kolkata",
+    "state": "West Bengal",
+    "type": "sacred",
+    "name": "St Paul’s Cathedral, Kolkata",
+    "place": "Cathedral Road, Kolkata",
+    "built": "1839–1847",
+    "style": "Gothic Revival",
+    "material": "Brick and stucco",
+    "parts": []
+  },
+  {
+    "id": "san-thome-basilica",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "San Thome Basilica",
+    "place": "Mylapore, Chennai",
+    "built": "1893–1896",
+    "style": "Neo-Gothic",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "christ-church-shimla",
+    "state": "Himachal Pradesh",
+    "type": "sacred",
+    "name": "Christ Church, Shimla",
+    "place": "The Ridge, Shimla",
+    "built": "1844–1857",
+    "style": "Neo-Gothic",
+    "material": "Stone and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "immaculate-conception-panaji",
+    "state": "Goa",
+    "type": "sacred",
+    "name": "Church of Our Lady of the Immaculate Conception",
+    "place": "Panaji, Goa",
+    "built": "1541; rebuilt 1619",
+    "style": "Portuguese Baroque",
+    "material": "Laterite and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "solomons-temple-aizawl",
+    "state": "Mizoram",
+    "type": "sacred",
+    "name": "Solomon’s Temple, Aizawl",
+    "place": "Kidron Valley, Aizawl, Mizoram",
+    "built": "1996–2017",
+    "style": "Contemporary",
+    "material": "White marble and concrete",
+    "parts": []
+  },
+  {
+    "id": "st-francis-church-kochi",
+    "state": "Kerala",
+    "type": "sacred",
+    "name": "St Francis Church, Kochi",
+    "place": "Fort Kochi, Kerala",
+    "built": "1503; rebuilt in stone c. 1516",
+    "style": "Portuguese",
+    "material": "Laterite and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "taj-ul-masajid",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Taj-ul-Masajid",
+    "place": "Bhopal, Madhya Pradesh",
+    "built": "1877–1985",
+    "style": "Mughal",
+    "material": "Pink sandstone with white marble domes",
+    "parts": []
+  },
+  {
+    "id": "mecca-masjid-hyderabad",
+    "state": "Telangana",
+    "type": "sacred",
+    "name": "Mecca Masjid",
+    "place": "Old City, Hyderabad",
+    "built": "1617–1694",
+    "style": "Qutb Shahi",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "adhai-din-ka-jhonpra",
+    "state": "Rajasthan",
+    "type": "sacred",
+    "name": "Adhai Din Ka Jhonpra",
+    "place": "Ajmer, Rajasthan",
+    "built": "1192–1199; screen 1229",
+    "style": "Indo-Islamic (early Sultanate)",
+    "material": "Yellow limestone",
+    "parts": []
+  },
+  {
+    "id": "cheraman-juma-masjid",
+    "state": "Kerala",
+    "type": "sacred",
+    "name": "Cheraman Juma Masjid",
+    "place": "Methala, Kodungallur, Kerala",
+    "built": "Traditionally 629; restored 2022",
+    "style": "Mixed (Kerala Islamic)",
+    "material": "Laterite and timber",
+    "parts": []
+  },
+  {
+    "id": "sidi-saiyyed-mosque",
+    "state": "Gujarat",
+    "type": "sacred",
+    "name": "Sidi Saiyyed Mosque",
+    "place": "Lal Darwaja, Ahmedabad",
+    "built": "1572–1573",
+    "style": "Indo-Islamic (Gujarat Sultanate)",
+    "material": "Yellow sandstone",
+    "parts": []
+  },
+  {
+    "id": "paradesi-synagogue",
+    "state": "Kerala",
+    "type": "sacred",
+    "name": "Paradesi Synagogue",
+    "place": "Jew Town, Mattancherry, Kochi",
+    "built": "1568",
+    "style": "Mixed (Kerala Jewish)",
+    "material": "Laterite, lime plaster and timber",
+    "parts": []
+  },
+  {
+    "id": "knesseth-eliyahoo-synagogue",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Knesseth Eliyahoo Synagogue",
+    "place": "Kala Ghoda, Mumbai",
+    "built": "1884",
+    "style": "Colonial (Victorian)",
+    "material": "Brick and lime plaster, painted blue",
+    "parts": []
+  },
+  {
+    "id": "wadiaji-atash-behram",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Wadiaji Atash Behram",
+    "place": "Princess Street, Dhobi Talao, Mumbai",
+    "built": "1830",
+    "style": "Persian and Assyrian Revival (Parsi)",
+    "material": "Stone",
+    "parts": []
+  },
+  {
+    "id": "namdroling-monastery",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Namdroling Monastery",
+    "place": "Bylakuppe, Karnataka",
+    "built": "1963; Golden Temple 1999",
+    "style": "Tibetan Buddhist",
+    "material": "Concrete with gilded roofs",
+    "parts": []
+  },
+  {
+    "id": "dholavira",
+    "state": "Gujarat",
+    "type": "civic",
+    "name": "Dholavira",
+    "place": "Khadir Bet, Kutch, Gujarat",
+    "built": "c. 3000–1500 BCE",
+    "style": "Harappan",
+    "material": "Sandstone and limestone",
+    "parts": []
+  },
+  {
+    "id": "lothal",
+    "state": "Gujarat",
+    "type": "civic",
+    "name": "Lothal",
+    "place": "Saragwala, Ahmedabad, Gujarat",
+    "built": "c. 2400–1900 BCE",
+    "style": "Harappan",
+    "material": "Mud brick and fired brick",
+    "parts": []
+  },
+  {
+    "id": "barabar-caves",
+    "state": "Bihar",
+    "type": "sacred",
+    "name": "Barabar Caves",
+    "place": "Jehanabad, Bihar",
+    "built": "3rd century BCE",
+    "style": "Rock-cut (Mauryan)",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "ashokan-pillar-vaishali",
+    "state": "Bihar",
+    "type": "sacred",
+    "name": "Ashokan Pillar, Vaishali",
+    "place": "Kolhua, Vaishali, Bihar",
+    "built": "c. 250 BCE",
+    "style": "Buddhist (Mauryan)",
+    "material": "Polished sandstone and brick",
+    "parts": []
+  },
+  {
+    "id": "karla-caves",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Karla Caves",
+    "place": "Karla, Pune, Maharashtra",
+    "built": "1st century BCE–2nd century CE",
+    "style": "Rock-cut Buddhist (Satavahana)",
+    "material": "Basalt",
+    "parts": []
+  },
+  {
+    "id": "elephanta-caves",
+    "state": "Maharashtra",
+    "type": "sacred",
+    "name": "Elephanta Caves",
+    "place": "Elephanta Island, Mumbai Harbour",
+    "built": "5th–6th centuries",
+    "style": "Rock-cut Shaiva (Kalachuri)",
+    "material": "Basalt",
+    "parts": []
+  },
+  {
+    "id": "gangaikonda-cholapuram",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Gangaikonda Cholapuram",
+    "place": "Ariyalur, Tamil Nadu",
+    "built": "c. 1035",
+    "style": "Dravidian (Chola)",
+    "material": "Granite",
+    "parts": []
+  },
+  {
+    "id": "kailasanathar-temple",
+    "state": "Tamil Nadu",
+    "type": "sacred",
+    "name": "Kailasanathar Temple",
+    "place": "Kanchipuram, Tamil Nadu",
+    "built": "c. 700",
+    "style": "Dravidian (Pallava)",
+    "material": "Sandstone on granite",
+    "parts": []
+  },
+  {
+    "id": "hoysaleswara-temple",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Hoysaleswara Temple",
+    "place": "Halebidu, Karnataka",
+    "built": "1121–1160",
+    "style": "Hoysala",
+    "material": "Soapstone",
+    "parts": []
+  },
+  {
+    "id": "durga-temple-aihole",
+    "state": "Karnataka",
+    "type": "sacred",
+    "name": "Durga Temple, Aihole",
+    "place": "Aihole, Bagalkot, Karnataka",
+    "built": "7th–8th centuries",
+    "style": "Dravidian and Nagara (early Chalukya)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "teli-ka-mandir",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Teli ka Mandir",
+    "place": "Gwalior Fort, Madhya Pradesh",
+    "built": "8th–9th centuries",
+    "style": "Nagara (Pratihara, wagon-vault roof)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "vadakkunnathan-temple",
+    "state": "Kerala",
+    "type": "sacred",
+    "name": "Vadakkunnathan Temple",
+    "place": "Thrissur, Kerala",
+    "built": "Rebuilt 12th–16th centuries",
+    "style": "Kerala (Dravidian)",
+    "material": "Laterite, timber and copper",
+    "parts": []
+  },
+  {
+    "id": "masrur-temples",
+    "state": "Himachal Pradesh",
+    "type": "sacred",
+    "name": "Masrur Rock-cut Temples",
+    "place": "Masrur, Kangra, Himachal Pradesh",
+    "built": "8th century",
+    "style": "Nagara (rock-cut monolith)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "bateshwar-temples",
+    "state": "Madhya Pradesh",
+    "type": "sacred",
+    "name": "Bateshwar Temples",
+    "place": "Padavali, Morena, Madhya Pradesh",
+    "built": "8th–10th centuries",
+    "style": "Nagara (Gurjara-Pratihara)",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "adalaj-stepwell",
+    "state": "Gujarat",
+    "type": "civic",
+    "name": "Adalaj Stepwell",
+    "place": "Adalaj, Gandhinagar, Gujarat",
+    "built": "1498–1499",
+    "style": "Indo-Islamic and Solanki",
+    "material": "Sandstone",
+    "parts": []
+  },
+  {
+    "id": "agrasen-ki-baoli",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "Agrasen ki Baoli",
+    "place": "Hailey Road, New Delhi",
+    "built": "14th century",
+    "style": "Indo-Islamic (Tughlaq)",
+    "material": "Rubble stone",
+    "parts": []
+  },
+  {
+    "id": "tughlaqabad-fort",
+    "state": "Delhi",
+    "type": "fort",
+    "name": "Tughlaqabad Fort",
+    "place": "Tughlaqabad, New Delhi",
+    "built": "1321–1325",
+    "style": "Indo-Islamic (Tughlaq)",
+    "material": "Rubble stone",
+    "parts": [
+      {
+        "kind": "tomb",
+        "name": "Zafar Khan’s tomb"
+      },
+      {
+        "kind": "causeway",
+        "name": "Causeway"
+      }
+    ]
+  },
+  {
+    "id": "mahmud-gawan-madrasa",
+    "state": "Karnataka",
+    "type": "civic",
+    "name": "Mahmud Gawan Madrasa",
+    "place": "Bidar, Karnataka",
+    "built": "1472",
+    "style": "Deccan (Bahmani)",
+    "material": "Stone with glazed tiles",
+    "parts": []
+  },
+  {
+    "id": "ibrahim-rauza",
+    "state": "Karnataka",
+    "type": "memorial",
+    "name": "Ibrahim Rauza",
+    "place": "Vijayapura, Karnataka",
+    "built": "1626–1627",
+    "style": "Deccan (Adil Shahi)",
+    "material": "Basalt",
+    "parts": []
+  },
+  {
+    "id": "bara-gumbad",
+    "state": "Delhi",
+    "type": "memorial",
+    "name": "Bara Gumbad",
+    "place": "Lodhi Gardens, New Delhi",
+    "built": "1490",
+    "style": "Indo-Islamic (Lodi)",
+    "material": "Grey quartzite and red sandstone",
+    "parts": []
+  },
+  {
+    "id": "viceregal-lodge-shimla",
+    "state": "Himachal Pradesh",
+    "type": "civic",
+    "name": "Viceregal Lodge",
+    "place": "Observatory Hill, Shimla",
+    "built": "1880–1888",
+    "style": "Colonial (Jacobethan)",
+    "material": "Grey stone",
+    "parts": []
+  },
+  {
+    "id": "eros-cinema",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Eros Cinema",
+    "place": "Churchgate, Mumbai",
+    "built": "1935–1938",
+    "style": "Art Deco",
+    "material": "Concrete and red Agra sandstone",
+    "parts": []
+  },
+  {
+    "id": "umaid-bhawan-palace",
+    "state": "Rajasthan",
+    "type": "fort",
+    "name": "Umaid Bhawan Palace",
+    "place": "Jodhpur, Rajasthan",
+    "built": "1929–1943",
+    "style": "Indo-Deco",
+    "material": "Chittar sandstone",
+    "parts": [
+      {
+        "kind": "dome",
+        "name": "Central dome"
+      },
+      {
+        "kind": "durbar",
+        "name": "Central block"
+      },
+      {
+        "kind": "turret",
+        "name": "Towers"
+      },
+      {
+        "kind": "portico",
+        "name": "Entrance porch"
+      }
+    ]
+  },
+  {
+    "id": "iim-ahmedabad",
+    "state": "Gujarat",
+    "type": "civic",
+    "name": "IIM Ahmedabad",
+    "place": "Vastrapur, Ahmedabad",
+    "built": "1962–1974",
+    "style": "Modernist",
+    "material": "Brick and concrete",
+    "parts": []
+  },
+  {
+    "id": "falaknuma-palace",
+    "state": "Telangana",
+    "type": "fort",
+    "name": "Falaknuma Palace",
+    "place": "Falaknuma, Hyderabad",
+    "built": "1884–1893",
+    "style": "Colonial (Italian Palladian)",
+    "material": "Italian marble",
+    "parts": []
+  },
+  {
+    "id": "kangla-fort",
+    "state": "Manipur",
+    "type": "fort",
+    "name": "Kangla Fort",
+    "place": "Imphal, Manipur",
+    "built": "Seat of the Meitei kings; Kangla Sha rebuilt 2006",
+    "style": "Meitei",
+    "material": "Brick and lime",
+    "parts": []
+  },
+  {
+    "id": "living-root-bridge-nongriat",
+    "state": "Meghalaya",
+    "type": "civic",
+    "name": "Double-Decker Living Root Bridge",
+    "place": "Nongriat, East Khasi Hills, Meghalaya",
+    "built": "Grown over about 200 years",
+    "style": "Khasi living root bridge",
+    "material": "Living roots of rubber fig trees",
+    "parts": []
+  },
+  {
+    "id": "kohima-war-cemetery",
+    "state": "Nagaland",
+    "type": "memorial",
+    "name": "Kohima War Cemetery",
+    "place": "Garrison Hill, Kohima, Nagaland",
+    "built": "1944 onwards",
+    "style": "Modern memorial",
+    "material": "Stone with bronze plaques",
+    "parts": [
+      {
+        "kind": "cross",
+        "name": "Cross of Sacrifice"
+      },
+      {
+        "kind": "court",
+        "name": "Tennis court"
+      },
+      {
+        "kind": "grave",
+        "name": "Graves"
+      },
+      {
+        "kind": "memorial",
+        "name": "Memorials"
+      },
+      {
+        "kind": "pavilion",
+        "name": "Shelter"
+      }
+    ]
+  },
+  {
+    "id": "moti-daman-fort",
+    "state": "Dadra and Nagar Haveli and Daman and Diu",
+    "type": "fort",
+    "name": "Moti Daman Fort",
+    "place": "Moti Daman, Daman",
+    "built": "1559–1581",
+    "style": "Portuguese",
+    "material": "Stone and laterite",
+    "parts": []
+  },
+  {
+    "id": "aayi-mandapam",
+    "state": "Puducherry",
+    "type": "memorial",
+    "name": "Aayi Mandapam",
+    "place": "Bharathi Park, Puducherry",
+    "built": "c. 1854",
+    "style": "Colonial (French Greco-Roman)",
+    "material": "Brick and lime plaster, painted white",
+    "parts": []
+  },
+  {
+    "id": "bombay-high-court",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Bombay High Court",
+    "place": "Fort, Mumbai",
+    "built": "1871–1878",
+    "style": "Gothic Revival",
+    "material": "Blue basalt",
+    "parts": []
+  },
+  {
+    "id": "rajabai-clock-tower",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Rajabai Clock Tower",
+    "place": "University of Mumbai, Fort, Mumbai",
+    "built": "1869–1878",
+    "style": "Venetian Gothic",
+    "material": "Buff Kurla stone",
+    "parts": []
+  },
+  {
+    "id": "bmc-building",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Municipal Corporation Building",
+    "place": "Fort, Mumbai",
+    "built": "1884–1893",
+    "style": "Gothic Revival with Indo-Saracenic domes",
+    "material": "Basalt and limestone",
+    "parts": []
+  },
+  {
+    "id": "mumbai-gpo",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "General Post Office, Mumbai",
+    "place": "Fort, Mumbai",
+    "built": "1904–1913",
+    "style": "Indo-Saracenic",
+    "material": "Black basalt, Kurla stone and Dhrangadhra stone",
+    "parts": []
+  },
+  {
+    "id": "asiatic-society-town-hall",
+    "state": "Maharashtra",
+    "type": "civic",
+    "name": "Town Hall, Mumbai",
+    "place": "Horniman Circle, Mumbai",
+    "built": "c. 1820–1833",
+    "style": "Greek Revival (Neoclassical)",
+    "material": "Stone and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "telangana-high-court",
+    "state": "Telangana",
+    "type": "civic",
+    "name": "Telangana High Court",
+    "place": "Musi riverfront, Hyderabad",
+    "built": "1915–1919",
+    "style": "Indo-Saracenic",
+    "material": "Pink granite and red sandstone",
+    "parts": []
+  },
+  {
+    "id": "calcutta-high-court",
+    "state": "West Bengal",
+    "type": "civic",
+    "name": "Calcutta High Court",
+    "place": "Esplanade Row West, Kolkata",
+    "built": "1864–1872",
+    "style": "Gothic Revival",
+    "material": "Red brick and stucco, with sandstone and Caen stone",
+    "parts": []
+  },
+  {
+    "id": "writers-building",
+    "state": "West Bengal",
+    "type": "civic",
+    "name": "Writers’ Building",
+    "place": "B.B.D. Bagh, Kolkata",
+    "built": "1777–1780, refaced 1879–1906",
+    "style": "Neoclassical (Greco-Roman)",
+    "material": "Red brick with lime plaster dressings",
+    "parts": []
+  },
+  {
+    "id": "kolkata-gpo",
+    "state": "West Bengal",
+    "type": "civic",
+    "name": "General Post Office, Kolkata",
+    "place": "B.B.D. Bagh, Kolkata",
+    "built": "1864–1868",
+    "style": "Neoclassical",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "raj-bhavan-kolkata",
+    "state": "West Bengal",
+    "type": "civic",
+    "name": "Raj Bhavan, Kolkata",
+    "place": "Esplanade, Kolkata",
+    "built": "1799–1803",
+    "style": "Neoclassical",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "patna-high-court",
+    "state": "Bihar",
+    "type": "civic",
+    "name": "Patna High Court",
+    "place": "Bailey Road, Patna",
+    "built": "1913–1916",
+    "style": "Neoclassical (Palladian)",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "la-martiniere-lucknow",
+    "state": "Uttar Pradesh",
+    "type": "civic",
+    "name": "La Martinière College",
+    "place": "Lucknow, Uttar Pradesh",
+    "built": "c. 1795–1802",
+    "style": "Colonial Baroque, mixed with Nawabi",
+    "material": "Brick and stucco",
+    "parts": []
+  },
+  {
+    "id": "madras-high-court",
+    "state": "Tamil Nadu",
+    "type": "civic",
+    "name": "Madras High Court",
+    "place": "George Town, Chennai",
+    "built": "1888–1892",
+    "style": "Indo-Saracenic",
+    "material": "Red brick and granite",
+    "parts": []
+  },
+  {
+    "id": "senate-house-chennai",
+    "state": "Tamil Nadu",
+    "type": "civic",
+    "name": "Senate House, University of Madras",
+    "place": "Chepauk, Chennai",
+    "built": "1874–1879",
+    "style": "Indo-Saracenic with Byzantine elements",
+    "material": "Red brick and stone",
+    "parts": []
+  },
+  {
+    "id": "ripon-building",
+    "state": "Tamil Nadu",
+    "type": "civic",
+    "name": "Ripon Building",
+    "place": "Park Town, Chennai",
+    "built": "1909–1913",
+    "style": "Neoclassical",
+    "material": "Brick and lime plaster, painted white",
+    "parts": []
+  },
+  {
+    "id": "fort-st-george",
+    "state": "Tamil Nadu",
+    "type": "fort",
+    "name": "Fort St. George",
+    "place": "Chennai, Tamil Nadu",
+    "built": "1639–1644 onwards",
+    "style": "Colonial bastion fort",
+    "material": "Brick, lime and granite",
+    "parts": []
+  },
+  {
+    "id": "karnataka-high-court",
+    "state": "Karnataka",
+    "type": "civic",
+    "name": "Karnataka High Court (Attara Kacheri)",
+    "place": "Cubbon Park, Bengaluru",
+    "built": "1864–1868",
+    "style": "Neoclassical (Graeco-Roman)",
+    "material": "Stone and brick, lime plaster painted red",
+    "parts": []
+  },
+  {
+    "id": "iisc-bangalore",
+    "state": "Karnataka",
+    "type": "civic",
+    "name": "Indian Institute of Science",
+    "place": "Bengaluru, Karnataka",
+    "built": "1908–1919",
+    "style": "Colonial classical",
+    "material": "Grey granite",
+    "parts": []
+  },
+  {
+    "id": "supreme-court-of-india",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "Supreme Court of India",
+    "place": "Tilak Marg, New Delhi",
+    "built": "1954–1958",
+    "style": "Indo-British, in the manner of Lutyens’ Delhi",
+    "material": "Red and buff sandstone",
+    "parts": []
+  },
+  {
+    "id": "secretariat-new-delhi",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "North and South Block",
+    "place": "Raisina Hill, New Delhi",
+    "built": "1912–1927",
+    "style": "Lutyens’ Delhi classical with Indian elements",
+    "material": "Red and cream Dholpur sandstone",
+    "parts": []
+  },
+  {
+    "id": "st-stephens-college",
+    "state": "Delhi",
+    "type": "civic",
+    "name": "St. Stephen’s College",
+    "place": "University Enclave, Delhi",
+    "built": "1939–1941",
+    "style": "Colonial brick, with chhatris",
+    "material": "Red brick",
+    "parts": []
+  },
+  {
+    "id": "allahabad-high-court",
+    "state": "Uttar Pradesh",
+    "type": "civic",
+    "name": "Allahabad High Court",
+    "place": "Prayagraj, Uttar Pradesh",
+    "built": "1911–1916",
+    "style": "Neoclassical with Indian elements",
+    "material": "Sandstone and brick",
+    "parts": []
+  },
+  {
+    "id": "iit-roorkee",
+    "state": "Uttarakhand",
+    "type": "civic",
+    "name": "IIT Roorkee (Thomason College)",
+    "place": "Roorkee, Uttarakhand",
+    "built": "1852–1856",
+    "style": "Colonial Renaissance",
+    "material": "Brick and lime plaster",
+    "parts": []
+  },
+  {
+    "id": "forest-research-institute",
+    "state": "Uttarakhand",
+    "type": "civic",
+    "name": "Forest Research Institute",
+    "place": "Dehradun, Uttarakhand",
+    "built": "1923–1929",
+    "style": "Colonial (Greco-Roman)",
+    "material": "Brick",
+    "parts": []
+  }
+]

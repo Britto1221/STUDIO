@@ -2,6 +2,7 @@ import { inspectModel, type InspectionReport } from "@/lib/architecture/inspect"
 import { retrieveKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
+import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
 import { applyOperations, type ModelOperation } from "@/lib/model/operations";
 import { compileConstruction } from "./construction";
 import type { ConstructionPlan } from "./construction-schema";
@@ -90,11 +91,13 @@ export function deriveKnowledgeContext(input: {
   });
   const precedents = precedentsForText(input.text, input.styles ?? [], 2);
   const precedentDigest = describePrecedents(precedents, input.precedentChars ?? 1200);
-  const combinedKnowledge = [knowledge.digest, references.digest].filter(Boolean).join("\n\n");
+  const monuments = retrieveMonuments(input.text);
+  const combinedKnowledge = [knowledge.digest, references.digest, describeMonuments(monuments)].filter(Boolean).join("\n\n");
   return {
     knowledge,
     references,
     precedents,
+    monuments,
     knowledgeDigest: combinedKnowledge || undefined,
     referenceDigest: references.digest || undefined,
     precedentDigest: precedentDigest || undefined,
