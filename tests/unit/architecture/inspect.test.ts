@@ -58,10 +58,41 @@ describe("architectural self-inspection and expanded knowledge", () => {
 
   it("retrieves new typology, structural, environmental, and precedent knowledge cleanly", () => {
     const knowledge = retrieveKnowledge("airport terminal with branching canopy, daylighting, and structural truss");
+    expect(knowledge.digest.length).toBeGreaterThan(200);
     expect(knowledge.concepts.map((c) => c.id)).toEqual(expect.arrayContaining(["airport-terminal", "branching-canopy", "daylighting", "truss"]));
     expect(knowledge.digest).toContain("programs.definitions");
 
     const precedents = precedentsForText("railway station with vaulted concourse");
     expect(precedents.map((p) => p.precedent.id)).toContain("liege-guillemins");
+  });
+
+  it("flags floating long-span roof canopies without vertical support piers and evaluates spatial fulfillment", () => {
+    const floatingPlan = base({
+      roof: { kind: "none", pitchDeg: 0 },
+      forms: [{
+        label: "Floating Canopy", role: "roof", kind: "extrude",
+        level: 0, offset: 8, outline: [[-8, -6], [8, -6], [8, 6], [-8, 6]], height: 0.4,
+      }],
+    });
+    const compiled = compileConstruction(floatingPlan, 0);
+    expect(compiled.geometry).not.toBeNull();
+    const report = inspectModel(compiled.geometry!, {
+      spatialProgram: {
+        typology: "cinema",
+        intent: "Two-hall multiplex with foyer.",
+        siteContext: "Urban corner lot.",
+        spaces: [
+          { id: "lobby", name: "Lobby", category: "arrival", zone: "public", level: 0, targetAreaM2: 80, daylight: "high", acoustics: "open", entry: true, provenance: "proposed" },
+          { id: "hall1", name: "Auditorium 1", category: "assembly", zone: "semi-public", level: 0, targetAreaM2: 140, daylight: "minimal", acoustics: "isolated", interiorElements: ["raked seating", "screen"], provenance: "proposed" },
+        ],
+        circulation: { primarySpine: "Entry lobby spine", verticalCores: [], entrances: ["lobby"] },
+        hierarchy: {
+          level1Site: "Street plaza", level2Massing: "Stepped hall box",
+          level3Structure: "Clear-span trusses", level4Envelope: "Glazed front", level5Detailing: "Acoustic baffles",
+        },
+      },
+    });
+    expect(report.findings.some((f) => f.category === "roof-relationship")).toBe(true);
+    expect(report.findings.some((f) => f.category === "missing-detail")).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { toGeminiSchema } from "@/lib/gemini/policy";
 import { inspectModel } from "@/lib/architecture/inspect";
 import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
@@ -12,6 +13,7 @@ import { applyOperations, describeModel, normaliseOperation, selectionScope, Wir
 import { compileConstruction } from "./construction";
 import { ConstructionPlan, Programs } from "./construction-schema";
 import type { Analysis, Geometry, SketchModel, SpecFact } from "./schemas";
+import { evaluateSpatialFulfillment, SpatialProgram, validateSpatialProgram } from "./spatial-program";
 
 /** Shared mutable tool-execution state for one bounded architectural reasoning session. */
 export type ArchitecturalToolContext = {
@@ -20,6 +22,7 @@ export type ArchitecturalToolContext = {
   reference?: SketchModel;
   aspect?: number;
   analysis?: Analysis;
+  spatialProgram?: SpatialProgram;
   plan?: ConstructionPlan;
   model?: Geometry;
 };
@@ -87,14 +90,63 @@ const TOOLS: AnyToolSpec[] = [
     }),
     run: (args) => {
       const { concepts, digest } = retrieveKnowledge(args.query, { include: args.include, limit: args.limit ?? 8, maxChars: 2400 });
+      const ref = retrieveReferenceIntelligence(args.query, { limit: 2, maxChars: 1400 });
       return {
         ok: true,
         data: {
           count: concepts.length,
           concepts: concepts.map((c) => ({ id: c.id, term: c.term, category: c.category, geometry: c.geometry, definition: c.definition })),
-          digest,
+          blueprints: ref.blueprints.map((b) => ({ id: b.id, typology: b.typology, ifcClass: b.ifcClass })),
+          digest: [digest, ref.digest].filter(Boolean).join("\n\n"),
         },
       };
+    },
+  }),
+  defineTool({
+    name: "retrieve_reference_intelligence",
+    description: "Retrieve curated architectural reference blueprints (Zones, Circulation, Structure, Levels 1-5 detailing) and IFC-aligned spatial rules.",
+    schema: z.object({
+      query: z.string().min(1).max(400),
+      styles: z.array(z.string().max(40)).max(4).optional(),
+      limit: z.number().int().min(1).max(4).optional(),
+    }),
+    run: (args) => {
+      const ref = retrieveReferenceIntelligence(args.query, { styles: args.styles, limit: args.limit ?? 2, maxChars: 2200 });
+      return { ok: true, data: ref };
+    },
+  }),
+  defineTool({
+    name: "create_spatial_program",
+    description: "Validate and stage a general-purpose SpatialProgram (zones, functional spaces, adjacencies, vertical cores, environmental needs, and Levels 1-5 hierarchy) before writing geometry.",
+    schema: z.object({ program: z.record(z.string(), z.unknown()) }),
+    run: (args, ctx) => {
+      const parsed = SpatialProgram.safeParse(args.program);
+      if (!parsed.success) {
+        return { ok: false, error: parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+      }
+      const checked = validateSpatialProgram(parsed.data);
+      if (!checked.ok) return { ok: false, error: checked.issues.join(" | ") };
+      ctx.spatialProgram = parsed.data;
+      return {
+        ok: true,
+        data: {
+          typology: parsed.data.typology,
+          spaceCount: parsed.data.spaces.length,
+          totalTargetAreaM2: Math.round(parsed.data.spaces.reduce((s, x) => s + x.targetAreaM2, 0)),
+          verticalCores: parsed.data.circulation.verticalCores,
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "inspect_spatial_program",
+    description: "Evaluate whether the compiled 3D model fulfills the staged SpatialProgram (areas, circulation cores, entries, interior assemblies).",
+    schema: emptySchema,
+    run: (_args, ctx) => {
+      const program = ctx.spatialProgram;
+      if (!program) return { ok: false, error: "No spatial program has been staged yet." };
+      if (!ctx.model) return { ok: true, data: { staged: true, validation: validateSpatialProgram(program) } };
+      return { ok: true, data: evaluateSpatialFulfillment(program, ctx.model) };
     },
   }),
   defineTool({
@@ -166,7 +218,7 @@ const TOOLS: AnyToolSpec[] = [
     schema: emptySchema,
     run: (_args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
-      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect });
+      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
       return { ok: true, data: { dimensions: report.dimensions, units: ctx.model.units } };
     },
   }),
@@ -273,7 +325,7 @@ const TOOLS: AnyToolSpec[] = [
         return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
       }
       ctx.model = compiled.geometry;
-      const report = inspectModel(compiled.geometry, { reference: ctx.reference, aspect: ctx.aspect });
+      const report = inspectModel(compiled.geometry, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
       return {
         ok: true,
         data: {
@@ -292,7 +344,7 @@ const TOOLS: AnyToolSpec[] = [
     schema: emptySchema,
     run: (_args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
-      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect });
+      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
       return { ok: true, data: report };
     },
   }),

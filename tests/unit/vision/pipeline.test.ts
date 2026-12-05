@@ -77,10 +77,30 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     const result = await runArchitecturalPipeline({
       prompt: "Build a modular canopy concourse and inspect it.",
       context,
+      maxTurns: 5,
       runner: [
         { name: "inspect_reference", args: {} },
         { name: "retrieve_architectural_knowledge", args: { query: "truss canopy daylighting" } },
+        { name: "retrieve_reference_intelligence", args: { query: "airport terminal concourse" } },
         { name: "retrieve_precedents", args: { query: "airport terminal", styles: ["contemporary"] } },
+        {
+          name: "create_spatial_program",
+          args: {
+            program: {
+              typology: "transit pavilion",
+              intent: "Modular concourse hall.",
+              siteContext: "Open transit plaza.",
+              spaces: [
+                { id: "concourse", name: "Concourse", category: "arrival", zone: "public", level: 0, targetAreaM2: 90, daylight: "high", acoustics: "open", entry: true, provenance: "proposed" },
+              ],
+              circulation: { primarySpine: "Main hall", verticalCores: [], entrances: ["concourse"] },
+              hierarchy: {
+                level1Site: "Plaza", level2Massing: "Single hall", level3Structure: "Truss canopy",
+                level4Envelope: "Glazed entry", level5Detailing: "Steel trusses",
+              },
+            },
+          },
+        },
         { name: "create_architectural_program", args: { plan } },
         {
           name: "create_reusable_assembly",
@@ -107,6 +127,7 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
           },
         },
         { name: "execute_construction_program", args: {} },
+        { name: "inspect_spatial_program", args: {} },
         { name: "inspect_geometry", args: {} },
         { name: "inspect_spatial_relationships", args: {} },
         { name: "inspect_model_dimensions", args: {} },

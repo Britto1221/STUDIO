@@ -9,10 +9,12 @@ import { sampleSpine } from "../geometry/parametric-form";
 import type { Form } from "../geometry/form-schema";
 import type { ModelOperation } from "../model/operations";
 import type { Geometry, SketchModel } from "../vision/schemas";
+import { evaluateSpatialFulfillment, type SpatialProgram } from "../vision/spatial-program";
 
 export type InspectionCategory =
   | "invalid-geometry"
   | "missing-surfaces"
+  | "missing-functional-space"
   | "unintended-intersection"
   | "disconnected-assembly"
   | "wall-junction"
@@ -130,7 +132,7 @@ function mapDesignFinding(f: DesignFinding): InspectionFinding {
  */
 export function inspectModel(
   input: Geometry,
-  options: { reference?: SketchModel; aspect?: number } = {},
+  options: { reference?: SketchModel; aspect?: number; spatialProgram?: SpatialProgram } = {},
 ): InspectionReport {
   const model = convertGeometry(input, "m");
   const findings: InspectionFinding[] = [];
@@ -331,6 +333,30 @@ export function inspectModel(
         ...(fixOp ? { fix: [fixOp] } : {}),
       });
     }
+  }
+
+  // 10. Structural support check for elevated roofs/shells >= 4 m above ground & functional spatial fulfillment
+  const wallMaxZ = model.walls.length ? Math.max(...model.walls.map((w) => (w.base ?? 0) + w.height)) : 0;
+  for (const { form, box } of formBoxes) {
+    if (!["roof", "shell", "vault", "truss", "canopy"].includes(form.role)) continue;
+    const span = Math.max(box.maxX - box.minX, box.maxY - box.minY);
+    if (box.minZ <= wallMaxZ + 0.8 || span < 10) continue;
+    const supportedByPier = formBoxes.some((other) => other.form !== form && other.box.maxZ >= box.minZ - 0.6 && overlapsBox(other.box, { ...box, minZ: 0, maxZ: box.maxZ }))
+      || (model.columns ?? []).some((c) => c.base + c.height >= box.minZ - 0.6);
+    if (!supportedByPier) {
+      push({
+        category: "roof-relationship",
+        severity: "issue",
+        message: `"${form.label}" sits at +${box.minZ.toFixed(1)} m with no piers, walls, or cores reaching its springing height.`,
+        elementIds: [form.id],
+        basis: "inferred",
+      });
+    }
+  }
+
+  if (options.spatialProgram) {
+    const spatial = evaluateSpatialFulfillment(options.spatialProgram, model);
+    for (const f of spatial.findings) push(f);
   }
 
   // Compute bounding dimensions cleanly

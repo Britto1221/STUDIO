@@ -3,6 +3,7 @@ import {
   CONCEPTS, concept, conceptsForForm, expandConcept, findConcepts, retrieveKnowledge,
 } from "@/lib/architecture/knowledge";
 import { describePrecedents, precedentSuggestions, precedentsForText } from "@/lib/architecture/precedents";
+import { REFERENCE_BLUEPRINTS, retrieveReferenceIntelligence, SEMANTIC_BIM_RULES } from "@/lib/architecture/reference-index";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import { compileConstruction } from "@/lib/vision/construction";
 import { developElevations } from "@/lib/vision/develop";
@@ -134,5 +135,16 @@ describe("independent architectural knowledge evaluation", () => {
     expect(precedents.length).toBeGreaterThan(0);
     expect(describePrecedents(precedents, 800)).toContain("Q");
     expect(precedentSuggestions(precedents, []).length).toBeGreaterThan(0);
+  });
+
+  it("7. Global reference intelligence retrieves semantic BIM containment rules and multi-scale typology layers", () => {
+    expect(SEMANTIC_BIM_RULES.length).toBeGreaterThanOrEqual(5);
+    expect(REFERENCE_BLUEPRINTS.length).toBeGreaterThanOrEqual(9);
+    const stadium = retrieveReferenceIntelligence("design a football stadium bowl with concourses and cantilevered roof");
+    expect(stadium.blueprints[0]?.id).toBe("ref-stadium");
+    expect(stadium.digest).toContain("IfcSite -> IfcBuilding");
+    expect(stadium.digest).toContain("Multi-scale layers:");
+    const cinema = retrieveReferenceIntelligence("multiplex cinema with foyer and raked screening auditoria");
+    expect(cinema.blueprints[0]?.id).toBe("ref-cinema");
   });
 });

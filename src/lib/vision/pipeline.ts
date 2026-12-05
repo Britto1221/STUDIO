@@ -1,10 +1,12 @@
 import { inspectModel, type InspectionReport } from "@/lib/architecture/inspect";
 import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
 import { applyOperations, type ModelOperation } from "@/lib/model/operations";
 import { compileConstruction } from "./construction";
 import type { ConstructionPlan } from "./construction-schema";
 import type { Geometry, SketchModel, SpecFact } from "./schemas";
+import type { SpatialProgram } from "./spatial-program";
 import { executeArchitecturalTool, type ArchitecturalToolContext, type ToolCallResult } from "./tools";
 
 export type ConstructionPipelineResult =
@@ -31,15 +33,16 @@ export function compileAndInspectConstruction(
   plan: ConstructionPlan,
   sourceCount: number,
   facts: SpecFact[] = [],
-  options: { reference?: SketchModel; aspect?: number; maxIterations?: number } = {},
+  options: { reference?: SketchModel; aspect?: number; maxIterations?: number; spatialProgram?: SpatialProgram } = {},
 ): ConstructionPipelineResult {
   const compiled = compileConstruction(plan, sourceCount, facts);
   if (!compiled.geometry) {
     return { ok: false, geometry: null, inspection: null, issues: compiled.issues, appliedFixes: [] };
   }
 
+  const spatialProgram = options.spatialProgram;
   let geometry = compiled.geometry;
-  let inspection = inspectModel(geometry, { reference: options.reference, aspect: options.aspect });
+  let inspection = inspectModel(geometry, { reference: options.reference, aspect: options.aspect, spatialProgram });
   const appliedFixes: string[] = [];
   const maxPasses = Math.max(0, Math.min(options.maxIterations ?? 1, 2));
   const explicitFacade = new Set(Object.keys(plan.design?.facade ?? {}));
@@ -62,30 +65,38 @@ export function compileAndInspectConstruction(
       ? { ...next.model, facade: { ...next.model.facade, provenance: prevFacadeProvenance } }
       : next.model;
     for (const step of next.applied) appliedFixes.push(step.summary);
-    inspection = inspectModel(geometry, { reference: options.reference, aspect: options.aspect });
+    inspection = inspectModel(geometry, { reference: options.reference, aspect: options.aspect, spatialProgram });
   }
 
   return { ok: true, geometry, inspection, issues: compiled.issues, appliedFixes };
 }
 
-/** Retrieve bounded architectural knowledge and documented precedents from combined brief/recognition hints. */
+/** Retrieve bounded architectural knowledge, reference blueprints, BIM principles, and precedents. */
 export function deriveKnowledgeContext(input: {
   text: string;
   include?: string[];
   styles?: string[];
   knowledgeChars?: number;
   precedentChars?: number;
+  referenceChars?: number;
 }) {
   const knowledge = retrieveKnowledge(input.text, {
     include: input.include,
     maxChars: input.knowledgeChars ?? 2400,
   });
+  const references = retrieveReferenceIntelligence(input.text, {
+    styles: input.styles,
+    maxChars: input.referenceChars ?? 1600,
+  });
   const precedents = precedentsForText(input.text, input.styles ?? [], 2);
   const precedentDigest = describePrecedents(precedents, input.precedentChars ?? 1200);
+  const combinedKnowledge = [knowledge.digest, references.digest].filter(Boolean).join("\n\n");
   return {
     knowledge,
+    references,
     precedents,
-    knowledgeDigest: knowledge.digest || undefined,
+    knowledgeDigest: combinedKnowledge || undefined,
+    referenceDigest: references.digest || undefined,
     precedentDigest: precedentDigest || undefined,
   };
 }
@@ -144,7 +155,11 @@ export async function runArchitecturalPipeline(input: {
   }
 
   if (ctx.model) {
-    const inspection = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect });
+    const inspection = inspectModel(ctx.model, {
+      reference: ctx.reference,
+      aspect: ctx.aspect,
+      spatialProgram: ctx.spatialProgram,
+    });
     return {
       plan: ctx.plan ?? null,
       geometry: ctx.model,
@@ -162,6 +177,7 @@ export async function runArchitecturalPipeline(input: {
     const compiled = compileAndInspectConstruction(ctx.plan, ctx.sourceCount, ctx.facts ?? [], {
       reference: ctx.reference,
       aspect: ctx.aspect,
+      spatialProgram: ctx.spatialProgram,
     });
     return {
       plan: ctx.plan,
