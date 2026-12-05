@@ -334,3 +334,43 @@ The scorer finds the best overlap for each annotated outline independently. A sc
 - The still preview had a reproducible scene traversal crash when it removed a hemisphere light inside Three.js traversal. Pruning now runs before traversal. Canvas rendering has bounded shader preparation, stalled-progress recovery, device-loss handling and cancellable PNG encoding and grain reduction. Render glass requests dielectric transmission without changing the fast viewport material. Chromium software WebGPU reached shader preparation but produced no PNG in the observed run. The installed Chrome opened a non-fallback Intel WebGPU device on loopback. That probe proves access to an adapter; rendered image quality still requires an actual Studio output.
 - The full offline run passed 550 tests across 59 files after adding the fifth construction fixture. The remaining browser and hardware evaluation stays separate. There were no live Gemini requests during this follow-up.
 - The isolated production build passed after excluding generated output from lint. Desktop completed direct canopy edits and restored a previous saved revision. Mobile completed the model journey and the four touch widths. A separate run in installed Chrome passed the Intel HDR still and PNG export. Visual inspection showed corrected loft shading and residual low-sample noise, particularly in the glazing. This confirms a working physical WebGPU render and does not establish professional acceptance.
+
+## Monumental components, construction planning and benchmarks A–H (2026-12-05)
+
+- **Component system.** `src/lib/geometry/component-schema.ts` and `components.ts` add eleven parametric architectural components to the canonical `Form` union: dome (hemispherical, pointed, onion, elliptical; ribs), drum (faceted, arched openings), tower/minaret (bands, balconies, cap), arcade, gateway/pishtaq, vault (barrel, pointed, groin), stepped plinth, colonnade (line or ring; plain, tuscan, doric, ionic, corinthian, lotus), spire, moulding along an outline (fillet, torus, cornice, cyma, chhajja, crenellation) and jaali screen. Arch shapes are semicircular, pointed (equilateral), horseshoe, segmental, multifoil, ogee and flat. All geometry is deterministic. Repeated parts are merged into static meshes, not `InstancedMesh`, so GLB export, the path tracer's BVH and section caps see real triangles. Dimensional checks refuse arches that do not fit, openings wider than a drum facet and oversized screens.
+- **Construction planning.** Construction plans carry a `strategy` (typology, composition, primary assembly and an assembly hierarchy with construction methods) and `components`. Elements are placed in support order: `on` seats an element on its support's top. Loops and missing or duplicate supports are refused. `mirror` and `radial` make copies marked `derived` from the drawn element. The model stores `design`, `assemblies`, `assemblyId` and `restsOn`. Changing a support re-seats its dependents (`form-stack.ts`); a confirmed dependent refuses that knock-on change unless acknowledged. Conversational edits gained `set_component` with per-type field checks, and selection scope includes assembly subtrees and dependents. The Gemini prompt describes strategy, components, `on`, mirror and radial; the response schema stays flat and Gemini-expressible (checked in `sketch-model.test.ts`).
+- **Materials.** Added marble, sandstone, terracotta and metal surfaces with coursed-ashlar, vein and band patterns and derived normal maps.
+- **Pascal.** Studio forms, stairs and pergolas are drawn inside the Pascal view as an extension layer, replacing the list of unsupported forms.
+- **Storeys over a larger storey.** An upper storey standing within the one below now extends its floor plate as a roof terrace. Before this, the exposed part rendered as an open-topped room (seen on benchmark H). The main roof still follows the top storey's own outline.
+- **Adaptive refinement (benchmark H).** `carryConfirmed` in `src/lib/model/canonical.ts` merges a model rebuilt from more references with the current one. Every confirmed element keeps its id, values and finish. Confirmed elements the refinement no longer contains are reported, never dropped. Vision offers "Refine from references" when a new construction would change the built model. Saving still refuses to lose confirmed elements without an explicit removal.
+- **Benchmarks.** `tests/fixtures/architecture/benchmarks.ts` holds eight hand-authored construction plans. They test the deterministic system and are not recognition results:
+  - A: house
+  - B: four-storey L-block
+  - C: curvilinear school
+  - D: organic pavilion
+  - E: domed mausoleum
+  - F: courtyard mosque
+  - G: twisting tower
+  - H: two-stage villa
+
+  Each one parses, compiles without issues, validates, round-trips and builds within its truth ranges.
+- **Visual acceptance.** `tests/visual/render-benchmarks.mjs` renders six views per benchmark offline (Chromium/SwiftShader, every network request blocked) into [docs/acceptance/benchmarks](acceptance/benchmarks/). Every sheet was inspected. Defects found and fixed:
+  - H's roofless lower storey.
+  - E's side portals were encoded as `radial: 3` (120° apart, skewed into the walls). They are now one portal with `radial: 4`, and a regression test checks that each copy faces outward.
+- **Visual limits that remain:**
+  - Under the harness's single sun, shaded faces (E's front portal) show little recess contrast because the harness has no ambient occlusion.
+  - Open barrel vaults read end-on as thin arcs, with no end walls.
+  - E's hall walls carry no openings.
+  - These are harness renders, not path-traced stills.
+- **Normal-map regression found by the isolated browser run.** The synthetic Playwright layout journey failed on desktop. Applying a conversational canopy edit blocked the page for more than 15 s. Turning off the new surface normal maps made it pass, which proved they were the cause: under SwiftShader every normal-mapped material variant is costly to compile and shade. The fix has three parts:
+  - Relief is now a high-tier feature (`RenderQuality.relief`).
+  - A WebGL renderer reported as SwiftShader, llvmpipe, softpipe or Basic Render Driver caps the device at medium, so real software-GPU users also get the lighter path.
+  - The Pascal extension layer uses plain colours like Pascal's own nodes.
+- **Checks:**
+  - **Vitest:** 61 files / 596 tests passed. The component tests had asserted once per float, so ribbed domes timed out under suite concurrency; they now assert once per mesh.
+  - **Static checks and build:** TypeScript, ESLint (0 problems) and the production build passed.
+  - **Synthetic Playwright layout journey:** this is the isolated build with the mock Supabase, external origins blocked and live AI disabled.
+    - Tablet and mobile passed in a parallel run.
+    - Desktop passed when run alone on the same build.
+    - In the three-way parallel run, desktop's Pascal chunk did not load within 35 s, which points to contention.
+  - **Gemini:** no live requests were made.
