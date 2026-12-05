@@ -31,6 +31,19 @@ const SPECS: ComponentSpec[] = [
   { type: "moulding", outline: [[-10, -10], [10, -10], [10, 10], [-10, 10]], profile: "crenellation", size: 0.8 },
   { type: "moulding", outline: [[-10, -10], [10, -10], [10, 10], [-10, 10]], profile: "cornice", size: 0.6 },
   { type: "screen", width: 2, height: 3, depth: 0.08, pattern: "star", cell: 0.25, arch: "pointed" },
+  { type: "arcade", length: 20, bays: 5, depth: 0.7, height: 9, springing: 3, pierWidth: 0.8, arch: "lancet" },
+  { type: "arcade", length: 16, bays: 4, depth: 0.6, height: 5, springing: 2.5, pierWidth: 0.6, arch: "trefoil" },
+  { type: "gateway", width: 6, height: 6, depth: 1, span: 3.6, springing: 3.4, arch: "tudor" },
+  { type: "gateway", width: 8, height: 7, depth: 1, span: 5, springing: 2.5, arch: "elliptical" },
+  { type: "gateway", width: 8, height: 12, depth: 1.2, span: 5, springing: 1, arch: "parabolic" },
+  { type: "dome", radius: 8, rise: 8, profile: "faceted" },
+  { type: "vault", length: 9, span: 6, thickness: 0.3, shape: "ribbed" },
+  { type: "vault", length: 10, span: 8, thickness: 0.3, shape: "cloister" },
+  { type: "colonnade", length: 14, count: 6, radius: 0.4, height: 6, order: "composite", entablature: 1 },
+  { type: "screen", width: 6, height: 1.1, depth: 0.15, pattern: "balusters", cell: 0.3 },
+  { type: "screen", width: 3, height: 6, depth: 0.2, pattern: "tracery", cell: 0.2, arch: "pointed" },
+  { type: "buttress", height: 14, width: 0.9, depth: 1.6, stages: 3 },
+  { type: "buttress", height: 16, width: 0.8, depth: 1.4, stages: 2, flying: 4 },
 ];
 
 function meshes(spec: ComponentSpec) {
@@ -68,6 +81,19 @@ describe("arch geometry", () => {
   });
 });
 
+describe("arch shapes", () => {
+  it.each(ARCH_SHAPES)("%s runs from springing to springing and peaks at its rise", (shape) => {
+    const curve = archCurve(shape, 4, 24);
+    expect(curve[0][0]).toBeCloseTo(-2, 5);
+    expect(curve.at(-1)![0]).toBeCloseTo(2, 5);
+    expect(Math.max(...curve.map(([, y]) => y))).toBeCloseTo(archRise(shape, 4), 1);
+  });
+  it("orders pointed forms by sharpness: lancet above equilateral, Tudor below semicircular", () => {
+    expect(archRise("lancet", 4)).toBeGreaterThan(archRise("pointed", 4));
+    expect(archRise("tudor", 4)).toBeLessThan(archRise("semicircular", 4));
+  });
+});
+
 describe("parametric components", () => {
   it.each(SPECS.map((spec) => [spec.type + ("profile" in spec ? `/${spec.profile}` : "arch" in spec ? `/${spec.arch}` : ""), spec] as const))(
     "%s builds finite geometry whose height matches its extent", (_, spec) => {
@@ -87,7 +113,7 @@ describe("parametric components", () => {
     });
 
   it("closes the dome shell, the plinth steps and the arcade bays so they can be cut in section", () => {
-    for (const spec of [SPECS[1], SPECS[4], { type: "plinth", width: 10, depth: 8, steps: 2, stepHeight: 0.5, inset: 0.5, plan: "rectangle" } as ComponentSpec]) {
+    for (const spec of [SPECS[1], SPECS[4], { type: "vault", length: 10, span: 8, thickness: 0.3, shape: "cloister" } as ComponentSpec, { type: "plinth", width: 10, depth: 8, steps: 2, stepHeight: 0.5, inset: 0.5, plan: "rectangle" } as ComponentSpec]) {
       const solid = meshes(spec).filter((mesh) => mesh.userData.sectionSolid);
       expect(solid.length).toBeGreaterThan(0);
       for (const mesh of solid) expect(openEdges(mesh.geometry)).toBe(0);

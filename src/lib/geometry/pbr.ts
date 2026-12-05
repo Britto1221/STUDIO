@@ -15,7 +15,7 @@ const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile:
   marble: { roughness: 0.28, metalness: 0, tile: 1.6 },
   sandstone: { roughness: 0.88, metalness: 0, tile: 0.9 },
   terracotta: { roughness: 0.72, metalness: 0, tile: 0.6 },
-  metal: { roughness: 0.32, metalness: 0.9, tile: 1 },
+  metal: { roughness: 0.5, metalness: 0.85, tile: 1 },
   timber: { roughness: 0.62, metalness: 0, tile: 1.2 },
   render: { roughness: 0.9, metalness: 0, tile: 2 },
   plaster: { roughness: 0.92, metalness: 0, tile: 2 },

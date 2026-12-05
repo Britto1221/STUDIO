@@ -7,7 +7,7 @@ export const formPoint = z.tuple([coordinate, coordinate]);
 export const formProfile = z.object({ elevation: coordinate, outline: z.array(formPoint).min(3).max(32) });
 export const formCurveKinds = ["polyline", "arc", "bezier", "spline", "ellipse"] as const;
 export const formRoles = ["canopy", "balcony", "roof", "shell", "screen", "rail",
-  "dome", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "ornament", "spire"] as const;
+  "dome", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "ornament", "spire", "buttress"] as const;
 export const formSpine = z.discriminatedUnion("curve", [
   z.object({ curve: z.literal("polyline"), points: z.array(formPoint).min(2).max(24) }),
   z.object({ curve: z.literal("arc"), points: z.tuple([formPoint, formPoint, formPoint]) }),

@@ -111,7 +111,9 @@ function archedBay(bay: number, top: number, arch: ArchShape, span: number, spri
 
 // ------------------------------------------------------------------ profiles
 
-export function domeProfile(profile: "hemispherical" | "pointed" | "onion" | "elliptical", radius: number, rise: number, steps = 32): Profile {
+export function domeProfile(profile: "hemispherical" | "pointed" | "onion" | "elliptical" | "faceted", radius: number, rise: number, steps = 32): Profile {
+  // A faceted dome (geodesic-like): few rings, each a polygon, read with crisp edges.
+  if (profile === "faceted") steps = Math.min(steps, 5);
   if (profile === "onion") {
     const control = [[1, 0], [1.16, 0.16], [1.22, 0.34], [1.02, 0.54], [0.58, 0.74], [0.2, 0.9], [0.04, 0.98], [0, 1]]
       .map(([r, y]) => new T.Vector2(r * radius, y * rise));
@@ -180,13 +182,15 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
   const segmentsFor = (radius: number) => Math.max(24, Math.min(96, Math.ceil(radius * 24)));
   switch (spec.type) {
     case "dome": {
-      const segments = spec.ribs ? Math.max(spec.ribs * 4, segmentsFor(spec.radius)) : segmentsFor(spec.radius);
+      const facetedDome = spec.profile === "faceted";
+      const segments = facetedDome ? Math.max(10, spec.ribs ?? 12) : spec.ribs ? Math.max(spec.ribs * 4, segmentsFor(spec.radius)) : segmentsFor(spec.radius);
       const outer = domeProfile(spec.profile, spec.radius, spec.rise);
       const t = spec.thickness ?? Math.min(spec.radius, spec.rise) * 0.06;
       const inner = domeProfile(spec.profile, Math.max(0.01, spec.radius - t), Math.max(0.01, spec.rise - t)).reverse();
       // Outer surface up to the apex, inner surface back down: a closed shell that can be cut in section.
-      parts.add("body", lathe([...outer, ...inner, outer[0]], segments, tile));
-      if (spec.ribs) {
+      const shell = lathe([...outer, ...inner, outer[0]], segments, tile);
+      parts.add("body", facetedDome ? faceted(shell) : shell);
+      if (spec.ribs && !facetedDome) {
         const width = Math.max(0.04, spec.radius * 0.035);
         for (let k = 0; k < spec.ribs; k++) {
           const angle = 2 * Math.PI * k / spec.ribs;
@@ -304,9 +308,41 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
         const outline: Profile = [...outer, ...inner.slice().reverse()];
         return extrude(outline, length, tile);
       };
+      if (spec.shape === "cloister") {
+        parts.add("body", cloister(spec.length / 2, spec.span / 2, spec.thickness, tile));
+        break;
+      }
       parts.add("body", barrel(spec.span, spec.length), new T.Matrix4().makeRotationY(Math.PI / 2));
       // Groin: an equal barrel crossing at the centre makes a square groined bay of the same rise.
-      if (spec.shape === "groin") parts.add("body", barrel(spec.span, spec.span));
+      if (spec.shape === "groin" || spec.shape === "ribbed") parts.add("body", barrel(spec.span, spec.span));
+      if (spec.shape === "ribbed") {
+        // Diagonal ribs along the groins and transverse ribs framing the bay, just under the intrados.
+        const h = spec.span / 2, curve = archCurve(arch, spec.span, 32);
+        const crown = (d: number) => {
+          for (let i = 1; i < curve.length; i++) {
+            const [x0, y0] = curve[i - 1], [x1, y1] = curve[i];
+            if ((d - x0) * (d - x1) <= 0) return x1 === x0 ? y1 : y0 + (y1 - y0) * (d - x0) / (x1 - x0);
+          }
+          return 0;
+        };
+        const rib = Math.max(0.08, spec.thickness * 1.4);
+        const steps = 24;
+        const runs: [number, number, number][][] = [
+          Array.from({ length: steps + 1 }, (_, i): [number, number, number] => { const d = -h + 2 * h * i / steps; return [d, crown(d), d]; }),
+          Array.from({ length: steps + 1 }, (_, i): [number, number, number] => { const d = -h + 2 * h * i / steps; return [d, crown(d), -d]; }),
+          ...[-h, h].map((x) => Array.from({ length: steps + 1 }, (_, i): [number, number, number] => { const d = -h + 2 * h * i / steps; return [x, crown(d), d]; })),
+        ];
+        for (const run of runs) for (let i = 0; i + 1 < run.length; i++) {
+          // Ribs hang just under the intrados and stand on the springing line, never below it.
+          const drop = ([x, y, z]: [number, number, number]) => new T.Vector3(x, Math.max(rib / 2, y - rib * 0.35), z);
+          const a = drop(run[i]), b = drop(run[i + 1]);
+          const length = a.distanceTo(b);
+          if (length < 1e-6) continue;
+          const matrix = new T.Matrix4().lookAt(a, b, new T.Vector3(0, 1, 0));
+          matrix.setPosition(a.clone().add(b).multiplyScalar(0.5));
+          parts.add("accent", box(rib, rib, length * 1.02, tile), matrix);
+        }
+      }
       break;
     }
     case "plinth": {
@@ -328,13 +364,13 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
       const places: [number, number][] = spec.ring
         ? Array.from({ length: spec.count }, (_, i) => [spec.ring! * Math.cos(2 * Math.PI * i / spec.count), spec.ring! * Math.sin(2 * Math.PI * i / spec.count)])
         : Array.from({ length: spec.count }, (_, i) => [spec.count === 1 ? 0 : -spec.length / 2 + spec.length * i / (spec.count - 1), 0]);
-      const classical = ["tuscan", "doric", "ionic", "corinthian"].includes(spec.order);
+      const classical = ["tuscan", "doric", "ionic", "corinthian", "composite"].includes(spec.order);
       for (const [x, y] of places) {
         parts.add("body", lathe(profile, 24, tile), at(x, 0, -y));
         const turn = spec.ring ? Math.atan2(y, x) : 0;
         if (classical) parts.add("body", box(spec.radius * 2.7, spec.radius * 0.22, spec.radius * 2.7, tile),
           new T.Matrix4().makeRotationY(turn).premultiply(at(x, spec.height - spec.radius * 0.11, -y)));
-        if (spec.order === "ionic") for (const side of [-1, 1]) {
+        if (spec.order === "ionic" || spec.order === "composite") for (const side of [-1, 1]) {
           // Volutes as scroll drums at each side of the capital; their carving is surface detail.
           const scroll = new T.CylinderGeometry(spec.radius * 0.3, spec.radius * 0.3, spec.radius * 1.5, 16).rotateX(Math.PI / 2);
           parts.add("body", scroll, new T.Matrix4().makeTranslation(side * spec.radius * 1.05, spec.height - spec.radius * 0.5, 0)
@@ -401,9 +437,33 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
         ? [[-spec.width / 2, 0], [spec.width / 2, 0], ...archCurve(arch, spec.width).reverse().map(([x, y]): [number, number] => [x, y + spec.height - rise])]
         : [[-spec.width / 2, 0], [spec.width / 2, 0], [spec.width / 2, spec.height], [-spec.width / 2, spec.height]];
       const margin = Math.max(spec.cell * 0.35, 0.03);
-      const holes = latticeHoles(spec.pattern, spec.cell, spec.width, spec.height)
-        .filter((hole) => hole.every((p) => insideWithMargin(p, outline, margin)));
+      const holes = (spec.pattern === "tracery" ? traceryHoles(arch ?? "pointed", spec.cell, spec.width, spec.height, rise)
+        : latticeHoles(spec.pattern, spec.cell, spec.width, spec.height))
+        .filter((hole) => hole.every((p) => insideWithMargin(p, outline, spec.pattern === "tracery" ? spec.cell * 0.4 : margin)));
       parts.add("body", extrude(outline, spec.depth, tile, holes.slice(0, 900)));
+      break;
+    }
+    case "buttress": {
+      // Local +z is outward from the wall face at z = 0. Each stage steps back and is capped by a sloped weathering.
+      const stand = spec.flying ?? 0;
+      const stageHeight = spec.height / spec.stages;
+      for (let i = 0; i < spec.stages; i++) {
+        const depth = spec.depth * (1 - 0.22 * i), y0 = stageHeight * i;
+        const top = i === spec.stages - 1 ? stageHeight - depth * 0.6 : stageHeight;
+        parts.add("body", box(spec.width, top, depth, tile), at(0, y0 + top / 2, stand + depth / 2));
+        const cap = extrude([[0, 0], [depth, 0], [0, depth * 0.6]], spec.width, tile);
+        parts.add("body", cap, new T.Matrix4().makeRotationY(-Math.PI / 2).premultiply(at(0, y0 + top, stand)));
+      }
+      if (stand > 0) {
+        // A half arch from the pier back to the wall, rising towards the wall it props.
+        const yPier = spec.height * 0.72, yWall = spec.height * 0.92, thick = Math.max(0.2, spec.height * 0.05);
+        const under = Array.from({ length: 13 }, (_, i): [number, number] => {
+          const t = i / 12, z = stand * (1 - t);
+          return [z, yPier - thick + (yWall - yPier) * t - stand * 0.35 * Math.sin(Math.PI * t)];
+        });
+        const outline: Profile = [[stand, yPier], [0, yWall], ...under.slice().reverse()];
+        parts.add("body", extrude(outline, spec.width * 0.6, tile), new T.Matrix4().makeRotationY(-Math.PI / 2));
+      }
       break;
     }
   }
@@ -418,6 +478,61 @@ function ruledBand(outline: Profile, mitre: number[][], section: Profile, tile: 
   return ruledSurface(rings, true, tile);
 }
 
+/** A cloister (domical) vault over a rectangle: four curved cells rising from every side, meeting along the diagonals. */
+function cloister(a: number, b: number, t: number, tile: number) {
+  const n = 40;
+  const grid = (A: number, B: number, R: number, flip: boolean) => {
+    const at = (u: number, v: number): [number, number, number] => {
+      const d = Math.max(Math.abs(u), Math.abs(v));
+      return [A * u, R * Math.sqrt(Math.max(0, 1 - d * d)), -B * v];
+    };
+    const ease = (k: number) => Math.sin((Math.PI / 2) * (2 * k / n - 1));
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const p = [at(ease(i), ease(j)), at(ease(i + 1), ease(j)), at(ease(i + 1), ease(j + 1)), at(ease(i), ease(j + 1))];
+      const quad = flip ? [p[0], p[2], p[1], p[0], p[3], p[2]] : [p[0], p[1], p[2], p[0], p[2], p[3]];
+      for (const v of quad) out.push(...v);
+    }
+    return out;
+  };
+  const rise = Math.min(a, b);
+  const positions = [...grid(a + t, b + t, rise + t, true), ...grid(a, b, rise, false)];
+  // The springing rim between the outer and inner surfaces, on the ground plane, sampled as the surfaces are.
+  const ease = (k: number) => Math.sin((Math.PI / 2) * (2 * k / n - 1));
+  const loop: [number, number][] = [];
+  for (let k = 0; k < n; k++) loop.push([ease(k), -1]);
+  for (let k = 0; k < n; k++) loop.push([1, ease(k)]);
+  for (let k = n; k > 0; k--) loop.push([ease(k), 1]);
+  for (let k = n; k > 0; k--) loop.push([-1, ease(k)]);
+  const ring = (A: number, B: number) => loop.map(([u, v]): [number, number, number] => [A * u, 0, -B * v]);
+  const outer = ring(a + t, b + t), inner = ring(a, b);
+  for (let i = 0; i < loop.length; i++) {
+    const j = (i + 1) % loop.length;
+    positions.push(...outer[i], ...inner[j], ...outer[j], ...outer[i], ...inner[i], ...inner[j]);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  const uv: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) uv.push(positions[i] / tile, (positions[i + 2] + positions[i + 1]) / tile);
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Two lancet lights under an oculus, as in a Gothic window head; mullions are `cell` wide. */
+function traceryHoles(arch: ArchShape, cell: number, width: number, height: number, rise: number): Profile[] {
+  const m = cell, light = (width - 3 * m) / 2;
+  if (light <= 0.1) return [];
+  const springing = Math.max(m, height - rise - archRise("lancet", light) - m * 0.5);
+  const lightTop = m + springing + archRise("lancet", light);
+  const holes = [-1, 1].map((side) => opening("lancet", light, springing).map(([x, y]): [number, number] => [x + side * (m / 2 + light / 2), y + m]));
+  const top = height - m, radius = Math.min(light * 0.55, (top - lightTop) / 2 - m * 0.3);
+  if (radius > 0.05) holes.push(Array.from({ length: 24 }, (_, i): [number, number] =>
+    [radius * Math.cos(2 * Math.PI * i / 24), lightTop + m * 0.3 + radius + radius * Math.sin(2 * Math.PI * i / 24)]));
+  void arch;
+  return holes;
+}
+
 function latticeHoles(pattern: string, cell: number, width: number, height: number): Profile[] {
   const holes: Profile[] = [];
   const polygon = (cx: number, cy: number, radius: number, sides: number, turn = 0, inner?: number): Profile =>
@@ -429,7 +544,13 @@ function latticeHoles(pattern: string, cell: number, width: number, height: numb
   const rows = Math.ceil(height / cell) + 1, cols = Math.ceil(width / cell) + 1;
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const x = -width / 2 + cell * (i + 0.5), y = cell * (j + 0.5);
-    if (pattern === "grid") holes.push(polygon(x, y, cell * 0.36, 4, Math.PI / 4));
+    if (pattern === "balusters") {
+      if (j === 0) {
+        const rail = Math.max(cell * 0.4, height * 0.12);
+        const w = cell * 0.55;
+        holes.push([[x - w / 2, rail], [x + w / 2, rail], [x + w / 2, height - rail], [x - w / 2, height - rail]]);
+      }
+    } else if (pattern === "grid") holes.push(polygon(x, y, cell * 0.36, 4, Math.PI / 4));
     else if (pattern === "diagonal") holes.push(polygon(x + (j % 2 ? cell / 2 : 0), y, cell * 0.38, 4));
     else if (pattern === "hex") holes.push(polygon(x + (j % 2 ? cell / 2 : 0), y * 0.88, cell * 0.38, 6, Math.PI / 6));
     else holes.push(polygon(x, y, cell * 0.42, 8, Math.PI / 8, cell * 0.24));

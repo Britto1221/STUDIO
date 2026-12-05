@@ -8,17 +8,19 @@ const offset = z.number().min(0).max(1_000_000);
 const coordinate = z.number().min(-1_000_000).max(1_000_000);
 const point = z.tuple([coordinate, coordinate]);
 
-export const ARCH_SHAPES = ["semicircular", "pointed", "horseshoe", "segmental", "multifoil", "ogee", "flat"] as const;
-export const DOME_PROFILES = ["hemispherical", "pointed", "onion", "elliptical"] as const;
-export const VAULT_SHAPES = ["barrel", "pointed", "groin"] as const;
+export const ARCH_SHAPES = [
+  "semicircular", "pointed", "lancet", "horseshoe", "segmental", "elliptical", "parabolic", "tudor", "trefoil", "multifoil", "ogee", "flat",
+] as const;
+export const DOME_PROFILES = ["hemispherical", "pointed", "onion", "elliptical", "faceted"] as const;
+export const VAULT_SHAPES = ["barrel", "pointed", "groin", "ribbed", "cloister"] as const;
 export const PLINTH_PLANS = ["rectangle", "circle", "octagon"] as const;
 export const SPIRE_SHAPES = ["cone", "pyramid", "needle", "finial"] as const;
 export const TOWER_CAPS = ["none", "flat", "dome", "onion", "cone", "pointed"] as const;
 export const MOULDING_PROFILES = ["fillet", "torus", "cornice", "cyma", "chhajja", "crenellation"] as const;
-export const COLUMN_ORDERS = ["plain", "tuscan", "doric", "ionic", "corinthian", "lotus"] as const;
-export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star"] as const;
+export const COLUMN_ORDERS = ["plain", "tuscan", "doric", "ionic", "corinthian", "composite", "lotus"] as const;
+export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star", "balusters", "tracery"] as const;
 export const COMPONENT_TYPES = [
-  "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen",
+  "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress",
 ] as const;
 export type ArchShape = (typeof ARCH_SHAPES)[number];
 export type ComponentType = (typeof COMPONENT_TYPES)[number];
@@ -49,13 +51,16 @@ export const ComponentSpec = z.discriminatedUnion("type", [
   z.object({ type: z.literal("moulding"), outline: z.array(point).min(3).max(32), profile: z.enum(MOULDING_PROFILES), size: length }),
   z.object({ type: z.literal("screen"), width: length, height: length, depth: length, pattern: z.enum(SCREEN_PATTERNS),
     cell: length, arch: archShape.optional() }),
+  // A pier against a wall, set back in stages; `flying` stands it clear of the wall with a strut arching back to it.
+  z.object({ type: z.literal("buttress"), height: length, width: length, depth: length,
+    stages: z.number().int().min(1).max(4), flying: offset.optional() }),
 ]);
 export type ComponentSpec = z.infer<typeof ComponentSpec>;
 
 /** Fields of each component that are lengths: they scale with unit conversion. Everything else is a count, angle or choice. */
 export const COMPONENT_LENGTHS = new Set([
   "radius", "rise", "thickness", "finial", "height", "openingWidth", "openingHeight", "topRadius", "capHeight", "length",
-  "depth", "springing", "pierWidth", "width", "span", "stepHeight", "inset", "entablature", "ring", "size", "cell",
+  "depth", "springing", "pierWidth", "width", "span", "stepHeight", "inset", "entablature", "ring", "size", "cell", "flying",
 ]);
 
 export function scaleComponent(spec: ComponentSpec, k: number): ComponentSpec {
@@ -77,6 +82,11 @@ export function archRise(shape: ArchShape, span: number) {
   switch (shape) {
     case "semicircular": case "multifoil": return h;
     case "pointed": return span * Math.sqrt(3) / 2;
+    case "lancet": { const r = LANCET * span; return Math.sqrt(r * r - (r - h) * (r - h)); }
+    case "elliptical": return h * 0.62;
+    case "parabolic": return span * 0.9;
+    case "tudor": return h * 0.7;
+    case "trefoil": return h;
     case "horseshoe": return h * 0.25 + Math.hypot(h, h * 0.25);
     case "segmental": return span * 0.25;
     case "ogee": return h * 1.2;
@@ -87,6 +97,23 @@ export function archRise(shape: ArchShape, span: number) {
 /** How far a horseshoe arch swells beyond its jambs on each side. Zero for every other shape. */
 export const archBulge = (shape: ArchShape, span: number) => shape === "horseshoe" ? Math.hypot(span / 2, span / 8) - span / 2 : 0;
 
+/** Radius of a lancet arch's arcs, as a multiple of its span (an equilateral pointed arch is 1). */
+const LANCET = 1.5;
+
+/** Left half of a pointed arch whose arcs have radius `r`, centred on the springing line. */
+function pointedHalf(h: number, r: number, steps: number): [number, number][] {
+  const cx = -h + r, end = Math.acos(-cx / r);
+  return Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+    const t = Math.PI - (Math.PI - end) * i / steps;
+    return i === steps ? [0, Math.sqrt(r * r - cx * cx)] : [cx + r * Math.cos(t), r * Math.sin(t)];
+  });
+}
+const mirrored = (left: [number, number][]) => [...left, ...left.slice(0, -1).reverse().map(([x, y]): [number, number] => [-x, y])];
+const bezierHalf = (p: readonly (readonly [number, number])[], steps: number) => Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+  const t = i / steps, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return [w.reduce((s, k, j) => s + k * p[j][0], 0), w.reduce((s, k, j) => s + k * p[j][1], 0)];
+});
+
 /** Intrados from the left springing point over the crown to the right springing point, y measured from the springing line. */
 export function archCurve(shape: ArchShape, span: number, segments = 24): [number, number][] {
   const h = span / 2;
@@ -95,14 +122,19 @@ export function archCurve(shape: ArchShape, span: number, segments = 24): [numbe
   switch (shape) {
     case "flat": return [[-h, 0], [h, 0]];
     case "semicircular": return range(Math.PI, 0, (t) => [h * Math.cos(t), h * Math.sin(t)]);
-    case "multifoil": {
-      // Five lobes meeting at inward cusps; the impost sits a little inside the jamb, as a cusped arch does.
-      const lobes = 5;
+    case "multifoil": case "trefoil": {
+      // Lobes meeting at inward cusps; the impost sits a little inside the jamb, as a cusped arch does.
+      const lobes = shape === "trefoil" ? 3 : 5, depth = shape === "trefoil" ? 0.18 : 0.14;
       return [[-h, 0], ...range(Math.PI, 0, (t): [number, number] => {
-        const r = h * (0.86 + 0.14 * Math.abs(Math.sin(lobes * t)));
+        const r = h * (1 - depth + depth * Math.abs(Math.sin(lobes * t)));
         return [r * Math.cos(t), r * Math.sin(t)];
       }), [h, 0]];
     }
+    case "lancet": return mirrored(pointedHalf(h, LANCET * span, Math.max(2, Math.floor(segments / 2))));
+    case "elliptical": return range(Math.PI, 0, (t) => [h * Math.cos(t), h * 0.62 * Math.sin(t)]);
+    case "parabolic": return range(-1, 1, (u) => [h * u, span * 0.9 * (1 - u * u)]);
+    // Four-centred: a tight haunch, then flat arcs meeting at a low point.
+    case "tudor": return mirrored(bezierHalf([[-h, 0], [-h, h * 0.42], [-h * 0.5, h * 0.64], [0, h * 0.7]], Math.max(2, Math.floor(segments / 2))));
     case "pointed": {
       // Equilateral pointed arch: each half is an arc centred on the opposite springing point.
       const half = Math.max(2, Math.floor(segments / 2));
@@ -145,12 +177,13 @@ export function componentExtent(spec: ComponentSpec): { height: number; radius: 
     };
     case "arcade": return { height: spec.height, radius: Math.hypot(spec.length / 2, spec.depth / 2) };
     case "gateway": return { height: spec.height, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
-    case "vault": return { height: archRise(spec.shape === "pointed" ? "pointed" : "semicircular", spec.span) + spec.thickness,
+    case "vault": return { height: vaultRise(spec) + spec.thickness,
       radius: Math.hypot(spec.length / 2, spec.span / 2 + spec.thickness) };
     case "plinth": return { height: spec.steps * spec.stepHeight, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
     case "colonnade": return { height: spec.height + (spec.entablature ?? 0),
       radius: spec.ring ? spec.ring + spec.radius * 1.4 : spec.length / 2 + spec.radius * 1.4 };
     case "spire": return { height: spec.height, radius: spec.radius };
+    case "buttress": return { height: spec.height, radius: Math.hypot(spec.width / 2, (spec.flying ?? 0) + spec.depth) };
     case "moulding": return { height: spec.size * (spec.profile === "crenellation" ? 1.6 : 1),
       radius: Math.max(...spec.outline.map(([x, y]) => Math.hypot(x, y))) + spec.size * 1.6 };
     case "screen": return { height: spec.height, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
@@ -214,9 +247,15 @@ export function componentIssues(spec: ComponentSpec): string[] {
       if (cells > 900) issues.push("Screen: the pattern is too fine for the screen size. Use a larger cell.");
       break;
     }
-    case "spire": break;
+    case "spire": case "buttress": break;
   }
   return issues;
+}
+
+/** Crown height of a vault's intrados. A cloister vault rises from all four sides to the smaller half-span. */
+export function vaultRise(spec: Extract<ComponentSpec, { type: "vault" }>) {
+  if (spec.shape === "cloister") return Math.min(spec.span, spec.length) / 2;
+  return archRise(spec.shape === "pointed" ? "pointed" : "semicircular", spec.span);
 }
 
 export function drumSides(spec: Extract<ComponentSpec, { type: "drum" }>) {
@@ -280,6 +319,7 @@ export function componentFromWire(wire: ComponentWire): Result {
     case "moulding": candidate = { outline: w.outline, profile: choice(MOULDING_PROFILES, "cornice"), size: w.size }; break;
     case "screen": candidate = { width: w.width, height: w.height, depth: w.depth ?? 0.08, pattern: choice(SCREEN_PATTERNS, "star"),
       cell: w.cell, arch: w.arch }; break;
+    case "buttress": candidate = { height: w.height, width: w.width, depth: w.depth, stages: int(w.count) ?? 2, flying: w.span }; break;
   }
   const clean = Object.fromEntries(Object.entries({ type: w.type, ...candidate }).filter(([, v]) => v !== undefined));
   const parsed = ComponentSpec.safeParse(clean);

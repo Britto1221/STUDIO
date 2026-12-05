@@ -1,5 +1,11 @@
-import { componentExtent } from "./component-schema";
+import { componentExtent, type ComponentType } from "./component-schema";
 import type { Form } from "./form-schema";
+
+/** The form role a placed component takes. */
+export const COMPONENT_ROLE: Record<ComponentType, Form["role"]> = {
+  dome: "dome", drum: "dome", tower: "tower", arcade: "arcade", gateway: "gateway", vault: "vault", plinth: "plinth",
+  colonnade: "colonnade", spire: "spire", moulding: "ornament", screen: "screen", buttress: "buttress",
+};
 
 /** Highest point of a form, in model units: what a form resting on it stands on. */
 export function formTop(form: Form): number {
