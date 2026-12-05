@@ -10,7 +10,7 @@ const massing = c("massing"), element = c("element"), arch = c("arch"), dome = c
   order = c("order"), part = c("column-part"), modern = c("contemporary");
 const native = (element: Extract<GeometryMapping, { kind: "native" }>["element"], how: string): GeometryMapping => ({ kind: "native", element, how });
 const approx = (using: string, limitation: string): GeometryMapping => ({ kind: "approximate", using, limitation });
-const form = (kind: "sweep" | "loft" | "revolve", how: string): GeometryMapping => ({ kind: "form", form: kind, how });
+const form = (kind: "sweep" | "loft" | "revolve" | "extrude" | "mesh", how: string): GeometryMapping => ({ kind: "form", form: kind, how });
 
 const ARCH_PRESET = (shape: string) => ({ kind: "component", type: "gateway", preset: { arch: shape as never, width: 4, height: 5.5, depth: 0.8, span: 2.4, springing: 2.6 } }) as GeometryMapping;
 
@@ -218,17 +218,17 @@ export const ELEMENTS: Concept[] = [
   modern("louvers", "Louvres", ["louvers", "louver", "louvre", "slats", "fins", "blades"], "Rows of angled slats in an opening or screen that shed rain and sun while letting air through.",
     form("sweep", "A screen-role sweep with repeat spacing for the slats along a façade or opening.")),
   modern("diagrid", "Diagrid", ["diagonal grid", "diagonal structure"], "A structural façade of intersecting diagonal members forming triangles, needing few vertical columns.",
-    approx("Diagonal sweep members across the façade", "Studio builds individual diagonal members, not a continuous lattice that follows curved envelopes."), { styles: ["high-tech", "parametricism"] }),
+    form("sweep", "Build crossing diagonal 3D `sweep` members (`elevations`) or a `surfaceArray` / `instanced` module across straight, tapered, or twisted envelopes."), { styles: ["high-tech", "parametricism"] }),
   modern("exoskeleton", "Exoskeleton", ["external structure", "expressed frame"], "A load-bearing structure placed outside the building envelope and expressed as architecture.",
-    approx("Column and sweep members outside the glazed walls", "Bracing and connections are simplified."), { styles: ["high-tech"] }),
+    form("sweep", "Place external column/truss `programs` (`sweep` with `elevations`, `extrude` with `twist`) outside the glazed envelope."), { styles: ["high-tech"] }),
   modern("space-frame", "Space frame", ["space truss", "3d truss"], "A lightweight three-dimensional truss of struts and nodes spanning large roofs.",
-    approx("A flat roof slab with a pergola-like grid of members", "Individual struts and nodes are not generated."), { styles: ["high-tech"] }),
+    form("sweep", "Define a 3D pyramidal/tetrahedral strut module in `programs.definitions` and distribute across the roof using `surfaceArray` (`instanced: true`)."), { styles: ["high-tech"] }),
   modern("shell-structure", "Shell structure", ["thin shell", "concrete shell", "shell roof"], "A thin curved surface that spans by its shape, carrying loads mainly in compression.",
-    form("revolve", "A revolve (domes, annular shells) or a loft (saddles, vaults) with role shell or roof."), { styles: ["organic", "futuristic"] }),
+    form("loft", "A smooth `loft` (`thickness`, `openEnds`) or `revolve` (`thickness`) or custom `mesh` with role `shell` or `roof`."), { styles: ["organic", "futuristic"] }),
   modern("tensile-membrane", "Tensile membrane", ["fabric roof", "tent structure", "membrane canopy"], "A pre-stressed fabric surface held by masts and cables in curved, saddle-like shapes.",
-    approx("A loft canopy between masts", "Anticlastic form-finding is not computed; the surface is a designed loft."), { styles: ["high-tech"] }),
+    form("mesh", "Model a doubly curved saddle surface via `mesh` (`doubleSided: true`) or smooth `loft` anchored to perimeter mast sweeps."), { styles: ["high-tech"], limits: "Anticlastic form-finding equilibrium is not simulated." }),
   modern("gridshell", "Gridshell", ["lattice shell", "timber gridshell"], "A double-curved shell made from a lattice of slender members.",
-    approx("A loft or revolve shell", "The lattice of members is not generated; the shell surface is."), { styles: ["parametricism"] }),
+    form("loft", "Build a smooth `loft` or `revolve` surface paired with expressed meridian/floor-ring struts (detail >= 3) or a `surfaceArray` lattice."), { styles: ["parametricism"] }),
   modern("parametric-envelope", "Parametric envelope", ["parametric facade", "rule-based skin", "adaptive facade"], "An envelope whose panels or fins vary continuously by a rule (angle, size, density) across the surface.",
     form("sweep", "Fin sweeps whose width/height vary with endWidth/endHeight, or lofted envelopes with changing profiles."), { styles: ["parametricism"] }),
   modern("curved-wall", "Curved wall", ["curving facade", "rounded wall", "arc wall", "bowed facade"], "A wall following an arc or free curve in plan.",

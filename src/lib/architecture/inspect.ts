@@ -1,0 +1,373 @@
+import { assessDesign, critiqueComposition, critiqueFacade, type DesignFinding } from "./assess";
+import { validateGeometry } from "../geometry/validate";
+import { verifyAgainstReference, proposeCorrections } from "../geometry/verify";
+import { convertGeometry } from "../geometry/units";
+import { wallPath } from "../geometry/wall-path";
+import { pointInPolygon, polygonArea, segLength } from "../geometry/validate";
+import { componentExtent } from "../geometry/component-schema";
+import { sampleSpine } from "../geometry/parametric-form";
+import type { Form } from "../geometry/form-schema";
+import type { ModelOperation } from "../model/operations";
+import type { Geometry, SketchModel } from "../vision/schemas";
+
+export type InspectionCategory =
+  | "invalid-geometry"
+  | "missing-surfaces"
+  | "unintended-intersection"
+  | "disconnected-assembly"
+  | "wall-junction"
+  | "opening-host"
+  | "blocked-circulation"
+  | "inconsistent-levels"
+  | "roof-relationship"
+  | "unintended-repetition"
+  | "spatial-proportion"
+  | "reference-deviation"
+  | "missing-detail";
+
+export type InspectionFinding = {
+  category: InspectionCategory;
+  severity: "error" | "issue" | "note";
+  message: string;
+  elementIds: string[];
+  basis: "confirmed" | "observed" | "inferred" | "proposed";
+  fix?: ModelOperation[];
+};
+
+export type InspectionReport = {
+  ok: boolean;
+  findings: InspectionFinding[];
+  counts: { error: number; issue: number; note: number };
+  dimensions: {
+    width: number;
+    depth: number;
+    height: number;
+    storeys: number;
+    wallCount: number;
+    openingCount: number;
+    formCount: number;
+  };
+};
+
+type Box3 = { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
+const overlapsBox = (a: Box3, b: Box3, margin = 0.05) =>
+  a.minX + margin < b.maxX && b.minX + margin < a.maxX
+  && a.minY + margin < b.maxY && b.minY + margin < a.maxY
+  && a.minZ + margin < b.maxZ && b.minZ + margin < a.maxZ;
+
+function boxFromPoints(pts: readonly [number, number][], minZ: number, maxZ: number): Box3 {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys), minZ, maxZ };
+}
+
+export function formBounds(form: Form): Box3 {
+  if (form.kind === "component") {
+    const ext = componentExtent(form.component);
+    return {
+      minX: form.center[0] - ext.radius, maxX: form.center[0] + ext.radius,
+      minY: form.center[1] - ext.radius, maxY: form.center[1] + ext.radius,
+      minZ: form.base, maxZ: form.base + ext.height,
+    };
+  }
+  if (form.kind === "sweep") {
+    const pts = sampleSpine(form.spine);
+    const pad = Math.max(form.width, form.endWidth ?? form.width) / 2;
+    const zMin = form.elevations ? Math.min(...form.elevations) : 0;
+    const zMax = form.elevations ? Math.max(...form.elevations) : 0;
+    const b = boxFromPoints(pts.length ? pts : [[0, 0]], form.base + zMin, form.base + zMax + Math.max(form.height, form.endHeight ?? form.height));
+    return { ...b, minX: b.minX - pad, maxX: b.maxX + pad, minY: b.minY - pad, maxY: b.maxY + pad };
+  }
+  if (form.kind === "loft") {
+    const all = form.profiles.flatMap((p) => p.outline);
+    const zs = form.profiles.map((p) => p.elevation);
+    return boxFromPoints(all, form.base + Math.min(...zs), form.base + Math.max(...zs));
+  }
+  if (form.kind === "extrude") {
+    return boxFromPoints(form.outline, form.base, form.base + form.height);
+  }
+  if (form.kind === "mesh") {
+    const xs = form.vertices.map((v) => v[0]), ys = form.vertices.map((v) => v[1]), zs = form.vertices.map((v) => v[2]);
+    return {
+      minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys),
+      minZ: form.base + Math.min(...zs), maxZ: form.base + Math.max(...zs),
+    };
+  }
+  const maxR = Math.max(...form.profile.map(([r]) => r));
+  const ys = form.profile.map(([, y]) => y);
+  return {
+    minX: form.center[0] - maxR, maxX: form.center[0] + maxR,
+    minY: form.center[1] - maxR, maxY: form.center[1] + maxR,
+    minZ: form.base + Math.min(...ys), maxZ: form.base + Math.max(...ys),
+  };
+}
+
+function mapDesignFinding(f: DesignFinding): InspectionFinding {
+  const categoryMap: Record<DesignFinding["kind"], InspectionCategory> = {
+    "blank-side": "missing-detail",
+    floating: "disconnected-assembly",
+    foreign: "missing-detail",
+    proportion: "spatial-proportion",
+    roof: "roof-relationship",
+    facade: "missing-detail",
+    composition: "spatial-proportion",
+    "occluded-opening": "opening-host",
+  };
+  return {
+    category: categoryMap[f.kind],
+    severity: f.level === "issue" ? "issue" : "note",
+    message: f.message,
+    elementIds: f.elementIds,
+    basis: "inferred",
+    ...(f.fix ? { fix: f.fix } : {}),
+  };
+}
+
+/**
+ * Unified, deterministic architectural & geometric self-inspection (Section 12).
+ * Checks geometry validity, missing surfaces, spatial clashes, disconnected assemblies, wall junctions,
+ * opening hosts, circulation blockages, floor-level consistency, roof relationships, repetition,
+ * proportions, details, and optional reference deviations.
+ */
+export function inspectModel(
+  input: Geometry,
+  options: { reference?: SketchModel; aspect?: number } = {},
+): InspectionReport {
+  const model = convertGeometry(input, "m");
+  const findings: InspectionFinding[] = [];
+  const push = (f: InspectionFinding) => findings.push(f);
+
+  // 1. Invalid geometry (errors & warnings)
+  const validation = validateGeometry(model);
+  for (const err of validation.errors) {
+    push({ category: "invalid-geometry", severity: "error", message: `${err.path}: ${err.message}`, elementIds: [], basis: "inferred" });
+  }
+  for (const warn of validation.warnings) {
+    push({ category: "invalid-geometry", severity: "issue", message: `${warn.path}: ${warn.message}`, elementIds: [], basis: "inferred" });
+  }
+
+  // 2. Design, composition, gateway-pier, and façade checks
+  const design = assessDesign(model);
+  for (const f of design.findings) push(mapDesignFinding(f));
+  for (const f of critiqueComposition(model)) push(mapDesignFinding(f));
+  const levels = model.levels?.length
+    ? model.levels
+    : [{ id: undefined, name: "the building", base: 0, height: Math.max(...model.walls.map((w) => w.height), 3) }];
+  for (const f of critiqueFacade(model, levels)) push(mapDesignFinding(f));
+
+  // 3. Inconsistent floor levels
+  if (model.levels?.length) {
+    const sorted = [...model.levels].sort((a, b) => a.base - b.base);
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = sorted[i].base - (sorted[i - 1].base + sorted[i - 1].height);
+      if (Math.abs(gap) > 0.05) {
+        push({
+          category: "inconsistent-levels",
+          severity: "issue",
+          message: `Storey "${sorted[i].name}" starts ${gap > 0 ? `${gap.toFixed(2)} m above` : `${Math.abs(gap).toFixed(2)} m inside`} "${sorted[i - 1].name}".`,
+          elementIds: [sorted[i - 1].id, sorted[i].id],
+          basis: "inferred",
+        });
+      }
+    }
+  }
+
+  // 4. Wall junctions: duplicate overlapping walls or dangling wall ends on a storey
+  const eps = 0.08;
+  for (let i = 0; i < model.walls.length; i++) {
+    const wa = model.walls[i];
+    for (let j = i + 1; j < model.walls.length; j++) {
+      const wb = model.walls[j];
+      if (Math.abs((wa.base ?? 0) - (wb.base ?? 0)) > 0.05) continue;
+      const samePair = (segLength(wa.a, wb.a) < eps && segLength(wa.b, wb.b) < eps)
+        || (segLength(wa.a, wb.b) < eps && segLength(wa.b, wb.a) < eps);
+      if (samePair) {
+        push({
+          category: "wall-junction",
+          severity: "issue",
+          message: `Walls ${wa.id} and ${wb.id} overlap on the same endpoints.`,
+          elementIds: [wa.id, wb.id],
+          basis: "inferred",
+        });
+      }
+    }
+  }
+
+  // 5. Blocked circulation: columns inside door clearance zones & stairs hitting unvoided upper slabs
+  for (const opening of model.openings) {
+    if (opening.kind === "window") continue;
+    const host = model.walls.find((w) => w.id === opening.wallId);
+    if (!host) continue;
+    const path = wallPath(host);
+    const { point } = path.frame((opening.offset + opening.width / 2) / Math.max(path.length, 1e-6));
+    const doorBase = host.base ?? 0;
+    for (const col of model.columns ?? []) {
+      if (col.base + col.height < doorBase + 0.1 || col.base > doorBase + opening.height) continue;
+      const dist = segLength(point, col.at);
+      if (dist < col.radius + Math.min(0.9, opening.width * 0.45)) {
+        push({
+          category: "blocked-circulation",
+          severity: "issue",
+          message: `Column ${col.id} stands within the clear threshold of ${opening.kind} ${opening.id} (${dist.toFixed(2)} m).`,
+          elementIds: [col.id, opening.id, host.id],
+          basis: "inferred",
+        });
+      }
+    }
+  }
+
+  for (const stair of model.stairs ?? []) {
+    const arrival = stair.path[stair.path.length - 1];
+    const upperSlabs = (model.slabs ?? []).filter((s) => !s.role && Math.abs(s.base - stair.top) < 0.15);
+    const hitsSolidSlab = upperSlabs.some((s) => pointInPolygon(arrival, s.outline) && !(s.holes ?? []).some((h) => pointInPolygon(arrival, h)));
+    if (hitsSolidSlab) {
+      push({
+        category: "blocked-circulation",
+        severity: "issue",
+        message: `Stair "${stair.label}" arrives beneath a solid upper slab without a stair void.`,
+        elementIds: [stair.id, ...upperSlabs.map((s) => s.id)],
+        basis: "inferred",
+      });
+    }
+  }
+
+  // 6. Unintended intersections & repetition across forms (using AABB bounds)
+  const forms = model.forms ?? [];
+  const formBoxes = forms.map((form) => ({ form, box: formBounds(form) }));
+  for (let i = 0; i < formBoxes.length; i++) {
+    const a = formBoxes[i];
+    for (let j = i + 1; j < formBoxes.length; j++) {
+      const b = formBoxes[j];
+      if (a.form.kind === "component" && b.form.kind === "component"
+        && a.form.component.type === b.form.component.type
+        && segLength(a.form.center, b.form.center) < 0.1
+        && Math.abs(a.form.base - b.form.base) < 0.1
+        && Math.abs(((a.form.rotation - b.form.rotation + 540) % 360) - 180) > 175) {
+        push({
+          category: "unintended-repetition",
+          severity: "issue",
+          message: `${a.form.label} and ${b.form.label} are duplicate overlapping ${a.form.component.type} components at the same location.`,
+          elementIds: [a.form.id, b.form.id],
+          basis: "inferred",
+        });
+      } else if (a.form.kind === "component" && b.form.kind === "component"
+        && a.form.component.type === "seating" && b.form.component.type === "seating"
+        && a.form.restsOn !== b.form.id && b.form.restsOn !== a.form.id
+        && overlapsBox(a.box, b.box, 0.25)) {
+        push({
+          category: "unintended-intersection",
+          severity: "issue",
+          message: `Seating blocks "${a.form.label}" and "${b.form.label}" overlap in plan/elevation.`,
+          elementIds: [a.form.id, b.form.id],
+          basis: "inferred",
+        });
+      }
+    }
+  }
+
+  // 7. Missing surfaces / roof relationship
+  const hasParametricRoof = forms.some((f) => f.role === "roof" || f.role === "dome" || f.role === "shell" || f.role === "vault");
+  const hasRoofSlab = (model.slabs ?? []).some((s) => s.role === "roof");
+  if (model.roof.kind !== "none" && forms.some((f) => f.role === "roof")) {
+    push({
+      category: "roof-relationship",
+      severity: "issue",
+      message: "Both a standard roof and a parametric roof form are present; choose one main roof system.",
+      elementIds: ["roof", ...forms.filter((f) => f.role === "roof").map((f) => f.id)],
+      basis: "inferred",
+    });
+  } else if (model.roof.kind === "none" && !hasParametricRoof && !hasRoofSlab && model.walls.length > 0) {
+    // Only record once if assessDesign didn't already emit a roof finding.
+    if (!findings.some((f) => f.category === "roof-relationship")) {
+      push({
+        category: "missing-surfaces",
+        severity: "note",
+        message: "No roof surface covers the top storey.",
+        elementIds: ["roof"],
+        basis: "inferred",
+      });
+    }
+  }
+
+  // 8. Spatial proportions (cramped storey heights or extreme room spans)
+  for (const level of model.levels ?? []) {
+    if (level.height < 2.2) {
+      push({
+        category: "spatial-proportion",
+        severity: "issue",
+        message: `Storey "${level.name}" is only ${level.height.toFixed(2)} m floor-to-floor, below typical 2.4 m habitable clearance.`,
+        elementIds: [level.id],
+        basis: "inferred",
+      });
+    }
+  }
+  for (const slab of model.slabs ?? []) {
+    if (slab.role === "roof") continue;
+    const xs = slab.outline.map((p) => p[0]), ys = slab.outline.map((p) => p[1]);
+    const w = Math.max(...xs) - Math.min(...xs), d = Math.max(...ys) - Math.min(...ys);
+    const ratio = Math.max(w, d) / Math.max(Math.min(w, d), 0.1);
+    if (ratio > 8 && Math.abs(polygonArea(slab.outline)) > 16 && !/corridor|concourse|hall|gallery|passage/i.test(slab.label)) {
+      push({
+        category: "spatial-proportion",
+        severity: "note",
+        message: `Space "${slab.label}" has an elongated ${ratio.toFixed(1)}:1 aspect ratio.`,
+        elementIds: [slab.id],
+        basis: "inferred",
+      });
+    }
+  }
+
+  // 9. Reference deviations (when sketch/drawing reference is supplied)
+  if (options.reference) {
+    const refReport = verifyAgainstReference(model, options.reference, options.aspect ?? 4 / 3);
+    const fixes = proposeCorrections(refReport.findings);
+    for (const item of refReport.findings) {
+      const fixOp = fixes.find((f) => f.finding.elementId === item.elementId)?.operation;
+      push({
+        category: "reference-deviation",
+        severity: item.kind === "missing_element" || item.kind === "unsupported_wall" ? "issue" : "note",
+        message: `${item.label}: ${item.detail}`,
+        elementIds: item.elementId ? [item.elementId] : [],
+        basis: item.basis,
+        ...(fixOp ? { fix: [fixOp] } : {}),
+      });
+    }
+  }
+
+  // Compute bounding dimensions cleanly
+  const allPts = [
+    ...model.floor,
+    ...model.walls.flatMap((w) => [w.a, w.b]),
+    ...formBoxes.flatMap(({ box }) => [[box.minX, box.minY] as [number, number], [box.maxX, box.maxY] as [number, number]]),
+  ];
+  const minX = allPts.length ? Math.min(...allPts.map((p) => p[0])) : 0;
+  const maxX = allPts.length ? Math.max(...allPts.map((p) => p[0])) : 0;
+  const minY = allPts.length ? Math.min(...allPts.map((p) => p[1])) : 0;
+  const maxY = allPts.length ? Math.max(...allPts.map((p) => p[1])) : 0;
+  const maxZ = Math.max(
+    0,
+    ...model.walls.map((w) => (w.base ?? 0) + w.height),
+    ...(model.levels ?? []).map((l) => l.base + l.height),
+    ...formBoxes.map(({ box }) => box.maxZ),
+  );
+
+  const counts = {
+    error: findings.filter((f) => f.severity === "error").length,
+    issue: findings.filter((f) => f.severity === "issue").length,
+    note: findings.filter((f) => f.severity === "note").length,
+  };
+
+  return {
+    ok: counts.error === 0,
+    findings,
+    counts,
+    dimensions: {
+      width: Number((maxX - minX).toFixed(2)),
+      depth: Number((maxY - minY).toFixed(2)),
+      height: Number(maxZ.toFixed(2)),
+      storeys: model.levels?.length ?? 1,
+      wallCount: model.walls.length,
+      openingCount: model.openings.length,
+      formCount: forms.length,
+    },
+  };
+}

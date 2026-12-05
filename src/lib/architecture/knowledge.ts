@@ -4,6 +4,7 @@ import { ELEMENTS } from "./concepts/elements";
 import { FORMS, PRINCIPLES, TYPOLOGIES } from "./concepts/principles";
 import { STYLES } from "./concepts/styles";
 import { ASSEMBLY_CONCEPTS } from "./concepts/assemblies";
+import { SYSTEM_CONCEPTS } from "./concepts/systems";
 import AAT from "./data/aat.json";
 import { Concept, type GeometryMapping } from "./schema";
 
@@ -11,7 +12,7 @@ import { Concept, type GeometryMapping } from "./schema";
 // words (professional or everyday) to Studio's buildable geometry. Pure and deterministic. Only the concepts a
 // request needs are retrieved, so a Gemini request carries a few hundred tokens of knowledge, never the library.
 
-export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS];
+export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS, ...SYSTEM_CONCEPTS];
 const BY_ID = new Map(CONCEPTS.map((concept) => [concept.id, concept]));
 
 export const STYLE_IDS = STYLES.map(({ id }) => id) as [string, ...string[]];

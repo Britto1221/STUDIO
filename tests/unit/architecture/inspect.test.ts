@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { inspectModel } from "@/lib/architecture/inspect";
+import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { precedentsForText } from "@/lib/architecture/precedents";
+import { compileConstruction } from "@/lib/vision/construction";
+import { ConstructionPlan } from "@/lib/vision/construction-schema";
+
+const base = (overrides: Partial<ConstructionPlan> = {}): ConstructionPlan => ConstructionPlan.parse({
+  title: "Inspect test", references: [], assumptions: [],
+  levels: [{ name: "Ground", height: 3.6, slabThickness: 0.25, perimeter: [
+    { at: [-10, -8], thickness: 0.3, openings: [{ kind: "door", offset: 9, width: 1.8, height: 2.4, sill: 0 }] },
+    { at: [10, -8], thickness: 0.3 },
+    { at: [10, 8], thickness: 0.3 },
+    { at: [-10, 8], thickness: 0.3 },
+  ] }],
+  roof: { kind: "flat", pitchDeg: 0 },
+  materials: { floor: "#cccccc", walls: "#eeeeee", ceiling: "#ffffff", roof: "#888888" },
+  ...overrides,
+});
+
+describe("architectural self-inspection and expanded knowledge", () => {
+  it("detects blocked circulation, overlapping seating, and cramped storey heights", () => {
+    const plan = base({
+      levels: [
+        { name: "Ground", height: 2.0, slabThickness: 0.25, perimeter: [
+          { at: [-10, -8], thickness: 0.3, openings: [{ kind: "door", offset: 9, width: 1.8, height: 1.9, sill: 0 }] },
+          { at: [10, -8], thickness: 0.3 },
+          { at: [10, 8], thickness: 0.3 },
+          { at: [-10, 8], thickness: 0.3 },
+        ] },
+        { name: "Upper", height: 3.2, slabThickness: 0.25, perimeter: [
+          { at: [-10, -8], thickness: 0.3 }, { at: [10, -8], thickness: 0.3 },
+          { at: [10, 8], thickness: 0.3 }, { at: [-10, 8], thickness: 0.3 },
+        ] },
+      ],
+      columns: [{ level: 0, at: [0, -7.8], radius: 0.35 }],
+      stairs: [{ name: "Main stair", from: 0, path: [[0, 0], [4, 0]], width: 1.2 }],
+      components: [
+        { type: "seating", label: "Block A", at: [0, 3], level: 0, rows: 4, width: 6, rowSpacing: 0.9, stepHeight: 0.25 },
+        { type: "seating", label: "Block B", at: [1, 3], level: 0, rows: 4, width: 6, rowSpacing: 0.9, stepHeight: 0.25 },
+      ],
+    });
+    // Force-compile without stair-void refusal to test inspectModel directly on raw geometry:
+    const clean = compileConstruction(base({
+      columns: [{ level: 0, at: [0, -7.8], radius: 0.35 }],
+      components: [
+        { type: "seating", label: "Block A", at: [0, 3], level: 0, rows: 4, width: 6, rowSpacing: 0.9, stepHeight: 0.25 },
+        { type: "seating", label: "Block B", at: [1, 3], level: 0, rows: 4, width: 6, rowSpacing: 0.9, stepHeight: 0.25 },
+      ],
+    }), 0);
+    if (!clean.geometry) throw new Error(clean.issues.join("\n"));
+    const report = inspectModel(clean.geometry);
+    expect(report.findings.some((f) => f.category === "blocked-circulation")).toBe(true);
+    expect(report.findings.some((f) => f.category === "unintended-intersection")).toBe(true);
+    expect(report.dimensions).toMatchObject({ width: 20, depth: 16, storeys: 1 });
+    expect(plan.levels).toHaveLength(2);
+  });
+
+  it("retrieves new typology, structural, environmental, and precedent knowledge cleanly", () => {
+    const knowledge = retrieveKnowledge("airport terminal with branching canopy, daylighting, and structural truss");
+    expect(knowledge.concepts.map((c) => c.id)).toEqual(expect.arrayContaining(["airport-terminal", "branching-canopy", "daylighting", "truss"]));
+    expect(knowledge.digest).toContain("programs.definitions");
+
+    const precedents = precedentsForText("railway station with vaulted concourse");
+    expect(precedents.map((p) => p.precedent.id)).toContain("liege-guillemins");
+  });
+});

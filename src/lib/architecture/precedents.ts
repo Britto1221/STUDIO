@@ -300,6 +300,31 @@ export const PRECEDENTS: Precedent[] = [
     ["axis", "terraced-massing"], ["plinth", "pedestal"], ["stone"], [
       { strategy: "A temple raised on a high carved plinth, its pyramidal hall roof rising in stepped tiers.", goal: "A stepped silhouette read as a chariot of the sun.", apply: { suggest: ["plinth"] } },
     ]),
+  // ---------------------------------------------------------------- Large-span transit, civic, and cultural precedents
+  p("stansted-terminal", "Stansted Airport Terminal", "Q1522670", "Essex, United Kingdom", "1991", ["airport-terminal"], ["high-tech"], "temperate",
+    ["grid-organisation", "modular-system"], ["branching-canopy", "curtain-wall", "concourse", "daylighting"], ["metal", "glass"], [
+      { strategy: "A single clear-span concourse hall under a grid of branching tree columns carrying shallow roof domes with central skylights, all services kept in the undercroft.", goal: "Unobstructed passenger wayfinding and even natural daylight.", apply: { sides: ALL_SIDES, suggest: ["branching-canopy", "curtain-wall"] } },
+    ]),
+  p("liege-guillemins", "Liège-Guillemins Railway Station", "Q643292", "Liège, Belgium", "2009", ["railway-station"], ["futuristic", "contemporary"], "temperate",
+    ["linear-organisation", "spatial-continuity"], ["truss", "shell-structure", "concourse", "daylighting"], ["metal", "glass", "concrete"], [
+      { strategy: "A monumental arched canopy of repetitive steel-and-glass ribs spanning seamlessly over platforms and underpass concourse without conventional façade walls.", goal: "Unifies platforms with the city through daylight and structural rhythm.", apply: { suggest: ["truss", "concourse"] } },
+    ]),
+  p("munich-olympic-stadium", "Olympiastadion Munich", "Q131610", "Munich, Germany", "1972", ["football-stadium"], ["high-tech"], "temperate",
+    ["asymmetry", "spatial-continuity"], ["seating-bowl", "cable-net", "landscaped-plaza"], ["concrete", "metal", "glass"], [
+      { strategy: "An asymmetric seating bowl nestled into landscaped earth berms, sheltered on the main stand by a sweeping suspended cable-net canopy anchored by tall masts.", goal: "Integrates monumental stadium capacity into parkland while shading the primary stand.", apply: { suggest: ["seating-bowl", "cable-net"] } },
+    ]),
+  p("barcelona-pavilion", "Barcelona Pavilion", "Q514122", "Barcelona, Spain", "1929", ["exhibition-pavilion"], ["modernism", "international-style"], "mediterranean",
+    ["asymmetry", "spatial-continuity", "contrast"], ["plinth", "cantilever", "curtain-wall", "landscaped-plaza"], ["marble", "glass", "metal"], [
+      { strategy: "A raised travertine plinth with free-standing stone planes, cruciform steel columns, reflecting pools, and a thin overhanging flat roof slab.", goal: "Flowing, unenclosed space articulated by pure material planes.", apply: { sides: { left: "plain", right: "plain", rear: "plain" }, suggest: ["plinth", "cantilever"] } },
+    ]),
+  p("centre-pompidou", "Centre Pompidou", "Q178081", "Paris, France", "1977", ["cultural-centre"], ["high-tech", "brutalism"], "temperate",
+    ["linear-organisation"], ["exoskeleton", "truss", "curtain-wall", "vertical-core", "atrium"], ["metal", "glass"], [
+      { strategy: "An externalised structural steel truss exoskeleton and colour-coded service cores freeing large column-free interior cultural floorplates.", goal: "Maximises interior flexibility by moving structure and circulation outside the envelope.", apply: { suggest: ["exoskeleton", "truss"] } },
+    ]),
+  p("paimio-sanatorium", "Paimio Sanatorium", "Q1465193", "Paimio, Finland", "1933", ["hospital"], ["modernism"], "cold",
+    ["clustered-organisation"], ["setback", "balcony", "vertical-core", "solar-orientation", "daylighting"], ["render", "concrete", "glass"], [
+      { strategy: "Narrow splayed wings oriented to sun and views, separating the patient ward wing from treatment, dining, and vertical circulation cores.", goal: "Maximises daylight, fresh air, and quiet clinical zoning.", apply: { suggest: ["vertical-core", "balcony"] } },
+    ]),
 ];
 
 const BY_ID = new Map(PRECEDENTS.map((item) => [item.id, item]));

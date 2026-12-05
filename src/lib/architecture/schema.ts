@@ -34,7 +34,7 @@ export const GeometryMapping = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("component"), type: z.enum(COMPONENT_TYPES), preset, size: z.number().positive().optional() }),
   /** A hierarchical assembly of components, scaled by a characteristic size (metres) the user or planner gives. */
   z.object({ kind: z.literal("recipe"), size: z.number().positive(), sizeMeans: text(60), parts: z.array(RecipePart).min(2).max(8) }),
-  z.object({ kind: z.literal("form"), form: z.enum(["sweep", "loft", "revolve"]), how: text(220) }),
+  z.object({ kind: z.literal("form"), form: z.enum(["sweep", "loft", "revolve", "extrude", "mesh"]), how: text(220) }),
   z.object({ kind: z.literal("native"), element: z.enum(["wall", "curved-wall", "glazed-wall", "opening", "slab", "void", "roof", "column", "stair", "pergola", "level", "partition"]), how: text(220) }),
   z.object({ kind: z.literal("composition"), composition: z.enum(COMPOSITIONS).optional(), how: text(260) }),
   /** Not built exactly: what Studio uses instead, and what is lost. */
