@@ -1,0 +1,53 @@
+[
+  {
+    "id": "I-mughal-front",
+    "milliseconds": 24551,
+    "triangles": 260896,
+    "forms": 37,
+    "walls": 4,
+    "openings": 20,
+    "edit": [
+      "Selected Minaret shaft: height 32.4 → 42.1 m — targets: component-12",
+      "Façade: head → multifoil — targets: facade"
+    ],
+    "glb": {
+      "bytes": 25191432,
+      "meshes": 155,
+      "triangles": 260896
+    }
+  },
+  {
+    "id": "R-contemporary-tower",
+    "milliseconds": 14837,
+    "triangles": 24756,
+    "forms": 0,
+    "walls": 32,
+    "openings": 60,
+    "edit": [
+      "Selected storey Crown: height 3.2 → 5.2 m — targets: level-8-wall-1, level-8-wall-2, level-8-wall-3, level-8-wall-4, level-8",
+      "Façade: fins → 0.9 — targets: facade"
+    ],
+    "glb": {
+      "bytes": 2694736,
+      "meshes": 357,
+      "triangles": 24756
+    }
+  },
+  {
+    "id": "D-organic",
+    "milliseconds": 3993,
+    "triangles": 6128,
+    "forms": 4,
+    "walls": 12,
+    "openings": 1,
+    "edit": [
+      "Selected Flowing roof: crown raised 0.6 m — targets: form-1",
+      "Façade: fins → 0.6 — targets: facade"
+    ],
+    "glb": {
+      "bytes": 445012,
+      "meshes": 100,
+      "triangles": 6128
+    }
+  }
+]
