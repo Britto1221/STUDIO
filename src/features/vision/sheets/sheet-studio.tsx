@@ -9,6 +9,7 @@ import type { DesignSpec, SpecFact } from "@/lib/vision/schemas";
 import { boardCss, SheetBoard, type SheetImage } from "./board";
 import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
+import { sheetPdf } from "./pdf-export";
 import {
   sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
   type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
@@ -35,7 +36,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [edits, setEdits] = useState<Partial<Record<SheetSectionId, SectionEdit>>>({});
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const preview = useRef<HTMLDivElement>(null);
@@ -135,24 +136,25 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }
   }
 
-  async function exportImage() {
+  async function exportFile(format: "png" | "pdf") {
     if (!preview.current || exporting) return;
-    setExporting(true);
+    setExporting(format);
     setError("");
     setStatus("");
     try {
-      const blob = await sheetImage(preview.current, size, orientation);
+      const image = await sheetImage(preview.current, size, orientation);
+      const blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${title.trim().replace(/[\\/:*?"<>|]/g, "-") || "presentation-sheet"}.png`;
+      link.download = `${title.trim().replace(/[\\/:*?"<>|]/g, "-") || "presentation-sheet"}.${format}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      if (live.current) setStatus("High-resolution PNG downloaded.");
+      if (live.current) setStatus(`${format.toUpperCase()} download prepared.`);
     } catch (reason) {
-      if (live.current) setError(reason instanceof Error ? reason.message : "The sheet image could not be exported.");
+      if (live.current) setError(reason instanceof Error ? reason.message : "The sheet could not be exported.");
     } finally {
-      if (live.current) setExporting(false);
+      if (live.current) setExporting(null);
     }
   }
 
@@ -175,10 +177,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             <option value="landscape">Landscape</option>
           </Select>}</Field>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={printing || exporting || uploading || !title.trim()} onClick={() => void exportImage()}>
-              <Download aria-hidden />{exporting ? "Preparing image…" : "Download PNG"}
+            <Button disabled={printing || Boolean(exporting) || uploading || !title.trim()} onClick={() => void exportFile("png")}>
+              <Download aria-hidden />{exporting === "png" ? "Preparing image…" : "Download PNG"}
             </Button>
-            <Button variant="primary" disabled={printing || exporting || uploading || !title.trim()} onClick={() => void exportPdf()}>
+            <Button disabled={printing || Boolean(exporting) || uploading || !title.trim()} onClick={() => void exportFile("pdf")}>
+              <Download aria-hidden />{exporting === "pdf" ? "Preparing PDF…" : "Download PDF"}
+            </Button>
+            <Button variant="primary" disabled={printing || Boolean(exporting) || uploading || !title.trim()} onClick={() => void exportPdf()}>
               <Printer aria-hidden />{printing ? "Preparing PDF…" : "Print / Save as PDF"}
             </Button>
           </div>

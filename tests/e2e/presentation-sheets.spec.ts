@@ -6,9 +6,45 @@ import { sheetPrintDocument } from "../../src/features/vision/sheets/print";
 import { boardCss } from "../../src/features/vision/sheets/board";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 
 const paperDimensions = { A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297] } as const;
 const samplePlan = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="M20 20H160V100H20ZM90 20V100M20 60H56M122 60H160" fill="none" stroke="#252827" stroke-width="2"/></svg>')}`;
+
+test("creates a sheet in Vision and downloads its PNG and PDF", async ({ page }, testInfo) => {
+  test.skip(process.env.E2E_LIVE === "1" || testInfo.project.name !== "desktop", "Local synthetic account and desktop only.");
+  test.setTimeout(120_000);
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_TEST_EMAIL!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_TEST_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  await page.goto("/app/vision");
+  await page.getByLabel("Session name").fill(`Sheet export ${randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: "Start session", exact: true }).click();
+  await page.getByLabel("What do you want?").fill("Create an A4 landscape competition presentation sheet.");
+  await page.locator("summary").filter({ hasText: "Presentation sheet" }).click();
+  await page.getByLabel("Edit section").selectOption("plans");
+  const redPlan = await sharp({ create: { width: 180, height: 120, channels: 3, background: "#f00000" } }).png().toBuffer();
+  await page.getByLabel("Add image").setInputFiles({ name: "plan.png", mimeType: "image/png", buffer: redPlan });
+  await expect(page.getByRole("img", { name: "plan.png" })).toBeVisible();
+  const pngDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PNG" }).click();
+  const png = await readFile((await (await pngDownload).path())!);
+  const image = sharp(png);
+  expect(await image.metadata()).toMatchObject({ format: "png", width: 1753, height: 1240 });
+  expect((await image.stats()).channels[0].max).toBeGreaterThan(200);
+  const pdfDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const pdf = (await readFile((await (await pdfDownload).path())!)).toString("latin1");
+  expect(pdf).toMatch(/^%PDF-/);
+  expect(pdf).toMatch(/\/Subtype\s*\/Image\b/);
+  const box = pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+  expect(Math.abs(Number(box?.[1]) * 25.4 / 72 - 297)).toBeLessThan(0.1);
+  expect(Math.abs(Number(box?.[2]) * 25.4 / 72 - 210)).toBeLessThan(0.1);
+});
 
 test("rasterises the sheet, including an uploaded image, to a high-resolution PNG", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "The exported file is independent of viewport size.");

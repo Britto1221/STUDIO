@@ -12,6 +12,19 @@ export async function sheetImage(board: HTMLElement, size: SheetSize, orientatio
   const images = [...copy.querySelectorAll("img")];
   await Promise.all(images.map(async (image) => {
     try {
+      if (image.src.startsWith("blob:")) {
+        const source = new Image();
+        source.src = image.src;
+        await source.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = source.naturalWidth;
+        canvas.height = source.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Image unavailable");
+        context.drawImage(source, 0, 0);
+        image.src = canvas.toDataURL("image/png");
+        return;
+      }
       const response = await fetch(image.src);
       if (!response.ok) throw new Error("Image unavailable");
       const blob = await response.blob();
