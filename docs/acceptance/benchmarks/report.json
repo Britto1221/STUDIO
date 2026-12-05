@@ -1,138 +1,146 @@
 [
   {
     "id": "A-residence",
-    "milliseconds": 7033,
-    "triangles": 2430,
+    "milliseconds": 4851,
+    "triangles": 2670,
     "forms": 6,
     "walls": 10,
     "openings": 17
   },
   {
     "id": "B-multistorey",
-    "milliseconds": 8062,
-    "triangles": 15540,
+    "milliseconds": 6838,
+    "triangles": 16020,
     "forms": 9,
     "walls": 24,
     "openings": 128
   },
   {
     "id": "C-curvilinear",
-    "milliseconds": 3751,
-    "triangles": 7104,
+    "milliseconds": 2896,
+    "triangles": 8544,
     "forms": 4,
     "walls": 11,
     "openings": 23
   },
   {
     "id": "D-organic",
-    "milliseconds": 3078,
-    "triangles": 3608,
+    "milliseconds": 4360,
+    "triangles": 8684,
     "forms": 4,
     "walls": 12,
     "openings": 1
   },
   {
     "id": "E-monument",
-    "milliseconds": 5352,
-    "triangles": 92848,
+    "milliseconds": 5579,
+    "triangles": 126728,
     "forms": 22,
     "walls": 4,
     "openings": 0
   },
   {
     "id": "F-courtyard",
-    "milliseconds": 4510,
-    "triangles": 56356,
+    "milliseconds": 4897,
+    "triangles": 61118,
     "forms": 18,
     "walls": 4,
     "openings": 16
   },
   {
     "id": "G-sculptural",
-    "milliseconds": 2028,
-    "triangles": 9968,
+    "milliseconds": 2660,
+    "triangles": 16352,
     "forms": 4,
     "walls": 4,
     "openings": 1
   },
   {
     "id": "H-adaptive",
-    "milliseconds": 3035,
-    "triangles": 1152,
+    "milliseconds": 2967,
+    "triangles": 1248,
     "forms": 2,
     "walls": 8,
     "openings": 11
   },
   {
     "id": "I-mughal-front",
-    "milliseconds": 6365,
-    "triangles": 95368,
+    "milliseconds": 9711,
+    "triangles": 279688,
     "forms": 37,
     "walls": 4,
     "openings": 20
   },
   {
     "id": "J-ottoman",
-    "milliseconds": 5588,
-    "triangles": 118188,
+    "milliseconds": 5316,
+    "triangles": 155034,
     "forms": 21,
     "walls": 4,
     "openings": 21
   },
   {
     "id": "K-classical",
-    "milliseconds": 5032,
-    "triangles": 27718,
+    "milliseconds": 6247,
+    "triangles": 59934,
     "forms": 4,
     "walls": 4,
     "openings": 14
   },
   {
     "id": "L-gothic",
-    "milliseconds": 2672,
-    "triangles": 11756,
+    "milliseconds": 3390,
+    "triangles": 38924,
     "forms": 33,
     "walls": 4,
     "openings": 18
   },
   {
     "id": "M-art-deco",
-    "milliseconds": 4652,
-    "triangles": 12544,
+    "milliseconds": 5333,
+    "triangles": 39536,
     "forms": 3,
     "walls": 16,
     "openings": 124
   },
   {
     "id": "N-brutalist",
-    "milliseconds": 6488,
-    "triangles": 11188,
+    "milliseconds": 5826,
+    "triangles": 21652,
     "forms": 2,
     "walls": 16,
     "openings": 102
   },
   {
     "id": "O-tropical",
-    "milliseconds": 3695,
-    "triangles": 8074,
+    "milliseconds": 4398,
+    "triangles": 17630,
     "forms": 5,
     "walls": 8,
     "openings": 48
   },
   {
     "id": "P-plan-elevation",
-    "milliseconds": 2805,
-    "triangles": 1384,
+    "milliseconds": 2425,
+    "triangles": 2300,
     "forms": 1,
     "walls": 6,
     "openings": 13
   },
   {
     "id": "Q-multistorey",
-    "milliseconds": 7913,
-    "triangles": 8480,
+    "milliseconds": 9230,
+    "triangles": 16320,
     "forms": 1,
     "walls": 20,
     "openings": 85
+  },
+  {
+    "id": "R-contemporary-tower",
+    "milliseconds": 9646,
+    "triangles": 24756,
+    "forms": 0,
+    "walls": 32,
+    "openings": 60
   }
 ]

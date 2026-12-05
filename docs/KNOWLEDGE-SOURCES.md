@@ -24,11 +24,11 @@ Licence details for what ships are in [LICENSES.md](LICENSES.md).
 | Styles in Stone | b55b32597b29 | MIT (code); data from Wikidata (CC0) | dev-only | Used to cross-check precedent QIDs and style attributions. |
 | OD-MonuMAI | dfe8ef1b80eb | CC BY 4.0 (stated in the README; the repository has no licence file) | benchmark-only | Its 15-class taxonomy of façade elements (horseshoe, lobed, flat, pointed, ogee, trefoil and rounded arches; Gothic pinnacle; triangular, segmental and broken pediments; serliana; porthole; lintelled doorway; solomonic column) is the checklist for the vocabulary. The images are not used. |
 | ArchiTech | b5afa4aa682c | none stated | dev-only | Read as a reference only. With no licence nothing can be reused. |
-| ProceduralBuildingsThreeJS | 6c19f1b1f144 | MIT | dev-only | A reference for floor-by-floor façade generation. Studio's construction planner already does this; no code taken. |
+| ProceduralBuildingsThreeJS | 6c19f1b1f144 | MIT | dev-only | A reference for floor-by-floor façade generation, merging repeated parts and a GTAO pass. Studio's façade builder merges its pieces per material and element, and the viewer and render harness use three.js's own `GTAOPass`. No code was copied. |
 | Facade-crafter | a66ba67e0eb1 | MIT | dev-only | Shop-front generators and a material batcher. Studio's `Parts` already merges by material; no code taken. |
 | BuildingGeneratorThreeJS | 74cb71b0db1e | MIT | dev-only | A reference for lot-based massing; no code taken. |
-| ShapeML | 5875a85474c7 | GPL-3.0 | rejected | Read as a reference for shape-grammar split and repeat rules. GPL code is incompatible with Studio and is not used. A hierarchical façade grammar in Studio is still to be written (see PROGRESS). |
-| arch_generator | 89215e3e1d86 | GPL-3.0 | rejected | GPL; read as a reference only. |
+| ShapeML | 5875a85474c7 | GPL-3.0 | rejected | Read as a reference for shape-grammar split and repeat rules, stepped ledges and voussoir rings. GPL code is incompatible with Studio and is not used. Studio's own façade grammar (`src/lib/geometry/facade.ts`) applies the ideas: bays between solid stretches, a corbelled cornice of stepped bands, voussoirs that alternate in projection around a keystone. |
+| arch_generator | 89215e3e1d86 | GPL-3.0 | rejected | GPL; read as a reference only. The idea of arch outlines as profile functions, with a semicircular extrados over cusped arches, is reimplemented in `facade.ts`. |
 | islamic-patterns | 6b3815b6757c | MIT | independent implementation | The star-and-cross screen (`pattern: "star-cross"`) is Studio's own octagram and cross geometry; the girih code was not ported. |
 | Autodesk Open Architecture Standards | e54861c10999 | Apache-2.0 | dev-only | Its agent skills for core, geometry, layout, program, render and extensions were read. Nothing is adapted yet; if it is, the Apache-2.0 notice goes in LICENSES.md. |
 

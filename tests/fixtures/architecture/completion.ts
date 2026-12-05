@@ -271,4 +271,34 @@ const Q: Benchmark = {
   },
 };
 
-export const completionBenchmarks: Benchmark[] = [I, J, K, L, M, N, O, Pb, Q];
+// ------------------------------------------------------------------ R: contemporary twisting tower on a podium
+/** A rectangle turned by `deg` about its centre. */
+const turned = (w: number, d: number, deg: number): P[] => rect(w, d).map(([x, y]) => {
+  const a = deg * Math.PI / 180;
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+});
+const glass = (points: P[], thickness = 0.12): Edge[] => points.map((at, i) => ({ at, thickness, glazed: true, ...(i === 0 ? { visibleIn: [0] } : {}) }));
+const R: Benchmark = {
+  id: "R-contemporary-tower", name: "Contemporary tower turning on a stone podium", typology: "Mixed-use tower", sources: 1,
+  truth: { height: [48, 51], width: [36, 38], forms: 0 },
+  plan: {
+    title: "Contemporary tower turning on a stone podium",
+    references: [frontRef("Front: a glazed lobby, a stone podium with deep-framed windows, a curtain-wall tower whose floors turn as it rises, a setback and a louvred plant crown.")],
+    design: { intent: "A curtain-wall tower turning six degrees every two floors above a framed stone podium, stepping back to a louvred crown.",
+      confirmed: ["Lobby, podium and tower heights", "Turning tower floors", "Crown"], missing: ["Sides and rear", "Podium depth"], styles: ["contemporary"],
+      principles: ["rhythm", "hierarchy", "contrast", "datum"], roofStrategy: "Flat roofs and terraces at the podium and the setback", materialStrategy: "Limestone podium, glass and aluminium tower",
+      sides: { left: "continue", right: "continue", rear: "continue" } },
+    levels: [
+      { name: "Lobby", height: 5.5, slabThickness: 0.4, perimeter: glass(rect(36, 24)) },
+      { name: "Podium", height: 4.5, slabThickness: 0.4, perimeter: ring(rect(36, 24), 0.4, bays(36, 3, (o) => win(o, 2.2, 2.8, 0.9, 0.2)), { material: "limestone" }) },
+      ...[0, 1, 2, 3].map((k) => ({ name: `Tower ${2 * k + 1}–${2 * k + 2}`, height: 7.2, slabThickness: 0.35, perimeter: glass(turned(22, 16, 6 * k)) })),
+      { name: "Setback", height: 7.2, slabThickness: 0.35, perimeter: glass(turned(17, 12, 24)) },
+      { name: "Crown", height: 3.2, slabThickness: 0.3, perimeter: ring(turned(12, 8, 30), 0.3, bays(12, 1.6, (o) => ({ ...win(o, 1.2, 2.4, 0.4, 0.1), assembly: "open" as const })), { material: "metal" }) },
+    ],
+    roof: { kind: "flat", pitchDeg: 0 },
+    materials: { floor: "#b9b4aa", walls: "#d8d1c3", ceiling: "#eeebe4", roof: "#8d8a84" },
+    assumptions: ["The tower's turn is taken as even, six degrees every two floors.", "The podium and lobby are as deep as the drawing's side return suggests."],
+  },
+};
+
+export const completionBenchmarks: Benchmark[] = [I, J, K, L, M, N, O, Pb, Q, R];

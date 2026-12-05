@@ -129,4 +129,13 @@ Vision prefers usable reviewed plan topology. For references without a usable pl
 - **Edits.** The interpreter covers components through `set_component`, with named choices in `option`, and adds library elements with `add_concept`. "What is this called?" needs no operation: the studio answers from the library.
 - **Precedents.** `architecturalPrecedents` is a digest from `precedentsForText`: buildings matched by the styles, typology and elements a request names, each with place, date, Wikidata id and its design strategies. It holds at most 2 buildings and 1,200 characters for analysis, and 1 building and 700 characters for edits, and is absent when nothing matches. The planner may follow a precedent's strategy for undrawn sides. Studio applies precedent side treatments only where the brief leaves a side open, and records `design.precedents` (at most 3, with Wikidata ids).
 - **Getty AAT.** AAT preferred and alternate labels (ODC-By) feed concept recognition; they are terminology, not text sent to the model.
+- **Façade grammar.** `design.facade` (optional) states how the exterior walls are articulated:
+  - opening and door heads (the arch shapes), surrounds (band, architrave, alfiz, hood, aedicule, frame, archivolt);
+  - sill, keystone, voussoirs, reveal depth, glazing (plain, cross, grid, tracery, lattice, louvred);
+  - plinth, string course, cornice (band, corbelled, classical, chhajja, parapet, crenellated);
+  - pilasters, niches, rustication, panel joints, fins, spandrels.
+
+  Every field is an enum or a bounded length. Unset fields take the first style's defaults. Studio records `facade` as `inferred` when the planner states it and `proposed` when it comes from the styles alone. A cornice is left out where the plan already places a moulding.
+- **Façade critic and refinement.** After compiling, `critiqueFacade` checks depth layers, base, top, entrance emphasis and long repetitive walls once. Its fixes (at most three `set_facade` operations per finding) are applied to fields the plan did not state. It runs once and is not a loop; it never touches walls, openings, forms or a confirmed façade. What it cannot fix stays in the design check, which offers the same operations to the student.
+- **Façade edits.** The interpreter changes the façade with `set_facade` (`facadeField`, then `option`, `value` or `flag`). A student's change confirms the façade; a later AI change to a confirmed façade needs the student's agreement.
 - **Schema size.** The analysis response schema grew from about 24 KB to about 30 KB with the library enums. A test caps it at 40 KB.

@@ -488,3 +488,78 @@ The scorer finds the best overlap for each annotated outline independently. A sc
   - K's portico shows fluting and a pediment.
   - L's buttresses carry pinnacles.
   - Known weaknesses: I's white-marble front is still pale in the front elevation, and K's rear is a near-blank secondary façade.
+
+## Professional modelling quality: façade grammar, critic, detail levels (2026-12-05)
+
+The aim was visibly better architecture in clay renders, not more styles or tests. Every claim below can be checked against images in [docs/acceptance/benchmarks](acceptance/benchmarks/), rendered by the product's own scene code.
+
+- **Façade grammar** (`src/lib/geometry/facade-schema.ts`, `facade.ts`).
+  - Exterior straight walls are built as articulated assemblies, not boxes with rectangular holes:
+    - arched heads cut into the wall (pointed, lancet, horseshoe, multifoil, segmental, semicircular);
+    - glass and frames set back at a reveal;
+    - surrounds: band, architrave, alfiz with recessed spandrels, hood with label stops, aedicule with alternating pediments, deep frame, three-ring archivolt with nook shafts;
+    - voussoirs and keystones, slab or bracketed sills;
+    - glazing: cross, grid, two-light tracery with an oculus, louvres, and star-cross lattice cut as real holes with no glass;
+    - plinth courses, string courses;
+    - cornices: band, corbelled, classical with dentils, chhajja with brackets, parapet, crenellated;
+    - pilasters with base and capital, blind arched niches in two tiers, rustication and panel joints that avoid the openings;
+    - fins of varying depth;
+    - curtain walls with per-floor spandrels, slab edges, mullions and caps.
+  - Defaults come from the first style; a planner's or student's choice overrides them.
+  - Pieces are merged per material and element and keep their element id, so openings stay selectable.
+  - Curved walls keep the earlier builder.
+- **Monument components.** Domes have a base collar and a lotus crest. Drums have blind arches and engaged colonnettes. Minarets have stepped corbelled balconies with open railings and a columned lantern within the same height. Lathe-turned chhajja eaves sit on lotus colonnades.
+- **Organic and contemporary forms.** At detail 3 and above:
+  - revolves carry meridian ribs and rings;
+  - lofts carry floor rings and mullions that follow a twist;
+  - sweeps carry portal frames.
+
+  They are kept inside the form's extent.
+- **Detail levels.** `buildReferenceScene({ detail })` supports four levels:
+  - 1: massing.
+  - 2: frames and glass.
+  - 3: façade grammar and articulation.
+  - 4: voussoirs, keystones, dentils, brackets, merlons, label stops, nook shafts, joints.
+
+  Tests check that triangle counts rise level by level. The 3D studio builds detail 3 on low-tier devices and 4 elsewhere. While the camera moves it hides detail-4 meshes and skips ambient occlusion, then restores both when the camera stops.
+- **Critic and refinement** (`critiqueFacade` in `src/lib/architecture/assess.ts`).
+  - Deterministic checks:
+    - depth layers;
+    - a base course;
+    - a defined top;
+    - entrance emphasis;
+    - long walls of identical windows without bays;
+    - a head shape foreign to the style (a note only);
+    - flat unarticulated walls.
+  - Each finding carries at most three validated `set_facade` operations.
+  - Compilation applies them once to fields the plan did not state; it never touches walls, openings, forms or a confirmed façade.
+  - The design check shows the remaining findings with an Apply button that uses the same operations.
+  - The completion tests require every benchmark to pass the checks after this single pass.
+- **Point and edit.** `set_facade` is a new model operation. The interpreter knows it, and a student's change confirms the façade. Edit sheets (`*.edit.jpg`) show a selected element changed under an enforced selection (I: a minaret shaft; R: the crown storey; D: the flowing roof) and a façade change. The operations' reported targets are printed on the sheet: for I, `component-12`, then `facade`.
+- **Materials and rendering.**
+  - Marble is honed (roughness 0.5) with slab joints and faint varied veins.
+  - Surface textures use anisotropic filtering.
+  - The sheets use three.js's GTAO pass and close cameras on the front wall.
+  - Lead domes stay matte.
+- **New target R.** A contemporary tower turning 6° per floor on a limestone podium, with a curtain-wall lobby, a setback and a metal crown.
+- **Acceptance evidence:**
+  - every benchmark's main sheet and a clay detail sheet (`*.detail.jpg`);
+  - for the three targets, elevations (front, rear, left, right, aerial, material perspective) and edit sheets;
+  - before/after comparisons with commit a120207 in `compare/`;
+  - GLB exports from the product's exporter (`D-organic.glb` 0.6 MB, `R-contemporary-tower.glb` 2.7 MB). I's GLB is 27 MB (163 meshes, 279,688 triangles) and was not committed.
+- **Seen in the renders:**
+  - I: rectangular glazed cuts became pointed lattice windows in alfiz frames, with an upper tier of arched niches; minarets have balconies, railings and lanterns.
+  - K: gridded windows in architraves with sills, rusticated base, pilaster bays on the side.
+  - L: lancet windows under hoods; the west portal's layered rings.
+  - R: slab edges, spandrels, fins and the twist read in clay.
+  - D: ribbed shell and gridshell.
+- **Remaining deficiencies:**
+  - Large white-marble façades still read pale and low in contrast in the front elevation.
+  - Curved façades are not articulated by the grammar.
+  - Multifoil heads leave small notches at the tops of the upper niches.
+  - L's rear (apse) and K's rear are near-blank.
+  - The eye-level framing is wide on low buildings.
+  - The faint dark arcs in I's material corner view are probably shadows of the minaret balconies. This is not confirmed.
+  - No licensed HDRI or photographic PBR sets were added; materials are still procedural.
+  - Muqarnas remains a stepped approximation.
+  - No live Gemini visual evaluation was run; the no-live-Gemini restriction stands.

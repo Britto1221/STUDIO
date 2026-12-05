@@ -33,6 +33,23 @@ for (const id of ids) {
   const { image, ...stats } = result;
   await writeFile(path.join(out, `${id}.jpg`), Buffer.from(image.split(",")[1], "base64"));
   report.push({ id, ...stats });
+  if (process.env.DETAIL) {
+    const levels = process.env.DETAIL.split(",").map(Number);
+    for (const level of levels) {
+      const { image: detail } = await page.evaluate(([id, level]) => window.studioDetailSheet(id, [640, 440], level), [id, level]);
+      await writeFile(path.join(out, `${id}.detail${levels.length > 1 ? `-lod${level}` : ""}.jpg`), Buffer.from(detail.split(",")[1], "base64"));
+    }
+  }
+  if (process.env.ACCEPT?.split(",").includes(id)) {
+    const { image: elevations } = await page.evaluate((id) => window.studioDetailSheet(id, [640, 440], 4, "elevations"), id);
+    await writeFile(path.join(out, `${id}.elevations.jpg`), Buffer.from(elevations.split(",")[1], "base64"));
+    const { image: edit, notes } = await page.evaluate((id) => window.studioEditSheet(id, [640, 440]), id);
+    await writeFile(path.join(out, `${id}.edit.jpg`), Buffer.from(edit.split(",")[1], "base64"));
+    const { data, ...glb } = await page.evaluate((id) => window.studioGlb(id), id);
+    await writeFile(path.join(out, `${id}.glb`), Buffer.from(data, "base64"));
+    stats.edit = notes;
+    stats.glb = glb;
+  }
   console.log(id, JSON.stringify(stats));
 }
 await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));

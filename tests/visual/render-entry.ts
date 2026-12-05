@@ -1,10 +1,16 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { createReferenceCamera, defaultOrientation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
 import { compileConstruction } from "@/lib/vision/construction";
+import { applyOperations, type ModelOperation } from "@/lib/model/operations";
+import { exportModelGlb } from "@/features/vision/export/model";
 import type { Geometry } from "@/lib/vision/schemas";
 import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
 import { completionBenchmarks } from "../fixtures/architecture/completion";
@@ -22,14 +28,15 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
-function stage(model: Geometry, presentation: ModelPresentation) {
+function stage(model: Geometry, presentation: ModelPresentation, detail: 1 | 2 | 3 | 4 = 4) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#dfe6ea");
   scene.environment = environment;
   // The 3D studio's own exposure and environment strength, so a sheet shows what the student sees.
   scene.environmentIntensity = 0.45;
   renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-  const { object } = buildReferenceScene(model, { textures: true });
+  const { object } = buildReferenceScene(model, { textures: true, detail });
+  if (presentation !== "realistic") scene.background = new THREE.Color(MODEL_PRESENTATIONS[presentation].background);
   if (presentation !== "realistic") applyPresentation(object, presentation);
   scene.add(object);
   const bounds = new THREE.Box3().setFromObject(object);
@@ -37,7 +44,7 @@ function stage(model: Geometry, presentation: ModelPresentation) {
   const lighting = buildLighting(model, bounds, { ...quality, shadowMapSize: 4096 });
   scene.add(lighting.group);
   const size = bounds.getSize(new THREE.Vector3());
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(Math.max(size.x, size.z) * 3, 64).rotateX(-Math.PI / 2),
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(Math.max(size.x, size.z, size.y) * 14, 96).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: "#c9c4b8", roughness: 0.95 }));
   ground.position.y = bounds.min.y - 0.01;
   ground.receiveShadow = true;
@@ -95,3 +102,199 @@ function sheet(id: string, views: ReferenceView[], cell: [number, number], prese
 }
 
 Object.assign(window, { studioSheet: sheet, studioBenchmarks: benchmarks.map(({ id }) => id) });
+
+// ------------------------------------------------------------------ close inspection sheets
+/** A frame of the scene with ambient occlusion (GTAO), so recesses and joints read as they would in a model photograph. */
+function shoot(scene: THREE.Scene, camera: THREE.Camera, width: number, height: number) {
+  renderer.setSize(width, height, false);
+  const composer = new EffectComposer(renderer);
+  composer.setSize(width, height);
+  composer.addPass(new RenderPass(scene, camera));
+  const ao = new GTAOPass(scene, camera, width, height);
+  ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1.2, samples: 16 });
+  composer.addPass(ao);
+  composer.addPass(new OutputPass());
+  composer.render();
+  const out = document.createElement("canvas");
+  out.width = width;
+  out.height = height;
+  out.getContext("2d")!.drawImage(renderer.domElement, 0, 0);
+  composer.dispose();
+  return out;
+}
+
+/** The front wall: the ground-storey wall facing the drawing's front (plan -y). */
+function frontWall(model: Geometry) {
+  return model.walls.filter(({ base }) => (base ?? 0) < 0.05)
+    .map((wall) => ({ wall, my: (wall.a[1] + wall.b[1]) / 2 })).sort((a, b) => a.my - b.my)[0]?.wall;
+}
+
+type Shot = { label: string; presentation: ModelPresentation; camera: (model: Geometry, bounds: THREE.Box3, aspect: number) => THREE.Camera };
+const close = (along: number, side: number, frame: number, lift = 0.45): Shot["camera"] => (model, bounds, aspect) => {
+  const wall = frontWall(model)!;
+  const [ax, ay] = wall.a, [bx, by] = wall.b;
+  const left = ax <= bx ? [ax, ay] : [bx, by], right = ax <= bx ? [bx, by] : [ax, ay];
+  const x = left[0] + (right[0] - left[0]) * along, y = left[1] + (right[1] - left[1]) * along;
+  const height = Math.min(wall.height, 14);
+  const target = new THREE.Vector3(x, height * lift, -y + wall.thickness / 2);
+  const camera = new THREE.PerspectiveCamera(38, aspect, 0.1, 4000);
+  const width = Math.max(frame, height * 1.15);
+  const distance = width / 2 / Math.tan(Math.atan(Math.tan(THREE.MathUtils.degToRad(19)) * aspect));
+  const direction = new THREE.Vector3(side, 0.08, 1).normalize();
+  camera.position.copy(target).addScaledVector(direction, distance);
+  camera.position.y = Math.max(1.6, camera.position.y);
+  camera.lookAt(target);
+  void bounds;
+  return camera;
+};
+/** A product reference camera; `zoom` below 1 walks a perspective camera towards its target so the building fills the frame. */
+const reference = (name: ReferenceView, zoom = 1): Shot["camera"] => (_model, bounds, aspect) => {
+  const { camera, halfFrame, extent, target } = createReferenceCamera(bounds, name, defaultOrientation(name, { axis: "x", position: 50, flipped: false }));
+  sizeReferenceCamera(camera, aspect, halfFrame, extent);
+  if (zoom !== 1 && camera instanceof THREE.PerspectiveCamera) {
+    camera.position.sub(target).multiplyScalar(zoom).add(target);
+    camera.position.y = Math.max(camera.position.y, 1.6);
+    camera.lookAt(target);
+  }
+  return camera;
+};
+const DETAIL_SHOTS: Shot[] = [
+  { label: "Clay perspective", presentation: "clay", camera: reference("perspective", 0.72) },
+  { label: "Clay eye level", presentation: "clay", camera: reference("human-eye", 0.65) },
+  { label: "Clay rear", presentation: "clay", camera: reference("rear") },
+  { label: "Clay façade close-up", presentation: "clay", camera: close(0.22, 0.12, 9) },
+  { label: "Material close-up", presentation: "realistic", camera: close(0.22, 0.12, 9) },
+  { label: "Material corner", presentation: "realistic", camera: close(0.02, -0.9, 12, 0.4) },
+];
+
+const ELEVATION_SHOTS: Shot[] = [
+  { label: "Front elevation", presentation: "clay", camera: reference("front") },
+  { label: "Rear elevation", presentation: "clay", camera: reference("rear") },
+  { label: "Aerial", presentation: "clay", camera: reference("aerial", 0.85) },
+  { label: "Left elevation", presentation: "clay", camera: reference("left") },
+  { label: "Right elevation", presentation: "clay", camera: reference("right") },
+  { label: "Material perspective", presentation: "realistic", camera: reference("perspective", 0.72) },
+];
+const SHOT_SETS = { detail: DETAIL_SHOTS, elevations: ELEVATION_SHOTS };
+
+function compiled(id: string) {
+  const benchmark = benchmarks.find((item) => item.id === id);
+  if (!benchmark) throw new Error(`No benchmark ${id}`);
+  const result = compileConstruction(benchmark.plan, benchmark.sources);
+  if (!result.geometry) throw new Error(result.issues.join("; "));
+  return { benchmark, result };
+}
+
+function detailSheet(id: string, cell: [number, number], detail: 1 | 2 | 3 | 4 = 4, set: keyof typeof SHOT_SETS = "detail") {
+  const { benchmark, result } = compiled(id);
+  const canvas = document.createElement("canvas");
+  canvas.width = cell[0] * 3;
+  canvas.height = cell[1] * 2 + 44;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#f4f2ee";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#24211d";
+  context.font = "600 22px system-ui, sans-serif";
+  context.fillText(`${benchmark.id} · detail level ${detail} · ${set === "detail" ? "clay and close inspection" : "elevations, aerial and material"}`, 16, 30);
+  SHOT_SETS[set].forEach((shot, index) => {
+    const { scene, bounds } = stage(result.geometry!, shot.presentation, detail);
+    const camera = shot.camera(result.geometry!, bounds, cell[0] / cell[1]);
+    const x = (index % 3) * cell[0], y = 44 + Math.floor(index / 3) * cell[1];
+    context.drawImage(shoot(scene, camera, cell[0], cell[1]), x, y);
+    context.fillStyle = "rgba(20,18,16,0.72)";
+    context.fillRect(x + 8, y + 8, 190, 24);
+    context.fillStyle = "#fff";
+    context.font = "500 14px system-ui, sans-serif";
+    context.fillText(shot.label, x + 14, y + 25);
+  });
+  return { image: canvas.toDataURL("image/jpeg", 0.88) };
+}
+
+/**
+ * Point-and-edit evidence: one element is selected and changed through the same validated operations the change
+ * assistant applies, with the selection enforced; then one façade choice is changed. Before and after are rendered
+ * with the same cameras, and the operations' reported targets are printed so nothing else is claimed to move.
+ */
+function editSheet(id: string, cell: [number, number]) {
+  const { benchmark, result } = compiled(id);
+  const before = result.geometry!;
+  const forms = before.forms ?? [];
+  const tall = (form: (typeof forms)[number]) => form.kind === "component" && "height" in form.component && typeof form.component.height === "number";
+  const component = forms.find((form) => tall(form) && form.kind === "component" && form.component.type === "tower") ?? forms.find(tall);
+  const steps: { label: string; ops: ModelOperation[]; selection?: string[] }[] = [];
+  if (component && component.kind === "component" && "height" in component.component && typeof component.component.height === "number") {
+    steps.push({ label: `Selected ${component.label}: height ${component.component.height} → ${(component.component.height * 1.3).toFixed(1)} m`, selection: [component.id],
+      ops: [{ kind: "set_component", formId: component.id, field: "height", value: Number((component.component.height * 1.3).toFixed(2)) }] });
+  } else {
+    const form = forms.find((item) => item.kind !== "component");
+    const top = before.levels?.at(-1);
+    if (form?.kind === "sweep") steps.push({ label: `Selected ${form.label}: height ${form.height} → ${(form.height * 1.6).toFixed(1)} m`, selection: [form.id],
+      ops: [{ kind: "set_form_parameter", formId: form.id, parameter: "height", value: Number((form.height * 1.6).toFixed(2)) }] });
+    else if (form) steps.push({ label: `Selected ${form.label}: base raised 0.6 m`, selection: [form.id],
+      ops: [{ kind: "set_form_parameter", formId: form.id, parameter: "base", value: form.base + 0.6 }] });
+    else if (top) steps.push({ label: `Selected storey ${top.name}: height ${top.height} → ${top.height + 2} m`, selection: [top.id],
+      ops: [{ kind: "set_level_height", levelId: top.id, height: top.height + 2 }] });
+  }
+  const facadeEdit: Record<string, ModelOperation> = {
+    "I-mughal-front": { kind: "set_facade", facadeField: "head", option: "multifoil" },
+    "R-contemporary-tower": { kind: "set_facade", facadeField: "fins", value: 0.9 },
+    "D-organic": { kind: "set_facade", facadeField: "fins", value: 0.6 },
+  };
+  const facadeOp = facadeEdit[id] ?? { kind: "set_facade", facadeField: "surround", option: "archivolt" };
+  if (facadeOp.kind === "set_facade") steps.push({ label: `Façade: ${facadeOp.facadeField} → ${facadeOp.option ?? facadeOp.value ?? facadeOp.flag}`, ops: [facadeOp] });
+  let model = before;
+  const notes: string[] = [];
+  const models = [before];
+  for (const step of steps) {
+    const applied = applyOperations(model, step.ops, { selection: step.selection });
+    if (!applied.ok) { notes.push(`${step.label}: refused (${applied.refusals[0]?.message})`); models.push(model); continue; }
+    model = applied.model;
+    models.push(model);
+    notes.push(`${step.label} — targets: ${applied.applied.flatMap(({ targets }) => targets).join(", ")}`);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = cell[0] * 3;
+  canvas.height = cell[1] * 2 + 44 + 26 * notes.length;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#f4f2ee";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#24211d";
+  context.font = "600 22px system-ui, sans-serif";
+  context.fillText(`${benchmark.id} · point and edit: before, after the selected element, after the façade change`, 16, 30);
+  context.font = "500 15px system-ui, sans-serif";
+  notes.forEach((note, index) => context.fillText(note.slice(0, 190), 16, 56 + index * 26));
+  const top = 44 + 26 * notes.length;
+  const cameras: [string, Shot["camera"]][] = [["Perspective", reference("perspective", 0.72)], ["Façade close-up", close(0.22, 0.12, 9)]];
+  cameras.forEach(([name, cameraFor], row) => models.slice(0, 3).forEach((item, column) => {
+    const { scene, bounds } = stage(item, "clay", 4);
+    const camera = cameraFor(item, bounds, cell[0] / cell[1]);
+    const x = column * cell[0], y = top + row * cell[1];
+    context.drawImage(shoot(scene, camera, cell[0], cell[1]), x, y);
+    context.fillStyle = "rgba(20,18,16,0.72)";
+    context.fillRect(x + 8, y + 8, 240, 24);
+    context.fillStyle = "#fff";
+    context.font = "500 14px system-ui, sans-serif";
+    context.fillText(`${name} · ${["before", "after element", "after façade"][column]}`, x + 14, y + 25);
+  }));
+  return { image: canvas.toDataURL("image/jpeg", 0.88), notes };
+}
+
+/** The product's own GLB export of a benchmark, with what it holds. */
+async function glb(id: string) {
+  const { result } = compiled(id);
+  const blob = await exportModelGlb(result.geometry!);
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const { object } = buildReferenceScene(result.geometry!);
+  let meshes = 0, triangles = 0;
+  object.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    meshes += 1;
+    const geometry = node.geometry as THREE.BufferGeometry;
+    triangles += (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+  });
+  return { data: btoa(binary), bytes: bytes.length, meshes, triangles: Math.round(triangles) };
+}
+
+Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb });
