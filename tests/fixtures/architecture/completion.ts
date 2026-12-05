@@ -30,7 +30,7 @@ const bays = (length: number, bay: number, make: (offset: number) => Opening, sk
 // ------------------------------------------------------------------ I: Mughal front elevation alone
 const I: Benchmark = {
   id: "I-mughal-front", name: "Mughal tomb from its front elevation", typology: "Funerary monument", sources: 1,
-  truth: { height: [36, 42], width: [56, 60], forms: 29 },
+  truth: { height: [36, 42], width: [56, 60], forms: 37 },
   plan: {
     title: "Mughal tomb from its front elevation", references: [frontRef("Front elevation: pishtaq with a pointed iwan, two tiers of arched alcoves, onion dome on a drum, corner chhatris, minarets.")],
     design: { intent: "A symmetrical tomb on a raised terrace, completed on every side from its single front.", confirmed: ["Front elevation and its arched bays", "Onion dome on a drum", "Corner chhatris and minarets"],
@@ -48,7 +48,8 @@ const I: Benchmark = {
     materials: { floor: "#d9d3c7", walls: "#f0ebe2", ceiling: "#f0ebe2", roof: "#f0ebe2" },
     components: [
       { label: "Terrace", type: "plinth", assembly: "Terrace", level: 0, offset: -2.4, at: [0, 0], width: 58, depth: 58, count: 2, stepHeight: 1.2, inset: 2, finish: { material: "sandstone" } },
-      { label: "Portal", type: "gateway", assembly: "Portals", level: 0, at: [0, -14.8], radial: 4, about: [0, 0], width: 12, height: 17, depth: 1.8, span: 6.6, springing: 8, arch: "pointed", blind: true, finish: { material: "marble" }, visibleIn: [0] },
+      { label: "Portal", type: "gateway", assembly: "Portals", level: 0, at: [0, -15], radial: 4, about: [0, 0], width: 12, height: 17, depth: 2.4, span: 6.6, springing: 8, arch: "pointed", blind: true, layers: 2, framed: true, finish: { material: "marble" }, visibleIn: [0] },
+      { label: "Upper alcove", type: "gateway", assembly: "Portals", level: 0, offset: 7, at: [-9.2, -14.4], mirror: "x", about: [0, 0], radial: 4, width: 5.2, height: 6.6, depth: 0.8, span: 3, springing: 3.4, arch: "pointed", blind: true, layers: 1, finish: { material: "marble" }, visibleIn: [0] },
       { label: "Drum", type: "drum", assembly: "Dome system", at: [0, 0], radius: 7.5, height: 5, count: 8, arch: "pointed", openingWidth: 1.4, openingHeight: 3, finish: { material: "marble" }, visibleIn: [0] },
       { label: "Main dome", type: "dome", assembly: "Dome system", on: "Drum", at: [0, 0], radius: 7.8, rise: 14, shape: "onion", finial: 3, finish: { material: "marble" }, visibleIn: [0] },
       { label: "Hall cornice", type: "moulding", assembly: "Ornament", level: 0, offset: 14.2, at: [0, 0], outline: rect(29.2, 29.2), shape: "chhajja", size: 0.5, finish: { material: "marble" } },
@@ -65,12 +66,12 @@ const I: Benchmark = {
 // ------------------------------------------------------------------ J: Ottoman domed mosque
 const J: Benchmark = {
   id: "J-ottoman", name: "Ottoman domed mosque", typology: "Mosque", sources: 1,
-  truth: { height: [48, 54], width: [36, 42], forms: 19 },
+  truth: { height: [48, 54], width: [36, 42], forms: 21 },
   plan: {
     title: "Ottoman domed mosque", references: [frontRef("Front: arcaded portico of small domes, a great central dome over cascading half levels, two pencil minarets.")],
     design: { intent: "A centralised prayer hall under one great dome, entered through a domed portico, with slender minarets marking the corners.",
       confirmed: ["Central dome and drum", "Front portico", "Two minarets"], missing: ["Sides and rear", "Corner domes"], styles: ["ottoman"],
-      principles: ["centralised-organisation", "hierarchy", "symmetry"], roofStrategy: "Lead-grey domes over a flat terrace", materialStrategy: "Ashlar stone with lead-grey domes",
+      principles: ["centralised-organisation", "hierarchy", "symmetry"], roofStrategy: "A great dome extended front and back by semidomes, corner domes stepping down", materialStrategy: "Ashlar stone with lead-covered domes",
       sides: { left: "continue", right: "continue", rear: "secondary" } },
     levels: [{ name: "Prayer hall", height: 13, slabThickness: 0.5, perimeter: ring(rect(30, 30), 1.4,
       bays(30, 5, (o) => win(o, 1.8, 3.2, 2.4)).map((cut, i) => (i === 2 ? door(12.6, 3.6, 6.5) : cut)), { material: "stone" }) }],
@@ -78,20 +79,21 @@ const J: Benchmark = {
     materials: { floor: "#cfc6b5", walls: "#dcd3c2", ceiling: "#efe9dd", roof: "#dcd3c2" },
     components: [
       { label: "Drum", type: "drum", at: [0, 0], radius: 10, height: 4, count: 20, arch: "semicircular", openingWidth: 1, openingHeight: 2.2, sides: 20, finish: { material: "stone" }, visibleIn: [0] },
-      { label: "Great dome", type: "dome", on: "Drum", at: [0, 0], radius: 10.3, rise: 10, shape: "hemispherical", finial: 2.4, finish: { material: "metal", color: "#7b858a" }, visibleIn: [0] },
+      { label: "Great dome", type: "dome", on: "Drum", at: [0, 0], radius: 10.3, rise: 10, shape: "hemispherical", finial: 2.4, finish: { material: "lead" }, visibleIn: [0] },
+      { label: "Semidome", type: "dome", level: 0, offset: 13, at: [0, -7.4], mirror: "y", about: [0, 0], radius: 7.4, rise: 7.4, shape: "hemispherical", half: true, finish: { material: "lead" }, visibleIn: [0] },
       { label: "Corner turret", type: "drum", level: 0, offset: 13, at: [-11, -11], mirror: "xy", about: [0, 0], radius: 2.6, height: 2.2, sides: 8, count: 0, finish: { material: "stone" } },
-      { label: "Corner dome", type: "dome", on: "Corner turret", at: [-11, -11], mirror: "xy", about: [0, 0], radius: 2.7, rise: 2.7, shape: "hemispherical", finial: 0.8, finish: { material: "metal", color: "#7b858a" } },
+      { label: "Corner dome", type: "dome", on: "Corner turret", at: [-11, -11], mirror: "xy", about: [0, 0], radius: 2.7, rise: 2.7, shape: "hemispherical", finial: 0.8, finish: { material: "lead" } },
       { label: "Portico", type: "arcade", level: 0, at: [0, -19.5], length: 30, count: 5, depth: 6, height: 9, springing: 3.8, pierWidth: 0.8, arch: "pointed", columns: true, finish: { material: "stone" }, visibleIn: [0] },
-      { label: "Portico dome", type: "dome", on: "Portico", at: [-12, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "metal", color: "#7b858a" } },
-      { label: "Portico dome 2", type: "dome", on: "Portico", at: [-6, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "metal", color: "#7b858a" } },
-      { label: "Portico dome 3", type: "dome", on: "Portico", at: [0, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "metal", color: "#7b858a" } },
-      { label: "Portico dome 4", type: "dome", on: "Portico", at: [6, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "metal", color: "#7b858a" } },
-      { label: "Portico dome 5", type: "dome", on: "Portico", at: [12, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "metal", color: "#7b858a" } },
+      { label: "Portico dome", type: "dome", on: "Portico", at: [-12, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "lead" } },
+      { label: "Portico dome 2", type: "dome", on: "Portico", at: [-6, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "lead" } },
+      { label: "Portico dome 3", type: "dome", on: "Portico", at: [0, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "lead" } },
+      { label: "Portico dome 4", type: "dome", on: "Portico", at: [6, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "lead" } },
+      { label: "Portico dome 5", type: "dome", on: "Portico", at: [12, -19.5], radius: 2.6, rise: 2.4, shape: "hemispherical", finial: 0.6, finish: { material: "lead" } },
       { label: "Pencil minaret", type: "tower", level: 0, at: [-17.5, -17.5], mirror: "x", about: [0, 0], radius: 1.4, topRadius: 1.2, height: 44, sides: 12, bands: 2,
         balconies: [{ height: 26, projection: 0.7 }, { height: 36, projection: 0.6 }], shape: "cone", capHeight: 7, finial: 1, finish: { material: "stone" }, visibleIn: [0] },
       { label: "Cornice", type: "moulding", level: 0, offset: 12.4, at: [0, 0], outline: rect(31.4, 31.4), shape: "cornice", size: 0.6, finish: { material: "stone" } },
     ],
-    assumptions: ["Half domes are represented by corner domes: Studio has no half-dome component.", "The portico depth is estimated."],
+    assumptions: ["The semidomes' size is proposed from the drum: the front shows only their crowns.", "The portico depth is estimated."],
   },
 };
 
@@ -110,10 +112,10 @@ const K: Benchmark = {
     materials: { floor: "#cfc8bb", walls: "#ece5d6", ceiling: "#f4efe6", roof: "#8a8278" },
     components: [
       { label: "Base", type: "plinth", level: 0, offset: -1.4, at: [0, 18], width: 36, depth: 44, count: 2, stepHeight: 0.7, inset: 0.6, finish: { material: "stone" } },
-      { label: "Cornice", type: "moulding", level: 0, offset: 10.4, at: [0, 18], outline: rect(32.8, 40.8), shape: "cornice", size: 0.7, finish: { material: "stone" } },
+      { label: "Cornice", type: "moulding", level: 0, offset: 10.4, at: [0, 18], outline: rect(32.8, 40.8), shape: "dentil", size: 0.7, finish: { material: "limestone" } },
     ],
-    concepts: [{ concept: "portico", label: "Portico", at: [0, -5], size: 18, level: 0, offset: -1.4, shape: "ionic", finish: { material: "stone" }, visibleIn: [0] }],
-    assumptions: ["The portico's pediment is the gable end of the body roof; a separate pediment is not modelled."],
+    concepts: [{ concept: "portico", label: "Portico", at: [0, -5], size: 18, level: 0, offset: -1.4, shape: "ionic", finish: { material: "limestone" }, visibleIn: [0] }],
+    assumptions: ["The portico's depth and pediment height are proposed from the front's proportions.", "Capital carving is simplified to volute drums."],
   },
 };
 
@@ -121,7 +123,7 @@ const K: Benchmark = {
 const nave = rect(16, 44, 0, 22);
 const L: Benchmark = {
   id: "L-gothic", name: "Gothic church from its west front", typology: "Church", sources: 1,
-  truth: { height: [50, 58], width: [26, 32], forms: 21 },
+  truth: { height: [50, 58], width: [26, 32], forms: 33 },
   plan: {
     title: "Gothic church from its west front", references: [frontRef("West front: lancet portal, tracery window, two towers with spires and pinnacles.")],
     design: { intent: "A tall nave whose height is carried by flying buttresses, fronted by twin spired towers.", confirmed: ["West front, portal and towers"],
@@ -131,13 +133,15 @@ const L: Benchmark = {
     roof: { kind: "gable", pitchDeg: 52, slopeAxis: "x" },
     materials: { floor: "#cfcac0", walls: "#d8d2c4", ceiling: "#ece8df", roof: "#5d6266" },
     components: [
-      { label: "West portal", type: "gateway", level: 0, at: [0, -0.9], width: 7.5, height: 11, depth: 1, span: 4.4, springing: 5.5, arch: "lancet", blind: true, finish: { material: "stone" }, visibleIn: [0] },
+      { label: "West portal", type: "gateway", level: 0, at: [0, -1.5], width: 7.5, height: 11, depth: 2.2, span: 4.4, springing: 5.5, arch: "lancet", blind: true, layers: 3, finish: { material: "limestone" }, visibleIn: [0] },
       { label: "Rose tracery", type: "screen", level: 0, offset: 11.5, at: [0, -0.62], width: 4, height: 6.5, depth: 0.15, shape: "tracery", cell: 0.5, arch: "lancet", finish: { material: "stone" }, visibleIn: [0] },
       { label: "Tower", type: "tower", level: 0, at: [-10.5, -1.5], mirror: "x", about: [0, 22], radius: 3.6, topRadius: 3.3, height: 34, sides: 4, bands: 3, shape: "flat", capHeight: 0.5, finish: { material: "stone" }, visibleIn: [0] },
       { label: "Spire", type: "spire", on: "Tower", at: [-10.5, -1.5], mirror: "x", about: [0, 22], radius: 3, height: 20, shape: "pyramid", finish: { material: "stone" }, visibleIn: [0] },
-      { label: "Pinnacle", type: "spire", on: "Tower", at: [-13.2, -4.2], mirror: "x", about: [0, 22], radius: 0.45, height: 3.5, shape: "needle", finish: { material: "stone" } },
+      { label: "Pinnacle", type: "spire", on: "Tower", at: [-13.2, -4.2], mirror: "x", about: [0, 22], radius: 0.45, height: 3.5, shape: "crocketed", finish: { material: "limestone" } },
       ...[7.75, 13.45, 19.15, 24.85, 30.55, 36.25].map((y, i) => ({ label: `Nave buttress ${i + 1}`, type: "buttress" as const, level: 0, at: [8.6, y] as P, rotation: 90, mirror: "x" as const, about: [0, 22] as P,
-        height: 16, width: 1.2, depth: 1.6, count: 3, span: 4.5, finish: { material: "stone" as const } })),
+        height: 16, width: 1.2, depth: 1.6, count: 3, span: 4.5, finish: { material: "limestone" as const } })),
+      ...[7.75, 13.45, 19.15, 24.85, 30.55, 36.25].map((y, i) => ({ label: `Buttress pinnacle ${i + 1}`, type: "spire" as const, on: `Nave buttress ${i + 1}`, at: [8.6 + 4.5 + 0.6, y] as P, mirror: "x" as const, about: [0, 22] as P,
+        radius: 0.45, height: 3.4, shape: "crocketed" as const, finish: { material: "limestone" as const } })),
       { label: "Apse", type: "tower", level: 0, at: [0, 44], radius: 7.2, topRadius: 7.2, height: 18, sides: 7, bands: 1, shape: "cone", capHeight: 6, finish: { material: "stone" } },
     ],
     assumptions: ["The nave length of five bays is proposed from the tower spacing.", "Tracery and portal sculpture are represented by a tracery screen, not carved detail."],

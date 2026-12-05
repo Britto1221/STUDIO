@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 import { applyOperations, interpretRequest, type ModelOperation, type OperationResult, type OperationPlan } from "@/lib/model/operations";
 import type { Geometry } from "@/lib/vision/schemas";
-import { conceptsForForm } from "@/lib/architecture/knowledge";
+import { AAT_ATTRIBUTION, aatFor, conceptsForForm } from "@/lib/architecture/knowledge";
 import { visionRequest } from "./browser";
 
 type Preview = {
@@ -122,9 +122,10 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
           {named.map(({ form, item }) => (
             <div key={form.id}>
               <dt className="text-ink">{form.label}: {item.term}</dt>
-              <dd className="text-ink-muted">{item.definition}</dd>
+              <dd className="text-ink-muted">{item.definition}{aatFor(item.id) ? <span className="block">Getty AAT: {aatFor(item.id)!.label} <span className="num">({aatFor(item.id)!.aat})</span></span> : null}</dd>
             </div>
           ))}
+          {named.some(({ item }) => aatFor(item.id)) ? <p className="text-ink-muted">{AAT_ATTRIBUTION}</p> : null}
         </dl>
       ) : null}
       <Textarea aria-label="Describe the change" value={text} maxLength={600} rows={2} disabled={busy}

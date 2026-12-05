@@ -1,7 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { concept } from "@/lib/architecture/knowledge";
+import { precedentSides, precedentSuggestions } from "@/lib/architecture/precedents";
 import type { ConstructionPlan } from "@/lib/vision/construction-schema";
+import { planPrecedents } from "@/lib/vision/develop";
 
 const TREATMENT: Record<string, string> = {
   continue: "continues the front's bay rhythm", mirror: "mirrors the front", secondary: "a quieter secondary rhythm", plain: "left plain",
@@ -17,6 +20,11 @@ export function DesignBrief({ plan, option, onOption }: {
 }) {
   const design = plan.design;
   const alternatives = plan.alternatives ?? [];
+  // The same deterministic retrieval the compiler uses, so what is shown is what decided the open sides.
+  const precedents = useMemo(() => planPrecedents(plan), [plan]);
+  const sides = { ...precedentSides(precedents), ...design?.sides };
+  const present = [...(plan.concepts ?? []).map(({ concept: id }) => id), ...(design?.styles ?? [])];
+  const suggestions = precedentSuggestions(precedents, present).slice(0, 4);
   if (!design && !alternatives.length) return null;
   return (
     <div className="grid gap-3 text-sm">
@@ -29,11 +37,27 @@ export function DesignBrief({ plan, option, onOption }: {
             {design.confirmed.length ? <><dt className="text-ink">From the drawings</dt><dd>{design.confirmed.join("; ")}</dd></> : null}
             {design.missing.length ? <><dt className="text-ink">Proposed by Studio</dt><dd>{design.missing.join("; ")}</dd></> : null}
             {(["left", "right", "rear"] as const).filter((side) => plan.references.every((ref) => ref.side !== side)).map((side) => (
-              <span key={side} className="contents"><dt className="text-ink capitalize">{side} side</dt><dd>{TREATMENT[design.sides?.[side] ?? "continue"]}</dd></span>
+              <span key={side} className="contents"><dt className="text-ink capitalize">{side} side</dt><dd>{TREATMENT[sides[side] ?? "continue"]}{!design.sides?.[side] && sides[side] ? " (after the precedents below)" : ""}</dd></span>
             ))}
             <dt className="text-ink">Roof</dt><dd>{design.roofStrategy}</dd>
             <dt className="text-ink">Materials</dt><dd>{design.materialStrategy}</dd>
           </dl>
+          {precedents.length ? (
+            <div className="grid gap-1">
+              <p className="text-ink">Precedents consulted</p>
+              <ul className="grid gap-1 text-ink-muted">
+                {precedents.map(({ precedent, reasons }) => (
+                  <li key={precedent.id}>
+                    <span className="text-ink">{precedent.name}</span>, {precedent.place}, {precedent.built} <span className="num">(Wikidata {precedent.wikidata})</span>
+                    <span className="block">{precedent.strategies[0].strategy} Matched on {reasons.join("; ")}.</span>
+                  </li>
+                ))}
+              </ul>
+              {suggestions.length ? (
+                <p className="text-ink-muted">These precedents also use {suggestions.map(({ concept: id, from }) => `${term(id)} (${from.join(", ")})`).join("; ")}. Studio does not add them unless you ask.</p>
+              ) : null}
+            </div>
+          ) : null}
           <p className="text-ink-muted">Developed sides are design proposals marked as such in the model, not reconstructions of unseen elevations.</p>
         </div>
       ) : null}

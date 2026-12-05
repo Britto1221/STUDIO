@@ -1,5 +1,7 @@
 import { polygonArea } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
+import { findConcepts } from "../architecture/knowledge";
+import { precedentSides, retrievePrecedents, type PrecedentMatch } from "../architecture/precedents";
 import { SIDE_TREATMENTS, type ConstructionPlan } from "./construction-schema";
 
 /**
@@ -7,6 +9,7 @@ import { SIDE_TREATMENTS, type ConstructionPlan } from "./construction-schema";
  * and never by mirroring blindly: the front's bay module and typical window carry to a side wall of its own
  * length (or its exact bays when it is as long), doors become windows, a secondary side is quieter, a mirrored
  * rear reflects the front only when it is the same length, and a side the plan already gives openings, or a reference shows, is left as drawn.
+ * Where the brief leaves a side open, documented precedents of the same language decide its treatment.
  */
 type Point = [number, number];
 type Side = "front" | "rear" | "left" | "right";
@@ -83,14 +86,46 @@ export function developWall(length: number, rhythm: Rhythm, treatment: SideTreat
   return window.height < 0.6 ? [] : Array.from({ length: count }, (_, i) => ({ ...window, offset: start + i * bay }));
 }
 
+/** Precedents for a plan's design brief: its styles, principles, the types and elements its words and concepts name. */
+export function planPrecedents(plan: ConstructionPlan): PrecedentMatch[] {
+  if (!plan.design) return [];
+  const named = findConcepts(`${plan.title} ${plan.design.intent}`);
+  return retrievePrecedents({
+    styles: plan.design.styles, principles: plan.design.principles,
+    typology: named.filter(({ concept }) => concept.category === "typology").map(({ concept }) => concept.id),
+    elements: [...new Set([...(plan.concepts ?? []).map(({ concept }) => concept), ...named.filter(({ concept }) => concept.category !== "typology").map(({ concept }) => concept.id)])],
+  });
+}
+
+export type Development = {
+  plan: ConstructionPlan;
+  /** `${level}-${edge}` of each developed wall, with the treatment used. */
+  developed: Map<string, SideTreatment>;
+  /** Where a side's treatment came from a precedent rather than the brief: side to precedent name. */
+  fromPrecedent: Partial<Record<Side, string>>;
+  precedents: PrecedentMatch[];
+};
+
 /**
- * The plan with its undrawn sides developed, and the walls that were: `${level}-${edge}` with the treatment used.
- * Only a plan with a design brief is developed; a side shown in a geometry reference keeps what was drawn, and the
- * front of a storey is developed only when that storey is not drawn at all.
+ * The plan with its undrawn sides developed. Only a plan with a design brief is developed; a side shown in a
+ * geometry reference keeps what was drawn, and the front of a storey is developed only when that storey is not
+ * drawn at all. A side the brief leaves open takes the treatment of the best-matching precedent that has one,
+ * else "continue"; `precedents: false` turns that off, to compare.
  */
-export function developElevations(plan: ConstructionPlan): { plan: ConstructionPlan; developed: Map<string, SideTreatment> } {
+export function developElevations(plan: ConstructionPlan, options: { precedents?: boolean } = {}): Development {
   const developed = new Map<string, SideTreatment>();
-  if (!plan.design) return { plan, developed };
+  const fromPrecedent: Development["fromPrecedent"] = {};
+  if (!plan.design) return { plan, developed, fromPrecedent, precedents: [] };
+  const precedents = options.precedents === false ? [] : planPrecedents(plan);
+  const suggested = precedentSides(precedents) ?? {};
+  const treatmentFor = (side: Exclude<Side, "front">): SideTreatment => {
+    const own = plan.design!.sides?.[side];
+    if (own) return own;
+    const chosen = suggested[side];
+    if (!chosen) return "continue";
+    fromPrecedent[side] = precedents.find(({ precedent }) => precedent.strategies.some(({ apply }) => apply?.sides?.[side] === chosen))?.precedent.name;
+    return chosen;
+  };
   const shown = new Set(plan.references.filter(({ role, side }) => role === "geometry" && side).map(({ side }) => side));
   let rhythm: Rhythm | null = null;
   const levels = plan.levels.map((storey, level) => {
@@ -104,14 +139,23 @@ export function developElevations(plan: ConstructionPlan): { plan: ConstructionP
     return { ...storey, perimeter: storey.perimeter.map((edge, i) => {
       const { side, length } = edges[i];
       if ((side === "front" ? !undrawnFront : shown.has(side)) || edge.openings?.length || edge.glazed) return edge;
-      const treatment = side === "front" ? "continue" : plan.design!.sides?.[side] ?? "continue";
+      const treatment = side === "front" ? "continue" : treatmentFor(side);
       const openings = developWall(length, own, treatment, side, { height: storey.height, upper: level > 0 });
       if (!openings.length) return edge;
       developed.set(`${level}-${i}`, treatment);
       return { ...edge, openings };
     }) };
   });
-  return { plan: { ...plan, levels }, developed };
+  // Only sides that were actually developed keep their precedent attribution.
+  for (const side of Object.keys(fromPrecedent) as Exclude<Side, "front">[]) {
+    if (![...developed.keys()].some((key) => edgesSide(plan, key) === side)) delete fromPrecedent[side];
+  }
+  return { plan: { ...plan, levels }, developed, fromPrecedent, precedents };
+}
+
+function edgesSide(plan: ConstructionPlan, key: string) {
+  const [level, edge] = key.split("-").map(Number);
+  return perimeterEdges(plan.levels[level])[edge]?.side;
 }
 
 /** One alternative as a complete plan: the same plan with its named changes applied. */

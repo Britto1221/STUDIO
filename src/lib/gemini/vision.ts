@@ -29,6 +29,7 @@ import type { PlanLayout } from "@/lib/vision/layout-schema";
 import { readLayout } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 import { conceptsForForm, retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
 type Config = Extract<AiConfig, { enabled: true }>;
@@ -426,6 +427,8 @@ export const analyzeVision = visionRoute({
         instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence,
         // Only the library entries the request names, within a fixed budget: never the whole library.
         architecturalKnowledge: retrieveKnowledge(`${instruction} ${preferences ? JSON.stringify(preferences) : ""}`).digest || undefined,
+        // At most two documented precedents whose design strategies match, as strategy → goal lines.
+        architecturalPrecedents: describePrecedents(precedentsForText(`${instruction} ${preferences ? JSON.stringify(preferences) : ""}`), 1200) || undefined,
         requestedDeliverables, supportedDeliverables: DELIVERABLES, deliverableRules: deliveryDirections(requestedDeliverables),
       },
       images: [
@@ -540,7 +543,8 @@ export const editVision = visionRoute({
     text: { model: describeModel(model), request, selection: selection ?? [],
       // What the request names, plus what the selected elements are (an onion dome, a jaali), within a fixed budget.
       architecturalKnowledge: retrieveKnowledge(request, { include: [...(model.design?.styles ?? []), ...(model.forms ?? [])
-        .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))] }).digest || undefined },
+        .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))] }).digest || undefined,
+      architecturalPrecedents: describePrecedents(precedentsForText(request, model.design?.styles ?? [], 1), 700) || undefined },
     finish: (plan) => sanitisePlan(plan),
   }),
 });

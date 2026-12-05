@@ -477,6 +477,8 @@ export const Geometry = z.object({
     intent: z.string().max(240).optional(),
     /** How each undrawn side was developed; a plain side is a decision, not an omission. */
     sides: z.object({ left: z.string().max(20), right: z.string().max(20), rear: z.string().max(20) }).partial().optional(),
+    /** Documented precedents the completion consulted, by Wikidata item. */
+    precedents: z.array(z.object({ id: z.string().max(60), name: z.string().max(120), wikidata: z.string().regex(/^Q\d+$/) })).max(3).optional(),
   }).optional(),
   /** The architectural hierarchy: primary mass, secondary masses, envelope, vertical elements, ornament. */
   assemblies: z.array(z.object({

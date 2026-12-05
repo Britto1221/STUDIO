@@ -9,7 +9,7 @@ import { confirmedStoreyHeight } from "./answers";
 import { Geometry, type SpecFact } from "./schemas";
 import type { ConstructionPlan } from "./construction-schema";
 import { expandConcept } from "../architecture/knowledge";
-import { developElevations } from "./develop";
+import { developElevations, perimeterEdges, sideOf } from "./develop";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
 type Point = Geometry["floor"][number];
@@ -23,7 +23,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     if (!expanded.ok) { issues.push(expanded.message); return []; }
     return expanded.components as NonNullable<ConstructionPlan["components"]>;
   });
-  const { plan, developed } = developElevations(named.length ? { ...input, components: [...(input.components ?? []), ...named] } : input);
+  const { plan, developed, fromPrecedent, precedents } = developElevations(named.length ? { ...input, components: [...(input.components ?? []), ...named] } : input);
   const fail = (...messages: string[]): Result => ({ geometry: null, issues: [...issues, ...messages] });
   const references = new Map(plan.references.map((item) => [item.source, item]));
   if (references.size !== plan.references.length || plan.references.some(({ source }) => source >= sourceCount)) {
@@ -93,8 +93,12 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       const treatment = developed.get(`${index}-${i}`);
       for (const [j, cut] of (edge.openings ?? []).entries()) {
         const openingId = `${id}-opening-${j + 1}`;
-        if (treatment) uncertainty.push({ elementId: openingId, level: "high",
-          reason: `Developed from the front elevation's bay rhythm (${treatment}); a design proposal, not drawn or measured.` });
+        if (treatment) {
+          const side = sideOf(edge.a, edge.b, outward > 0);
+          const after = side !== "front" ? fromPrecedent[side] : undefined;
+          uncertainty.push({ elementId: openingId, level: "high",
+            reason: `Developed from the front elevation's bay rhythm (${treatment}${after ? `, as at ${after}` : ""}); a design proposal, not drawn or measured.` });
+        }
         openings.push({ id: openingId, wallId: id, kind: cut.kind, width: cut.width, offset: cut.offset,
           height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess,
           levelId: level.id, provenance: treatment ? "proposed" : evidence(openingId, cut.visibleIn) });
@@ -169,7 +173,8 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     ...(placed.assemblies.length ? { assemblies: placed.assemblies } : {}),
     ...(plan.strategy || plan.design ? { design: {
       typology: plan.strategy?.typology ?? "building", composition: plan.strategy?.composition ?? "freeform", primary: plan.strategy?.primary,
-      ...(plan.design ? { styles: plan.design.styles, principles: plan.design.principles, intent: plan.design.intent, ...(plan.design.sides ? { sides: plan.design.sides } : {}) } : {}),
+      ...(plan.design ? { styles: plan.design.styles, principles: plan.design.principles, intent: plan.design.intent, ...(plan.design.sides || Object.keys(fromPrecedent).length ? { sides: { ...fromPrecedentSides(developed, plan), ...plan.design.sides } } : {}),
+        ...(precedents.length ? { precedents: precedents.map(({ precedent }) => ({ id: precedent.id, name: precedent.name, wikidata: precedent.wikidata })) } : {}) } : {}),
     } } : {}),
     ceiling: false, materials: plan.materials,
     roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
@@ -180,6 +185,17 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   const checked = validateGeometry(parsed.data);
   if (!checked.ok) return fail(...checked.errors.map(({ path, message }) => `${path}: ${message}`));
   return { geometry: parsed.data, issues: checked.warnings.map(({ message }) => message) };
+}
+
+/** The treatment each side was developed with, read from the developed walls. */
+function fromPrecedentSides(developed: Map<string, string>, plan: ConstructionPlan) {
+  const out: Partial<Record<"left" | "right" | "rear", string>> = {};
+  for (const [key, treatment] of developed) {
+    const [level, edge] = key.split("-").map(Number);
+    const side = perimeterEdges(plan.levels[level])[edge]?.side;
+    if (side && side !== "front") out[side] ??= treatment;
+  }
+  return out;
 }
 
 /** Attach supplementary forms without changing the reviewed plan's existing elements. */
