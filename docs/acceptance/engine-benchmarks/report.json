@@ -1,0 +1,72 @@
+[
+  {
+    "id": "football-stadium",
+    "milliseconds": 17642,
+    "triangles": 16996,
+    "forms": 12,
+    "walls": 16,
+    "openings": 13,
+    "edit": [
+      "Selected Playing Pitch: base raised 0.6 m — targets: form-1",
+      "Façade: surround → archivolt — targets: facade"
+    ],
+    "glb": {
+      "bytes": 6953400,
+      "meshes": 92,
+      "triangles": 16996,
+      "embeddedImages": 12,
+      "scaledMaps": 3
+    }
+  },
+  {
+    "id": "airport-terminal",
+    "milliseconds": 6740,
+    "triangles": 48004,
+    "forms": 3,
+    "walls": 4,
+    "openings": 1
+  },
+  {
+    "id": "multiplex-cinema",
+    "milliseconds": 7496,
+    "triangles": 1152,
+    "forms": 7,
+    "walls": 7,
+    "openings": 4
+  },
+  {
+    "id": "twisting-skyscraper",
+    "milliseconds": 3222,
+    "triangles": 13532,
+    "forms": 2,
+    "walls": 4,
+    "openings": 0
+  },
+  {
+    "id": "organic-cultural-centre",
+    "milliseconds": 8862,
+    "triangles": 45568,
+    "forms": 2,
+    "walls": 4,
+    "openings": 0,
+    "edit": [
+      "Selected Continuous Undulating Roof Shell: crown raised 0.6 m — targets: form-1",
+      "Façade: surround → archivolt — targets: facade"
+    ],
+    "glb": {
+      "bytes": 9325552,
+      "meshes": 87,
+      "triangles": 45568,
+      "embeddedImages": 8,
+      "scaledMaps": 1
+    }
+  },
+  {
+    "id": "asymmetric-suspended-stadium",
+    "milliseconds": 3858,
+    "triangles": 4248,
+    "forms": 6,
+    "walls": 4,
+    "openings": 0
+  }
+]

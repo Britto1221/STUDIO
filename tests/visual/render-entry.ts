@@ -16,8 +16,16 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
 import { completionBenchmarks } from "../fixtures/architecture/completion";
 import { compositionBenchmarks } from "../fixtures/architecture/composition";
+import { stressBenchmarks } from "../fixtures/architecture/stress";
+import { heldOutGeneralisationCases } from "../fixtures/architecture/generalisation";
 
-const benchmarks = [...historical, ...completionBenchmarks, ...compositionBenchmarks];
+const benchmarks = [
+  ...historical,
+  ...completionBenchmarks,
+  ...compositionBenchmarks,
+  ...stressBenchmarks.map((b) => ({ id: b.id, name: b.label, sources: 0, plan: b.plan })),
+  ...heldOutGeneralisationCases.map((b) => ({ id: b.id, name: b.label, sources: 0, plan: b.plan })),
+];
 
 // Offline render harness: the product's own scene, lighting and camera code on benchmark models, so geometry
 // can be inspected without the app, an account or any network. Not shipped.
@@ -383,7 +391,7 @@ function architectural(bounds: THREE.Box3, aspect: number, azimuth: number, heig
   return camera;
 }
 
-type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial";
+type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section";
 /** One full-size presentation image with ambient occlusion: the student's render, not a contact-sheet cell. */
 async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500) {
   const { result } = compiled(id);
@@ -391,12 +399,26 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
   const { scene, bounds } = await stage(model, presentation, 4);
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z);
-  const camera = kind === "front" || kind === "rear" || kind === "left" || kind === "right" || kind === "aerial"
-    ? reference(kind)(model, bounds, width / height) : kind === "perspective" ? architectural(bounds, width / height, 38, Math.min(size.y * 0.45, 40), span * 1.15 + size.y * 0.6)
+  const centre = bounds.getCenter(new THREE.Vector3());
+  if (kind === "section") {
+    renderer.localClippingEnabled = true;
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), centre.z);
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) if (mat) { mat.clippingPlanes = [plane]; mat.side = THREE.DoubleSide; }
+      }
+    });
+  }
+  const camera = kind === "front" || kind === "rear" || kind === "left" || kind === "right" || kind === "aerial" || kind === "interior"
+    ? reference(kind)(model, bounds, width / height)
+    : kind === "section" ? architectural(bounds, width / height, 18, Math.min(size.y * 0.42, 32), span * 1.1 + size.y * 0.5)
+    : kind === "perspective" ? architectural(bounds, width / height, 38, Math.min(size.y * 0.45, 40), span * 1.15 + size.y * 0.6)
     : kind === "eye" ? architectural(bounds, width / height, 24, 1.6, span * 0.95 + size.y * 0.35, 1.06)
       : kind === "entrance" ? close(0.5, 0.05, 16, 0.35)(model, bounds, width / height)
         : close(0.22, 0.25, 7, 0.42)(model, bounds, width / height);
   const canvas = shoot(scene, camera, width, height);
+  renderer.localClippingEnabled = false;
   return { image: canvas.toDataURL("image/jpeg", 0.9) };
 }
 

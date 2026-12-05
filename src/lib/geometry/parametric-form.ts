@@ -203,7 +203,7 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
   const prototypes: { geometry: T.BufferGeometry; material: T.Material; extra: Record<string, unknown> }[] = [];
 
   function add(geometry: T.BufferGeometry, position?: Vertex, angle = 0, overrideMaterial?: T.Material, extra: Record<string, unknown> = {}) {
-    let geo = clipPlanes ? clipBufferGeometry(geometry, clipPlanes) : geometry;
+    const geo = clipPlanes ? clipBufferGeometry(geometry, clipPlanes) : geometry;
     if (form.instances?.length) {
       if (position || angle) {
         if (angle) geo.rotateY(angle);
@@ -234,7 +234,9 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
     const scl = new T.Vector3();
     const up = new T.Vector3(0, 1, 0);
     for (const proto of prototypes) {
-      const inst = new T.InstancedMesh(proto.geometry, proto.material, count);
+      const geo = proto.geometry;
+      if (form.base) geo.translate(0, -form.base, 0);
+      const inst = new T.InstancedMesh(geo, proto.material, count);
       for (const [index, entry] of form.instances.entries()) {
         pos.set(entry.at[0], form.base + entry.at[2], -entry.at[1]);
         quat.setFromAxisAngle(up, T.MathUtils.degToRad(entry.rotation ?? 0));
