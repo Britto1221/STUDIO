@@ -453,7 +453,7 @@ export const Geometry = z.object({
         provenance: geometryProvenance.optional(),
       }),
     )
-    .max(200),
+    .max(800),
   furniture: z
     .array(
       z.object({
@@ -495,8 +495,18 @@ export const Geometry = z.object({
     slopeAxis: z.enum(["x", "y"]).optional(),
     /** Roof fit to the top envelope when its footprint differs from the ground floor. */
     outline: z.array(pt).min(3).max(400).optional(),
+    /** Courtyards and light wells open through a flat roof. */
+    holes: z.array(z.array(pt).min(3).max(64)).max(8).optional(),
     provenance: geometryProvenance.optional(),
   }),
+  /**
+   * The solid and void volumes per storey (the drawn storeys and any composed masses), so a wall's exterior side
+   * is known where volumes interlock or a void is cut through them. Absent on older models.
+   */
+  footprints: z.array(z.object({
+    id: geometryId, outline: z.array(pt).min(3).max(400), base: z.number().min(0), height: z.number().positive(),
+    void: z.boolean().optional(),
+  })).max(200).optional(),
   materials: z.object({
     floor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     walls: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -511,6 +521,7 @@ export const Geometry = z.object({
   slabs: z.array(z.object({
     id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(400),
     holes: z.array(z.array(pt).min(3).max(400)).max(12).optional(),
+    role: z.literal("roof").optional(),
     base: z.number().min(0), thickness: z.number().positive(), provenance: geometryProvenance,
     levelId: geometryId.optional(),
   })).max(160).optional(),

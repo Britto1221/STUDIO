@@ -563,3 +563,13 @@ The aim was visibly better architecture in clay renders, not more styles or test
   - No licensed HDRI or photographic PBR sets were added; materials are still procedural.
   - Muqarnas remains a stepped approximation.
   - No live Gemini visual evaluation was run; the no-live-Gemini restriction stands.
+
+## Courtyard institute handover
+
+- The hand-written institute plan now parses against `ConstructionPlan`. The terrace inset stays within its footprint and the terraces remain attached to the front block at each storey. Doors link the main entrance axis to the courtyard and the rear range. The rear range and hall have a shared opening along their join.
+- The compiler takes the union of occupied footprints and subtracts voids on the shared storey grid. Inferred perimeter edges receive a single owner, referenced walls keep their geometry, and partitions are kept. Floor and roof plates claim their actual plan area at each datum. Their intersections are cut in the model before rendering or GLB export.
+- Regression tests cover a detached ground pavilion, disconnected wings, a shared-wall seam, referenced plate protection, floor-plate intersection area and mesh overlap. Horizontal wall caps still coincide with slab tops where the plates bear on walls. Other detected intersections include façade pieces at wall corners and around openings.
+- The [institute evidence](acceptance/composed-institute/) contains full-size raster renders, four elevations, an edit sheet and a GLB. The [construction plan](../tests/fixtures/architecture/composition.ts) is the benchmark input. The roof edit raises its crown while leaving the springing in place.
+- The same viewport can attach selected architectural elements to the change assistant. Desktop Shift-click toggles membership in the selection. The assistant retains its existing preview, discard, apply and model history. A browser test drives a wall selection, a material edit, undo, redo and JSON export.
+- The browser render harness verifies GLB contents against the canonical slabs and forms by decoding the exported binary. The saved report includes the mesh and triangle counts read from the file.
+- No live Gemini requests were made. Browser and device-level acceptance remains separate from deterministic plan compilation and the raster benchmark images.

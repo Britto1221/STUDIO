@@ -616,7 +616,11 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                   recommendedView={deliverables.map((type) => DELIVERY_PROFILES[type].view).find(Boolean) ?? "perspective"}
                   onChange={changeModel} onCapture={setGeometryCapture}
                   selectedFormId={changeSelection.length === 1 ? changeSelection[0] : undefined}
-                  onSelectForm={(id) => setChangeSelection(id ? [id] : [])}
+                  onSelectElement={(id, extend) => setChangeSelection((current) => {
+                    if (!id) return [];
+                    if (!extend) return [id];
+                    return current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(0, 12);
+                  })}
                   comparisons={analysis ? sources.map((asset, index) => {
                     const source = analysis.sources?.find((item) => item.imageIndex === index);
                     const side = source?.side ?? canonical.facades?.find((item) => item.source === index)?.side;

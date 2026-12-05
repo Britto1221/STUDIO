@@ -9,6 +9,7 @@ repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check befo
 |---|---|---|---|---|
 | `@pascal-app/core`, `@pascal-app/viewer`, `@pascal-app/nodes` 1.1.6 (npm) | Architectural scene schema, node geometry, viewer | MIT | Copyright (c) 2026 Pascal Group Inc. | Source read from `pascalorg/editor`, the same MIT licence. Pinned exact versions. |
 | `three` 0.187.0 | Existing WebGL viewer and the shared geometry renderer | MIT | Three.js authors | Already a dependency. |
+| `polygon-clipping` 0.15.7 | Floor plate and envelope footprint operations | MIT | Mike Fogel and contributors | Already shipped through Pascal. Studio declares the same pinned version directly. |
 | `sharp` 0.35.6 | Server-side crops of drawings and EXIF rotation for the recognition passes | Apache-2.0 (its prebuilt binaries bundle libvips, LGPL-3.0) | Lovell Fernandez and sharp contributors | Was already installed as a transitive dependency; now declared exactly. Repeat the libvips notice in the About page before release. |
 | `@techstark/opencv-js` 4.12 | Sketch line and contour processing | Apache-2.0 | OpenCV authors | Already a dependency. |
 | `@huggingface/transformers`, `onnxruntime-web` | Existing browser inference | MIT | Hugging Face, Microsoft | Already a dependency. |
@@ -58,3 +59,5 @@ repository's `LICENSE` file on 2026-12-04 unless marked otherwise. Re-check befo
 `src/lib/architecture/precedents.ts` describes 58 documented buildings in original Studio wording (design strategy and goal pairs about widely documented features). Each record carries its Wikidata item id (Wikidata is CC0). The ids were checked against `data/buildings.csv.gz` of Styles in Stone (Hotham, 2026; code MIT, data derived from Wikidata) at commit b55b32597b29; that file was read at development time and is not shipped. Records also present in the WikiArch case list (ArchLogicRAG, CC0 1.0) are marked. No Wikipedia text, image, or ArchLogicRAG code (GPL-3.0), prompt or prebuilt index (CC BY-SA 4.0) is included.
 
 The full investigation of every resource considered, with versions and decisions, is in [KNOWLEDGE-SOURCES.md](KNOWLEDGE-SOURCES.md).
+
+The [bundled material and environment inventory](../public/materials/LICENSE.md) lists the Poly Haven CC0 sources. Studio's white marble diffuse map is a lightened limestone-derived approximation.

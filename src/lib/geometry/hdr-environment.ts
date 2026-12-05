@@ -3,6 +3,27 @@ import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 
 export const MAX_HDR_BYTES = 24 * 1024 * 1024;
 
+/** Bundled Poly Haven environments (CC0, see public/materials/LICENSE.md). */
+export const ENVIRONMENTS = {
+  studio: { label: "Architectural studio", url: "/environments/studio_small_09.hdr" },
+  outdoor: { label: "Outdoor daylight", url: "/environments/kloofendal_48d_partly_cloudy_puresky.hdr" },
+} as const;
+export type EnvironmentName = keyof typeof ENVIRONMENTS;
+
+/** Strength of the image-based light per presentation, shared by the 3D studio and the still sheets. */
+export const ENVIRONMENT_INTENSITY = { clay: 0.55, technical: 0.55, miniature: 0.55, realistic: 0.4 } as const;
+
+/** Fetch and decode a bundled environment. Resolves null when the file is missing, so callers keep their fallback. */
+export async function loadBundledEnvironment(name: EnvironmentName, signal?: AbortSignal) {
+  try {
+    const response = await fetch(ENVIRONMENTS[name].url, { signal });
+    if (!response.ok) return null;
+    return decodeHdrEnvironment(await response.arrayBuffer(), 4096);
+  } catch {
+    return null;
+  }
+}
+
 function hasCompleteScanlines(data: Uint8Array, width: number, height: number) {
   let offset = 0;
   for (let y = 0; y < height; y++) {

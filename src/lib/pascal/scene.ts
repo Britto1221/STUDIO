@@ -98,7 +98,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
 
   for (const slab of g.slabs ?? []) {
     const level = levelId(slab.base);
-    const id = `slab_${safe(slab.spaceId)}`;
+    const id = `slab_${safe(slab.id)}`;
     // Pascal slabs are flat polygons; the walking surface sits at elevation above the level plane.
     const node = SlabNode.parse({
       id, parentId: level, polygon: slab.outline, holes: slab.holes ?? [], elevation: slab.base, thickness: slab.thickness,

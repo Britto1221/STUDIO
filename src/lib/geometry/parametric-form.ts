@@ -55,7 +55,9 @@ export function measurePath(points: Point[]) {
 
 /** Repeated rectangular sections keep all architectural elements tied to one editable spine. */
 export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
-  slots?: (slot: ComponentSlot) => T.Material, articulate = false): T.Group {
+  slots?: (slot: ComponentSlot) => T.Material, detail = 0): T.Group {
+  // Members (ribs, rings, mullions, frames) from detail 3; intermediate members only at 4.
+  const articulate = detail >= 3;
   if (form.kind === "component") {
     const group = buildComponentMeshes(form.component, { center: form.center, base: form.base, rotation: form.rotation },
       (slot) => slots?.(slot) ?? material, textureTile, form.id, form.role);
@@ -102,7 +104,8 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
   if (form.kind === "loft") {
     add(surface(form.profiles.map(({ elevation, outline }) =>
       outline.map(([x, y]): Vertex => [x, form.base + elevation, -y])), false, textureTile, true));
-    if (articulate && form.profiles.every(({ outline }) => outline.length === form.profiles[0].outline.length)) {
+    const expressedFrame = form.role === "shell" || material.userData.surface === "glass";
+    if (articulate && expressedFrame && form.profiles.every(({ outline }) => outline.length === form.profiles[0].outline.length)) {
       // Floor rings at storey intervals and mullions along the surface: a curtain wall or gridshell that follows the
       // loft exactly, interpolated as the ruled surface is between its profiles.
       const profiles = form.profiles, n = profiles[0].outline.length;
@@ -126,16 +129,26 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
         const ring = proud(ringAt(at), 0.06);
         lines.push([...ring, ring[0]].map(([x, y]): Vertex => [x, form.base + at, -y]));
       }
+      // Mullions on a structural module of at least 3 m (one per 64th of the perimeter on large plans): finer
+      // spacing on a twisting surface reads as moiré rather than glazing. The intermediate mullions halve the
+      // module only at the finest detail, where the camera is close enough to see them as members.
       const perimeter = profiles[0].outline.reduce((s, p, i, all) => s + lengthBetween(p, all[(i + 1) % n]), 0);
+      const baySpacing = Math.max(3, perimeter / 64);
+      const fine: Vertex[][] = [];
       for (let i = 0; i < n; i++) {
         const edge = lengthBetween(profiles[0].outline[i], profiles[0].outline[(i + 1) % n]);
-        const parts = Math.max(1, Math.round(edge / Math.max(1.5, perimeter / 160)));
-        for (let s = 0; s < parts; s++) lines.push(profiles.map(({ elevation, outline }) => {
-          const p = proud(outline, 0.06), a = p[i], b = p[(i + 1) % n], t = s / parts;
+        const parts = Math.max(1, Math.round(edge / baySpacing));
+        const mullion = (t: number) => profiles.map(({ elevation, outline }) => {
+          const p = proud(outline, 0.06), a = p[i], b = p[(i + 1) % n];
           return [mix(a[0], b[0], t), form.base + Math.min(Math.max(elevation, low + 0.1), high - 0.1), -mix(a[1], b[1], t)] as Vertex;
-        }));
+        });
+        for (let s = 0; s < parts; s++) {
+          lines.push(mullion(s / parts));
+          if (edge / parts >= 2.4) fine.push(mullion((s + 0.5) / parts));
+        }
       }
-      addStruts(lines, 0.1);
+      addStruts(lines, 0.12);
+      if (detail >= 4) addStruts(fine, 0.07, 4);
     }
     return object;
   }
@@ -163,7 +176,7 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
     return object;
   }
   /** Thin square members along polylines, merged into one mesh of the form's accent material. */
-  function addStruts(lines: Vertex[][], width: number) {
+  function addStruts(lines: Vertex[][], width: number, lod = 3) {
     const pieces: T.BufferGeometry[] = [];
     const up = new T.Vector3(0, 1, 0);
     for (const line of lines) for (let i = 0; i + 1 < line.length; i++) {
@@ -180,7 +193,7 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
     if (!merged) return;
     const mesh = new T.Mesh(merged, slots?.("accent") ?? material);
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData = { kind: form.role, id: form.id, section: false, lod: 3 };
+    mesh.userData = { kind: form.role, id: form.id, section: false, lod };
     object.add(mesh);
   }
   const count = Math.min(128, Math.max(1, Math.ceil(path.length / form.repeat)));

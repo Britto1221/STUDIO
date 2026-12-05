@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { MeshBVH } from "three-mesh-bvh";
 import { stillRenderDimensions, stillRenderFrameBudget, type StillRenderLighting, type StillRenderProgress, type StillRenderSamples } from "@/lib/geometry/still-render";
-import { decodeHdrEnvironment, MAX_HDR_BYTES } from "@/lib/geometry/hdr-environment";
+import { decodeHdrEnvironment, ENVIRONMENT_INTENSITY, loadBundledEnvironment, MAX_HDR_BYTES } from "@/lib/geometry/hdr-environment";
 import { cloneStillPbr, pruneStillScene } from "@/lib/geometry/still-scene";
 
 type StillRenderInput = {
@@ -129,16 +129,21 @@ function supportedMaterial(material: THREE.Material, ground: boolean) {
 }
 
 /** The path tracer shares the canonical visible model but receives its own disposable mesh buffers and materials. */
-function cloneRenderScene(source: THREE.Scene, lighting: StillRenderLighting, hdri: THREE.DataTexture | undefined) {
+function cloneRenderScene(source: THREE.Scene, lighting: StillRenderLighting, hdri: THREE.DataTexture | undefined,
+  bundled: THREE.DataTexture | null) {
   const scene = source.clone(true);
   const geometries = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   const ownedMaterials = new Set<THREE.Material>();
   const ownedGeometries = new Set<THREE.BufferGeometry>();
   const originalEnvironment = scene.environment;
-  const environment = hdri ?? createSky();
+  // A student's own HDRI lights the scene alone; otherwise the bundled one the 3D studio uses (sun kept, at the
+  // viewer's strength), so the path-traced still matches the preview. The painted sky is the last fallback.
+  const environment = hdri ?? bundled ?? createSky();
   scene.environment = environment;
   scene.background = new THREE.Color("#f4f2eb");
-  scene.environmentIntensity = lighting === "overcast" ? 1.35 : lighting === "interior" ? 0.55 : 0.85;
+  scene.environmentIntensity = !hdri && bundled
+    ? ENVIRONMENT_INTENSITY.realistic * (lighting === "overcast" ? 2.4 : lighting === "interior" ? 1.2 : 1)
+    : lighting === "overcast" ? 1.35 : lighting === "interior" ? 0.55 : 0.85;
 
   pruneStillScene(scene);
   const pointLights: THREE.PointLight[] = [];
@@ -391,10 +396,12 @@ export async function renderStillOnDevice(input: StillRenderInput) {
       const bytes = await raceAbort(input.hdri.arrayBuffer(), signal);
       hdri = decodeHdrEnvironment(bytes, maxEdge);
     }
+    const bundled = hdri ? null : await raceAbort(loadBundledEnvironment(input.lighting === "interior" ? "studio" : "outdoor", signal), signal);
     try {
-      sceneCopy = cloneRenderScene(input.sourceScene, input.lighting, hdri);
+      sceneCopy = cloneRenderScene(input.sourceScene, input.lighting, hdri, bundled);
     } catch (error) {
       hdri?.dispose();
+      bundled?.dispose();
       throw error;
     }
     const camera = input.sourceCamera.clone();

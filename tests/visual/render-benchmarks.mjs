@@ -1,6 +1,6 @@
 // Renders every architectural benchmark through Studio's own scene builder in local Chromium.
 // Usage: node tests/visual/render-benchmarks.mjs [outDir] [benchmarkId...]
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { build } from "vite";
@@ -23,16 +23,33 @@ const page = await browser.newPage();
 page.on("pageerror", (error) => console.error("page error:", error.message));
 await page.route("**/*", (route) => route.request().url().startsWith("http://studio.local/") ? route.continue() : route.abort());
 await page.route("http://studio.local/", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }));
+// The bundled material library and environments, read from public/ (the same files the app serves); nothing else.
+await page.route(/^http:\/\/studio\.local\/(materials|environments)\/[a-z0-9_/]+\.(jpg|hdr)$/, async (route) => {
+  const file = path.join(root, "public", new URL(route.request().url()).pathname);
+  if (!file.startsWith(path.join(root, "public"))) return route.abort();
+  try { await route.fulfill({ body: await readFile(file), contentType: file.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream" }); }
+  catch { await route.fulfill({ status: 404, body: "" }); }
+});
 await page.goto("http://studio.local/");
 await page.addScriptTag({ path: path.join(bundleDir, "render.js") });
 const ids = only.length ? only : await page.evaluate(() => window.studioBenchmarks);
+if (process.env.HERO) {
+  // Full-size presentation renders only: HERO=clay,realistic writes <id>.hero-<kind>-<presentation>.jpg.
+  const presentations = process.env.HERO.split(",");
+  for (const id of ids) for (const presentation of presentations) for (const kind of (process.env.HERO_KINDS ?? "perspective,eye,detail,entrance").split(",")) {
+    const { image } = await page.evaluate(([id, kind, presentation]) => window.studioHero(id, kind, presentation), [id, kind, presentation]);
+    await writeFile(path.join(out, `${id}.hero-${kind}-${presentation}.jpg`), Buffer.from(image.split(",")[1], "base64"));
+    console.log(id, kind, presentation);
+  }
+  await browser.close();
+  process.exit(0);
+}
 const report = [];
 for (const id of ids) {
   const views = ["perspective", "aerial", "front", "rear", "left", "top"];
   const result = await page.evaluate(([id, views]) => window.studioSheet(id, views, [640, 440]), [id, views]);
   const { image, ...stats } = result;
   await writeFile(path.join(out, `${id}.jpg`), Buffer.from(image.split(",")[1], "base64"));
-  report.push({ id, ...stats });
   if (process.env.DETAIL) {
     const levels = process.env.DETAIL.split(",").map(Number);
     for (const level of levels) {
@@ -50,6 +67,7 @@ for (const id of ids) {
     stats.edit = notes;
     stats.glb = glb;
   }
+  report.push({ id, ...stats });
   console.log(id, JSON.stringify(stats));
 }
 await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));

@@ -112,6 +112,56 @@ for (const fixture of architecturalFixtures) test(`constructs and exports the ${
   }
 });
 
+test("picks a façade in the viewer and applies a scoped chat edit", async ({ page }, info) => {
+  test.skip(!local, "Uses the isolated provider and project store.");
+  test.setTimeout(150_000);
+  const fixture = architecturalFixtures.find(({ id }) => id === "conventional")!;
+  const { section, viewer } = await openConstruction(page, fixture);
+  await viewer.getByLabel("View", { exact: true }).selectOption("front");
+  const scope = page.getByRole("listbox", { name: "Limit the change to" });
+  const canvas = viewer.locator("canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const { width, height } = (await canvas.boundingBox())!;
+  const wallId = "level-1-wall-1";
+  for (const [x, y] of [[0.35, 0.58], [0.44, 0.6], [0.57, 0.55]]) {
+    const position = { x: Math.round(width * x), y: Math.round(height * y) };
+    if (info.project.name === "mobile") await canvas.tap({ position });
+    else await canvas.click({ position });
+    if (await scope.locator("option:checked").first().getAttribute("value", { timeout: 500 }).catch(() => null) === wallId) break;
+  }
+  await expect(scope).toHaveValues([wallId]);
+  await page.route("**/api/vision/edit", (route) => {
+    expect(route.request().postDataJSON().selection).toEqual([wallId]);
+    return route.fulfill({ json: { ok: true, data: {
+      operations: [{ kind: "set_element_material", elementId: wallId, material: "sandstone" }],
+      summary: "Clad the selected wall in sandstone.", unsupported: [],
+    } } });
+  });
+  const preview = page.getByRole("button", { name: "Preview the change", exact: true });
+  const apply = page.getByRole("button", { name: "Apply the change", exact: true });
+  await page.getByLabel("Describe the change", { exact: true }).fill("Clad this wall in sandstone.");
+  await preview.click();
+  await expect(apply).toBeEnabled();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  await apply.click();
+  const downloadModel = async (): Promise<Geometry> => {
+    const pending = page.waitForEvent("download");
+    await section.getByRole("button", { name: "Download editable model data" }).click();
+    return JSON.parse(await readFile((await (await pending).path())!, "utf8")) as Geometry;
+  };
+  const edited = await downloadModel();
+  expect(edited.elementMaterials).toEqual([{ elementId: wallId, material: "sandstone", color: "#d2a979" }]);
+  await section.getByRole("button", { name: "Undo", exact: true }).click();
+  const undone = await downloadModel();
+  expect(undone.elementMaterials ?? []).toEqual([]);
+  expect(undone.walls).toEqual(edited.walls);
+  expect(undone.openings).toEqual(edited.openings);
+  await section.getByRole("button", { name: "Redo", exact: true }).click();
+  expect((await downloadModel()).elementMaterials).toEqual(edited.elementMaterials);
+});
+
 test("renders and exports a path-traced freeform building", async ({ page }, info) => {
   test.skip(!local || info.project.name !== "desktop" || process.env.E2E_RENDER_STILL !== "1",
     "Run explicitly on a WebGPU-capable browser host.");

@@ -319,7 +319,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const next = structuredClone(model);
       next.openings.push({ id, wallId: op.wallId, kind: op.openingKind, offset: op.offset, width: op.width, height: op.height, sill: op.sill, levelId: wall.levelId,
         assembly: op.assembly, recess: op.recess });
-      return { ok: true, model: next, targets: [id], summary: `Added a ${op.openingKind} to wall ${op.wallId}.` };
+      return { ok: true, model: next, targets: [wall.id, id], summary: `Added a ${op.openingKind} to wall ${op.wallId}.` };
     }
     case "remove_opening": {
       if (!model.openings.some((item) => item.id === op.openingId)) return { ok: false, message: `No opening ${op.openingId}.` };
@@ -335,8 +335,17 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         return { ok: false, message: "Remove the parametric roof or edit that form before setting a standard roof." };
       }
       const next = structuredClone(model);
+      const plates = (model.slabs ?? []).filter((item) => item.role === "roof" && item.spaceId === "roof");
+      const ids = plates.map(({ id }) => id);
+      const blocked = refuseAnyConfirmed(origin, ids, op.acknowledge);
+      if (blocked) return blocked;
+      if (op.roofKind !== "flat" && ids.length) {
+        const removed = new Set(ids);
+        next.slabs = next.slabs?.filter(({ id }) => !removed.has(id));
+        next.elementMaterials = next.elementMaterials?.filter(({ elementId }) => !removed.has(elementId));
+      }
       next.roof = { ...model.roof, kind: op.roofKind, pitchDeg: op.pitchDeg, provenance: "confirmed" };
-      return { ok: true, model: next, targets: ["roof"], summary: `Set the roof to ${op.roofKind}.` };
+      return { ok: true, model: next, targets: [...new Set(["roof", ...ids])], summary: `Set the roof to ${op.roofKind}.` };
     }
     case "set_element_material": {
       if (!elementIds(model).includes(op.elementId)) return { ok: false, message: `No element ${op.elementId}.` };
@@ -363,6 +372,8 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       next.walls = next.walls.map((wall) => resizedIds.has(wall.id) ? { ...wall, height: op.height }
         : above(wall.base ?? 0) ? { ...wall, base: (wall.base ?? 0) + delta } : wall);
       next.slabs = next.slabs?.map((slab) => (above(slab.base) ? { ...slab, base: slab.base + delta } : slab));
+      next.footprints = next.footprints?.map((item) => above(item.base) ? { ...item, base: item.base + delta }
+        : same(item.base, level.base) ? { ...item, height: op.height } : item);
       next.pergolas = next.pergolas?.map((item) => (above(item.base) ? { ...item, base: item.base + delta } : item));
       next.columns = next.columns?.map((item) => (above(item.base) ? { ...item, base: item.base + delta }
         : same(item.base, level.base) && same(item.height, level.height) ? { ...item, height: op.height } : item));
@@ -713,7 +724,7 @@ export function applyOperations(model: Geometry, operations: ModelOperation[], o
     }
     if (scope) {
       // Selected-element editing: a change may only touch what the selection covers (and new elements it creates).
-      const existing = new Set(["roof", "surface:floor", "surface:walls", "surface:ceiling", "surface:roof",
+      const existing = new Set(["roof", "facade", "surface:floor", "surface:walls", "surface:ceiling", "surface:roof",
         ...elementIds(model), ...model.openings.map((item) => item.id), ...(model.levels ?? []).map((item) => item.id), ...(model.rooms ?? []).map((item) => item.id)]);
       const outside = step.targets.filter((id) => existing.has(id) && !scope.has(id));
       if (outside.length) {

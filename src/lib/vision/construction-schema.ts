@@ -22,6 +22,8 @@ export { COMPOSITIONS };
  */
 export const SIDE_TREATMENTS = ["continue", "mirror", "secondary", "plain"] as const;
 const brief = z.string().trim().min(1).max(160);
+/** The roof a composed mass carries. */
+export const MASS_ROOFS = ["flat", "barrel", "shell", "none"] as const;
 export const CONSTRUCTION_METHODS = ["perimeter-walls", "revolve", "sweep", "loft", "component", "repetition"] as const;
 const ASSEMBLY = ["primary-mass", "secondary-mass", "envelope", "roof-system", "vertical-element", "circulation",
   "openings", "repetitive-detail", "ornament", "landscape"] as const;
@@ -121,6 +123,28 @@ export const ConstructionPlan = z.object({
     finish: finish.optional(),
     visibleIn, ...placement,
   })).max(24).optional(),
+  /**
+   * The massing composition beyond the drawn storeys: wings, interlocking and additive blocks, stepped terraces
+   * (setback per storey), cantilevered upper volumes (a mass starting above ground that overhangs), and voids
+   * (subtract) cut through them for courtyards, loggias and light wells. Each spans storeys `from`..`to` of the
+   * shared storey grid and gets real walls, a bay rhythm of windows, floor plates and its own roof: flat, a
+   * barrel (continuous curved roof along its long axis) or a double-curved shell. Referenced walls retain their
+   * geometry. A ground-level pavilion may explicitly be detached.
+   */
+  masses: z.array(z.object({
+    label, outline: z.array(point).min(3).max(24), from: levelIndex, to: levelIndex,
+    subtract: z.boolean().optional(),
+    detached: z.boolean().optional(),
+    setback: z.number().min(0).max(10).optional(),
+    roof: z.enum(MASS_ROOFS).optional(), rise: z.number().min(0.5).max(40).optional(),
+    roofFinish: finish.optional(),
+    entryEdge: z.number().int().min(0).max(23).optional(),
+    glazed: z.boolean().optional(), bay: z.number().min(1.5).max(12).optional(),
+    window: z.object({ width: z.number().min(0.4).max(6), height: z.number().min(0.4).max(12), sill: z.number().min(0).max(4) }).optional(),
+    thickness: z.number().min(0.1).max(2).optional(),
+    rationale: brief.optional(),
+    finish: finish.optional(), visibleIn, ...placement,
+  })).max(12).optional(),
   /**
    * Parametric architectural components: domes, drums, towers, arcades, gateways, vaults, plinths, colonnades,
    * spires, mouldings and screens. `on` seats one on another; `mirror` and `radial` repeat it symmetrically

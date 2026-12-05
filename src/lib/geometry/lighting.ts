@@ -91,12 +91,14 @@ export function buildLighting(input: Geometry, bounds: THREE.Box3, quality: Rend
   const geometry = convertGeometry(input, "m");
   const group = new THREE.Group();
   group.name = "lighting";
-  group.add(new THREE.HemisphereLight(0xdfe9f3, 0x8a7d6b, 1.1));
+  // A weak sky fill only: the environment map carries the sky, and a strong uniform fill (1.1 before) lit every
+  // face nearly alike, which flattened white buildings into one tone.
+  group.add(new THREE.HemisphereLight(0xdfe9f3, 0x8a7d6b, 0.45));
 
   const centre = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const radius = Math.max(size.length() / 2, 1);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
   sun.name = "sun";
   sun.position.copy(centre).addScaledVector(sunDirection(), radius * 2.5);
   sun.target.position.copy(centre);
@@ -111,8 +113,10 @@ export function buildLighting(input: Geometry, bounds: THREE.Box3, quality: Rend
     camera.near = radius * 0.5;
     camera.far = radius * 4.5;
     camera.updateProjectionMatrix();
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.03;
+    sun.shadow.bias = -0.0003;
+    // A normal bias fixed at 3 cm lifted shadows off every moulding and plinth, so contact shadows went missing.
+    // It now follows the shadow texel size, which is what acne actually depends on.
+    sun.shadow.normalBias = Math.max(0.006, (radius * 2 / quality.shadowMapSize) * 0.9);
     sun.shadow.radius = 4;
   }
 

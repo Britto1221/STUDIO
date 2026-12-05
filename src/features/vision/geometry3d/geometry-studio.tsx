@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Download, Save } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { ENVIRONMENT_INTENSITY, loadBundledEnvironment } from "@/lib/geometry/hdr-environment";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
@@ -40,7 +41,7 @@ type Props = {
   savedRenders?: VisionAsset[];
   comparisons?: { asset: VisionAsset; source: number; view?: ReferenceView }[];
   selectedFormId?: string;
-  onSelectForm?(id?: string): void;
+  onSelectElement?(id?: string, extend?: boolean): void;
   onSaveRender?(blob: Blob): Promise<void>;
 };
 type ViewSettings = { context: string; view?: ReferenceView; orientation?: Orientation; sectionEnabled?: boolean; eyeHeight?: string };
@@ -215,14 +216,14 @@ function notDrawnFields(geometry: Geometry): string[] {
   const out: string[] = [];
   if (geometry.facades?.length) out.push(`${geometry.facades.length} façade description${geometry.facades.length > 1 ? "s" : ""}`);
   // Walls take their element colour here; any other element's material is named, not drawn.
-  const drawnIds = new Set([...geometry.walls.map((wall) => wall.id), ...(geometry.forms ?? []).map((form) => form.id)]);
+  const drawnIds = new Set([...geometry.walls, ...(geometry.forms ?? []), ...(geometry.slabs ?? [])].map(({ id }) => id));
   const undrawnMaterials = geometry.elementMaterials?.filter((item) => !drawnIds.has(item.elementId)).length ?? 0;
   if (undrawnMaterials) out.push(`${undrawnMaterials} element material${undrawnMaterials > 1 ? "s" : ""}`);
   return out;
 }
 
 export function GeometryStudio({ geometry, recommendedView = "perspective", recommendationKey, onChange, onCapture,
-  savedRenders = [], comparisons = [], selectedFormId, onSelectForm, onSaveRender }: Props) {
+  savedRenders = [], comparisons = [], selectedFormId, onSelectElement, onSaveRender }: Props) {
   const notDrawn = notDrawnFields(geometry);
   const [settings, setSettings] = useState<ViewSettings>();
   const [comparisonId, setComparisonId] = useState("");
@@ -272,7 +273,8 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const sectionEnabled = preferences?.sectionEnabled ?? cutView;
   const { azimuth, elevation } = preferences?.orientation ?? defaultOrientation(view, section);
   const orbit = referenceViews[view].orbit || Boolean(preferences?.orientation);
-  const roofModeled = geometry.roof.kind !== "none" || geometry.forms?.some((form) => form.role === "roof");
+  const roofModeled = geometry.roof.kind !== "none" || geometry.forms?.some((form) => form.role === "roof")
+    || geometry.slabs?.some((slab) => slab.role === "roof");
   const showCover = showCoverOverride ?? (cutView || ["front", "rear", "left", "right", "aerial", "isometric"].includes(view)
     || Boolean(roofModeled && (view === "perspective" || view === "human-eye")));
   const perspective = referenceViews[view].projection === "perspective";
@@ -325,8 +327,10 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     container.replaceChildren(renderer.domElement);
 
-    const { object, ceiling, roof, wallTop, materials, textures } = buildReferenceScene(geometry, {
+    const { object, ceiling, roof, wallTop, materials, textures, ready } = buildReferenceScene(geometry, {
       textures: quality.textures && presentation === "realistic", relief: quality.relief,
+      // The photographed Poly Haven library (CC0) where textures are on; the procedural maps stay as the fallback.
+      library: quality.textures && presentation === "realistic" ? "/materials" : undefined,
       // Fine detail (voussoirs, dentils, brackets, joints) only where the device can hold it.
       detail: quality.tier === "low" ? 3 : 4,
     });
@@ -337,7 +341,21 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     const pmrem = new THREE.PMREMGenerator(renderer);
     const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = environment;
-    scene.environmentIntensity = 0.45;
+    scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
+    // The bundled HDRIs replace the room once decoded: the studio for clay and drawings, daylight for materials,
+    // the same light the still sheets use. Photographed maps arrive with them; the view redraws once all are in.
+    const loading = new AbortController();
+    let daylight: THREE.Texture | null = null;
+    void Promise.all([loadBundledEnvironment(presentation === "realistic" ? "outdoor" : "studio", loading.signal), ready()])
+      .then(([equirect]) => {
+        if (loading.signal.aborted) { equirect?.dispose(); return; }
+        if (equirect) {
+          daylight = pmrem.fromEquirectangular(equirect).texture;
+          equirect.dispose();
+          scene.environment = daylight;
+        }
+        viewport.current?.draw?.();
+      });
     const bounds = new THREE.Box3().setFromObject(object);
     const size = bounds.getSize(new THREE.Vector3());
     const sectionSurface = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: "#564e45", side: THREE.DoubleSide }));
@@ -373,7 +391,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       textures.forEach((texture) => texture.dispose());
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();
+      loading.abort();
       environment.dispose();
+      (daylight as THREE.Texture | null)?.dispose();
       pmrem.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
@@ -556,12 +576,12 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     setStillRun((run) => run + 1);
   }
 
-  function pickForm(event: PointerEvent<HTMLDivElement>) {
+  function pickElement(event: PointerEvent<HTMLDivElement>) {
     const start = tap.current;
     tap.current = null;
     const active = viewport.current, camera = renderContext.current?.camera;
     if (!start || start.id !== event.pointerId || Math.hypot(start.x - event.clientX, start.y - event.clientY) > 8
-      || !camera || !active || !geometry.forms?.length || sectionEnabled) return;
+      || !camera || !active || !onSelectElement || sectionEnabled) return;
     const rect = active.renderer.domElement.getBoundingClientRect();
     const pointer = new THREE.Vector2(2 * (event.clientX - rect.left) / rect.width - 1,
       1 - 2 * (event.clientY - rect.top) / rect.height);
@@ -571,8 +591,15 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       for (let part: THREE.Object3D | null = object; part; part = part.parent) if (!part.visible) return false;
       return true;
     });
-    const id = first?.object.userData.id;
-    if (typeof id === "string" && geometry.forms.some((form) => form.id === id)) onSelectForm?.(id);
+    const known = [...geometry.walls, ...geometry.openings, ...(geometry.forms ?? []), ...(geometry.slabs ?? []),
+      ...(geometry.columns ?? []), ...(geometry.stairs ?? []), ...(geometry.pergolas ?? [])];
+    for (let part: THREE.Object3D | null | undefined = first?.object; part; part = part.parent) {
+      const id = part.userData.id;
+      if (typeof id === "string" && known.some((item) => item.id === id)) {
+        onSelectElement(id, event.shiftKey);
+        return;
+      }
+    }
   }
 
   function cancelStillRender() {
@@ -702,7 +729,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
           onPointerMove={(event) => {
             if (tap.current && Math.hypot(tap.current.x - event.clientX, tap.current.y - event.clientY) > 8) tap.current = null;
           }}
-          onPointerCancel={() => { tap.current = null; }} onPointerUp={pickForm} />}
+          onPointerCancel={() => { tap.current = null; }} onPointerUp={pickElement} />}
         {comparison ? <figure className="grid min-w-0 gap-1">
           {comparisonPreview.reference ? <ReferencePreview asset={comparison.asset} url={comparisonPreview.reference.url} />
             : <p role="status">{comparisonPreview.failed ? "Reference image could not be opened." : "Loading reference image…"}</p>}
@@ -714,7 +741,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       {selectedForm ? <div className="grid gap-2 rounded-lg border border-line bg-raised p-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span role="status">Selected for editing · {selectedForm.label}</span>
-          <Button size="sm" variant="ghost" onClick={() => onSelectForm?.()}>Clear selection</Button>
+          <Button size="sm" variant="ghost" onClick={() => onSelectElement?.()}>Clear selection</Button>
         </div>
         <FormDimensions key={JSON.stringify(selectedForm)} geometry={geometry} form={selectedForm} onChange={onChange} />
       </div> : null}

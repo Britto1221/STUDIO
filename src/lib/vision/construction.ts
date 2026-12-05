@@ -12,6 +12,7 @@ import { expandConcept } from "../architecture/knowledge";
 import { critiqueFacade } from "../architecture/assess";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
+import { compileMasses } from "./massing";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
 type Point = Geometry["floor"][number];
@@ -129,6 +130,43 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       outline: terrace ? below : ring, holes: storey.voids,
       base: level.base, thickness: storey.slabThickness, levelId: level.id, provenance: evidence(slabId, storey.visibleIn) });
   }
+  // The composed masses on the same storey grid; a void inside the drawn storeys opens their plates and roof.
+  const composed = plan.masses?.length ? compileMasses(plan.masses, {
+    levels, rings, slabThickness: plan.levels.map((storey) => storey.slabThickness), finish,
+    evidence: (id, sources) => sources?.length ? evidence(id, sources) : "proposed",
+  }) : undefined;
+  if (composed) {
+    issues.push(...composed.issues);
+    // Referenced walls and deliberate partitions retain their geometry. Only inferred perimeter is dissolved.
+    for (const [i, storey] of plan.levels.entries()) {
+      for (const [j, edge] of storey.perimeter.entries()) {
+        const id = `${levels[i].id}-wall-${j + 1}`;
+        const index = walls.findIndex((wall) => wall.id === id);
+        const wall = walls[index];
+        const pieces = composed.exterior(i, wall.a, wall.b, wall.provenance === "observed" || Boolean(wall.curveOffset));
+        if (pieces.length === 1 && segLength(wall.a, pieces[0][0]) < 1e-6 && segLength(wall.b, pieces[0][1]) < 1e-6) continue;
+        const hosted = openings.filter((opening) => opening.wallId === id);
+        for (let k = openings.length - 1; k >= 0; k--) if (openings[k].wallId === id) openings.splice(k, 1);
+        walls.splice(index, 1, ...pieces.map(([a, b], k) => {
+          const wallId = k ? `${id}-part-${k + 1}` : id;
+          if (k) finish(wallId, edge.finish);
+          const start = segLength(wall.a, a), end = segLength(wall.a, b);
+          for (const opening of hosted) {
+            if (opening.offset < start - 1e-6 || opening.offset + opening.width > end + 1e-6) continue;
+            openings.push({ ...opening, wallId, offset: Math.max(0, opening.offset - start) });
+          }
+          return { ...wall, id: wallId, a, b };
+        }));
+      }
+    }
+    composed.buildWalls();
+    walls.push(...composed.walls);
+    openings.push(...composed.openings);
+  }
+  for (const mass of plan.masses ?? []) {
+    uncertainty.push({ elementId: `mass:${mass.label}`.slice(0, 60), level: mass.visibleIn?.length ? "medium" : "high",
+      reason: `${mass.subtract ? "Void" : "Mass"} composed${mass.rationale ? `: ${mass.rationale}` : ""}`.slice(0, 200) });
+  }
   const stairs = (plan.stairs ?? []).flatMap((stair, index) => {
     const from = levels[stair.from], to = levels[stair.from + 1];
     if (!from || !to || !stair.path.some((point, i) => i > 0 && segLength(point, stair.path[i - 1]) > 0.01)) {
@@ -161,17 +199,23 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       base: level.base, levelId: level.id, provenance: evidence(id, pergola.visibleIn) }];
   });
   const placed = placeElements(plan, { top, levels, ground: slabs[0].outline, evidence, finish, issues, uncertainty });
-  const forms = placed.forms;
+  const forms = [...placed.forms, ...(composed?.forms ?? [])];
   if (plan.roof.kind !== "none" && forms.some((form) => form.role === "roof")) {
     issues.push("Choose one main roof system. Use the parametric roof or the standard roof.");
   }
   const roofEvidence = plan.roof.kind === "none" ? undefined : evidence("roof", plan.roof.visibleIn);
   if (issues.length) return fail(...[...new Set(issues.splice(0))]);
+  const flatPlate = composed && plan.roof.kind === "flat" && {
+    id: "roof", spaceId: "roof", label: "Main roof", outline: rings.at(-1)!, role: "roof" as const,
+    base: top, thickness: plan.levels.at(-1)!.slabThickness, provenance: roofEvidence!,
+  };
+  const finalSlabs = composed ? composed.plates(slabs, flatPlate || undefined) : slabs;
+  if (composed?.issues.length) return fail(...composed.issues);
   const facades = plan.references.flatMap((reference) => reference.role === "geometry" && reference.side ? [{
     side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,
   }] : []);
   const parsed = Geometry.safeParse({
-    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs, stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
+    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs: finalSlabs, stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
     ...(placed.assemblies.length ? { assemblies: placed.assemblies } : {}),
     ...(plan.strategy || plan.design ? { design: {
       typology: plan.strategy?.typology ?? "building", composition: plan.strategy?.composition ?? "freeform", primary: plan.strategy?.primary,
@@ -185,6 +229,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     } } : {}),
     ceiling: false, materials: plan.materials,
     roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
+    ...(composed ? { footprints: composed.footprints } : {}),
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
     sourceLinks: links, uncertainty,
   });

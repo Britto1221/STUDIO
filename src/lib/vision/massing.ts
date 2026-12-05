@@ -1,0 +1,268 @@
+import type { ConstructionPlan } from "./construction-schema";
+import type { Geometry } from "./schemas";
+import polygon, { type MultiPolygon } from "polygon-clipping";
+import { isSelfIntersecting, polygonArea, segLength } from "../geometry/validate";
+
+type Point = [number, number];
+type Mass = NonNullable<ConstructionPlan["masses"]>[number];
+type Level = { id: string; name: string; base: number; height: number };
+type Footprint = NonNullable<Geometry["footprints"]>[number];
+type Slab = NonNullable<Geometry["slabs"]>[number];
+type Segment = [Point, Point];
+
+/**
+ * Compile the plan's masses (wings, interlocking blocks, terraces, cantilevers, voids and their roofs) into
+ * ordinary walls, openings, floor plates and roof forms on the shared storey grid.
+ */
+export function compileMasses(masses: Mass[], context: {
+  levels: Level[]; rings: Point[][]; slabThickness: number[];
+  evidence: (id: string, sources?: number[]) => "observed" | "inferred" | "proposed";
+  finish: (id: string, value?: Mass["finish"]) => void;
+}) {
+  const { levels, rings } = context;
+  const walls: Geometry["walls"] = [];
+  const openings: Geometry["openings"] = [];
+  const floors: Slab[] = [];
+  const roofs: Slab[] = [];
+  const forms: NonNullable<Geometry["forms"]> = [];
+  const footprints: Footprint[] = [];
+  const issues: string[] = [];
+  const storeys = levels.map((level, index) => ({
+    level, primary: rings[index], entries: [] as { mass: Mass; id: string; outline: Point[] }[],
+    voids: [] as Point[][], boundary: [] as Segment[], claimed: [] as Segment[], occupied: [] as MultiPolygon,
+  }));
+  for (const [index, mass] of masses.entries()) {
+    if (mass.from > mass.to || !levels[mass.to]) {
+      issues.push(`Mass ${mass.label} needs storeys that exist (${mass.from + 1} to ${mass.to + 1}).`);
+      continue;
+    }
+    const ring = orient(mass.outline);
+    if (polygonArea(ring) < 4 || isSelfIntersecting(ring)) {
+      issues.push(`Mass ${mass.label} needs a simple footprint of at least 4 m².`);
+      continue;
+    }
+    const id = `mass-${index + 1}-${mass.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 22)}`;
+    for (let i = mass.from; i <= mass.to; i++) {
+      const inset = (mass.setback ?? 0) * (i - mass.from);
+      const outline = inset ? offsetPolygon(ring, -inset) : ring;
+      if (polygonArea(outline) < 2 || isSelfIntersecting(outline) || outline.some((p, j) => {
+        const next = outline[(j + 1) % outline.length], original = ring[(j + 1) % ring.length];
+        return (next[0] - p[0]) * (original[0] - ring[j][0]) + (next[1] - p[1]) * (original[1] - ring[j][1]) <= 0;
+      })) {
+        issues.push(`Mass ${mass.label} has an invalid setback at storey ${i + 1}.`);
+        break;
+      }
+      storeys[i].entries.push({ mass, id, outline });
+      if (mass.subtract) storeys[i].voids.push(outline);
+    }
+  }
+
+  const exterior = (i: number, a: Point, b: Point, preserve = false) => {
+    const { boundary, claimed } = storeys[i];
+    const pieces: Segment[] = preserve ? [[a, b]] : boundaryPieces(a, b, boundary, claimed);
+    claimed.push(...pieces);
+    return pieces;
+  };
+  for (const [i, storey] of storeys.entries()) {
+    const { level, primary, entries, voids } = storey;
+    footprints.push({ id: `${level.id}-footprint`, outline: primary, base: level.base, height: level.height });
+    const solids = entries.filter(({ mass }) => !mass.subtract);
+    const occupied = polygon.union([primary], ...solids.map(({ outline }) => [outline]));
+    storey.occupied = polygon.difference(occupied, ...voids.map((outline) => [outline]));
+    storey.boundary = storey.occupied.flatMap((part) =>
+      part.flatMap((ring) => ring.slice(1).map((point, index): Segment => [ring[index], point])));
+    const seeds = [primary, ...solids.filter(({ mass, outline }) => mass.detached && i === 0
+      || (i > 0 && [storeys[i - 1].primary, ...storeys[i - 1].entries.filter((below) => !below.mass.subtract).map((below) => below.outline)]
+        .some((below) => overlaps(below, outline))))
+      .map(({ outline }) => outline)];
+    const pending = solids.filter(({ outline }) => !seeds.includes(outline));
+    for (let changed = true; changed && pending.length;) {
+      changed = false;
+      for (let j = pending.length - 1; j >= 0; j--) {
+        if (!seeds.some((seed) => touches(pending[j].outline, seed))) continue;
+        seeds.push(pending[j].outline);
+        pending.splice(j, 1);
+        changed = true;
+      }
+    }
+    for (const { mass } of pending) issues.push(`Mass ${mass.label} does not touch the building or a supported mass on storey ${i + 1}.`);
+    if (voids.length && !pending.length) {
+      const primaryParts = storey.occupied.filter((part) => polygon.intersection(part, [primary]).length);
+      const disconnected = storey.occupied.some((part) => !primaryParts.includes(part)
+        && !solids.some(({ mass, outline }) => mass.detached && polygon.intersection(part, [outline]).length)
+        && !(i > 0 && polygon.intersection(part, storeys[i - 1].occupied).length));
+      if (primaryParts.length !== 1 || disconnected) issues.push(`Voids separate or remove the occupied envelope on storey ${i + 1}.`);
+    }
+    for (const { mass, id, outline } of entries) {
+      const floorId = `${id}-${i + 1}`;
+      footprints.push({ id: floorId, outline, base: level.base, height: level.height, ...(mass.subtract ? { void: true } : {}) });
+      if (mass.subtract) continue;
+      const slabId = `${floorId}-slab`;
+      context.finish(slabId, mass.finish);
+      floors.push({ id: slabId, spaceId: slabId, label: `${mass.label} floor plate, storey ${i + 1}`, outline,
+        base: level.base, thickness: context.slabThickness[i] ?? 0.25, levelId: level.id, provenance: context.evidence(slabId, mass.visibleIn) });
+      const top = level.base + level.height;
+      const above = levels[i + 1];
+      const roofId = `${id}-roof${i === mass.to ? "" : `-${i + 1}`}`;
+      if (i === mass.to && (mass.roof === "barrel" || mass.roof === "shell")) {
+        const rise = mass.rise ?? Math.min(8, Math.max(1.5, shortSide(outline) * 0.3));
+        context.finish(`${roofId}-form`, mass.roofFinish);
+        forms.push({ id: `${roofId}-form`, label: `${mass.label} ${mass.roof === "barrel" ? "barrel roof" : "shell roof"}`,
+          role: mass.roof === "barrel" ? "vault" : "shell", kind: "loft", base: top, provenance: "proposed",
+          profiles: curvedRoof(outline, rise, mass.roof === "shell") });
+      } else if ((i < mass.to && mass.setback) || (i === mass.to && mass.roof !== "none")) {
+        context.finish(roofId, mass.roofFinish);
+        roofs.push({ id: roofId, spaceId: roofId, label: `${mass.label} ${i < mass.to ? "terrace" : "roof"}`, outline, holes: [],
+          role: "roof", base: top, thickness: context.slabThickness[i + 1] ?? context.slabThickness[i],
+          ...(above ? { levelId: above.id } : {}), provenance: "proposed" });
+      }
+    }
+  }
+
+  function buildWalls() {
+    for (const [i, { level, entries }] of storeys.entries()) {
+      for (const { mass, id, outline } of entries) outline.forEach((a, edge) => {
+        const b = outline[(edge + 1) % outline.length];
+        const pieces = exterior(i, a, b);
+        const sourceEdge = polygonArea(mass.outline) < 0 ? (outline.length * 2 - 2 - edge) % outline.length : edge;
+        const entry = i === mass.from && mass.entryEdge === sourceEdge
+          ? pieces.reduce((best, [p, q], k) => segLength(p, q) > (best < 0 ? 2.5 : segLength(...pieces[best])) ? k : best, -1)
+          : -1;
+        pieces.forEach(([pa, pb], k) => {
+          const wallId = `${id}-${i + 1}-${edge + 1}${k ? `-${k + 1}` : ""}`;
+          context.finish(wallId, mass.finish);
+          walls.push({ id: wallId, a: pa, b: pb, base: level.base, height: level.height, thickness: mass.thickness ?? 0.3,
+            glazed: mass.glazed, levelId: level.id, provenance: context.evidence(wallId, mass.visibleIn) });
+          if (k === entry) {
+            const width = Math.min(2.4, segLength(pa, pb) - 0.6);
+            openings.push({ id: `${wallId}-entry`, wallId, kind: "door", width, height: Math.min(2.8, level.height - 0.3),
+              offset: (segLength(pa, pb) - width) / 2, sill: 0, assembly: "glazed", levelId: level.id, provenance: "proposed" });
+          } else if (!mass.glazed) openings.push(...bays(wallId, pa, pb, level, mass));
+        });
+      });
+    }
+  }
+
+  function plates(primary: Slab[], mainRoof?: Slab) {
+    const occupied = new Map<number, MultiPolygon>();
+    return [...primary, ...floors, ...(mainRoof ? [mainRoof] : []), ...roofs].flatMap((slab, index) => {
+      const datum = Math.round(slab.base * 1e6);
+      const earlier = occupied.get(datum) ?? [];
+      const below = storeys.find(({ level }) => Math.abs(level.base + level.height - slab.base) < 1e-6);
+      const at = storeys.find(({ level }) => Math.abs(level.base - slab.base) < 1e-6);
+      const cuts = (index < primary.length + floors.length ? at?.voids : below?.voids) ?? [];
+      const shape = [slab.outline, ...(slab.holes ?? [])];
+      if (slab.provenance === "observed" && cuts.some((ring) => polygon.intersection(shape, [ring]).length)) {
+        issues.push(`A proposed void cuts the referenced plate ${slab.label}.`);
+      }
+      const pieces = polygon.difference(shape, earlier, ...cuts.map((ring) => [ring]));
+      if (pieces.length) occupied.set(datum, polygon.union(earlier, pieces));
+      return pieces.map(([outline, ...holes], k) => ({
+        ...slab, id: k ? `${slab.id}-${k + 1}` : slab.id, outline: outline.slice(0, -1), holes: holes.map((ring) => ring.slice(0, -1)),
+      }));
+    });
+  }
+  return { walls, openings, forms, footprints, issues, exterior, buildWalls, plates };
+}
+
+/** Windows on a regular bay rhythm along a wall piece, centred on it. */
+function bays(wallId: string, a: Point, b: Point, level: Level, mass: Mass): Geometry["openings"] {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const bay = mass.bay ?? 3.6;
+  const width = Math.min(mass.window?.width ?? 1.4, bay * 0.7);
+  const height = Math.min(mass.window?.height ?? level.height * 0.55, level.height - 0.6);
+  const sill = Math.min(mass.window?.sill ?? 0.9, level.height - height - 0.3);
+  const count = Math.floor((length - 0.8) / bay);
+  if (count < 1 || height <= 0.4 || sill < 0) return [];
+  const start = (length - count * bay) / 2;
+  return Array.from({ length: count }, (_, k) => ({
+    id: `${wallId}-opening-${k + 1}`, wallId, kind: "window" as const, width, height, sill,
+    offset: start + k * bay + (bay - width) / 2, levelId: level.id, provenance: "proposed" as const,
+  }));
+}
+
+/** Counter-clockwise ring. */
+function orient(ring: Point[]): Point[] {
+  return polygonArea(ring) < 0 ? [...ring].reverse() : ring;
+}
+
+/** Offset a counter-clockwise simple polygon (negative: inwards) by moving each edge and meeting neighbours. */
+export function offsetPolygon(ring: Point[], distance: number): Point[] {
+  const n = ring.length;
+  const lines = ring.map((a, i) => {
+    const b = ring[(i + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; // outward normal of a CCW ring
+    return { a: [a[0] + nx * distance, a[1] + ny * distance] as Point, d: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] as Point };
+  });
+  return lines.map((line, i) => {
+    const prev = lines[(i + n - 1) % n];
+    const cross = prev.d[0] * line.d[1] - prev.d[1] * line.d[0];
+    if (Math.abs(cross) < 1e-9) return line.a;
+    const t = ((line.a[0] - prev.a[0]) * line.d[1] - (line.a[1] - prev.a[1]) * line.d[0]) / cross;
+    return [prev.a[0] + prev.d[0] * t, prev.a[1] + prev.d[1] * t] as Point;
+  });
+}
+
+function overlaps(a: Point[], b: Point[]) {
+  return polygon.intersection([a], [b]).some(([ring]) => Math.abs(polygonArea(ring)) > 1e-6);
+}
+
+function touches(a: Point[], b: Point[]) {
+  const edges = b.map((p, i): Segment => [p, b[(i + 1) % b.length]]);
+  return overlaps(a, b) || a.some((p, i) => boundaryPieces(p, a[(i + 1) % a.length], edges, []).some(([x, y]) => segLength(x, y) >= 0.3));
+}
+
+/** The intervals on a source edge that belong to the occupied envelope and have no earlier owner. */
+function boundaryPieces(a: Point, b: Point, boundary: Segment[], claimed: Segment[]): Segment[] {
+  const length = segLength(a, b);
+  if (length < 1e-6) return [];
+  const ux = (b[0] - a[0]) / length, uy = (b[1] - a[1]) / length;
+  const epsilon = 1e-6;
+  const intervals = (edges: Segment[]) => edges.flatMap(([p, q]) => {
+    const offLine = ([x, y]: Point) => Math.abs((x - a[0]) * uy - (y - a[1]) * ux) > epsilon;
+    if (offLine(p) || offLine(q)) return [];
+    const project = ([x, y]: Point) => (x - a[0]) * ux + (y - a[1]) * uy;
+    const start = Math.max(0, Math.min(project(p), project(q))), end = Math.min(length, Math.max(project(p), project(q)));
+    return end - start > epsilon ? [[start, end]] : [];
+  });
+  const allowed = intervals(boundary), taken = intervals(claimed);
+  const stops = [...new Set([...allowed, ...taken].flat())].sort((x, y) => x - y);
+  const ranges: number[][] = [];
+  for (let i = 1; i < stops.length; i++) {
+    const start = stops[i - 1], end = stops[i], mid = (start + end) / 2;
+    if (end - start <= epsilon || !allowed.some(([lo, hi]) => lo <= mid && mid <= hi)
+      || taken.some(([lo, hi]) => lo <= mid && mid <= hi)) continue;
+    const last = ranges.at(-1);
+    if (last && start - last[1] <= epsilon) last[1] = end;
+    else ranges.push([start, end]);
+  }
+  const at = (t: number): Point => [a[0] + t * ux, a[1] + t * uy];
+  return ranges.map(([start, end]) => [at(start), at(end)]);
+}
+
+function shortSide(ring: Point[]) {
+  const xs = ring.map(([x]) => x), ys = ring.map(([, y]) => y);
+  return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+}
+
+/**
+ * A continuous curved roof as loft profiles over the roof outline: each profile is the outline drawn in towards
+ * the long axis (barrel) or towards the centre (shell) on an elliptical section, so the ruled surface between
+ * them follows a smooth curve from eaves to crown.
+ */
+function curvedRoof(ring: Point[], rise: number, shell: boolean) {
+  const xs = ring.map(([x]) => x), ys = ring.map(([, y]) => y);
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const alongX = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
+  const steps = [0, 0.38, 0.68, 0.88, 0.985];
+  return steps.map((s) => {
+    const shrink = Math.max(0.04, Math.sqrt(1 - s * s));
+    return {
+      elevation: rise * s,
+      outline: ring.map(([x, y]): Point => shell
+        ? [cx + (x - cx) * shrink, cy + (y - cy) * shrink]
+        : alongX ? [x, cy + (y - cy) * shrink] : [cx + (x - cx) * shrink, y]),
+    };
+  });
+}

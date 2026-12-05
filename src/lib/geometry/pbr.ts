@@ -34,6 +34,26 @@ const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile:
   bronze: { roughness: 0.48, metalness: 0.75, tile: 1 },
 };
 
+/**
+ * Photographed surfaces from Poly Haven (CC0, see public/materials/LICENSE.md): the folder and the real size one
+ * image covers, in metres, as Poly Haven measured it. Kinds without a set keep the procedural pattern.
+ */
+export const PHOTO_SURFACES: Partial<Record<SurfaceKind, { folder: string; size: number; normal: number; albedo: number; rough: number }>> = {
+  // albedo and rough: the mean of the diffuse (sRGB) and roughness maps, measured from the files, so the element's
+  // own colour and the surface's roughness stay the averages and the photograph only adds variation.
+  marble: { folder: "marble", size: 1.5, normal: 0.25, albedo: 0.9, rough: 0.51 },
+  sandstone: { folder: "sandstone", size: 3, normal: 0.5, albedo: 0.58, rough: 0.51 },
+  limestone: { folder: "limestone", size: 1.5, normal: 0.35, albedo: 0.62, rough: 0.51 },
+  stone: { folder: "stone", size: 2.5, normal: 0.55, albedo: 0.26, rough: 0.84 },
+  concrete: { folder: "concrete", size: 2.71, normal: 0.4, albedo: 0.52, rough: 0.74 },
+  brick: { folder: "brick", size: 1, normal: 0.6, albedo: 0.35, rough: 0.53 },
+  timber: { folder: "timber", size: 1, normal: 0.45, albedo: 0.58, rough: 0.93 },
+  plaster: { folder: "plaster", size: 2, normal: 0.3, albedo: 0.65, rough: 0.92 },
+  render: { folder: "plaster", size: 2, normal: 0.3, albedo: 0.65, rough: 0.92 },
+  granite: { folder: "granite", size: 1.9, normal: 0.4, albedo: 0.39, rough: 0.84 },
+  roof: { folder: "roof", size: 4, normal: 0.6, albedo: 0.24, rough: 0.93 },
+};
+
 /** Texture scale of a surface: the metres one texture repeat covers. */
 export const tileSize = (kind: SurfaceKind) => SURFACE[kind].tile;
 
@@ -136,13 +156,34 @@ export type SurfaceFactory = {
   get(kind: SurfaceKind, color: string): THREE.Material;
   materials: THREE.Material[];
   textures: THREE.Texture[];
+  /** Resolves when every photographed map has loaded (or failed and fallen back to its tint). */
+  ready(): Promise<void>;
 };
 
 /**
  * Creates and caches surfaces. `textures: false` gives plain PBR colours (low-quality devices); `relief: false`
  * keeps the colour patterns but leaves out normal maps.
  */
-export function surfaceFactory(options: { textures?: boolean; relief?: boolean } = {}): SurfaceFactory {
+export function surfaceFactory(options: { textures?: boolean; relief?: boolean; library?: string } = {}): SurfaceFactory {
+  const pending: Promise<void>[] = [];
+  const photos = new Map<string, THREE.Texture>();
+  /** A photographed map, scaled so the mesh's UVs (in units of the kind's procedural tile) give its real size. */
+  const photo = (kind: SurfaceKind, map: "diff" | "nor" | "rough") => {
+    const set = PHOTO_SURFACES[kind]!;
+    const url = `${options.library}/${set.folder}/${map}.jpg`;
+    const key = `${url}|${SURFACE[kind].tile}`;
+    const existing = photos.get(key);
+    if (existing) return existing;
+    let texture!: THREE.Texture;
+    pending.push(new Promise<void>((resolve) => { texture = new THREE.TextureLoader().load(url, () => resolve(), undefined, () => resolve()); }));
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = map === "diff" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texture.anisotropy = 8;
+    const repeat = SURFACE[kind].tile / set.size;
+    texture.repeat.set(repeat, repeat);
+    photos.set(key, texture);
+    return texture;
+  };
   const textures = new Map<SurfaceKind, THREE.DataTexture>();
   const cache = new Map<string, THREE.Material>();
   const normals = new Map<SurfaceKind, THREE.DataTexture | null>();
@@ -187,25 +228,44 @@ export function surfaceFactory(options: { textures?: boolean; relief?: boolean }
       const { roughness, metalness } = SURFACE[kind];
       let material: THREE.Material;
       if (kind === "glass") {
-        material = new THREE.MeshPhysicalMaterial({
-          color, roughness, metalness, transparent: true, opacity: 0.3, ior: 1.5, reflectivity: 0.6,
-          envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false,
-        });
+        // Architectural glass: a faint green-grey tint that transmits the (darker) interior and reflects the sky
+        // strongly at grazing angles, as float glass does. A 30 %-opaque pale blend read as milky plastic, and 92 %
+        // transmission read as no glass at all (the sky straight through a tower); 60 % through a grey tint keeps the
+        // pane present, with the interior darker than the reflection, as tinted low-e glazing is in daylight. Devices
+        // without textures get a darker blended pane instead of transmission, which costs an extra pass.
+        material = options.textures === false
+          ? new THREE.MeshPhysicalMaterial({ color: "#5d6f76", roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62,
+            ior: 1.52, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false })
+          : new THREE.MeshPhysicalMaterial({ color: "#9fb2b2", roughness: 0.03, metalness: 0, transmission: 0.6, thickness: 0.012,
+            ior: 1.52, specularIntensity: 1, envMapIntensity: 2, side: THREE.FrontSide, attenuationColor: new THREE.Color("#c8ddd6"), attenuationDistance: 0.6 });
+        void color;
       } else {
         const textured = options.textures !== false && kind !== "frame" && kind !== "metal" && kind !== "bronze";
-        const relief = textured && options.relief !== false ? normalMap(kind) : undefined;
-        material = new THREE.MeshStandardMaterial({
-          color, roughness, metalness, side: THREE.DoubleSide,
-          ...(textured ? { map: texture(kind) } : {}),
-          ...(relief ? { normalMap: relief, normalScale: new THREE.Vector2(0.6, 0.6) } : {}),
-        });
+        const set = textured && options.library ? PHOTO_SURFACES[kind] : undefined;
+        if (set) {
+          // Photographed albedo, roughness and relief at real scale; the element's colour tints it.
+          const tint = new THREE.Color(color).multiplyScalar(1 / Math.pow(set.albedo, 2.2));
+          material = new THREE.MeshStandardMaterial({
+            color: tint, roughness: Math.min(1, roughness / set.rough), metalness, side: THREE.DoubleSide,
+            map: photo(kind, "diff"), roughnessMap: photo(kind, "rough"),
+            ...(options.relief !== false ? { normalMap: photo(kind, "nor"), normalScale: new THREE.Vector2(set.normal, set.normal) } : {}),
+          });
+        } else {
+          const relief = textured && options.relief !== false ? normalMap(kind) : undefined;
+          material = new THREE.MeshStandardMaterial({
+            color, roughness, metalness, side: THREE.DoubleSide,
+            ...(textured ? { map: texture(kind) } : {}),
+            ...(relief ? { normalMap: relief, normalScale: new THREE.Vector2(0.6, 0.6) } : {}),
+          });
+        }
       }
       material.userData = { surface: kind };
       cache.set(key, material);
       return material;
     },
     get materials() { return [...cache.values()]; },
-    get textures() { return [...textures.values(), ...[...normals.values()].filter((map): map is THREE.DataTexture => map !== null)]; },
+    get textures() { return [...textures.values(), ...photos.values(), ...[...normals.values()].filter((map): map is THREE.DataTexture => map !== null)]; },
+    ready: () => Promise.all(pending).then(() => undefined),
   };
 }
 

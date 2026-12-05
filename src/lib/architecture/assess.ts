@@ -12,7 +12,7 @@ import { concept, conceptsForForm } from "./knowledge";
  * roofed. Each finding names its elements and says why. There is no score: the checks inform, they do not grade.
  */
 export type DesignFinding = {
-  kind: "blank-side" | "floating" | "foreign" | "proportion" | "roof" | "facade";
+  kind: "blank-side" | "floating" | "foreign" | "proportion" | "roof" | "facade" | "composition";
   level: "issue" | "note"; message: string; elementIds: string[];
   /** A bounded, validated change that answers the finding; never offered against a confirmed façade. */
   fix?: Extract<ModelOperation, { kind: "set_facade" }>[];
@@ -30,6 +30,89 @@ function cross(p: Point, r: Point, a: Point, b: Point) {
   const t = ((a[0] - p[0]) * s[1] - (a[1] - p[1]) * s[0]) / d;
   const u = ((a[0] - p[0]) * r[1] - (a[1] - p[1]) * r[0]) / d;
   return t > 0 && u >= 0 && u <= 1;
+}
+
+/**
+ * Spatial checks on the composed masses (Geometry.footprints): does an axial composition stay symmetric about its
+ * axis, do wings stay subordinate to the primary volume, are courts wide enough for daylight, and how far does a
+ * cantilever reach beyond what carries it. Notes inform; an issue marks a reach that needs a decision.
+ */
+export function critiqueComposition(model: Geometry): DesignFinding[] {
+  const findings: DesignFinding[] = [];
+  const footprints = model.footprints ?? [];
+  if (!footprints.some((item) => item.id.startsWith("mass-"))) return findings;
+  const groups = new Map<string, NonNullable<Geometry["footprints"]>>();
+  for (const item of footprints) {
+    if (!item.id.startsWith("mass-")) continue;
+    const key = item.id.replace(/-\d+$/, "");
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  const primary = footprints.filter((item) => item.id.startsWith("level-"));
+  const ground = primary[0];
+  if (!ground) return findings;
+  const box = (ring: Point[]) => {
+    const xs = ring.map(([x]) => x), ys = ring.map(([, y]) => y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const area = (ring: Point[]) => Math.abs(ring.reduce((sum, [x, y], i) => { const [nx, ny] = ring[(i + 1) % ring.length]; return sum + x * ny - nx * y; }, 0) / 2);
+  const axis = (box(ground.outline).x0 + box(ground.outline).x1) / 2;
+  const primaryTop = Math.max(...primary.map((item) => item.base + item.height));
+  const name = (key: string) => key.replace(/^mass-\d+-/, "").replace(/-/g, " ");
+  const axial = model.design?.composition === "axial-symmetric" || model.design?.composition === "bilateral";
+  const solids = [...groups.entries()].filter(([, items]) => !items[0].void);
+
+  for (const [key, items] of solids) {
+    const lowest = items.reduce((p, q) => (q.base < p.base ? q : p));
+    const b = box(lowest.outline);
+    const top = Math.max(...items.map((item) => item.base + item.height));
+    if (axial) {
+      const centred = Math.abs((b.x0 + b.x1) / 2 - axis) < 0.6;
+      const twin = solids.some(([other, list]) => other !== key && list.some((item) => {
+        const o = box(item.outline);
+        return Math.abs(o.x0 - (2 * axis - b.x1)) < 1 && Math.abs(o.x1 - (2 * axis - b.x0)) < 1 && Math.abs(o.y0 - b.y0) < 1 && Math.abs(o.y1 - b.y1) < 1;
+      }));
+      if (!centred && !twin) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
+        message: `The ${name(key)} sits off the composition's axis without a twin: mirror it about the axis or centre it, or choose an asymmetric composition.` });
+      if (top >= primaryTop - 0.05 && area(lowest.outline) >= area(ground.outline) * 0.5) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
+        message: `The ${name(key)} rises to the primary volume's full height with half its footprint or more, so the two compete. Lower it a storey to keep the hierarchy.` });
+    }
+    // Cantilever: how far the lowest storey reaches past the solids of the storey below.
+    if (lowest.base > 0.05) {
+      const below = footprints.filter((item) => !item.void && Math.abs(item.base + item.height - lowest.base) < 0.05);
+      const reach = Math.max(0, ...lowest.outline.map((p) => {
+        if (below.some((item) => inside(p, item.outline))) return 0;
+        return Math.min(...below.flatMap((item) => item.outline.map((a, i) => toSegment(p, a, item.outline[(i + 1) % item.outline.length]))));
+      }));
+      if (reach > 10) findings.push({ kind: "composition", level: "issue", elementIds: items.map(({ id }) => id),
+        message: `The ${name(key)} cantilevers ${reach.toFixed(1)} m. Beyond about 10 m it needs a storey-deep truss or a support below: decide which, and express it.` });
+      else if (reach > 1.5) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
+        message: `The ${name(key)} cantilevers ${reach.toFixed(1)} m: a deep edge beam or an expressed transfer structure would show how it is carried.` });
+    }
+  }
+  for (const [key, items] of groups) {
+    if (!items[0].void) continue;
+    const b = box(items[0].outline);
+    const width = Math.min(b.x1 - b.x0, b.y1 - b.y0);
+    const height = Math.max(...items.map((item) => item.base + item.height)) - Math.min(...items.map((item) => item.base));
+    if (width < height * 0.5) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
+      message: `The ${name(key)} is ${width.toFixed(1)} m across between walls ${height.toFixed(1)} m high: a light well rather than a court. Widen it if it is meant to be lived in.` });
+  }
+  return findings;
+}
+
+function inside([px, py]: Point, ring: Point[]) {
+  let crossings = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
+  }
+  return crossings % 2 === 1;
+}
+
+function toSegment(p: Point, a: Point, b: Point) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
 }
 
 /**
@@ -183,8 +266,10 @@ export function assessDesign(model: Geometry): DesignAssessment {
   }
 
   findings.push(...critiqueFacade(model, levels));
+  findings.push(...critiqueComposition(model));
 
-  if (model.roof.kind === "none" && !forms.some(({ role }) => ["roof", "shell", "dome", "vault"].includes(role))) {
+  if (model.roof.kind === "none" && !model.slabs?.some(({ role }) => role === "roof")
+    && !forms.some(({ role }) => ["roof", "shell", "dome", "vault"].includes(role))) {
     findings.push({ kind: "roof", level: "note", elementIds: [], message: "The model has no roof: add one, or confirm that the top storey is an open terrace." });
   }
 

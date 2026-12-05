@@ -22,13 +22,26 @@ const FRAME = "#3d3a36";
 const GLASS = "#cfe3ea";
 
 /** Which side of a straight wall is outside: +1 for its right (local +z), -1 for its left, 0 when neither or both. */
-function exteriorSide(wall: Geometry["walls"][number], walls: Geometry["walls"]) {
+function exteriorSide(wall: Geometry["walls"][number], walls: Geometry["walls"], footprints?: Geometry["footprints"]) {
   const peers = walls.filter((other) => Math.abs((other.base ?? 0) - (wall.base ?? 0)) < 0.05);
-  const inside = ([px, py]: [number, number]) => {
+  const within = (ring: [number, number][], [px, py]: [number, number]) => {
     let crossings = 0;
-    for (const { a, b } of peers) if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
+    }
     return crossings % 2 === 1;
   };
+  // With composed volumes, a point is inside when it is in a solid of this storey and not in a void; the wall
+  // parity alone misreads walls where volumes interlock.
+  const here = footprints?.filter((item) => Math.abs(item.base - (wall.base ?? 0)) < 0.05);
+  const inside = here?.length
+    ? (p: [number, number]) => here.some((item) => !item.void && within(item.outline, p)) && !here.some((item) => item.void && within(item.outline, p))
+    : ([px, py]: [number, number]) => {
+      let crossings = 0;
+      for (const { a, b } of peers) if ((a[1] > py) !== (b[1] > py) && px < a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) crossings++;
+      return crossings % 2 === 1;
+    };
   const dx = wall.b[0] - wall.a[0], dy = wall.b[1] - wall.a[1], length = Math.hypot(dx, dy) || 1;
   const mid: [number, number] = [(wall.a[0] + wall.b[0]) / 2, (wall.a[1] + wall.b[1]) / 2];
   const reach = wall.thickness / 2 + 0.3;
@@ -43,7 +56,29 @@ function exteriorSide(wall: Geometry["walls"][number], walls: Geometry["walls"])
  */
 export type SceneDetail = 1 | 2 | 3 | 4;
 
-export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail } = {}) {
+/**
+ * Where components stand against a wall's face (portals, alcoves, porticoes, arcades), as zones in the wall's frame,
+ * so the façade grammar composes around them instead of over them.
+ */
+function occupiedZones(wall: Geometry["walls"][number], forms: NonNullable<Geometry["forms"]>, length: number, base: number) {
+  const zones: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const [ax, ay] = wall.a, ux = (wall.b[0] - ax) / length, uy = (wall.b[1] - ay) / length;
+  for (const form of forms) {
+    if (form.kind !== "component" || !["gateway", "portico", "arcade", "colonnade"].includes(form.component.type)) continue;
+    const spec = form.component as { width?: number; length?: number; depth?: number; height?: number };
+    const along = (form.center[0] - ax) * ux + (form.center[1] - ay) * uy;
+    const across = Math.abs(-(form.center[0] - ax) * uy + (form.center[1] - ay) * ux);
+    const half = (spec.width ?? spec.length ?? 0) / 2, depth = spec.depth ?? 1;
+    if (!half || across > wall.thickness / 2 + depth + 0.5 || along + half < 0 || along - half > length) continue;
+    // Only a component facing along this wall (its width runs with the wall) composes its face.
+    const turn = THREE.MathUtils.degToRad(form.rotation ?? 0), wallAngle = Math.atan2(uy, ux);
+    if (Math.abs(Math.sin(turn - wallAngle)) > 0.3) continue;
+    zones.push({ x0: along - half, x1: along + half, y0: form.base - base, y1: form.base - base + (spec.height ?? wall.height) });
+  }
+  return zones;
+}
+
+export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail; /** Base URL of the photographed material library (public/materials). */ library?: string } = {}) {
   const geometry = convertGeometry(input, "m");
   const object = new THREE.Group();
   const surfaces = surfaceFactory(options);
@@ -101,7 +136,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
 
     const surface = surfaceOf(wall.id);
     const glazed = wall.glazed || surface.kind === "glass";
-    const out = facade && detail >= 3 && !path.arc ? exteriorSide(wall, geometry.walls) : 0;
+    const out = facade && detail >= 3 && !path.arc ? exteriorSide(wall, geometry.walls, geometry.footprints) : 0;
     if (facade && out) {
       const base = wall.base ?? 0, top = base + wall.height;
       const above = geometry.walls.some((other) => Math.abs((other.base ?? 0) - top) < 0.05
@@ -112,6 +147,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
         openings: geometry.openings.filter(({ wallId }) => wallId === wall.id),
         storey: Math.max(0, levelBases.indexOf(Math.round(base * 100) / 100)), storeys: levelBases.length,
         top: !above, pitched: geometry.roof.kind === "gable" || geometry.roof.kind === "shed",
+        occupied: occupiedZones(wall, geometry.forms ?? [], length, base),
       }, facade, {
         body: surface.material, accent: surfaces.get(surface.kind, shade(color, 0.86)), frame: frameMaterial, glass: glassMaterial,
         leaf: surfaces.get("timber", "#574236"), tile: tileSize(surface.kind),
@@ -210,7 +246,12 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     object.add(mesh);
   }
 
-  addBuildingParts(object, geometry, { floor: floorMaterial, wall: surfaces.get("concrete", geometry.materials.walls), roof: surfaces.get("timber", geometry.materials.roof) });
+  addBuildingParts(object, geometry, {
+    floor: floorMaterial, wall: surfaces.get("concrete", geometry.materials.walls), roof: surfaces.get("timber", geometry.materials.roof),
+  }, (slab) => {
+    if (own.has(slab.id)) return surfaceOf(slab.id).material;
+    return slab.role === "roof" ? surfaces.get("concrete", geometry.materials.roof) : floorMaterial;
+  });
 
   const formRoof = (geometry.forms ?? []).some((form) => form.role === "roof");
   for (const form of geometry.forms ?? []) {
@@ -226,7 +267,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     const body = surfaces.get(kind, color);
     const slots = (slot: ComponentSlot) => slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
-    const group = buildFormMesh(form, body, tileSize(kind), slots, detail >= 3);
+    const group = buildFormMesh(form, body, tileSize(kind), slots, detail);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
     object.add(group);
   }
@@ -238,10 +279,13 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   ceiling.receiveShadow = true;
   const roof = new THREE.Group();
   if (geometry.ceiling && wallTop > 0) object.add(ceiling);
-  if (geometry.roof.kind !== "none" && wallTop > 0 && !formRoof) {
+  const plateRoof = geometry.slabs?.some((slab) => slab.role === "roof" && slab.spaceId === "roof");
+  if (geometry.roof.kind !== "none" && wallTop > 0 && !formRoof && !plateRoof) {
     const roofContour = geometry.roof.outline?.map(([x, y]) => new THREE.Vector2(x, y)) ?? contour;
     if (geometry.roof.kind === "flat") {
-      const roofCap = new THREE.ExtrudeGeometry(new THREE.Shape(roofContour), { depth: 0.12, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      const cap = new THREE.Shape(roofContour);
+      cap.holes = (geometry.roof.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
+      const roofCap = new THREE.ExtrudeGeometry(cap, { depth: 0.12, bevelEnabled: false }).rotateX(-Math.PI / 2);
       const mesh = solid(new THREE.Mesh(scaleUv(roofCap, tileSize("roof")), roofMaterial), "roof");
       mesh.position.y = wallTop;
       roof.add(mesh);
@@ -270,13 +314,14 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     object.add(roof);
   }
 
-  return { object, ceiling, roof, wallTop, materials: surfaces.materials, textures: surfaces.textures };
+  return { object, ceiling, roof, wallTop, materials: surfaces.materials, textures: surfaces.textures, ready: surfaces.ready };
 }
 
 type Materials = { floor: THREE.Material; wall: THREE.Material; roof: THREE.Material };
 
 /** Slabs, stairs, pergolas and columns of a building reconstructed from drawings. */
-function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Materials) {
+function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Materials,
+  slabMaterial: (slab: NonNullable<Geometry["slabs"]>[number]) => THREE.Material) {
   const box = (w: number, h: number, d: number, material: THREE.Material) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     mesh.castShadow = true;
@@ -302,13 +347,16 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
   for (const slab of geometry.slabs ?? []) {
     const shape = new THREE.Shape(slab.outline.map(([x, y]) => new THREE.Vector2(x, y)));
     shape.holes = (slab.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
-    const mesh = new THREE.Mesh(scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2), materials.floor);
+    const mesh = new THREE.Mesh(scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2), slabMaterial(slab));
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = slab.base - slab.thickness;
+    // A 10 mm floor finish above the structural datum, so the slab's top never shares a plane with the walls
+    // below it or a platform it stands on; coplanar faces flicker.
+    mesh.position.y = slab.base - slab.thickness + (geometry.footprints ? 0 : 0.01);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     // The outline is kept so a section can cut the slab exactly.
-    mesh.userData = { kind: "slab", id: slab.spaceId, outline: slab.outline, holes: slab.holes ?? [], base: slab.base, thickness: slab.thickness };
+    mesh.name = slab.id;
+    mesh.userData = { kind: "slab", id: slab.id, role: slab.role, outline: slab.outline, holes: slab.holes ?? [], base: slab.base, thickness: slab.thickness };
     object.add(mesh);
   }
 

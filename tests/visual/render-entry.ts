@@ -7,6 +7,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { createReferenceCamera, defaultOrientation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
+import { decodeHdrEnvironment, ENVIRONMENT_INTENSITY, ENVIRONMENTS, type EnvironmentName } from "@/lib/geometry/hdr-environment";
 import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
 import { compileConstruction } from "@/lib/vision/construction";
 import { applyOperations, type ModelOperation } from "@/lib/model/operations";
@@ -14,8 +15,9 @@ import { exportModelGlb } from "@/features/vision/export/model";
 import type { Geometry } from "@/lib/vision/schemas";
 import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
 import { completionBenchmarks } from "../fixtures/architecture/completion";
+import { compositionBenchmarks } from "../fixtures/architecture/composition";
 
-const benchmarks = [...historical, ...completionBenchmarks];
+const benchmarks = [...historical, ...completionBenchmarks, ...compositionBenchmarks];
 
 // Offline render harness: the product's own scene, lighting and camera code on benchmark models, so geometry
 // can be inspected without the app, an account or any network. Not shipped.
@@ -26,17 +28,39 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const pmrem = new THREE.PMREMGenerator(renderer);
+const room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const environments = new Map<EnvironmentName, THREE.Texture>();
+/** The bundled HDRIs, prefiltered once. Without them (files missing) the neutral room is used. */
+async function loadEnvironments() {
+  if (environments.size) return;
+  for (const [name, { url }] of Object.entries(ENVIRONMENTS) as [EnvironmentName, { url: string }][]) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) continue;
+      const equirect = decodeHdrEnvironment(await response.arrayBuffer(), 4096);
+      environments.set(name, pmrem.fromEquirectangular(equirect).texture);
+      equirect.dispose();
+    } catch (error) { console.error("environment", name, error); }
+  }
+}
 
-function stage(model: Geometry, presentation: ModelPresentation, detail: 1 | 2 | 3 | 4 = 4) {
+/** The viewer's material library, so sheets show the same surfaces as the 3D studio. */
+const LIBRARY = "/materials";
+
+async function stage(model: Geometry, presentation: ModelPresentation, detail: 1 | 2 | 3 | 4 = 4) {
+  await loadEnvironments();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#dfe6ea");
-  scene.environment = environment;
+  // Clay is lit in the architectural studio, materials outdoors: the same choice the 3D studio makes.
+  scene.environment = (presentation === "realistic" ? environments.get("outdoor") : environments.get("studio")) ?? room;
   // The 3D studio's own exposure and environment strength, so a sheet shows what the student sees.
-  scene.environmentIntensity = 0.45;
+  scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
   renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-  const { object } = buildReferenceScene(model, { textures: true, detail });
+  const { object, ready } = buildReferenceScene(model, { textures: true, relief: true, detail, library: presentation === "realistic" ? LIBRARY : undefined });
+  await ready();
   if (presentation !== "realistic") scene.background = new THREE.Color(MODEL_PRESENTATIONS[presentation].background);
+  else if (environments.get("outdoor")) { scene.background = environments.get("outdoor")!; scene.backgroundIntensity = 0.8; }
   if (presentation !== "realistic") applyPresentation(object, presentation);
   scene.add(object);
   const bounds = new THREE.Box3().setFromObject(object);
@@ -52,8 +76,8 @@ function stage(model: Geometry, presentation: ModelPresentation, detail: 1 | 2 |
   return { scene, bounds };
 }
 
-function view(model: Geometry, name: ReferenceView, width: number, height: number, presentation: ModelPresentation) {
-  const { scene, bounds } = stage(model, presentation);
+async function view(model: Geometry, name: ReferenceView, width: number, height: number, presentation: ModelPresentation) {
+  const { scene, bounds } = await stage(model, presentation);
   const section = { axis: "x" as const, position: 50, flipped: false };
   const { camera, halfFrame, extent } = createReferenceCamera(bounds, name, defaultOrientation(name, section));
   sizeReferenceCamera(camera, width / height, halfFrame, extent);
@@ -68,7 +92,7 @@ const LABELS: Partial<Record<ReferenceView, string>> = {
 };
 
 /** One contact sheet per benchmark: a grid of views with labels. */
-function sheet(id: string, views: ReferenceView[], cell: [number, number], presentation: ModelPresentation = "realistic") {
+async function sheet(id: string, views: ReferenceView[], cell: [number, number], presentation: ModelPresentation = "realistic") {
   const benchmark = benchmarks.find((item) => item.id === id);
   if (!benchmark) throw new Error(`No benchmark ${id}`);
   const result = compileConstruction(benchmark.plan, benchmark.sources);
@@ -84,15 +108,15 @@ function sheet(id: string, views: ReferenceView[], cell: [number, number], prese
   context.font = "600 22px system-ui, sans-serif";
   context.fillText(`${benchmark.id} · ${benchmark.name}`, 16, 30);
   const started = performance.now();
-  views.forEach((name, index) => {
+  for (const [index, name] of views.entries()) {
     const x = (index % columns) * cell[0], y = 44 + Math.floor(index / columns) * cell[1];
-    context.drawImage(view(result.geometry!, name, cell[0], cell[1], presentation), x, y);
+    context.drawImage(await view(result.geometry!, name, cell[0], cell[1], presentation), x, y);
     context.fillStyle = "rgba(20,18,16,0.72)";
     context.fillRect(x + 8, y + 8, 120, 24);
     context.fillStyle = "#fff";
     context.font = "500 14px system-ui, sans-serif";
     context.fillText(LABELS[name] ?? name, x + 14, y + 25);
-  });
+  }
   let triangles = 0;
   buildReferenceScene(result.geometry, { textures: false }).object.traverse((node) => {
     if (node instanceof THREE.Mesh) triangles += (node.geometry.index?.count ?? node.geometry.getAttribute("position").count) / 3;
@@ -185,7 +209,7 @@ function compiled(id: string) {
   return { benchmark, result };
 }
 
-function detailSheet(id: string, cell: [number, number], detail: 1 | 2 | 3 | 4 = 4, set: keyof typeof SHOT_SETS = "detail") {
+async function detailSheet(id: string, cell: [number, number], detail: 1 | 2 | 3 | 4 = 4, set: keyof typeof SHOT_SETS = "detail") {
   const { benchmark, result } = compiled(id);
   const canvas = document.createElement("canvas");
   canvas.width = cell[0] * 3;
@@ -196,8 +220,8 @@ function detailSheet(id: string, cell: [number, number], detail: 1 | 2 | 3 | 4 =
   context.fillStyle = "#24211d";
   context.font = "600 22px system-ui, sans-serif";
   context.fillText(`${benchmark.id} · detail level ${detail} · ${set === "detail" ? "clay and close inspection" : "elevations, aerial and material"}`, 16, 30);
-  SHOT_SETS[set].forEach((shot, index) => {
-    const { scene, bounds } = stage(result.geometry!, shot.presentation, detail);
+  for (const [index, shot] of SHOT_SETS[set].entries()) {
+    const { scene, bounds } = await stage(result.geometry!, shot.presentation, detail);
     const camera = shot.camera(result.geometry!, bounds, cell[0] / cell[1]);
     const x = (index % 3) * cell[0], y = 44 + Math.floor(index / 3) * cell[1];
     context.drawImage(shoot(scene, camera, cell[0], cell[1]), x, y);
@@ -206,7 +230,7 @@ function detailSheet(id: string, cell: [number, number], detail: 1 | 2 | 3 | 4 =
     context.fillStyle = "#fff";
     context.font = "500 14px system-ui, sans-serif";
     context.fillText(shot.label, x + 14, y + 25);
-  });
+  }
   return { image: canvas.toDataURL("image/jpeg", 0.88) };
 }
 
@@ -215,7 +239,7 @@ function detailSheet(id: string, cell: [number, number], detail: 1 | 2 | 3 | 4 =
  * assistant applies, with the selection enforced; then one façade choice is changed. Before and after are rendered
  * with the same cameras, and the operations' reported targets are printed so nothing else is claimed to move.
  */
-function editSheet(id: string, cell: [number, number]) {
+async function editSheet(id: string, cell: [number, number]) {
   const { benchmark, result } = compiled(id);
   const before = result.geometry!;
   const forms = before.forms ?? [];
@@ -230,7 +254,11 @@ function editSheet(id: string, cell: [number, number]) {
     const top = before.levels?.at(-1);
     if (form?.kind === "sweep") steps.push({ label: `Selected ${form.label}: height ${form.height} → ${(form.height * 1.6).toFixed(1)} m`, selection: [form.id],
       ops: [{ kind: "set_form_parameter", formId: form.id, parameter: "height", value: Number((form.height * 1.6).toFixed(2)) }] });
-    else if (form) steps.push({ label: `Selected ${form.label}: base raised 0.6 m`, selection: [form.id],
+    else if (form?.kind === "loft") {
+      const profileIndex = form.profiles.length - 1;
+      steps.push({ label: `Selected ${form.label}: crown raised 0.6 m`, selection: [form.id],
+        ops: [{ kind: "set_form_parameter", formId: form.id, parameter: "profile_elevation", profileIndex, value: form.profiles[profileIndex].elevation + 0.6 }] });
+    } else if (form) steps.push({ label: `Selected ${form.label}: base raised 0.6 m`, selection: [form.id],
       ops: [{ kind: "set_form_parameter", formId: form.id, parameter: "base", value: form.base + 0.6 }] });
     else if (top) steps.push({ label: `Selected storey ${top.name}: height ${top.height} → ${top.height + 2} m`, selection: [top.id],
       ops: [{ kind: "set_level_height", levelId: top.id, height: top.height + 2 }] });
@@ -265,8 +293,8 @@ function editSheet(id: string, cell: [number, number]) {
   notes.forEach((note, index) => context.fillText(note.slice(0, 190), 16, 56 + index * 26));
   const top = 44 + 26 * notes.length;
   const cameras: [string, Shot["camera"]][] = [["Perspective", reference("perspective", 0.72)], ["Façade close-up", close(0.22, 0.12, 9)]];
-  cameras.forEach(([name, cameraFor], row) => models.slice(0, 3).forEach((item, column) => {
-    const { scene, bounds } = stage(item, "clay", 4);
+  for (const [row, [name, cameraFor]] of cameras.entries()) for (const [column, item] of models.slice(0, 3).entries()) {
+    const { scene, bounds } = await stage(item, "clay", 4);
     const camera = cameraFor(item, bounds, cell[0] / cell[1]);
     const x = column * cell[0], y = top + row * cell[1];
     context.drawImage(shoot(scene, camera, cell[0], cell[1]), x, y);
@@ -275,7 +303,7 @@ function editSheet(id: string, cell: [number, number]) {
     context.fillStyle = "#fff";
     context.font = "500 14px system-ui, sans-serif";
     context.fillText(`${name} · ${["before", "after element", "after façade"][column]}`, x + 14, y + 25);
-  }));
+  }
   return { image: canvas.toDataURL("image/jpeg", 0.88), notes };
 }
 
@@ -286,15 +314,69 @@ async function glb(id: string) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  const { object } = buildReferenceScene(result.geometry!);
-  let meshes = 0, triangles = 0;
-  object.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    meshes += 1;
-    const geometry = node.geometry as THREE.BufferGeometry;
-    triangles += (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
-  });
-  return { data: btoa(binary), bytes: bytes.length, meshes, triangles: Math.round(triangles) };
+  const header = new DataView(bytes.buffer);
+  if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2
+    || header.getUint32(8, true) !== bytes.length || header.getUint32(16, true) !== 0x4e4f534a) throw new Error("Invalid GLB header.");
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + header.getUint32(12, true)))) as {
+    nodes: { name?: string; mesh?: number; extras?: { id?: string } }[];
+    meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[];
+    accessors: { count: number }[];
+  };
+  const exported = new Set(json.nodes.flatMap(({ name, extras }) => [name, extras?.id]));
+  const missing = [...(result.geometry!.forms ?? []), ...(result.geometry!.slabs ?? [])].filter(({ id }) => !exported.has(id));
+  if (missing.length) throw new Error(`GLB missing geometry for ${missing.map(({ id }) => id).join(", ")}.`);
+  const triangles = json.nodes.reduce((sum, { mesh }) => mesh === undefined ? sum : sum
+    + json.meshes[mesh].primitives.reduce((total, primitive) => total + json.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3, 0), 0);
+  return { data: btoa(binary), bytes: bytes.length, meshes: json.meshes.length, triangles };
 }
 
-Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb });
+/**
+ * Two-point architectural perspective: the camera looks level, so verticals stay vertical, and the frame is moved
+ * with a lens shift (a view offset) until the building fills it with a margin. `azimuth` is measured from the front
+ * (scene +z) towards the right; `height` is the eye height in metres.
+ */
+function architectural(bounds: THREE.Box3, aspect: number, azimuth: number, height: number, distance: number, margin = 1.1) {
+  const centre = bounds.getCenter(new THREE.Vector3());
+  const a = THREE.MathUtils.degToRad(azimuth);
+  const camera = new THREE.PerspectiveCamera(50, aspect, 0.2, 6000);
+  camera.position.set(centre.x + Math.sin(a) * distance, bounds.min.y + height, centre.z + Math.cos(a) * distance);
+  camera.lookAt(centre.x, bounds.min.y + height, centre.z);
+  camera.updateMatrixWorld(true);
+  const inverse = camera.matrixWorldInverse;
+  let sMin = Infinity, sMax = -Infinity, tMin = Infinity, tMax = -Infinity;
+  for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+    const p = new THREE.Vector3(x, y, z).applyMatrix4(inverse);
+    const depth = Math.max(-p.z, 0.5);
+    sMin = Math.min(sMin, p.x / depth); sMax = Math.max(sMax, p.x / depth);
+    tMin = Math.min(tMin, p.y / depth); tMax = Math.max(tMax, p.y / depth);
+  }
+  const w = 1000 * aspect, h = 1000;
+  const s = Math.max((tMax - tMin) / h, (sMax - sMin) / w) * margin;
+  const cx = (sMin + sMax) / 2, cy = (tMin + tMax) / 2;
+  const T = Math.max(Math.abs(cy + (h * s) / 2), Math.abs(cy - (h * s) / 2));
+  const S = Math.max(Math.abs(cx + (w * s) / 2), Math.abs(cx - (w * s) / 2));
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(T));
+  camera.aspect = S / T;
+  camera.setViewOffset((2 * S) / s, (2 * T) / s, (cx - (w * s) / 2 + S) / s, (T - (cy + (h * s) / 2)) / s, w, h);
+  camera.updateProjectionMatrix();
+  return camera;
+}
+
+type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial";
+/** One full-size presentation image with ambient occlusion: the student's render, not a contact-sheet cell. */
+async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500) {
+  const { result } = compiled(id);
+  const model = result.geometry!;
+  const { scene, bounds } = await stage(model, presentation, 4);
+  const size = bounds.getSize(new THREE.Vector3());
+  const span = Math.max(size.x, size.z);
+  const camera = kind === "front" || kind === "rear" || kind === "left" || kind === "right" || kind === "aerial"
+    ? reference(kind)(model, bounds, width / height) : kind === "perspective" ? architectural(bounds, width / height, 38, Math.min(size.y * 0.45, 40), span * 1.15 + size.y * 0.6)
+    : kind === "eye" ? architectural(bounds, width / height, 24, 1.6, span * 0.95 + size.y * 0.35, 1.06)
+      : kind === "entrance" ? close(0.5, 0.05, 16, 0.35)(model, bounds, width / height)
+        : close(0.22, 0.25, 7, 0.42)(model, bounds, width / height);
+  const canvas = shoot(scene, camera, width, height);
+  return { image: canvas.toDataURL("image/jpeg", 0.9) };
+}
+
+Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb, studioHero: hero });

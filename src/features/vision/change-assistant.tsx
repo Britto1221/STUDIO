@@ -18,8 +18,9 @@ type Preview = {
 };
 
 /** What a change can be limited to: storeys, rooms, curves, stairs, pergolas and forms, by name. */
-function selectable(model: Geometry) {
+function selectable(model: Geometry, selection: string[]) {
   const curves = [...new Set(model.walls.flatMap((wall) => (wall.curveId ? [wall.curveId] : [])))];
+  const chosen = new Set(selection);
   return [
     ...(model.levels ?? []).map((level) => ({ id: level.id, label: `Storey · ${level.name}` })),
     ...(model.rooms ?? []).map((room) => ({ id: room.id, label: `Room · ${room.label}${(model.levels?.length ?? 0) > 1 ? ` (${model.levels!.find((level) => level.id === room.levelId)?.name ?? room.levelId})` : ""}` })),
@@ -27,7 +28,12 @@ function selectable(model: Geometry) {
     ...(model.stairs ?? []).map((stair) => ({ id: stair.id, label: `Stair · ${stair.label}` })),
     ...(model.pergolas ?? []).map((item) => ({ id: item.id, label: `Pergola · ${item.label}` })),
     ...(model.forms ?? []).map((form) => ({ id: form.id, label: `Form · ${form.label}` })),
-  ].slice(0, 200);
+    ...(model.assemblies ?? []).map(({ id, label }) => ({ id, label: `Assembly · ${label}` })),
+    ...(model.slabs ?? []).map(({ id, label, role }) => ({ id, label: `${role === "roof" ? "Roof" : "Slab"} · ${label}` })),
+    ...(model.columns ?? []).map(({ id }) => ({ id, label: `Column · ${id}` })),
+    ...model.walls.map(({ id }) => ({ id, label: `Wall · ${id}` })),
+    ...model.openings.map(({ id, kind }) => ({ id, label: `${kind[0].toUpperCase()}${kind.slice(1)} · ${id}` })),
+  ].sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id))).slice(0, 200);
 }
 
 /**
@@ -47,7 +53,7 @@ export function ChangeAssistant({ sessionId, model, onApply, selection, onSelect
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirmProtected, setConfirmProtected] = useState(false);
-  const options = selectable(model);
+  const options = selectable(model, selection);
   const chosen = selection.filter((id) => options.some((option) => option.id === id)).slice(0, 12);
   const previewCurrent = preview?.selection.join() === chosen.join();
   // What the selected elements are called, from the knowledge library: no request needed.

@@ -34,6 +34,12 @@ export type FacadeWall = {
   top: boolean;
   /** The roof over this wall is pitched: no parapet. */
   pitched: boolean;
+  /**
+   * Zones of the wall's face that a component already composes (a portal, an alcove, a portico), in the wall's
+   * frame (x along the wall, y up from its base). The grammar adds no niches there and frames no opening there a
+   * second time: two arch systems on one bay read as a mistake, not as richness.
+   */
+  occupied?: { x0: number; x1: number; y0: number; y1: number }[];
 };
 
 export type FacadeMaterials = { body: THREE.Material; accent: THREE.Material; frame: THREE.Material; glass: THREE.Material; leaf: THREE.Material; tile: number };
@@ -80,6 +86,9 @@ function uBand(cut: Cut, inner: number, outer: number, y0: number): P[] {
 }
 
 class Pieces {
+  private count = 0;
+  /** `out`: the sign of the wall's outward local z. */
+  constructor(private readonly out: 1 | -1 = 1) {}
   private groups = new Map<string, { material: THREE.Material; id: string; kind: string; lod: number; solid: boolean; list: THREE.BufferGeometry[] }>();
   add(material: THREE.Material, geometry: THREE.BufferGeometry, id: string, options: { kind?: string; lod?: number; solid?: boolean } = {}) {
     const kind = options.kind ?? "facade", lod = options.lod ?? 3, solid = options.solid ?? false;
@@ -88,6 +97,13 @@ class Pieces {
     for (const name of Object.keys(flat.attributes)) if (!["position", "normal", "uv"].includes(name)) flat.deleteAttribute(name);
     if (!flat.getAttribute("normal")) flat.computeVertexNormals();
     if (!flat.getAttribute("uv")) flat.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(flat.getAttribute("position").count * 2), 2));
+    // Pieces of different families (a surround, a plinth course, a sill, a merlon) are often built to the same
+    // planes, and coplanar faces with different materials or UVs flicker (z-fighting). Each added piece is moved by
+    // its own few millimetres, outward and up, so no two of them share a plane. The wall body itself stays exact.
+    if (!solid) {
+      const k = this.count++;
+      flat.translate((((k * 7) % 3) - 1) * 0.0012, (((k * 5) % 7) + 1) * 0.0009, this.out * (((k * 7) % 11) + 1) * 0.0009);
+    }
     if (!this.groups.has(key)) this.groups.set(key, { material, id, kind, lod, solid, list: [] });
     this.groups.get(key)!.list.push(flat);
   }
@@ -111,7 +127,7 @@ class Pieces {
 export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: FacadeMaterials, detail: FacadeDetail = 4): THREE.Mesh[] {
   const { length: L, height: H, thickness: T, out } = wall;
   const tile = materials.tile;
-  const pieces = new Pieces();
+  const pieces = new Pieces(out);
   const fine = detail >= 4;
   const face = T / 2;
   /** z range from p0 to p1 beyond the outer face (negative values reach into the wall). */
@@ -154,6 +170,8 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
   const typical = (windows.length ? windows : cuts).slice().sort((a, b) => a.w - b.w)[Math.floor((windows.length || cuts.length) / 2)];
   const corniceDepth = wall.top ? ({ none: 0, band: 0.35, corbelled: 0.6, classical: 1, chhajja: 0.9, parapet: 0.3, crenellated: 0.3 })[facade.cornice] * clamp(H / 6, 0.6, 1.6)
     : facade.stringCourse ? 0.22 : 0;
+  const taken = (x0: number, x1: number, y0: number, y1: number) => (wall.occupied ?? [])
+    .some((zone) => x0 < zone.x1 + 0.3 && x1 > zone.x0 - 0.3 && y0 < zone.y1 + 0.3 && y1 > zone.y0 - 0.3);
   if (facade.niches !== "none" && typical && cuts.length) {
     const w = typical.w, m = Math.max(0.5, w * 0.3);
     const sill = typical.kind === "window" ? typical.sill : Math.min(1, H * 0.1), top = typical.kind === "window" ? typical.top : sill + Math.min(typical.top - typical.sill, H * 0.4);
@@ -166,7 +184,10 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
       const n = Math.floor((b - a - edge + m) / (w + m));
       if (n < 1) continue;
       const spare = b - a - n * w, gap = spare / (n + 1);
-      for (let i = 0; i < n; i++) cuts.push(shapeCut({ id: wall.id, kind: "niche", x0: a + gap + i * (w + gap), w, sill, top, index: cuts.length }, facade.head));
+      for (let i = 0; i < n; i++) {
+        const x0 = a + gap + i * (w + gap);
+        if (!taken(x0, x0 + w, sill, top)) cuts.push(shapeCut({ id: wall.id, kind: "niche", x0, w, sill, top, index: cuts.length }, facade.head));
+      }
     }
     // Two tiers on a tall wall: a blind niche over every bay, on one datum line.
     const tier = cuts.filter(({ kind }) => kind !== "door" && kind !== "passage");
@@ -174,7 +195,7 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
     const upper = Math.min(top - sill, H - corniceDepth - datum - 0.6);
     if (H >= 2.1 * top && upper >= 1.2) {
       for (const cut of [...cuts]) {
-        if (cut.top + 0.6 > datum) continue;
+        if (cut.top + 0.6 > datum || taken(cut.x0, cut.x0 + cut.w, datum, datum + upper)) continue;
         cuts.push(shapeCut({ id: wall.id, kind: "niche", x0: cut.x0, w: cut.w, sill: datum, top: datum + upper, index: cuts.length }, facade.head));
       }
     }
@@ -222,7 +243,8 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
     const id = cut.kind === "niche" ? wall.id : cut.id;
     const y0 = cut.kind === "window" || cut.kind === "niche" ? cut.sill : 0;
     const door = cut.kind === "door" || cut.kind === "passage";
-    const surround = door ? facade.doorSurround : cut.kind === "niche" ? (facade.surround === "none" ? "none" : "band")
+    const framed = taken(cut.x0, cut.x0 + cut.w, y0, cut.top);
+    const surround = framed ? "none" : door ? facade.doorSurround : cut.kind === "niche" ? (facade.surround === "none" ? "none" : "band")
       : facade.surround === "aedicule" && wall.storey !== Math.min(1, wall.storeys - 1) ? "architrave" : facade.surround;
     const add = (material: THREE.Material, outline: P[], z: [number, number], lod = 3, holes: P[][] = []) => {
       if (lod > detail) return;

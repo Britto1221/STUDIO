@@ -190,7 +190,8 @@ const D: Benchmark = {
     roof: { kind: "none", pitchDeg: 0 },
     materials: { floor: "#c8c2b8", walls: "#e9e4dc", ceiling: "#f1ede6", roof: "#e7e3dc" },
     forms: [
-      { label: "Flowing roof", kind: "loft", role: "roof", assembly: "Flowing roof", level: 0, offset: 5.5, visibleIn: [0], profiles: [
+      { label: "Flowing roof", kind: "loft", role: "roof", assembly: "Flowing roof", level: 0, offset: 5.5, visibleIn: [0],
+        finish: { material: "concrete", color: "#d3d1c8" }, profiles: [
         { elevation: 0, outline: grow(blob, 1.12) },
         { elevation: 1.6, outline: grow(blob, 0.92, 1.5, 0.8) },
         { elevation: 3.2, outline: grow(blob, 0.62, 3, 1.4) },
@@ -199,6 +200,7 @@ const D: Benchmark = {
       { label: "Shell annex", kind: "revolve", role: "shell", assembly: "Shell annex", level: 0, center: [28, -6], angle: 300,
         profile: [[0, 0], [7, 0], [7.2, 1.5], [6.4, 4.2], [4.6, 6.6], [2.2, 8], [0, 8.4]] },
       { label: "Approach canopy", kind: "sweep", role: "canopy", assembly: "Approach", level: 0, offset: 3.4, curve: "spline",
+        finish: { material: "concrete", color: "#d3d1c8" },
         points: [[-6, -13], [2, -17], [12, -15.5], [22, -11]], width: 3.2, endWidth: 1.6, height: 0.3, endHeight: 0.18, visibleIn: [0] },
       { label: "Approach columns", kind: "sweep", role: "screen", assembly: "Approach", level: 0, curve: "spline",
         points: [[-6, -13], [2, -17], [12, -15.5], [22, -11]], width: 0.25, height: 3.4, repeat: 3.4 },
