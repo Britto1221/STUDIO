@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { polygonArea, segLength } from "@/lib/geometry/validate";
+import { segLength } from "@/lib/geometry/validate";
 import { convertGeometry } from "@/lib/geometry/units";
+import { floorAreaSqm } from "@/lib/geometry/floor-area";
 import type { InspectionFinding } from "@/lib/architecture/inspect";
 import type { Geometry } from "./schemas";
 
@@ -90,10 +91,7 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
   const requestedArea = program.spaces
     .filter((s) => s.zone !== "outdoor")
     .reduce((sum, s) => sum + s.targetAreaM2, 0);
-  const actualArea = model.slabs?.length
-    ? model.slabs.filter((s) => s.role !== "roof").reduce((sum, s) => sum + Math.max(0,
-      Math.abs(polygonArea(s.outline)) - (s.holes ?? []).reduce((area, hole) => area + Math.abs(polygonArea(hole)), 0)), 0)
-    : Math.abs(polygonArea(model.floor));
+  const actualArea = floorAreaSqm(model);
   const rawCoverageRatio = actualArea / Math.max(requestedArea, 1);
   const coverageRatio = Number(rawCoverageRatio.toFixed(2));
 
