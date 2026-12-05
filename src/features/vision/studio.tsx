@@ -17,7 +17,7 @@ import { DELIVERABLES, DELIVERY_PROFILES, automaticPlanStyle, intendedDeliverabl
 import { buildVisionPlan } from "@/lib/vision/plan";
 import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
 import { validateGeometry } from "@/lib/geometry/validate";
-import { commit, createHistory, redo, sameModel, undo, type History } from "@/lib/model/canonical";
+import { carryConfirmed, commit, createHistory, redo, sameModel, undo, type History } from "@/lib/model/canonical";
 import { applyCorrection } from "@/lib/model/correction";
 import type { AnalyzeRequest, ResolveRequest, VerifyRequest } from "@/lib/vision/requests";
 import { AnswerValue, Answers, Geometry, ImageKind, MAX_SOURCES, TaskMode, TASK_MODE_LABELS, type Analysis, type DesignSpec, type SpecFact, type VerificationReport } from "@/lib/vision/schemas";
@@ -197,6 +197,12 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   // reorders keys and adds the revision number), so identity alone always offered "Save to project" again.
   const savedToProject = useMemo(() => Boolean(canonical && projectModel)
     && sameModel(canonical!, projectModel!.geometry), [canonical, projectModel]);
+  // More references can refine a built concept model; offered only when the refinement would change it.
+  const refinable = useMemo(() => {
+    if (!canonical || !construction?.geometry || state.sketchModel?.layouts?.length) return false;
+    const refined = carryConfirmed(canonical, construction.geometry);
+    return !refined.ok || !sameModel(canonical, refined.model);
+  }, [canonical, construction, state.sketchModel]);
   const log = canonical ? (modelLog && modelLog.present === canonical ? modelLog : createHistory(canonical)) : null;
   const compiled = spec && compilePrompt(spec, target);
   const rendering = planRendering({
@@ -326,10 +332,18 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
       setHint("Some walls or floor outlines need correction in the plan before Studio can build the model.");
       return;
     }
-    if (canonical && !window.confirm("Rebuild the model from the reviewed plan? This replaces model edits. You can undo the rebuild.")) return;
-    changeModel(parsed.data);
+    // A rebuild from more references refines the model: confirmed elements stay as the user confirmed them.
+    const refined = canonical ? carryConfirmed(canonical, parsed.data) : null;
+    if (refined && !refined.ok) {
+      setHint(`The rebuilt model conflicts with confirmed elements: ${refined.message}`);
+      return;
+    }
+    const lostNote = refined?.lost.length ? ` Confirmed elements it no longer contains: ${refined.lost.join(", ")}. Saving will ask before removing them.` : "";
+    if (canonical && !window.confirm(`Rebuild the model from the reviewed plan? Unconfirmed edits are replaced; confirmed elements are kept.${lostNote} You can undo the rebuild.`)) return;
+    changeModel(refined?.model ?? parsed.data);
     updateState({ spec: undefined });
-    setHint(construction?.geometry ? "Concept model built from the references." : "Model built from the drawings.");
+    setHint((construction?.geometry ? "Concept model built from the references." : "Model built from the drawings.")
+      + (refined?.kept.length ? ` ${refined.kept.length} confirmed element${refined.kept.length === 1 ? "" : "s"} kept.` : ""));
   }
 
   function changeModel(next: Geometry) {
@@ -637,6 +651,9 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
                 <LayoutReview model={state.sketchModel} sources={sources} onChange={(sketchModel) => updateState({ sketchModel, spec: undefined })} />
                 {canonical && building?.geometry ? <Button variant="secondary" className="justify-self-start" onClick={buildModelFromDrawings}>Rebuild from reviewed plan</Button> : null}
               </>
+            ) : null}
+            {refinable ? (
+              <Button variant="secondary" className="justify-self-start" onClick={buildModelFromDrawings}>Refine from references</Button>
             ) : null}
             {!canonical && modelCandidate ? (
               <div className="grid gap-3 rounded-lg border border-line bg-raised p-4">

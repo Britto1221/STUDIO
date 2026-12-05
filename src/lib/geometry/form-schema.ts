@@ -1,11 +1,13 @@
 import { z } from "zod";
+import { ComponentSpec, componentIssues } from "./component-schema";
 
 const coordinate = z.number().min(-1_000_000).max(1_000_000);
 const length = z.number().positive().max(1_000_000);
 export const formPoint = z.tuple([coordinate, coordinate]);
 export const formProfile = z.object({ elevation: coordinate, outline: z.array(formPoint).min(3).max(32) });
 export const formCurveKinds = ["polyline", "arc", "bezier", "spline", "ellipse"] as const;
-export const formRoles = ["canopy", "balcony", "roof", "shell", "screen", "rail"] as const;
+export const formRoles = ["canopy", "balcony", "roof", "shell", "screen", "rail",
+  "dome", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "ornament", "spire"] as const;
 export const formSpine = z.discriminatedUnion("curve", [
   z.object({ curve: z.literal("polyline"), points: z.array(formPoint).min(2).max(24) }),
   z.object({ curve: z.literal("arc"), points: z.tuple([formPoint, formPoint, formPoint]) }),
@@ -19,7 +21,11 @@ const common = z.object({
   role: z.enum(formRoles),
   base: coordinate,
   levelId: z.string().min(1).max(60).optional(),
-  provenance: z.enum(["confirmed", "observed", "inferred", "assumed"]),
+  provenance: z.enum(["confirmed", "observed", "derived", "inferred", "proposed", "assumed"]),
+  /** The architectural assembly this element belongs to (an id in `Geometry.assemblies`). */
+  assemblyId: z.string().min(1).max(60).optional(),
+  /** The form this one stands on. Its base follows that form's top when the support changes. */
+  restsOn: z.string().min(1).max(60).optional(),
 });
 const FormUnion = z.discriminatedUnion("kind", [
   common.extend({
@@ -33,6 +39,10 @@ const FormUnion = z.discriminatedUnion("kind", [
     profile: z.array(z.tuple([z.number().min(0).max(1_000_000), coordinate])).min(2).max(32),
     angle: z.number().min(5).max(360),
   }),
+  common.extend({
+    kind: z.literal("component"), center: formPoint, rotation: z.number().min(-360).max(360),
+    component: ComponentSpec,
+  }),
 ]);
 const area = (points: [number, number][]) => points.reduce((sum, [x, y], i) => {
   const [nx, ny] = points[(i + 1) % points.length];
@@ -40,6 +50,10 @@ const area = (points: [number, number][]) => points.reduce((sum, [x, y], i) => {
 }, 0) / 2;
 
 export const Form = FormUnion.superRefine((form, context) => {
+  if (form.kind === "component") {
+    for (const message of componentIssues(form.component)) context.addIssue({ code: "custom", path: ["component"], message });
+    return;
+  }
   if (form.kind === "sweep" && form.spine.curve === "ellipse") {
     const [centre, major, minor] = form.spine.points;
     if (Math.hypot(major[0] - centre[0], major[1] - centre[1]) < 1e-6 || Math.hypot(minor[0] - centre[0], minor[1] - centre[1]) < 1e-6)

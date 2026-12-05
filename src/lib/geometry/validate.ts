@@ -115,6 +115,8 @@ export function validateGeometry(g: Geometry): GeometryValidation {
       for (const [index, profile] of form.profiles.entries()) {
         if (isSelfIntersecting(profile.outline)) err(`${path}.profiles[${index}].outline`, "Loft profile crosses itself.");
       }
+    } else if (form.kind === "component") {
+      if (form.component.type === "moulding" && isSelfIntersecting(form.component.outline)) err(`${path}.component.outline`, "Moulding outline crosses itself.");
     } else if (form.kind === "revolve" && isSelfIntersecting(form.profile)) {
       err(`${path}.profile`, "Revolve profile crosses itself.");
     } else if (form.kind === "sweep") {
@@ -128,6 +130,24 @@ export function validateGeometry(g: Geometry): GeometryValidation {
         err(`${path}.spine`, "A sweep path must have nonzero length.");
       }
     }
+  });
+
+  // Assemblies and supports: the hierarchy must name real parents without loops, and forms real assemblies.
+  const assemblies = new Map((g.assemblies ?? []).map((item) => [item.id, item]));
+  if (assemblies.size !== (g.assemblies ?? []).length) err("assemblies", "Assembly ids must be unique.");
+  for (const [id, item] of assemblies) {
+    if (item.parentId && !assemblies.has(item.parentId)) err(`assemblies.${id}`, `Assembly ${item.label} is part of a missing assembly.`);
+    const seen = new Set([id]);
+    for (let parent = item.parentId; parent; parent = assemblies.get(parent)?.parentId) {
+      if (seen.has(parent)) { err(`assemblies.${id}`, `The assembly hierarchy loops through ${item.label}.`); break; }
+      seen.add(parent);
+    }
+  }
+  const formIds = new Set((g.forms ?? []).map((form) => form.id));
+  g.forms?.forEach((form, i) => {
+    if (form.assemblyId && !assemblies.has(form.assemblyId)) err(`forms[${i}].assemblyId`, `${form.label} belongs to a missing assembly.`);
+    if (form.restsOn === form.id) err(`forms[${i}].restsOn`, `${form.label} cannot rest on itself.`);
+    else if (form.restsOn && !formIds.has(form.restsOn)) warn(`forms[${i}].restsOn`, `${form.label} rested on an element that has been removed.`);
   });
 
   // Walls

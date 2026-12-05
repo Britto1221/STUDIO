@@ -5,6 +5,8 @@ import { METRES_PER } from "@/lib/geometry/units";
 import type { Geometry } from "@/lib/vision/schemas";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
+import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
+import { dependents, restack } from "@/lib/geometry/form-stack";
 import { applyEdit, isConfirmed } from "./canonical";
 import { MATERIAL_NAMES, materialColour, type MaterialName } from "./materials";
 
@@ -19,6 +21,11 @@ const Length = z.number().positive().max(200);
 const Material = z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]);
 const Surface = z.enum(["floor", "walls", "ceiling", "roof"]);
 const OpeningAssembly = z.enum(["open", "glazed", "solid"]);
+/** Component parameters an edit may set: the spec's own field names, plus the placement rotation. */
+const COMPONENT_FIELDS = ["rotation", "radius", "topRadius", "height", "rise", "width", "length", "depth", "span", "thickness",
+  "springing", "pierWidth", "stepHeight", "inset", "size", "cell", "entablature", "ring", "openingWidth", "openingHeight",
+  "capHeight", "finial", "bays", "openings", "steps", "count", "sides", "ribs", "bands",
+  "profile", "arch", "shape", "plan", "cap", "order", "pattern", "blind", "columns"] as const;
 
 export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({
@@ -54,6 +61,12 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     value: z.number().finite(), profileIndex: z.number().int().min(0).max(5).optional(), acknowledge: z.boolean().optional(),
   }),
   z.object({ kind: z.literal("move_form_point"), formId: Id, pointIndex: z.number().int().min(0).max(31), profileIndex: z.number().int().min(0).max(5).optional(), to: Point, acknowledge: z.boolean().optional() }),
+  // Parametric architectural components: one named parameter at a time, re-validated as a whole.
+  z.object({
+    kind: z.literal("set_component"), formId: Id, field: z.enum(COMPONENT_FIELDS),
+    value: z.number().finite().optional(), option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
+    flag: z.boolean().optional(), acknowledge: z.boolean().optional(),
+  }),
 ]);
 export type ModelOperation = z.infer<typeof ModelOperation>;
 
@@ -99,7 +112,12 @@ export const WireOperation = z.object({
   stairId: z.string().nullable().optional(),
   fromLevelId: z.string().nullable().optional(),
   toLevelId: z.string().nullable().optional(),
-  formKind: z.enum(["sweep", "loft", "revolve"]).nullable().optional(),
+  formKind: z.enum(["sweep", "loft", "revolve", "component"]).nullable().optional(),
+  component: ComponentWire.nullable().optional(),
+  rotation: z.number().nullable().optional(),
+  field: z.enum(COMPONENT_FIELDS).nullable().optional(),
+  option: z.string().nullable().optional(),
+  flag: z.boolean().nullable().optional(),
   role: z.enum(formRoles).nullable().optional(),
   spineCurve: z.enum(formCurveKinds).nullable().optional(),
   points: z.array(formPoint).max(24).nullable().optional(),
@@ -141,7 +159,13 @@ export function normaliseOperation(wire: WireOperation): { ok: true; operation: 
     };
     else if (wire.formKind === "loft") candidate = { ...common, kind: "loft", profiles: wire.profiles };
     else if (wire.formKind === "revolve") candidate = { ...common, kind: "revolve", center: wire.center, profile: wire.profile, angle: wire.angle };
-    else return { ok: false, message: "add_form: formKind must be sweep, loft, or revolve" };
+    else if (wire.formKind === "component") {
+      if (!wire.component) return { ok: false, message: "add_form: a component needs its parameters" };
+      const component = componentFromWire(wire.component);
+      if (!component.ok) return { ok: false, message: `add_form: ${component.message}` };
+      candidate = { ...common, kind: "component", center: wire.center, rotation: wire.rotation ?? 0, component: component.spec, provenance: "proposed" };
+    }
+    else return { ok: false, message: "add_form: formKind must be sweep, loft, revolve or component" };
     const form = FormSchema.safeParse(candidate);
     if (!form.success) return { ok: false, message: `add_form: ${form.error.issues[0]?.message ?? "malformed form"}` };
     const parsed = ModelOperation.safeParse({ kind: "add_form", form: form.data });
@@ -190,13 +214,19 @@ function elementIds(model: Geometry): string[] {
   return ELEMENT_LISTS.flatMap((key) => ((model[key] as { id: string }[] | undefined) ?? []).map((item) => item.id));
 }
 
-function replaceForm(model: Geometry, formId: string, candidate: unknown, summary: string): Step {
+function replaceForm(model: Geometry, formId: string, candidate: unknown, summary: string,
+  guard?: { origin: Geometry; acknowledge?: boolean }): Step {
   const parsed = FormSchema.safeParse(candidate);
   if (!parsed.success) return { ok: false, message: `The form would be invalid: ${parsed.error.issues[0]?.message ?? "check its parameters"}.` };
   const form: ParametricForm = { ...parsed.data, provenance: "confirmed" };
   const next = structuredClone(model);
-  next.forms = (next.forms ?? []).map((item) => item.id === formId ? form : item);
-  return { ok: true, model: next, targets: [formId], summary };
+  const stacked = restack((next.forms ?? []).map((item) => item.id === formId ? form : item), [formId]);
+  next.forms = stacked.forms;
+  const blocked = guard ? refuseAnyConfirmed(guard.origin, stacked.moved, guard.acknowledge) : null;
+  if (blocked) return blocked;
+  // Forms resting on this one move with it; they are part of the change, so the guard allows them.
+  return { ok: true, model: next, targets: [formId, ...stacked.moved], summary: stacked.moved.length
+    ? `${summary} ${stacked.moved.length} supported element${stacked.moved.length === 1 ? "" : "s"} moved to stay seated.` : summary };
 }
 
 function nextId(taken: string[], prefix: string) {
@@ -473,7 +503,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         candidate = { ...form, profiles: form.profiles.map((profile, i) => i === index ? { ...profile, elevation: value } : profile) };
       } else if (form.kind === "revolve" && parameter === "angle") candidate = { ...form, angle: value };
       else return { ok: false, message: `${parameter} cannot be set on a ${form.kind} form.` };
-      return replaceForm(model, form.id, candidate, `Changed ${parameter} on form ${form.id}.`);
+      return replaceForm(model, form.id, candidate, `Changed ${parameter} on form ${form.id}.`, { origin, acknowledge: op.acknowledge });
     }
     case "move_form_point": {
       const form = model.forms?.find((item) => item.id === op.formId);
@@ -492,12 +522,34 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         candidate = { ...form, profiles: form.profiles.map((profile, i) => i === profileIndex ? {
           ...profile, outline: profile.outline.map((point, j) => j === op.pointIndex ? op.to : point),
         } : profile) };
+      } else if (form.kind === "component") {
+        return { ok: false, message: `${form.id} is a parametric component. Change its parameters with set_component.` };
       } else {
         if (op.profileIndex !== undefined) return { ok: false, message: "A revolve profile has no profile index." };
         if (!form.profile[op.pointIndex]) return { ok: false, message: `Revolve ${form.id} has no profile point ${op.pointIndex + 1}.` };
         candidate = { ...form, profile: form.profile.map((point, i) => i === op.pointIndex ? op.to : point) };
       }
-      return replaceForm(model, form.id, candidate, `Moved a control point on form ${form.id}.`);
+      return replaceForm(model, form.id, candidate, `Moved a control point on form ${form.id}.`, { origin, acknowledge: op.acknowledge });
+    }
+    case "set_component": {
+      const form = model.forms?.find((item) => item.id === op.formId);
+      if (!form) return { ok: false, message: `No form ${op.formId}.` };
+      if (form.kind !== "component") return { ok: false, message: `${form.id} is a ${form.kind} form, not a component.` };
+      const blocked = refuseConfirmed(origin, form.id, op.acknowledge);
+      if (blocked) return blocked;
+      const value = op.value ?? op.option ?? op.flag;
+      if (value === undefined) return { ok: false, message: `Give a value for ${op.field}.` };
+      if (op.field === "rotation") {
+        if (typeof value !== "number") return { ok: false, message: "Rotation is a number of degrees." };
+        return replaceForm(model, form.id, { ...form, rotation: value }, `Rotated ${form.label} to ${value} degrees.`, { origin, acknowledge: op.acknowledge });
+      }
+      const spec = { ...form.component, [op.field]: value } as Record<string, unknown>;
+      const candidate = FormSchema.safeParse({ ...form, component: spec });
+      if (!candidate.success) return { ok: false, message: `${form.label}: ${candidate.error.issues[0]?.message ?? "invalid value"}.` };
+      if (candidate.data.kind !== "component" || !(op.field in candidate.data.component)) {
+        return { ok: false, message: `A ${form.component.type} has no ${op.field}.` };
+      }
+      return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge });
     }
   }
 }
@@ -525,7 +577,19 @@ export function selectionScope(model: Geometry, selection: readonly string[]): S
       for (const wallId of room.wallIds) scope.add(wallId);
     }
     for (const wall of model.walls) if (wall.curveId === id) scope.add(wall.id);
+    // An assembly covers its forms and every sub-assembly's forms.
+    const assemblies = new Set<string>();
+    const pending = (model.assemblies ?? []).some((item) => item.id === id) ? [id] : [];
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (assemblies.has(current)) continue;
+      assemblies.add(current);
+      for (const child of model.assemblies ?? []) if (child.parentId === current) pending.push(child.id);
+    }
+    for (const form of model.forms ?? []) if (form.assemblyId && assemblies.has(form.assemblyId)) scope.add(form.id);
   }
+  // A form carries what stands on it: moving a drum moves its dome.
+  for (const id of dependents(model.forms ?? [], [...scope])) scope.add(id);
   for (const opening of model.openings) if (scope.has(opening.wallId)) scope.add(opening.id);
   return scope;
 }
@@ -615,7 +679,10 @@ export function describeModel(model: Geometry): string {
     ? `${form.role} sweep ${form.id}: "${form.label}", ${form.spine.curve} points ${pointsText(form.spine.points)}, width ${form.width}${form.endWidth !== undefined ? ` to ${form.endWidth}` : ""}, height ${form.height}${form.endHeight !== undefined ? ` to ${form.endHeight}` : ""}${form.repeat !== undefined ? `, repeat ${form.repeat}` : ""}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`
     : form.kind === "loft"
       ? `${form.role} loft ${form.id}: "${form.label}", profiles ${form.profiles.map((profile, profileIndex) => `${profileIndex} at ${profile.elevation}: ${pointsText(profile.outline)}`).join("; ")}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`
-      : `${form.role} revolve ${form.id}: "${form.label}", center (${form.center.join(",")}), profile ${pointsText(form.profile)}, angle ${form.angle}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`);
+      : form.kind === "component"
+        ? `${form.role} component ${form.id}: "${form.label}", ${Object.entries(form.component).map(([key, value]) => `${key} ${Array.isArray(value) ? JSON.stringify(value) : value}`).join(", ")}, center (${form.center.join(",")}), rotation ${form.rotation}, base ${form.base}${form.restsOn ? `, rests on ${form.restsOn}` : ""}${form.assemblyId ? `, in assembly ${form.assemblyId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`
+        : `${form.role} revolve ${form.id}: "${form.label}", center (${form.center.join(",")}), profile ${pointsText(form.profile)}, angle ${form.angle}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const assemblies = (model.assemblies ?? []).map((item) => `assembly ${item.id}: "${item.label}", ${item.role}${item.parentId ? `, part of ${item.parentId}` : ""}`);
   const levels = (model.levels ?? []).map((level) => `level ${level.id}: "${level.name}", base ${level.base}, height ${level.height}`);
   const roomList = (model.rooms ?? []).map((room) => `room ${room.id}: "${room.label}" on ${room.levelId}, ${room.wallIds.length} walls${room.provenance === "confirmed" ? ", confirmed" : ""}`);
   const curves = [...new Set(model.walls.flatMap((wall) => (wall.curveId ? [wall.curveId] : [])))].map((id) => {
@@ -628,6 +695,7 @@ export function describeModel(model: Geometry): string {
     `materials: floor ${model.materials.floor}, walls ${model.materials.walls}, ceiling ${model.materials.ceiling}, roof ${model.materials.roof}`,
     `surfaces you can change with set_surface_material: floor, walls, ceiling, roof`,
     ...levels,
+    ...assemblies,
     ...roomList,
     ...curves,
     ...rooms,

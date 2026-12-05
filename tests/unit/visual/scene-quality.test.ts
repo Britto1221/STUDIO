@@ -4,7 +4,7 @@ import trace from "../../fixtures/sketches/school-plan-a.trace.json";
 import { buildingFromSketch } from "@/lib/geometry/building";
 import { createReferenceCamera, createSectionPlane, defaultOrientation, interiorStation, referenceViews, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
-import { surfacePattern } from "@/lib/geometry/pbr";
+import { surfaceFactory, surfacePattern } from "@/lib/geometry/pbr";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
 import { pointInPolygon, polygonArea } from "@/lib/geometry/validate";
 import { pascalSceneFromGeometry } from "@/lib/pascal/scene";
@@ -83,6 +83,19 @@ describe("lighting and quality", () => {
     expect(phone).toMatchObject({ tier: "medium", ambientOcclusion: false, pixelRatio: 1.5 });
     expect(desktop).toMatchObject({ tier: "high", ambientOcclusion: true, shadows: true, shadowMapSize: 2048 });
     expect(weak).toMatchObject({ tier: "low", shadows: false, textures: false, interiorLights: 0 });
+    // A CPU rasteriser on a strong machine still renders every fragment in software: no relief or AO.
+    const software = renderQuality({ width: 1600, devicePixelRatio: 1, cores: 16, memoryGb: 16, coarsePointer: false, softwareGpu: true });
+    expect(software).toMatchObject({ tier: "medium", textures: true, relief: false, ambientOcclusion: false });
+    expect(desktop.relief).toBe(true);
+    expect(phone.relief).toBe(false);
+  });
+
+  it("leaves normal maps out when relief is off and keeps the colour patterns", () => {
+    const surfaces = surfaceFactory({ relief: false });
+    const flat = surfaces.get("brick", "#a0522d") as THREE.MeshStandardMaterial;
+    expect(flat.map).toBeTruthy();
+    expect(flat.normalMap).toBeNull();
+    expect((surfaceFactory().get("brick", "#a0522d") as THREE.MeshStandardMaterial).normalMap).toBeTruthy();
   });
 
   it("fits the sun's shadow camera around the whole building", () => {

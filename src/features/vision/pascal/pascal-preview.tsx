@@ -10,7 +10,8 @@ import { SceneEnvironment, useViewer, Viewer } from "@pascal-app/viewer";
 import { OrbitControls } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
-import { Box3, PerspectiveCamera, Sphere, Vector3 } from "three";
+import { Box3, Group, Mesh, PerspectiveCamera, Sphere, Vector3 } from "three";
+import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { pascalSceneFromGeometry, type PascalScene } from "@/lib/pascal/scene";
 import type { Geometry } from "@/lib/vision/schemas";
 
@@ -51,6 +52,31 @@ export function FrameScene({ buildingId }: { buildingId: string }) {
     };
   }, [buildingId, scene, camera, controls, aspect]);
   return null;
+}
+
+/** Kinds Pascal has no native node for. Studio draws them from the same model inside Pascal's view. */
+const EXTENSION_KINDS = new Set(["form", "stair", "pergola"]);
+
+/**
+ * Parametric forms and components, drawn stairs and pergolas, built by the shared Three.js scene builder and added to
+ * Pascal's canvas, so the Pascal view shows the whole model rather than omitting what Pascal cannot represent.
+ */
+export function ExtensionLayer({ geometry }: { geometry: Geometry }) {
+  const layer = useMemo(() => {
+    // Plain colours, as Pascal draws its own nodes without textures.
+    const { object, materials, textures } = buildReferenceScene(geometry, { textures: false });
+    const group = new Group();
+    group.name = "Studio extensions";
+    for (const child of [...object.children]) if (EXTENSION_KINDS.has(child.userData.kind)) group.add(child);
+    object.traverse((node) => { if (node instanceof Mesh && !group.getObjectById(node.id)) node.geometry.dispose(); });
+    return { group, materials, textures };
+  }, [geometry]);
+  useEffect(() => () => {
+    layer.group.traverse((node) => { if (node instanceof Mesh) node.geometry.dispose(); });
+    for (const material of layer.materials) material.dispose();
+    for (const texture of layer.textures) texture.dispose();
+  }, [layer]);
+  return layer.group.children.length ? <primitive object={layer.group} /> : null;
 }
 
 /** Pascal's viewer on one canonical model. Reports `onError` when the viewer cannot start, so the caller can fall back. */
@@ -100,6 +126,7 @@ export function PascalPreview({ geometry, onError }: { geometry: Geometry; onErr
             onRenderError={(cause) => onError?.(cause instanceof Error ? cause.message : "Pascal's viewer could not render the model.")}
           >
             <SceneEnvironment />
+            <ExtensionLayer geometry={geometry} />
             <OrbitControls makeDefault />
             <FrameScene buildingId={buildingId} />
           </Viewer>
@@ -107,7 +134,7 @@ export function PascalPreview({ geometry, onError }: { geometry: Geometry; onErr
       </div>
       <p className="text-xs text-ink-muted" data-testid="pascal-preview-status">{sceneReady ? "Scene ready." : "Scene not ready yet."}</p>
       {scene.unsupported.length ? (
-        <ul className="list-disc space-y-1 pl-5 text-xs text-ink-muted" aria-label="Not shown in Pascal">
+        <ul className="list-disc space-y-1 pl-5 text-xs text-ink-muted" aria-label="Drawn by Studio inside the Pascal view">
           {scene.unsupported.map((item) => <li key={`${item.kind}-${item.id}`}>{item.kind}: {item.reason}</li>)}
         </ul>
       ) : null}

@@ -1,0 +1,98 @@
+import * as T from "three";
+
+type Vertex = [number, number, number];
+
+const point3 = (xyz: Vertex) => new T.Vector3(...xyz);
+
+/** Preserve profile creases. Subdivide twisted loft panels as ruled surfaces using their exact boundary edges. */
+export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: number, loft = false) {
+  const rows = rings.map((ring) => ring.map(point3));
+  const n = rows[0].length;
+  const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const tile = Math.max(textureTile, 1e-6);
+  const center = (row: T.Vector3[]) => row.reduce((sum, p) => sum.add(p), new T.Vector3()).multiplyScalar(1 / n);
+  const centerline = rows.map(center);
+  const ringNormal = (row: T.Vector3[]) => {
+    const origin = row[0];
+    return row.slice(1, -1).reduce((sum, p, i) =>
+      sum.add(p.clone().sub(origin).cross(row[i + 2].clone().sub(origin))), new T.Vector3());
+  };
+  const forward = centerline[1].clone().sub(centerline[0]);
+  const reverse = ringNormal(rows[0]).dot(forward) > 0;
+  const add = (position: T.Vector3, u: number, v: number) => {
+    const index = vertices.length / 3;
+    vertices.push(position.x, position.y, position.z);
+    uvs.push(u / tile, v / tile);
+    return index;
+  };
+  const triangle = (a: number, b: number, c: number, flip = reverse) => indices.push(a, flip ? c : b, flip ? b : c);
+  const grid = (start: number, width: number, xCount: number, yCount: number) => {
+    for (let y = 0; y < yCount; y++) for (let x = 0; x < xCount; x++) {
+      const a = start + y * width + x, b = a + width;
+      triangle(a, b, b + 1);
+      triangle(a, b + 1, a + 1);
+    }
+  };
+  const chain = closed ? [...rows, rows[0]] : rows;
+  let maxTwist = 0;
+  if (loft) for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n;
+    const [a, b, c, d] = [rows[j][i], rows[j][k], rows[j + 1][i], rows[j + 1][k]];
+    const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    maxTwist = Math.max(maxTwist, Math.abs(d.clone().sub(a).dot(normal)));
+  }
+  // Use the same subdivision at adjoining edges so they meet with identical samples.
+  const steps = Math.min(12, Math.max(1, Math.ceil(Math.sqrt(maxTwist / 0.02))));
+  const distance = [0];
+  for (let j = 1; j < chain.length; j++) {
+    distance.push(distance[j - 1] + centerline[(j - 1) % rows.length].distanceTo(centerline[j % rows.length]));
+  }
+  for (let edge = 0; edge < n; edge++) {
+    const next = (edge + 1) % n;
+    if (!loft) {
+      const start = vertices.length / 3;
+      for (const [j, row] of chain.entries()) {
+        add(row[edge], distance[j], 0);
+        add(row[next], distance[j], row[edge].distanceTo(row[next]));
+      }
+      grid(start, 2, 1, chain.length - 1);
+      continue;
+    }
+    let vOrigin = 0;
+    for (let j = 0; j + 1 < rows.length; j++) {
+      const [a, b, c, d] = [rows[j][edge], rows[j][next], rows[j + 1][edge], rows[j + 1][next]];
+      const start = vertices.length / 3;
+      for (let y = 0; y <= steps; y++) {
+        const t = y / steps;
+        const left = a.clone().lerp(c, t), right = b.clone().lerp(d, t);
+        const width = left.distanceTo(right);
+        for (let x = 0; x <= steps; x++) {
+          const s = x / steps;
+          add(left.clone().lerp(right, s), s * width, vOrigin + t * a.distanceTo(c));
+        }
+      }
+      grid(start, steps + 1, steps, steps);
+      vOrigin += a.distanceTo(c);
+    }
+  }
+  if (!closed) for (const end of [0, rows.length - 1]) {
+    const row = rows[end], normal = ringNormal(row).normalize();
+    const tangent = row[1].clone().sub(row[0]).normalize();
+    const bitangent = normal.clone().cross(tangent);
+    const plane = row.map((p) => new T.Vector2(p.dot(tangent), p.dot(bitangent)));
+    const start = vertices.length / 3;
+    row.forEach((point, i) => add(point, plane[i].x, plane[i].y));
+    const inward = centerline[end === 0 ? 1 : end - 1].clone().sub(centerline[end]);
+    for (const [a, b, c] of T.ShapeUtils.triangulateShape(plane, [])) {
+      const face = row[b].clone().sub(row[a]).cross(row[c].clone().sub(row[a]));
+      triangle(start + a, start + b, start + c, face.dot(inward) > 0);
+    }
+  }
+  const mesh = new T.BufferGeometry();
+  mesh.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  mesh.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+  mesh.setIndex(indices);
+  mesh.computeVertexNormals();
+  return mesh;
+}
+

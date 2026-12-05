@@ -36,6 +36,34 @@ export function preserveConfirmed(previous: Geometry, next: Geometry, removals: 
   return { ok: lost.length === 0, lost };
 }
 
+const COLLECTIONS = ["walls", "openings", "slabs", "stairs", "pergolas", "columns", "forms"] as const;
+
+/**
+ * Refinement from further references: `next` is rebuilt from more evidence, but every element the user
+ * confirmed in `previous` stays as confirmed (same id, same values, same finish). Confirmed elements the
+ * refinement no longer contains are returned in `lost`, never dropped silently; the result is validated.
+ */
+export function carryConfirmed(previous: Geometry, next: Geometry): { ok: true; model: Geometry; kept: string[]; lost: string[] } | { ok: false; message: string } {
+  const model = structuredClone(next);
+  const kept: string[] = [], lost: string[] = [];
+  for (const key of COLLECTIONS) {
+    const before = (previous[key] ?? []) as Confirmable[];
+    const after = model[key] as Confirmable[] | undefined;
+    for (const element of before) {
+      if (element.provenance !== "confirmed") continue;
+      const index = after?.findIndex((item) => item.id === element.id) ?? -1;
+      if (index < 0) { lost.push(element.id); continue; }
+      after![index] = structuredClone(element);
+      kept.push(element.id);
+    }
+  }
+  const finishes = (previous.elementMaterials ?? []).filter((item) => kept.includes(item.elementId));
+  if (finishes.length) model.elementMaterials = [...(model.elementMaterials ?? []).filter((item) => !kept.includes(item.elementId)), ...finishes];
+  const result = validateGeometry(model);
+  if (!result.ok) return { ok: false, message: result.errors[0]?.message ?? "The refined model conflicts with confirmed elements." };
+  return { ok: true, model, kept, lost };
+}
+
 export type Edit =
   | { kind: "move_wall_end"; wallId: string; end: "a" | "b"; to: [number, number]; acknowledge?: boolean }
   | { kind: "set_wall_height"; wallId: string; height: number; acknowledge?: boolean }

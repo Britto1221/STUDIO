@@ -4,6 +4,12 @@ import { scaleUv, surfaceFactory, surfaceKind, tileSize, worldScaleBoxUv, type S
 import { convertGeometry } from "./units";
 import { wallPath } from "./wall-path";
 import { buildFormMesh } from "./parametric-form";
+import type { ComponentSlot } from "./components";
+
+/** A colour darkened (factor < 1) or lightened (factor > 1), for accents in the same material. */
+function shade(hex: string, factor: number) {
+  return `#${new THREE.Color(hex).multiplyScalar(factor).getHexString()}`;
+}
 
 // The Three.js scene of the canonical model: physically based surfaces with procedural textures, glass in
 // windows and glazed walls, frames, and shadow flags. Every mesh says what it is in userData.kind, so tests and
@@ -12,10 +18,10 @@ import { buildFormMesh } from "./parametric-form";
 const FRAME = "#3d3a36";
 const GLASS = "#cfe3ea";
 
-export function buildReferenceScene(input: Geometry, options: { textures?: boolean } = {}) {
+export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean } = {}) {
   const geometry = convertGeometry(input, "m");
   const object = new THREE.Group();
-  const surfaces = surfaceFactory({ textures: options.textures });
+  const surfaces = surfaceFactory(options);
   const wallMaterial = surfaces.get("plaster", geometry.materials.walls);
   const floorMaterial = surfaces.get("tile", geometry.materials.floor);
   const ceilingMaterial = surfaces.get("plaster", geometry.materials.ceiling);
@@ -162,10 +168,18 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   const formRoof = (geometry.forms ?? []).some((form) => form.role === "roof");
   for (const form of geometry.forms ?? []) {
     const custom = own.get(form.id);
-    const kind: SurfaceKind = custom ? surfaceKind(custom.material) : form.role === "screen" || form.role === "rail" ? "frame"
+    const component = form.kind === "component";
+    // Masonry components default to the building's wall colour in stone; domes and spires take the roof colour.
+    const kind: SurfaceKind = custom ? surfaceKind(custom.material) : component ? (form.role === "screen" ? "stone" : "stone")
+      : form.role === "screen" || form.role === "rail" ? "frame"
       : form.role === "balcony" || form.role === "shell" ? "concrete" : "roof";
-    const color = custom?.color ?? (form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);
-    const group = buildFormMesh(form, surfaces.get(kind, color), tileSize(kind));
+    const color = custom?.color ?? (component ? (form.role === "dome" && form.component.type === "dome") || form.role === "spire"
+      ? geometry.materials.roof : geometry.materials.walls
+      : form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);
+    const body = surfaces.get(kind, color);
+    const slots = (slot: ComponentSlot) => slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
+      : slot === "accent" ? surfaces.get(kind, shade(color, 0.86)) : body;
+    const group = buildFormMesh(form, body, tileSize(kind), slots);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
     object.add(group);
   }

@@ -22,6 +22,10 @@ import type { StillRenderLighting, StillRenderProgress, StillRenderSamples } fro
 import { convertGeometry, METRES_PER } from "@/lib/geometry/units";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { applyOperations } from "@/lib/model/operations";
+import { Form as FormSchema } from "@/lib/geometry/form-schema";
+import {
+  ARCH_SHAPES, COLUMN_ORDERS, DOME_PROFILES, MOULDING_PROFILES, PLINTH_PLANS, SCREEN_PATTERNS, SPIRE_SHAPES, TOWER_CAPS, VAULT_SHAPES,
+} from "@/lib/geometry/component-schema";
 import { Geometry as GeometrySchema, type Geometry } from "@/lib/vision/schemas";
 import { downloadFile } from "../browser";
 import { ReferencePreview, useVisionAsset } from "../reference-preview";
@@ -49,12 +53,29 @@ type Viewport = Pick<ReturnType<typeof buildReferenceScene>, "object" | "ceiling
   draw?: () => void;
 };
 
+let softwareGpu: boolean | undefined;
+/** Whether WebGL is rasterised on the CPU; asked once, from a throwaway context. */
+function detectSoftwareGpu(): boolean {
+  if (softwareGpu !== undefined) return softwareGpu;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    softwareGpu = /swiftshader|llvmpipe|softpipe|basic render driver/i.test(name);
+  } catch {
+    softwareGpu = false;
+  }
+  return softwareGpu;
+}
+
 /** The device's own quality, read once in the browser. A choice in the viewer overrides it. */
 function deviceQuality(choice: QualityTier | "auto"): RenderQuality {
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   const detected = renderQuality({
     width: window.innerWidth, devicePixelRatio: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency,
     memoryGb: nav.deviceMemory, coarsePointer: window.matchMedia("(pointer: coarse)").matches, saveData: nav.connection?.saveData,
+    softwareGpu: detectSoftwareGpu(),
   });
   if (choice === "auto") return detected;
   const forced = { low: { cores: 2, memoryGb: 2 }, medium: { cores: 4, memoryGb: 4 }, high: { cores: 8, memoryGb: 8 } }[choice];
@@ -68,6 +89,7 @@ function FormDimensions({ geometry, form, onChange }: {
   onChange(geometry: Geometry): void;
 }) {
   const [message, setMessage] = useState("");
+  if (form.kind === "component") return <ComponentDimensions geometry={geometry} form={form} onChange={onChange} />;
   const fields = form.kind === "sweep" ? [
     { key: "width", label: "Start width", value: form.width },
     { key: "height", label: "Start height", value: form.height },
@@ -109,6 +131,70 @@ function FormDimensions({ geometry, form, onChange }: {
       </label>)}
     </div>
     <Button type="submit" size="sm" variant="secondary" className="justify-self-start">Update form dimensions</Button>
+    {message ? <p className="text-xs text-danger" role="alert">{message}</p> : null}
+  </form>;
+}
+
+const COMPONENT_LABELS: Record<string, string> = {
+  radius: "Radius", topRadius: "Top radius", height: "Height", rise: "Rise", width: "Width", length: "Length", depth: "Depth",
+  span: "Clear span", thickness: "Thickness", springing: "Springing height", pierWidth: "Pier width", stepHeight: "Step height",
+  inset: "Step inset", size: "Size", cell: "Pattern cell", entablature: "Entablature", ring: "Ring radius",
+  openingWidth: "Opening width", openingHeight: "Opening height", capHeight: "Cap height", finial: "Finial height",
+  bays: "Bays", openings: "Openings", steps: "Steps", count: "Number", sides: "Sides", ribs: "Ribs", bands: "Bands",
+};
+const COMPONENT_COUNTS = new Set(["bays", "openings", "steps", "count", "sides", "ribs", "bands"]);
+const COMPONENT_OPTIONS: Record<string, readonly string[]> = {
+  profile: [...DOME_PROFILES, ...MOULDING_PROFILES], arch: ARCH_SHAPES, shape: [...VAULT_SHAPES, ...SPIRE_SHAPES], plan: PLINTH_PLANS,
+  cap: TOWER_CAPS, order: COLUMN_ORDERS, pattern: SCREEN_PATTERNS,
+};
+
+/** Direct editing of a parametric component: its numbers and its named choices, through the same atomic operations. */
+function ComponentDimensions({ geometry, form, onChange }: {
+  geometry: Geometry;
+  form: Extract<NonNullable<Geometry["forms"]>[number], { kind: "component" }>;
+  onChange(geometry: Geometry): void;
+}) {
+  const [message, setMessage] = useState("");
+  const spec = form.component as Record<string, unknown>;
+  const numbers = Object.entries(spec).filter(([key, value]) => typeof value === "number" && key in COMPONENT_LABELS) as [string, number][];
+  const choices = Object.entries(spec).filter(([key, value]) => typeof value === "string" && key in COMPONENT_OPTIONS && key !== "type") as [string, string][];
+  const options = (key: string) => COMPONENT_OPTIONS[key].filter((option) => {
+    const probe = FormSchema.safeParse({ ...form, component: { ...spec, [key]: option } });
+    return probe.success;
+  });
+  return <form className="grid gap-2" onSubmit={(event) => {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const operations = [
+      ...numbers.flatMap(([key, value]) => {
+        const input = Number(values.get(key));
+        return input === value ? [] : [{ kind: "set_component" as const, formId: form.id, field: key as never, value: input, acknowledge: true }];
+      }),
+      ...choices.flatMap(([key, value]) => {
+        const input = String(values.get(key));
+        return input === value ? [] : [{ kind: "set_component" as const, formId: form.id, field: key as never, option: input, acknowledge: true }];
+      }),
+    ];
+    if (!operations.length) return;
+    const edit = applyOperations(geometry, operations, { selection: [form.id] });
+    if (!edit.ok) { setMessage(edit.refusals[0]?.message ?? "Check the component dimensions."); return; }
+    setMessage("");
+    onChange(edit.model);
+  }}>
+    <p className="text-xs text-ink-muted">{form.component.type[0].toUpperCase() + form.component.type.slice(1)} · {form.provenance}</p>
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      {numbers.map(([key, value]) => <label key={key} className="grid min-w-0 gap-1 text-xs">
+        {COMPONENT_LABELS[key]}{COMPONENT_COUNTS.has(key) ? "" : ` (${geometry.units})`}
+        <input name={key} className={`${field} num min-w-0 max-w-full sm:w-32`} type="number" step={COMPONENT_COUNTS.has(key) ? 1 : "any"} required defaultValue={value} />
+      </label>)}
+      {choices.map(([key, value]) => <label key={key} className="grid min-w-0 gap-1 text-xs">
+        {key[0].toUpperCase() + key.slice(1)}
+        <select name={key} className={`${field} min-w-0 max-w-full sm:w-36`} defaultValue={value}>
+          {options(key).map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </label>)}
+    </div>
+    <Button type="submit" size="sm" variant="secondary" className="justify-self-start">Update component</Button>
     {message ? <p className="text-xs text-danger" role="alert">{message}</p> : null}
   </form>;
 }
@@ -239,7 +325,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     container.replaceChildren(renderer.domElement);
 
-    const { object, ceiling, roof, wallTop, materials, textures } = buildReferenceScene(geometry, { textures: quality.textures && presentation === "realistic" });
+    const { object, ceiling, roof, wallTop, materials, textures } = buildReferenceScene(geometry, {
+      textures: quality.textures && presentation === "realistic", relief: quality.relief,
+    });
     const display = applyPresentation(object, presentation);
     const scene = new THREE.Scene();
     scene.add(object);

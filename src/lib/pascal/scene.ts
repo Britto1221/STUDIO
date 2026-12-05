@@ -108,7 +108,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   }
 
   for (const stair of g.stairs ?? []) {
-    unsupported.push({ id: stair.id, kind: "stair", reason: stair.path.length > 2 ? "Drawn stair path: Pascal stairs are parametric (straight, curved, spiral)." : "Stair path." });
+    unsupported.push({ id: stair.id, kind: "stair", reason: stair.path.length > 2 ? "Drawn stair path: Pascal stairs are parametric (straight, curved, spiral). Studio draws it in this view." : "Stair path, drawn by Studio in this view." });
   }
   for (const column of g.columns ?? []) {
     const level = levelId(column.base);
@@ -119,8 +119,9 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     nodes[node.id] = node as AnyNode;
     add(level, node.id);
   }
-  for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension." });
-  for (const form of g.forms ?? []) unsupported.push({ id: form.id, kind: `parametric_${form.kind}`, reason: "Studio renders this parametric form from its editable parameters in the Three.js scene; Pascal has no matching native form node." });
+  for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension, drawn by Studio in this view." });
+  for (const form of g.forms ?? []) unsupported.push({ id: form.id, kind: form.kind === "component" ? `component_${form.component.type}` : `parametric_${form.kind}`,
+    reason: "Pascal has no matching native node; Studio draws it from its editable parameters inside this view." });
   for (const opening of g.openings) {
     if (opening.assembly !== undefined || opening.recess) unsupported.push({
       id: opening.id, kind: "opening_finish", reason: "The custom leaf and recess are shown in 3D studio. Pascal uses its standard opening assembly.",

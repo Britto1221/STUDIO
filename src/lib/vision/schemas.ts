@@ -400,8 +400,11 @@ export type Transform = z.infer<typeof Transform>;
 // z is height. Openings are positioned by offset along their wall from endpoint a.
 // ---------------------------------------------------------------------------
 const pt = z.tuple([z.number().finite(), z.number().finite()]);
+export const ASSEMBLY_ROLES = ["primary-mass", "secondary-mass", "envelope", "roof-system", "vertical-element", "circulation",
+  "openings", "repetitive-detail", "ornament", "landscape"] as const;
 /** Where a reconstructed element came from: what the drawing shows, what was reasoned, or what was assumed. */
-export const GEOMETRY_PROVENANCE = ["confirmed", "observed", "inferred", "assumed"] as const;
+/** derived: computed from other evidence (a mirrored or repeated twin); proposed: a design addition, not evidence. */
+export const GEOMETRY_PROVENANCE = ["confirmed", "observed", "derived", "inferred", "proposed", "assumed"] as const;
 const geometryProvenance = z.enum(GEOMETRY_PROVENANCE);
 const geometryId = z.string().max(60);
 
@@ -465,7 +468,14 @@ export const Geometry = z.object({
       }),
     )
     .max(80),
-  forms: z.array(Form).max(40).optional(),
+  forms: z.array(Form).max(160).optional(),
+  /** What the structure is and how it is composed: the planner's reading, kept with the model. */
+  design: z.object({ typology: z.string().max(80), composition: z.string().max(40), primary: z.string().max(80).optional() }).optional(),
+  /** The architectural hierarchy: primary mass, secondary masses, envelope, vertical elements, ornament. */
+  assemblies: z.array(z.object({
+    id: geometryId, label: z.string().max(80), parentId: geometryId.optional(),
+    role: z.enum(ASSEMBLY_ROLES),
+  })).max(40).optional(),
   ceiling: z.boolean(),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),

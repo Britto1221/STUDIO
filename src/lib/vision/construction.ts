@@ -1,4 +1,6 @@
 import { Form } from "../geometry/form-schema";
+import { componentFromWire, scaleComponent, type ComponentType } from "../geometry/component-schema";
+import { formTop } from "../geometry/form-stack";
 import { registerPlan, type BuildingResult } from "../geometry/building";
 import { pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
@@ -59,6 +61,7 @@ export function compileConstruction(plan: ConstructionPlan, sourceCount: number,
   const openings: Geometry["openings"] = [];
   const slabs: NonNullable<Geometry["slabs"]> = [];
   const entryStairs: NonNullable<Geometry["stairs"]> = [];
+  const rings: Point[][] = [];
   for (const [index, storey] of plan.levels.entries()) {
     const level = levels[index];
     const perimeter = storey.perimeter.map((edge, i) => ({
@@ -98,8 +101,14 @@ export function compileConstruction(plan: ConstructionPlan, sourceCount: number,
         }
       }
     }
+    // A storey standing within the one below extends its floor plate over it: the exposed part is a roof terrace,
+    // not an open-topped room. A storey that overhangs or sits partly outside keeps its own plate.
+    const below = rings.at(-1);
+    const terrace = below && within(ring, below);
+    rings.push(ring);
     const slabId = `${level.id}-slab`;
-    slabs.push({ id: slabId, spaceId: slabId, label: `${level.name} floor plate`, outline: ring, holes: storey.voids,
+    slabs.push({ id: slabId, spaceId: slabId, label: terrace ? `${level.name} floor plate and terrace` : `${level.name} floor plate`,
+      outline: terrace ? below : ring, holes: storey.voids,
       base: level.base, thickness: storey.slabThickness, levelId: level.id, provenance: evidence(slabId, storey.visibleIn) });
   }
   const stairs = (plan.stairs ?? []).flatMap((stair, index) => {
@@ -133,30 +142,22 @@ export function compileConstruction(plan: ConstructionPlan, sourceCount: number,
     return [{ id, label: pergola.name, path: pergola.path, width: pergola.width, height: pergola.height,
       base: level.base, levelId: level.id, provenance: evidence(id, pergola.visibleIn) }];
   });
-  const forms = (plan.forms ?? []).flatMap((form, index) => {
-    const datum = form.level === undefined ? top : levels[form.level]?.base;
-    if (datum === undefined) { issues.push(`${form.label} refers to an unavailable storey.`); return []; }
-    const id = `form-${index + 1}`;
-    const parsed = Form.safeParse({
-      ...form, id, base: datum + (form.offset ?? 0), provenance: evidence(id, form.visibleIn),
-      ...(form.kind === "sweep" ? { spine: { curve: form.curve, points: form.points } } : {}),
-    });
-    if (!parsed.success) { issues.push(`${form.label}: ${parsed.error.issues[0].message}`); return []; }
-    finish(id, form.finish);
-    return [parsed.data];
-  });
+  const placed = placeElements(plan, { top, levels, ground: slabs[0].outline, evidence, finish, issues, uncertainty });
+  const forms = placed.forms;
   if (plan.roof.kind !== "none" && forms.some((form) => form.role === "roof")) {
     issues.push("Choose one main roof system. Use the parametric roof or the standard roof.");
   }
   const roofEvidence = plan.roof.kind === "none" ? undefined : evidence("roof", plan.roof.visibleIn);
-  if (issues.length) return fail();
+  if (issues.length) return fail(...[...new Set(issues.splice(0))]);
   const facades = plan.references.flatMap((reference) => reference.role === "geometry" && reference.side ? [{
     side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,
   }] : []);
   const parsed = Geometry.safeParse({
     units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs, stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
+    ...(placed.assemblies.length ? { assemblies: placed.assemblies } : {}),
+    ...(plan.strategy ? { design: { typology: plan.strategy.typology, composition: plan.strategy.composition, primary: plan.strategy.primary } } : {}),
     ceiling: false, materials: plan.materials,
-    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: slabs.at(-1)?.outline, provenance: roofEvidence },
+    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
     sourceLinks: links, uncertainty,
   });
@@ -170,7 +171,7 @@ export function compileConstruction(plan: ConstructionPlan, sourceCount: number,
 export function attachConstructionForms(building: BuildingResult, plan: ConstructionPlan, sourceCount: number): Result {
   const { geometry: base, projectPlanPoint } = building;
   const registration = plan.planRegistration;
-  if (!base || !projectPlanPoint || !registration || !plan.forms?.length) {
+  if (!base || !projectPlanPoint || !registration || !(plan.forms?.length || plan.components?.length)) {
     return { geometry: null, issues: ["A supplementary form needs at least three matching plan landmarks."] };
   }
   const from = registration.anchors.map(({ model }) => model);
@@ -194,11 +195,18 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   const top = Math.max(...levels.map(({ base, height }) => base + height));
   const forms: Form[] = [];
   const idMap = new Map<string, string>();
-  for (const [index, form] of (result.geometry.forms ?? []).entries()) {
-    const input = plan.forms[index];
-    const datum = input.level === undefined ? top : levels[input.level].base;
-    const common = { id: `detail-${form.id}`, base: datum + (input.offset ?? 0) * scale,
-      levelId: input.level !== undefined && !input.offset ? levels[input.level].id : undefined };
+  const planLevels = result.geometry.levels ?? [];
+  const planTop = Math.max(...planLevels.map(({ base, height }) => base + height));
+  const turn = Math.atan2(x[1] - origin[1], x[0] - origin[0]) * 180 / Math.PI;
+  for (const form of result.geometry.forms ?? []) {
+    // Keep each element's height above its own datum (a storey or the top), scaled to the reviewed plan.
+    const levelIndex = form.levelId ? planLevels.findIndex(({ id }) => id === form.levelId) : -1;
+    const planDatum = levelIndex >= 0 ? planLevels[levelIndex].base : planTop;
+    const datum = levelIndex >= 0 ? levels[levelIndex].base : top;
+    const common = { id: `detail-${form.id}`, base: datum + (form.base - planDatum) * scale,
+      levelId: levelIndex >= 0 ? levels[levelIndex].id : undefined,
+      ...(form.restsOn ? { restsOn: `detail-${form.restsOn}` } : {}),
+      ...(form.assemblyId ? { assemblyId: `detail-${form.assemblyId}` } : {}) };
     idMap.set(form.id, common.id);
     const scaled = (number?: number) => number === undefined ? undefined : number * scale;
     if (form.kind === "sweep") {
@@ -209,12 +217,17 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
       forms.push({ ...form, ...common, profiles: form.profiles.map(({ elevation, outline }) => ({
         elevation: elevation * scale, outline: outline.map(transform),
       })) });
+    } else if (form.kind === "component") {
+      forms.push({ ...form, ...common, center: transform(form.center), rotation: ((form.rotation + turn) % 360 + 360) % 360,
+        component: scaleComponent(form.component, scale) });
     } else if (form.angle === 360 || (x[0] > origin[0] && Math.abs(x[1] - origin[1]) < 1e-6)) {
       forms.push({ ...form, ...common, center: transform(form.center), profile: form.profile.map(([r, elevation]) => [r * scale, elevation * scale]) });
     } else {
       return { geometry: null, issues: ["This partial revolution needs its opening aligned to the reviewed plan."] };
     }
   }
+  const assemblies = (result.geometry.assemblies ?? []).map((item) => ({ ...item, id: `detail-${item.id}`,
+    ...(item.parentId ? { parentId: `detail-${item.parentId}` } : {}) }));
   const rekey = <T extends { elementId: string }>(items: T[] = []) => items.flatMap((item) => {
     const id = idMap.get(item.elementId);
     return id ? [{ ...item, elementId: id }] : [];
@@ -223,6 +236,7 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
     return { geometry: null, issues: ["The reviewed model has a roof. Replace it through an explicit model edit."] };
   }
   const parsed = Geometry.safeParse({ ...base, forms: [...(base.forms ?? []), ...forms],
+    ...(assemblies.length ? { assemblies: [...(base.assemblies ?? []), ...assemblies] } : {}),
     sourceLinks: [...(base.sourceLinks ?? []), ...rekey(result.geometry.sourceLinks)],
     uncertainty: [...(base.uncertainty ?? []), ...rekey(result.geometry.uncertainty)],
     elementMaterials: [...(base.elementMaterials ?? []), ...rekey(result.geometry.elementMaterials)],
@@ -231,4 +245,184 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   const checked = validateGeometry(parsed.data);
   return checked.ok ? { geometry: parsed.data, issues: [] }
     : { geometry: null, issues: checked.errors.map(({ message }) => message) };
+}
+
+// ------------------------------------------------------------------ hierarchical placement
+
+const COMPONENT_ROLE: Record<ComponentType, Form["role"]> = {
+  dome: "dome", drum: "dome", tower: "tower", arcade: "arcade", gateway: "gateway", vault: "vault", plinth: "plinth",
+  colonnade: "colonnade", spire: "spire", moulding: "ornament", screen: "screen",
+};
+type Placement = {
+  top: number;
+  levels: { id: string; base: number }[];
+  ground: Point[];
+  evidence(id: string, sources?: number[]): "observed" | "inferred";
+  finish(id: string, value?: { material: MaterialName; color?: string }): void;
+  issues: string[];
+  uncertainty: NonNullable<Geometry["uncertainty"]>;
+};
+
+function centroid(points: Point[]): Point {
+  let area = 0, x = 0, y = 0;
+  points.forEach(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % points.length];
+    const cross = ax * by - bx * ay;
+    area += cross; x += (ax + bx) * cross; y += (ay + by) * cross;
+  });
+  if (Math.abs(area) < 1e-9) return [points.reduce((s, p) => s + p[0], 0) / points.length, points.reduce((s, p) => s + p[1], 0) / points.length];
+  return [x / (3 * area), y / (3 * area)];
+}
+
+/** Whether a storey outline lies within the one below; corners on its edge count, nudged 1 cm inward. */
+function within(ring: Point[], below: Point[]): boolean {
+  const [cx, cy] = centroid(ring);
+  return ring.every(([x, y]) => {
+    const d = Math.hypot(cx - x, cy - y) || 1;
+    return pointInPolygon([x + (cx - x) * 0.01 / d, y + (cy - y) * 0.01 / d], below);
+  });
+}
+
+/**
+ * Builds the assembly hierarchy and places every form and component in dependency order: an element that
+ * stands `on` another is seated on that element's top, and symmetric repetition makes derived instances.
+ */
+function placeElements(plan: ConstructionPlan, context: Placement) {
+  const { issues } = context;
+  const assemblies: NonNullable<Geometry["assemblies"]> = [];
+  const assemblyIds = new Map<string, string>();
+  const strategy = plan.strategy;
+  if (strategy) {
+    for (const item of strategy.assemblies) {
+      if (assemblyIds.has(item.name)) issues.push(`Assembly ${item.name} is named twice.`);
+      else assemblyIds.set(item.name, `assembly-${assemblyIds.size + 1}`);
+    }
+    for (const item of strategy.assemblies) {
+      const id = assemblyIds.get(item.name)!;
+      if (assemblies.some((existing) => existing.id === id)) continue;
+      if (item.parent && !assemblyIds.has(item.parent)) issues.push(`Assembly ${item.name} is part of an unknown assembly ${item.parent}.`);
+      const parentId = item.parent ? assemblyIds.get(item.parent) : undefined;
+      assemblies.push({ id, label: item.name, role: item.role, ...(parentId ? { parentId } : {}) });
+    }
+    for (const item of assemblies) {
+      const seen = new Set([item.id]);
+      for (let parent = item.parentId; parent; parent = assemblies.find((other) => other.id === parent)?.parentId) {
+        if (seen.has(parent)) { issues.push(`The assembly hierarchy loops through ${item.label}.`); break; }
+        seen.add(parent);
+      }
+    }
+    if (!assemblyIds.has(strategy.primary)) issues.push(`The primary assembly ${strategy.primary} is not in the hierarchy.`);
+  }
+  const assemblyOf = (label: string, name?: string) => {
+    if (!name) return undefined;
+    const id = assemblyIds.get(name);
+    if (!id) issues.push(`${label} names an assembly, ${name}, that the strategy does not define.`);
+    return id;
+  };
+
+  type Item = { label: string; on?: string; kind: "form" | "component"; index: number };
+  const items: Item[] = [
+    ...(plan.forms ?? []).map((form, index): Item => ({ label: form.label, on: form.on, kind: "form", index })),
+    ...(plan.components ?? []).map((component, index): Item => ({ label: component.label, on: component.on, kind: "component", index })),
+  ];
+  const byLabel = new Map<string, Item>();
+  const duplicated = new Set<string>();
+  for (const item of items) {
+    if (byLabel.has(item.label)) duplicated.add(item.label);
+    else byLabel.set(item.label, item);
+  }
+  // Dependency order: supports before what stands on them. A loop is refused.
+  const order: Item[] = [];
+  const state = new Map<Item, "visiting" | "done">();
+  const visit = (item: Item) => {
+    if (state.get(item) === "done") return;
+    if (state.get(item) === "visiting") { issues.push(`${item.label} stands on itself through other elements.`); return; }
+    state.set(item, "visiting");
+    if (item.on) {
+      const support = byLabel.get(item.on);
+      if (!support) issues.push(`${item.label} stands on ${item.on}, which the plan does not contain.`);
+      else if (duplicated.has(item.on)) issues.push(`${item.label} stands on ${item.on}, but more than one element has that label.`);
+      else visit(support);
+    }
+    state.set(item, "done");
+    order.push(item);
+  };
+  items.forEach(visit);
+
+  const instances = new Map<string, Form[]>();
+  const about = centroid(context.ground);
+  const datumFor = (item: Item, level: number | undefined, offset: number | undefined, copy = 0, copies = 1) => {
+    if (item.on) {
+      const support = instances.get(item.on) ?? [];
+      const seat = support.length === copies ? support[copy] : support[0];
+      if (!seat) return undefined;
+      return { base: formTop(seat) + (offset ?? 0), restsOn: seat.id };
+    }
+    const datum = level === undefined ? context.top : context.levels[level]?.base;
+    return datum === undefined ? undefined : { base: datum + (offset ?? 0) };
+  };
+
+  const forms: Form[] = [];
+  for (const item of order) {
+    if (item.kind === "form") {
+      const form = plan.forms![item.index];
+      const id = `form-${item.index + 1}`;
+      const datum = datumFor(item, form.level, form.offset);
+      if (!datum) { issues.push(`${form.label} refers to an unavailable storey or support.`); continue; }
+      const parsed = Form.safeParse({
+        ...form, id, base: datum.base, provenance: context.evidence(id, form.visibleIn),
+        ...(datum.restsOn ? { restsOn: datum.restsOn } : {}),
+        ...(form.assembly ? { assemblyId: assemblyOf(form.label, form.assembly) } : {}),
+        ...(form.kind === "sweep" ? { spine: { curve: form.curve, points: form.points } } : {}),
+      });
+      if (!parsed.success) { issues.push(`${form.label}: ${parsed.error.issues[0].message}`); continue; }
+      context.finish(id, form.finish);
+      instances.set(form.label, [parsed.data]);
+      forms.push(parsed.data);
+      continue;
+    }
+    const component = plan.components![item.index];
+    const spec = componentFromWire(component);
+    if (!spec.ok) { issues.push(`${component.label}: ${spec.message}`); continue; }
+    const centre = component.about ?? about;
+    const rotation = component.rotation ?? 0;
+    let places: { at: Point; rotation: number }[] = [{ at: component.at, rotation }];
+    const mirror = component.mirror ?? "none";
+    if (mirror === "x" || mirror === "xy") places = [...places, ...places.map(({ at, rotation }) => ({ at: [2 * centre[0] - at[0], at[1]] as Point, rotation: 180 - rotation }))];
+    if (mirror === "y" || mirror === "xy") places = [...places, ...places.map(({ at, rotation }) => ({ at: [at[0], 2 * centre[1] - at[1]] as Point, rotation: -rotation }))];
+    if (component.radial) {
+      const turns = component.radial;
+      places = places.flatMap((place) => Array.from({ length: turns }, (_, k) => {
+        const angle = 2 * Math.PI * k / turns, dx = place.at[0] - centre[0], dy = place.at[1] - centre[1];
+        return { at: [centre[0] + dx * Math.cos(angle) - dy * Math.sin(angle), centre[1] + dx * Math.sin(angle) + dy * Math.cos(angle)] as Point,
+          rotation: place.rotation + 360 * k / turns };
+      }));
+    }
+    places = places.filter((place, i) => places.findIndex((other) => segLength(other.at, place.at) < 1e-6) === i).slice(0, 32);
+    const level = component.level !== undefined ? context.levels[component.level] : undefined;
+    const assemblyId = assemblyOf(component.label, component.assembly);
+    const placedInstances: Form[] = [];
+    for (const [copy, place] of places.entries()) {
+      const id = copy ? `component-${item.index + 1}-${copy + 1}` : `component-${item.index + 1}`;
+      const datum = datumFor(item, component.level, component.offset, copy, places.length);
+      if (!datum) { issues.push(`${component.label} refers to an unavailable storey or support.`); break; }
+      const first = placedInstances[0];
+      const provenance = copy === 0 ? context.evidence(id, component.visibleIn)
+        : first.provenance === "observed" ? "derived" as const : first.provenance;
+      if (copy) context.uncertainty.push({ elementId: id, level: "medium", reason: `Repeated from ${component.label} by the composition's symmetry.` });
+      const parsed = Form.safeParse({
+        id, label: copy ? `${component.label} ${copy + 1}` : component.label, role: COMPONENT_ROLE[spec.spec.type],
+        kind: "component", base: datum.base, center: place.at, rotation: ((place.rotation % 360) + 360) % 360,
+        component: spec.spec, provenance, ...(datum.restsOn ? { restsOn: datum.restsOn } : {}),
+        ...(level && !component.offset && !component.on ? { levelId: level.id } : {}),
+        ...(assemblyId ? { assemblyId } : {}),
+      });
+      if (!parsed.success) { issues.push(`${component.label}: ${parsed.error.issues[0].message}`); break; }
+      context.finish(id, component.finish);
+      placedInstances.push(parsed.data);
+    }
+    instances.set(component.label, placedInstances);
+    forms.push(...placedInstances);
+  }
+  return { forms, assemblies };
 }

@@ -40,6 +40,8 @@ export type RenderQuality = {
   interiorLights: number;
   ambientOcclusion: boolean;
   textures: boolean;
+  /** Normal-mapped surface relief (joints, coursing). Costly on weak or software GPUs, so high tier only. */
+  relief: boolean;
 };
 
 export type DeviceInfo = {
@@ -53,6 +55,8 @@ export type DeviceInfo = {
   coarsePointer: boolean;
   /** The user asked to save data. */
   saveData?: boolean;
+  /** WebGL runs on a CPU rasteriser (SwiftShader, llvmpipe, a basic display driver): never above medium. */
+  softwareGpu?: boolean;
 };
 
 /** Chooses the quality a device can hold: phones and low-memory devices get fewer lights, smaller shadows and no AO. */
@@ -61,11 +65,11 @@ export function renderQuality(device: DeviceInfo): RenderQuality {
   const memory = device.memoryGb ?? 4;
   const mobile = device.coarsePointer || device.width < 768;
   const tier: QualityTier = device.saveData || cores <= 2 || memory <= 2 ? "low"
-    : mobile || cores <= 4 || memory <= 4 ? "medium" : "high";
+    : mobile || device.softwareGpu || cores <= 4 || memory <= 4 ? "medium" : "high";
   const ratio = Math.max(1, device.devicePixelRatio || 1);
-  if (tier === "low") return { tier, pixelRatio: 1, antialias: false, shadows: false, shadowMapSize: 0, interiorLights: 0, ambientOcclusion: false, textures: false };
-  if (tier === "medium") return { tier, pixelRatio: Math.min(ratio, 1.5), antialias: true, shadows: true, shadowMapSize: 1024, interiorLights: 4, ambientOcclusion: false, textures: true };
-  return { tier, pixelRatio: Math.min(ratio, 2), antialias: true, shadows: true, shadowMapSize: 2048, interiorLights: 8, ambientOcclusion: true, textures: true };
+  if (tier === "low") return { tier, pixelRatio: 1, antialias: false, shadows: false, shadowMapSize: 0, interiorLights: 0, ambientOcclusion: false, textures: false, relief: false };
+  if (tier === "medium") return { tier, pixelRatio: Math.min(ratio, 1.5), antialias: true, shadows: true, shadowMapSize: 1024, interiorLights: 4, ambientOcclusion: false, textures: true, relief: false };
+  return { tier, pixelRatio: Math.min(ratio, 2), antialias: true, shadows: true, shadowMapSize: 2048, interiorLights: 8, ambientOcclusion: true, textures: true, relief: true };
 }
 
 /** Where the sun stands: from the south-west of the plan, 50 degrees up, by default. */

@@ -1,5 +1,6 @@
 import type { Geometry, LengthUnit } from "@/lib/vision/schemas";
 import type { Form } from "./form-schema";
+import { scaleComponent } from "./component-schema";
 
 export const METRES_PER: Record<LengthUnit, number> = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
 
@@ -21,6 +22,7 @@ function convertForm(form: Form, k: number): Form {
     ...form, base: form.base * k,
     profiles: form.profiles.map((profile) => ({ elevation: profile.elevation * k, outline: profile.outline.map(p) })),
   };
+  if (form.kind === "component") return { ...form, base: form.base * k, center: p(form.center), component: scaleComponent(form.component, k) };
   return {
     ...form, base: form.base * k, center: p(form.center),
     profile: form.profile.map(([radius, elevation]) => [radius * k, elevation * k] as [number, number]),

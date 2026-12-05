@@ -93,4 +93,7 @@ it("gives Gemini a schema for outlines it accepts", () => {
   const schema = JSON.stringify(toGeminiSchema(Analysis));
   expect(schema).not.toMatch(/prefixItems|additionalProperties|\$schema/);
   expect(schema).toContain('"nonArchitecturalMarks"');
+  // The construction planner's decomposition and components reach the model as flat, Gemini-expressible fields.
+  for (const field of ['"strategy"', '"assemblies"', '"components"', '"radial"', '"mirror"', '"on"']) expect(schema).toContain(field);
+  expect(schema).not.toMatch(/"oneOf"|"discriminator"/);
 });
