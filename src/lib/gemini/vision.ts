@@ -28,6 +28,7 @@ import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
 import { readLayout } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
+import { conceptsForForm, retrieveKnowledge } from "@/lib/architecture/knowledge";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
 type Config = Extract<AiConfig, { enabled: true }>;
@@ -423,6 +424,8 @@ export const analyzeVision = visionRoute({
     return {
       text: {
         instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence,
+        // Only the library entries the request names, within a fixed budget: never the whole library.
+        architecturalKnowledge: retrieveKnowledge(`${instruction} ${preferences ? JSON.stringify(preferences) : ""}`).digest || undefined,
         requestedDeliverables, supportedDeliverables: DELIVERABLES, deliverableRules: deliveryDirections(requestedDeliverables),
       },
       images: [
@@ -534,7 +537,10 @@ const EditRequest = z.object({
 export const editVision = visionRoute({
   kind: "edit", system: INTERPRETER_SYSTEM, request: EditRequest, schema: OperationPlan, result: OperationPlan, maxOutputTokens: 4_000,
   prepare: ({ model, request, selection }) => ({
-    text: { model: describeModel(model), request, selection: selection ?? [] },
+    text: { model: describeModel(model), request, selection: selection ?? [],
+      // What the request names, plus what the selected elements are (an onion dome, a jaali), within a fixed budget.
+      architecturalKnowledge: retrieveKnowledge(request, { include: [...(model.design?.styles ?? []), ...(model.forms ?? [])
+        .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))] }).digest || undefined },
     finish: (plan) => sanitisePlan(plan),
   }),
 });

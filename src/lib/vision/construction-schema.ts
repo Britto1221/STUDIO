@@ -12,7 +12,15 @@ const levelIndex = z.number().int().min(0).max(7);
 const side = z.enum(["front", "rear", "left", "right"]);
 const visibleIn = z.array(source).max(4).optional();
 const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
-export const COMPOSITIONS = ["axial-symmetric", "bilateral", "radial", "linear", "clustered", "courtyard", "stacked", "freeform", "asymmetric"] as const;
+import { COMPOSITIONS } from "../architecture/compositions";
+import { BUILDABLE_IDS, PRINCIPLE_IDS, STYLE_IDS } from "../architecture/knowledge";
+export { COMPOSITIONS };
+/**
+ * How an undrawn side is developed from the drawn front: continue its bay rhythm, mirror it (rear), a quieter
+ * secondary rhythm, or leave it plain on purpose. A side the plan already gives openings is never changed.
+ */
+export const SIDE_TREATMENTS = ["continue", "mirror", "secondary", "plain"] as const;
+const brief = z.string().trim().min(1).max(160);
 export const CONSTRUCTION_METHODS = ["perimeter-walls", "revolve", "sweep", "loft", "component", "repetition"] as const;
 const ASSEMBLY = ["primary-mass", "secondary-mass", "envelope", "roof-system", "vertical-element", "circulation",
   "openings", "repetitive-detail", "ornament", "landscape"] as const;
@@ -56,6 +64,17 @@ export const ConstructionPlan = z.object({
       name: label, parent: label.optional(), role: z.enum(ASSEMBLY), method: z.enum(CONSTRUCTION_METHODS),
       rationale: z.string().trim().max(160).optional(),
     })).min(1).max(24),
+  }).optional(),
+  /**
+   * The design brief, decided before geometry: what the drawings settle, what is missing, the design language
+   * (library style and principle ids) and how each undrawn side is developed from the front.
+   */
+  design: z.object({
+    intent: z.string().trim().min(1).max(240),
+    confirmed: z.array(brief).max(8), missing: z.array(brief).max(8),
+    styles: z.array(z.enum(STYLE_IDS)).max(3), principles: z.array(z.enum(PRINCIPLE_IDS)).max(6),
+    roofStrategy: brief, materialStrategy: brief,
+    sides: z.object({ left: z.enum(SIDE_TREATMENTS), right: z.enum(SIDE_TREATMENTS), rear: z.enum(SIDE_TREATMENTS) }).partial().optional(),
   }).optional(),
   planRegistration: z.object({
     source,
@@ -111,6 +130,29 @@ export const ConstructionPlan = z.object({
     mirror: z.enum(["none", "x", "y", "xy"]).optional(), radial: z.number().int().min(2).max(16).optional(), about: point.optional(),
     finish: finish.optional(), visibleIn,
   })).max(48).optional(),
+  /**
+   * Library elements placed by name (a chhatri, a minaret, a portico): Studio expands each into its components,
+   * seated on one another, so the plan does not spell out every part.
+   */
+  concepts: z.array(z.object({
+    concept: z.enum(BUILDABLE_IDS), label, ...placement,
+    at: point, size: z.number().min(0.5).max(80).optional(), rotation: z.number().min(-360).max(360).optional(),
+    level: levelIndex.optional(), offset: z.number().min(-20).max(80).optional(),
+    mirror: z.enum(["none", "x", "y", "xy"]).optional(), radial: z.number().int().min(2).max(16).optional(), about: point.optional(),
+    arch: ComponentWire.shape.arch, shape: ComponentWire.shape.shape, finish: finish.optional(), visibleIn,
+  })).max(16).optional(),
+  /**
+   * Up to three alternatives to the default, only when the request asks for options or the drawings leave a
+   * decisive choice open. Each changes named things on the same plan, so no further request is needed.
+   */
+  alternatives: z.array(z.object({
+    name: label, rationale: brief,
+    styles: z.array(z.enum(STYLE_IDS)).max(3).optional(),
+    sides: z.object({ left: z.enum(SIDE_TREATMENTS), right: z.enum(SIDE_TREATMENTS), rear: z.enum(SIDE_TREATMENTS) }).partial().optional(),
+    roof: z.enum(["none", "flat", "shed", "gable"]).optional(),
+    changes: z.array(z.object({ label, arch: ComponentWire.shape.arch, shape: ComponentWire.shape.shape,
+      scale: z.number().min(0.5).max(2).optional(), omit: z.boolean().optional() })).max(12),
+  })).max(3).optional(),
   assumptions: z.array(z.string().trim().min(1).max(200)).max(12),
 });
 export type ConstructionPlan = z.infer<typeof ConstructionPlan>;

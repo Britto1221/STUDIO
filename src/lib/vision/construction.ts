@@ -1,6 +1,6 @@
 import { Form } from "../geometry/form-schema";
-import { componentFromWire, scaleComponent, type ComponentType } from "../geometry/component-schema";
-import { formTop } from "../geometry/form-stack";
+import { componentFromWire, scaleComponent } from "../geometry/component-schema";
+import { COMPONENT_ROLE, formTop } from "../geometry/form-stack";
 import { registerPlan, type BuildingResult } from "../geometry/building";
 import { pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
@@ -8,13 +8,22 @@ import { materialColour, type MaterialName } from "../model/materials";
 import { confirmedStoreyHeight } from "./answers";
 import { Geometry, type SpecFact } from "./schemas";
 import type { ConstructionPlan } from "./construction-schema";
+import { expandConcept } from "../architecture/knowledge";
+import { developElevations } from "./develop";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
 type Point = Geometry["floor"][number];
 
 /** Compile one proposed building in dependency order. No mutation or partial model escapes validation. */
-export function compileConstruction(plan: ConstructionPlan, sourceCount: number, facts: SpecFact[] = []): Result {
+export function compileConstruction(input: ConstructionPlan, sourceCount: number, facts: SpecFact[] = []): Result {
   const issues: string[] = [];
+  // Named library elements become ordinary components, and the undrawn sides are developed from the front.
+  const named = (input.concepts ?? []).flatMap((use) => {
+    const expanded = expandConcept(use);
+    if (!expanded.ok) { issues.push(expanded.message); return []; }
+    return expanded.components as NonNullable<ConstructionPlan["components"]>;
+  });
+  const { plan, developed } = developElevations(named.length ? { ...input, components: [...(input.components ?? []), ...named] } : input);
   const fail = (...messages: string[]): Result => ({ geometry: null, issues: [...issues, ...messages] });
   const references = new Map(plan.references.map((item) => [item.source, item]));
   if (references.size !== plan.references.length || plan.references.some(({ source }) => source >= sourceCount)) {
@@ -81,11 +90,14 @@ export function compileConstruction(plan: ConstructionPlan, sourceCount: number,
         const segments = path.arc ? Math.max(2, Math.min(Math.floor(128 / perimeter.length), Math.ceil(Math.abs(path.arc.delta) / (Math.PI / 32)))) : 1;
         for (let j = 0; j < segments; j++) ring.push(j === 0 ? wall.a : path.frame(j / segments).point);
       }
+      const treatment = developed.get(`${index}-${i}`);
       for (const [j, cut] of (edge.openings ?? []).entries()) {
         const openingId = `${id}-opening-${j + 1}`;
+        if (treatment) uncertainty.push({ elementId: openingId, level: "high",
+          reason: `Developed from the front elevation's bay rhythm (${treatment}); a design proposal, not drawn or measured.` });
         openings.push({ id: openingId, wallId: id, kind: cut.kind, width: cut.width, offset: cut.offset,
           height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess,
-          levelId: level.id, provenance: evidence(openingId, cut.visibleIn) });
+          levelId: level.id, provenance: treatment ? "proposed" : evidence(openingId, cut.visibleIn) });
         if (cut.entrySteps) {
           if (index !== 0 || i >= perimeter.length || cut.kind !== "door") {
             issues.push("Entry steps must connect an exterior ground-floor door to the site.");
@@ -155,7 +167,10 @@ export function compileConstruction(plan: ConstructionPlan, sourceCount: number,
   const parsed = Geometry.safeParse({
     units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs, stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
     ...(placed.assemblies.length ? { assemblies: placed.assemblies } : {}),
-    ...(plan.strategy ? { design: { typology: plan.strategy.typology, composition: plan.strategy.composition, primary: plan.strategy.primary } } : {}),
+    ...(plan.strategy || plan.design ? { design: {
+      typology: plan.strategy?.typology ?? "building", composition: plan.strategy?.composition ?? "freeform", primary: plan.strategy?.primary,
+      ...(plan.design ? { styles: plan.design.styles, principles: plan.design.principles, intent: plan.design.intent, ...(plan.design.sides ? { sides: plan.design.sides } : {}) } : {}),
+    } } : {}),
     ceiling: false, materials: plan.materials,
     roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
@@ -249,10 +264,6 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
 
 // ------------------------------------------------------------------ hierarchical placement
 
-const COMPONENT_ROLE: Record<ComponentType, Form["role"]> = {
-  dome: "dome", drum: "dome", tower: "tower", arcade: "arcade", gateway: "gateway", vault: "vault", plinth: "plinth",
-  colonnade: "colonnade", spire: "spire", moulding: "ornament", screen: "screen",
-};
 type Placement = {
   top: number;
   levels: { id: string; base: number }[];
@@ -387,9 +398,10 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
     const centre = component.about ?? about;
     const rotation = component.rotation ?? 0;
     let places: { at: Point; rotation: number }[] = [{ at: component.at, rotation }];
+    // Facing (sin r, -cos r) in plan: a reflection across x turns r into -r, across y into 180 - r.
     const mirror = component.mirror ?? "none";
-    if (mirror === "x" || mirror === "xy") places = [...places, ...places.map(({ at, rotation }) => ({ at: [2 * centre[0] - at[0], at[1]] as Point, rotation: 180 - rotation }))];
-    if (mirror === "y" || mirror === "xy") places = [...places, ...places.map(({ at, rotation }) => ({ at: [at[0], 2 * centre[1] - at[1]] as Point, rotation: -rotation }))];
+    if (mirror === "x" || mirror === "xy") places = [...places, ...places.map(({ at, rotation }) => ({ at: [2 * centre[0] - at[0], at[1]] as Point, rotation: -rotation }))];
+    if (mirror === "y" || mirror === "xy") places = [...places, ...places.map(({ at, rotation }) => ({ at: [at[0], 2 * centre[1] - at[1]] as Point, rotation: 180 - rotation }))];
     if (component.radial) {
       const turns = component.radial;
       places = places.flatMap((place) => Array.from({ length: turns }, (_, k) => {

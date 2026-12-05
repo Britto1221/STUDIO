@@ -6,7 +6,8 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
 import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
-import { dependents, restack } from "@/lib/geometry/form-stack";
+import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/form-stack";
+import { concept, expandConcept } from "@/lib/architecture/knowledge";
 import { applyEdit, isConfirmed } from "./canonical";
 import { MATERIAL_NAMES, materialColour, type MaterialName } from "./materials";
 
@@ -24,7 +25,7 @@ const OpeningAssembly = z.enum(["open", "glazed", "solid"]);
 /** Component parameters an edit may set: the spec's own field names, plus the placement rotation. */
 const COMPONENT_FIELDS = ["rotation", "radius", "topRadius", "height", "rise", "width", "length", "depth", "span", "thickness",
   "springing", "pierWidth", "stepHeight", "inset", "size", "cell", "entablature", "ring", "openingWidth", "openingHeight",
-  "capHeight", "finial", "bays", "openings", "steps", "count", "sides", "ribs", "bands",
+  "capHeight", "finial", "bays", "openings", "steps", "count", "sides", "ribs", "bands", "stages", "flying",
   "profile", "arch", "shape", "plan", "cap", "order", "pattern", "blind", "columns"] as const;
 
 export const ModelOperation = z.discriminatedUnion("kind", [
@@ -66,6 +67,15 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     kind: z.literal("set_component"), formId: Id, field: z.enum(COMPONENT_FIELDS),
     value: z.number().finite().optional(), option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
     flag: z.boolean().optional(), acknowledge: z.boolean().optional(),
+  }),
+  // A named library element (a chhatri, a minaret, a portico), expanded into seated components.
+  z.object({
+    kind: z.literal("add_concept"), id: Id.optional(), concept: Id, name: z.string().trim().min(1).max(60).optional(),
+    center: Point, size: z.number().positive().max(80).optional(), rotation: z.number().finite().optional(),
+    // The instance's own extent where the element runs along a line or covers an area: an arcade's length, a plinth's width and depth.
+    length: Length.optional(), width: Length.optional(), depth: Length.optional(),
+    base: z.number().min(0).max(400).optional(), levelId: Id.optional(), restsOn: Id.optional(),
+    option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
   }),
 ]);
 export type ModelOperation = z.infer<typeof ModelOperation>;
@@ -133,6 +143,11 @@ export const WireOperation = z.object({
   value: z.number().nullable().optional(),
   profileIndex: z.number().nullable().optional(),
   pointIndex: z.number().nullable().optional(),
+  concept: z.string().nullable().optional(),
+  size: z.number().nullable().optional(),
+  length: z.number().nullable().optional(),
+  depth: z.number().nullable().optional(),
+  restsOn: z.string().nullable().optional(),
   acknowledge: z.boolean().nullable().optional(),
 });
 export type WireOperation = z.infer<typeof WireOperation>;
@@ -551,6 +566,45 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       }
       return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge });
     }
+    case "add_concept": {
+      const item = concept(op.concept);
+      const support = op.restsOn ? model.forms?.find((form) => form.id === op.restsOn) : undefined;
+      if (op.restsOn && !support) return { ok: false, message: `No form ${op.restsOn} to stand on.` };
+      const level = op.levelId ? model.levels?.find((entry) => entry.id === op.levelId) : undefined;
+      if (op.levelId && !level) return { ok: false, message: `No storey ${op.levelId}.` };
+      const arch = op.option && (ARCH_SHAPES as readonly string[]).includes(op.option) ? op.option as ComponentWire["arch"] : undefined;
+      const label = op.name ?? item?.term ?? op.concept;
+      const expanded = expandConcept({ concept: op.concept, label, at: op.center, size: op.size, rotation: op.rotation,
+        arch, shape: arch ? undefined : op.option as ComponentWire["shape"] });
+      if (!expanded.ok) return { ok: false, message: expanded.message };
+      const prefix = op.id ?? `${op.concept}-${(model.forms?.length ?? 0) + 1}`;
+      const parts = expanded.components;
+      const ids = parts.map((_, k) => (parts.length === 1 ? prefix : `${prefix}-${k + 1}`));
+      const taken = new Set([...elementIds(model), ...model.openings.map(({ id }) => id), ...(model.assemblies ?? []).map(({ id }) => id)]);
+      if (ids.some((id) => taken.has(id)) || taken.has(prefix)) return { ok: false, message: `${prefix} is already used.` };
+      const assemblyId = parts.length > 1 ? prefix : undefined;
+      const placed = new Map<string, ParametricForm>();
+      for (const [k, part] of parts.entries()) {
+        // The first part takes the instance's extent; a recipe's upper parts keep their proportions.
+        const extent = k ? {} : Object.fromEntries((["length", "width", "depth"] as const).flatMap((key) => op[key] !== undefined ? [[key, op[key]]] : []));
+        const spec = componentFromWire({ ...part, ...extent } as ComponentWire);
+        if (!spec.ok) return { ok: false, message: `${part.label}: ${spec.message.replace(/ Invalid input: expected number, received undefined/, " is needed")}` };
+        const seat = part.on ? placed.get(part.on) : support;
+        const form = FormSchema.safeParse({
+          id: ids[k], label: part.label, role: COMPONENT_ROLE[spec.spec.type], kind: "component",
+          base: seat ? formTop(seat) : (level?.base ?? 0) + (op.base ?? 0), center: part.at,
+          rotation: (((part.rotation ?? 0) % 360) + 360) % 360, component: spec.spec, provenance: "confirmed",
+          ...(seat ? { restsOn: seat.id } : level && !op.base ? { levelId: level.id } : {}), ...(assemblyId ? { assemblyId } : {}),
+        });
+        if (!form.success) return { ok: false, message: `${part.label}: ${form.error.issues[0]?.message ?? "invalid"}.` };
+        placed.set(part.label, form.data);
+      }
+      const next = structuredClone(model);
+      next.forms = [...(next.forms ?? []), ...placed.values()];
+      if (assemblyId) next.assemblies = [...(next.assemblies ?? []), { id: assemblyId, label,
+        role: op.concept === "minaret" ? "vertical-element" : "secondary-mass" }];
+      return { ok: true, model: next, targets: assemblyId ? [...ids, assemblyId] : ids, summary: `Added ${label}${item && item.term !== label ? ` (${item.term})` : ""}${parts.length > 1 ? `: ${parts.map((part) => part.label.slice(label.length + 1)).join(", ")}` : ""}.` };
+    }
   }
 }
 
@@ -737,6 +791,9 @@ export const INTERPRETER_SYSTEM = [
   "Add a native glazed or curved wall with add_wall, giving a, b, thickness, height, optionally levelId, glazed, and curveOffset (signed midpoint offset, at most half the chord). Add openings by distance along the host wall's arc.",
   "Use optional assembly (open, glazed or solid) and recess on add_opening or set_opening. Recess is signed from the wall centre plane and cannot exceed half its thickness.",
   "Parametric forms: add_form creates a bounded sweep (spineCurve and points, width, height, optional endWidth/endHeight/repeat), loft (profiles with corresponding outlines), or revolve (center, profile, angle). Give every new form a fresh id and a useful role and label. set_form_parameter edits a numeric dimension; profile_elevation requires profileIndex. move_form_point edits a sweep control point, a loft vertex (requires profileIndex), or a revolve profile point. remove_form deletes one form. Never add executable code.",
+  "Parametric components (domes, drums, towers, arcades, gateways, vaults, plinths, colonnades, spires, mouldings, screens, buttresses): change one parameter with set_component, giving formId, field and a number in value, a named choice in option (dome profile, arch shape, column order, screen pattern, cap) or a flag. \"Change this arch to ogee\" is set_component with field arch and option ogee; \"make the dome bulbous\" is field shape with option onion.",
+  "Add a named architectural element with add_concept: concept is a library id (chhatri, minaret, portico, rotunda, pavilion, colonnade, arcade, jaali, onion-dome, flying-buttress and others in architecturalKnowledge), center its plan position, optional size in metres, rotation, option for an arch shape or profile, and restsOn the id of the form it stands on (a chhatri on a roof terrace stands on a level: give levelId and base instead). Studio builds its parts and seats them on one another.",
+  "architecturalKnowledge, when given, describes the terms in the request and the selected elements: use it to choose operations that keep the existing design language. To make a design more of a style, change the elements its profile names (arch shapes, profiles, ornament) rather than adding elements it lists as foreign. A question such as \"what is this called?\" needs no operation: answer it in summary from architecturalKnowledge.",
   "When a selection is given, change only the selected elements and what they contain.",
   "Put in \"unsupported\" any part of the request no operation can express.",
   "Set acknowledge to true only when the user explicitly asked to change a confirmed element.",

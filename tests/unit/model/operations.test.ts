@@ -188,3 +188,42 @@ describe("the interpreter's output is validated before anything can apply", () =
     expect(result.ok).toBe(false);
   });
 });
+
+describe("named architectural elements", () => {
+  it("add_concept expands a chhatri into a base, columns and a dome, each seated on the last", () => {
+    const before = base();
+    const roof = before.levels!.at(-1)!;
+    const result = applyOperations(before, [{ kind: "add_concept", id: "chhatri-ne", concept: "chhatri", center: [2, 2], size: 3, levelId: roof.id, base: roof.height }]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const parts = result.model.forms!.filter(({ id }) => id.startsWith("chhatri-ne"));
+    expect(parts.map(({ label }) => label)).toEqual(["Chhatri base", "Chhatri columns", "Chhatri dome"]);
+    expect(parts[1].restsOn).toBe(parts[0].id);
+    expect(parts[2].restsOn).toBe(parts[1].id);
+    expect(parts[0].base).toBeCloseTo(roof.base + roof.height);
+    expect(parts[1].base).toBeGreaterThan(parts[0].base);
+    expect(result.model.assemblies).toContainEqual({ id: "chhatri-ne", label: "Chhatri", role: "secondary-mass" });
+    expect(changedTargets(before, result.model).sort()).toEqual([...parts.map(({ id }) => id), "chhatri-ne"].sort());
+    expect(result.applied[0].summary).toBe("Added Chhatri: base, columns, dome.");
+  });
+
+  it("add_concept takes an arch override, refuses unknown concepts, ids in use and missing supports", () => {
+    const before = base();
+    const arcade = applyOperations(before, [{ kind: "add_concept", concept: "arcade", center: [0, 0], length: 14, option: "ogee" }]);
+    expect(arcade.ok && arcade.model.forms!.at(-1)!.kind === "component" && (arcade.model.forms!.at(-1) as { component: { arch: string } }).component.arch).toBe("ogee");
+    expect(applyOperations(before, [{ kind: "add_concept", concept: "rhythm", center: [0, 0] }]).ok).toBe(false);
+    expect(applyOperations(before, [{ kind: "add_concept", concept: "chhatri", center: [0, 0], restsOn: "nope" }]).ok).toBe(false);
+    expect(applyOperations(before, [{ kind: "add_concept", id: before.walls[0].id, concept: "minaret", center: [0, 0] }]).ok).toBe(false);
+  });
+
+  it("the flat wire form of add_concept normalises", () => {
+    const wire = WireOperation.parse({ kind: "add_concept", concept: "minaret", center: [3, 4], size: 5, rotation: null, restsOn: null });
+    const checked = normaliseOperation(wire);
+    expect(checked.ok && checked.operation).toEqual({ kind: "add_concept", concept: "minaret", center: [3, 4], size: 5 });
+  });
+});
+
+it("add_concept names a missing extent instead of guessing it", () => {
+  const result = applyOperations(base(), [{ kind: "add_concept", concept: "arcade", center: [0, 0] }]);
+  expect(!result.ok && result.refusals[0].message).toMatch(/length is needed/);
+});

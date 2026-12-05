@@ -94,6 +94,9 @@ it("gives Gemini a schema for outlines it accepts", () => {
   expect(schema).not.toMatch(/prefixItems|additionalProperties|\$schema/);
   expect(schema).toContain('"nonArchitecturalMarks"');
   // The construction planner's decomposition and components reach the model as flat, Gemini-expressible fields.
-  for (const field of ['"strategy"', '"assemblies"', '"components"', '"radial"', '"mirror"', '"on"']) expect(schema).toContain(field);
+  for (const field of ['"strategy"', '"assemblies"', '"components"', '"radial"', '"mirror"', '"on"',
+    '"design"', '"concepts"', '"alternatives"', '"sides"', '"chhatri"', '"mughal"', '"rhythm"']) expect(schema).toContain(field);
+  // Library ids reach the model as enums, but the schema stays a modest part of the request.
+  expect(schema.length).toBeLessThan(40_000);
   expect(schema).not.toMatch(/"oneOf"|"discriminator"/);
 });

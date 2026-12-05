@@ -470,7 +470,14 @@ export const Geometry = z.object({
     .max(80),
   forms: z.array(Form).max(160).optional(),
   /** What the structure is and how it is composed: the planner's reading, kept with the model. */
-  design: z.object({ typology: z.string().max(80), composition: z.string().max(40), primary: z.string().max(80).optional() }).optional(),
+  design: z.object({
+    typology: z.string().max(80), composition: z.string().max(40), primary: z.string().max(80).optional(),
+    /** Knowledge-library ids of the design language the completion follows; checks read the style profiles. */
+    styles: z.array(z.string().max(40)).max(3).optional(), principles: z.array(z.string().max(40)).max(8).optional(),
+    intent: z.string().max(240).optional(),
+    /** How each undrawn side was developed; a plain side is a decision, not an omission. */
+    sides: z.object({ left: z.string().max(20), right: z.string().max(20), rear: z.string().max(20) }).partial().optional(),
+  }).optional(),
   /** The architectural hierarchy: primary mass, secondary masses, envelope, vertical elements, ornament. */
   assemblies: z.array(z.object({
     id: geometryId, label: z.string().max(80), parentId: geometryId.optional(),
