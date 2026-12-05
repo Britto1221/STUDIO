@@ -175,6 +175,16 @@ test("builds and edits a reusable construction program in the model viewer", asy
   expect(after.forms?.find(({ id }) => id === first)).toMatchObject({ width: 0.85 });
   expect(after.forms?.find(({ id }) => id === second)).toEqual(before.forms?.find(({ id }) => id === second));
   expect(after.walls).toEqual(before.walls);
+  const glbEvent = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Export 3D model (GLB)", exact: true }).click();
+  const glb = await readFile((await (await glbEvent).path())!);
+  expect(glb.subarray(0, 4).toString()).toBe("glTF");
+  const asset = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12))) as {
+    nodes: { extras?: { id?: string } }[]; images: { bufferView?: number }[]; extensionsUsed: string[];
+  };
+  expect(asset.nodes.map((node) => node.extras?.id)).toEqual(expect.arrayContaining([first, second]));
+  expect(asset.images.some(({ bufferView }) => bufferView !== undefined)).toBe(true);
+  expect(asset.extensionsUsed).toContain("KHR_texture_transform");
   await viewer.getByLabel("View", { exact: true }).selectOption("axonometric");
   const drawing = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Download preview PNG", exact: true }).click();

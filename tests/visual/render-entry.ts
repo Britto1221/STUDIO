@@ -325,15 +325,30 @@ async function glb(id: string) {
     || header.getUint32(8, true) !== bytes.length || header.getUint32(16, true) !== 0x4e4f534a) throw new Error("Invalid GLB header.");
   const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + header.getUint32(12, true)))) as {
     nodes: { name?: string; mesh?: number; extras?: { id?: string } }[];
-    meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[];
+    meshes: { primitives: { indices?: number; attributes: { POSITION: number; TEXCOORD_0?: number }; material?: number }[] }[];
     accessors: { count: number }[];
+    images?: { bufferView?: number }[];
+    materials?: { pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { extensions?: Record<string, unknown> } };
+      normalTexture?: unknown }[];
   };
   const exported = new Set(json.nodes.flatMap(({ name, extras }) => [name, extras?.id]));
   const missing = [...(result.geometry!.forms ?? []), ...(result.geometry!.slabs ?? [])].filter(({ id }) => !exported.has(id));
   if (missing.length) throw new Error(`GLB missing geometry for ${missing.map(({ id }) => id).join(", ")}.`);
+  const materials = json.materials ?? [];
+  const textured = new Set(materials.flatMap((material, i) => material.pbrMetallicRoughness?.baseColorTexture ? [i] : []));
+  const scaledMaps = materials.filter((material) => material.pbrMetallicRoughness?.baseColorTexture?.extensions?.KHR_texture_transform).length;
+  const embeddedImages = (json.images ?? []).filter(({ bufferView }) => bufferView !== undefined).length;
+  if (!textured.size || !embeddedImages || !scaledMaps || !materials.some((material) => material.normalTexture))
+    throw new Error("GLB is missing embedded material maps or their UV scale.");
+  if (materials.some((material) => material.pbrMetallicRoughness?.baseColorFactor?.some((value) => value < 0 || value > 1 + 1e-7)))
+    throw new Error("GLB contains a base color factor outside the glTF range.");
+  for (const { primitives } of json.meshes) for (const primitive of primitives) {
+    if (primitive.material !== undefined && textured.has(primitive.material) && primitive.attributes.TEXCOORD_0 === undefined)
+      throw new Error("A textured GLB primitive has no texture coordinates.");
+  }
   const triangles = json.nodes.reduce((sum, { mesh }) => mesh === undefined ? sum : sum
     + json.meshes[mesh].primitives.reduce((total, primitive) => total + json.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3, 0), 0);
-  return { data: btoa(binary), bytes: bytes.length, meshes: json.meshes.length, triangles };
+  return { data: btoa(binary), bytes: bytes.length, meshes: json.meshes.length, triangles, embeddedImages, scaledMaps };
 }
 
 /**

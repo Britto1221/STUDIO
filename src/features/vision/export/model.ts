@@ -2,7 +2,7 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { PHOTO_SURFACES, type SurfaceKind } from "@/lib/geometry/pbr";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { InstancedMesh, Mesh, MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
+import { DataTexture, InstancedMesh, Mesh, MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
 
 /** Export the same world-scale meshes as the interactive view, including walls with cutouts and pierced slabs. */
 export async function exportModelGlb(model: Geometry, { materialLibrary }: { materialLibrary?: string } = {}) {
@@ -36,7 +36,8 @@ export async function exportModelGlb(model: Geometry, { materialLibrary }: { mat
           if (!normalized.get(map)) material.map = null;
         }
         if (!material.roughnessMap?.image) material.roughnessMap = null;
-        if (!material.normalMap?.image) material.normalMap = null;
+        // The exporter resamples normal-map strength with drawImage, which cannot read a procedural DataTexture.
+        if (!material.normalMap?.image || material.normalMap instanceof DataTexture) material.normalMap = null;
       }
       object.userData.materials = "Photographic finishes use the bundled CC0 Poly Haven library.";
     }

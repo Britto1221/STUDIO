@@ -46,6 +46,13 @@ if (process.env.HERO) {
 }
 const report = [];
 for (const id of ids) {
+  if (process.env.GLB_ONLY === "1") {
+    const { data, ...glb } = await page.evaluate((id) => window.studioGlb(id), id);
+    await writeFile(path.join(out, `${id}.glb`), Buffer.from(data, "base64"));
+    report.push({ id, glb });
+    console.log(id, JSON.stringify(glb));
+    continue;
+  }
   const views = ["perspective", "aerial", "front", "rear", "left", "top"];
   const result = await page.evaluate(([id, views]) => window.studioSheet(id, views, [640, 440]), [id, views]);
   const { image, ...stats } = result;
