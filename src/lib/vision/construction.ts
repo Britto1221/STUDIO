@@ -236,6 +236,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
     ...(composed ? { footprints: composed.footprints } : {}),
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
+    ...(plan.programs ? { programs: plan.programs } : {}),
     sourceLinks: links, uncertainty,
   });
   if (!parsed.success) return fail(...parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`));
@@ -639,4 +640,50 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
     forms.push(...placedInstances);
   }
   return { forms, assemblies };
+}
+
+/** Expands reusable `programs` definitions into validated `Form[]`, `assemblies`, and `elementMaterials` against an existing storey grid. */
+export function compileProgramsToForms(
+  programs: NonNullable<ConstructionPlan["programs"]>,
+  levels: { id: string; base: number }[],
+  top: number,
+  provenance: "proposed" | "confirmed" = "confirmed",
+) {
+  const issues: string[] = [];
+  const elementMaterials: NonNullable<Geometry["elementMaterials"]> = [];
+  const finish = (elementId: string, value?: { material: string; color?: string }) => {
+    if (!value) return;
+    const mat = (MATERIAL_NAMES as readonly string[]).includes(value.material) ? value.material as MaterialName : "plaster";
+    elementMaterials.push({ elementId, material: mat, color: value.color ?? materialColour(mat) });
+  };
+  const dummyLevels = (levels.length ? levels : [{ id: "level-1", base: 0 }]).map((level, i) => ({
+    name: `Level ${i + 1}`,
+    height: 3.2,
+    perimeter: [{ at: [0, 0] as Point, thickness: 0.2 }, { at: [10, 0] as Point, thickness: 0.2 }, { at: [10, 10] as Point, thickness: 0.2 }],
+    slabThickness: 0.2,
+  }));
+  const stubPlan: ConstructionPlan = {
+    title: "Programs",
+    references: [],
+    levels: dummyLevels,
+    roof: { kind: "none", pitchDeg: 0 },
+    materials: { floor: "#d9d4cc", walls: "#e6e1d6", ceiling: "#f4f1ea", roof: "#555b61" },
+    assumptions: [],
+    programs,
+  };
+  const result = placeElements(stubPlan, {
+    top,
+    levels,
+    ground: [[0, 0], [10, 0], [10, 10], [0, 10]],
+    evidence: () => provenance === "confirmed" ? "inferred" : "proposed",
+    finish,
+    issues,
+    uncertainty: [],
+  });
+  return {
+    forms: result.forms.map((form) => ({ ...form, provenance })),
+    assemblies: result.assemblies,
+    elementMaterials,
+    issues,
+  };
 }

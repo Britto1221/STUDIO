@@ -566,6 +566,11 @@ export const Geometry = z.object({
   uncertainty: z.array(z.object({
     elementId: geometryId, level: z.enum(["low", "medium", "high"]), reason: z.string().max(200),
   })).max(2400).optional(),
+  /** Source assembly programs that generated modular/parametric elements, retained for variable editing. */
+  programs: z.object({
+    definitions: z.array(z.record(z.string(), z.unknown())).max(12),
+    instances: z.array(z.record(z.string(), z.unknown())).max(12),
+  }).optional(),
   /** Increments on every saved revision of the canonical model. */
   revision: z.number().int().min(0).optional(),
 });

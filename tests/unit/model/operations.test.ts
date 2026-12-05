@@ -248,3 +248,118 @@ it("add_concept names a missing extent instead of guessing it", () => {
   const result = applyOperations(base(), [{ kind: "add_concept", concept: "arcade", center: [0, 0] }]);
   expect(!result.ok && result.refusals[0].message).toMatch(/length is needed/);
 });
+
+describe("massing additions, parametric programs, and custom forms", () => {
+  it("add_mass adds an attached wing without mutating existing walls or slabs", () => {
+    const before = base();
+    const xs = before.floor.map(([x]) => x), ys = before.floor.map(([, y]) => y);
+    const maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const result = applyOperations(before, [{
+      kind: "add_mass",
+      id: "north-wing",
+      label: "North wing",
+      outline: [[maxX, minY], [maxX + 6, minY], [maxX + 6, maxY], [maxX, maxY]],
+      roof: "barrel",
+      rise: 2,
+      bay: 3,
+      material: "stone",
+    }]);
+    expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    const changed = changedTargets(before, result.model);
+    expect(changed.every((id) => id.startsWith("north-wing"))).toBe(true);
+    expect(result.model.walls.length).toBeGreaterThan(before.walls.length);
+    expect(result.model.forms?.some((f) => f.id.startsWith("north-wing") && f.kind === "loft")).toBe(true);
+  });
+
+  it("add_program and set_program_variable update modular assemblies selectively and respect confirmed locks", () => {
+    const before = base();
+    const added = applyOperations(before, [{
+      kind: "add_program",
+      key: "canopy",
+      at: [2, -3],
+      offset: 3,
+      linear: { step: [4, 0], count: 3 },
+      arguments: [{ name: "span", value: 4 }],
+      definition: {
+        key: "baytruss",
+        label: "Canopy Bay",
+        role: "roof-system",
+        variables: [{ name: "span", initial: 4, min: 2, max: 12 }],
+        forms: [{
+          key: "rib",
+          form: {
+            kind: "sweep",
+            role: "truss",
+            label: "Truss Rib",
+            curve: "polyline",
+            points: [[0, 0], [0, 4]],
+            width: 0.3,
+            height: 0.45,
+          },
+          bindings: [{ field: "width", expr: "span * 0.08" }],
+        }],
+      },
+    }]);
+    expect(added, JSON.stringify(added)).toMatchObject({ ok: true });
+    if (!added.ok) return;
+    const formBefore = added.model.forms?.find((f) => f.id.startsWith("prog.canopy."))!;
+    expect(formBefore).toBeDefined();
+    expect(formBefore.kind).toBe("sweep");
+    if (formBefore.kind === "sweep") expect(formBefore.width).toBeCloseTo(0.32, 3);
+
+    // Changing a variable on a confirmed program requires acknowledgement.
+    const refused = applyOperations(added.model, [{
+      kind: "set_program_variable",
+      instanceKey: "canopy",
+      variable: "span",
+      value: 8,
+    }]);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.refusals[0].needsConfirmation).toBe(true);
+
+    const updated = applyOperations(added.model, [{
+      kind: "set_program_variable",
+      instanceKey: "canopy",
+      variable: "span",
+      value: 8,
+      acknowledge: true,
+    }]);
+    expect(updated, JSON.stringify(updated)).toMatchObject({ ok: true });
+    if (!updated.ok) return;
+    const changed = changedTargets(added.model, updated.model);
+    expect(changed.every((id) => id === "programs" || id.startsWith("prog.canopy"))).toBe(true);
+    const formAfter = updated.model.forms?.find((f) => f.id.startsWith("prog.canopy."))!;
+    if (formAfter.kind === "sweep") expect(formAfter.width).toBeCloseTo(0.64, 3);
+  });
+
+  it("edits extrude parameters while honestly describing custom-mesh edit limits", () => {
+    const withForms = applyOperations(base(), [
+      {
+        kind: "add_form",
+        form: {
+          id: "core-shaft", label: "Core", role: "core", kind: "extrude", base: 0,
+          outline: [[0, 0], [3, 0], [3, 3], [0, 3]], height: 6, taper: 1, twist: 0, provenance: "proposed",
+        },
+      },
+      {
+        kind: "add_form",
+        form: {
+          id: "sculpt-mesh", label: "Sculpt", role: "custom", kind: "mesh", base: 0, sourceProgram: "test-prog",
+          vertices: [[0, 0, 0], [2, 0, 0], [1, 1, 2]], indices: [0, 1, 2], provenance: "proposed",
+        },
+      },
+    ]);
+    expect(withForms, JSON.stringify(withForms)).toMatchObject({ ok: true });
+    if (!withForms.ok) return;
+    const twisted = applyOperations(withForms.model, [{ kind: "set_form_parameter", formId: "core-shaft", parameter: "twist", value: 30, acknowledge: true }]);
+    expect(twisted, JSON.stringify(twisted)).toMatchObject({ ok: true });
+    if (twisted.ok) {
+      const f = twisted.model.forms?.find((item) => item.id === "core-shaft");
+      expect(f?.kind === "extrude" && f.twist).toBe(30);
+    }
+    const meshMove = applyOperations(withForms.model, [{ kind: "move_form_point", formId: "sculpt-mesh", pointIndex: 0, to: [1, 1], acknowledge: true }]);
+    expect(meshMove.ok).toBe(false);
+    if (!meshMove.ok) expect(meshMove.refusals[0].message).toMatch(/custom indexed mesh geometry/i);
+  });
+});

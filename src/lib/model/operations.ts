@@ -1,8 +1,12 @@
+import polygon, { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
-import { validateGeometry } from "@/lib/geometry/validate";
+import { validateGeometry, polygonArea } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
 import { METRES_PER } from "@/lib/geometry/units";
 import type { Geometry } from "@/lib/vision/schemas";
+import { Programs } from "@/lib/vision/construction-schema";
+import { compileProgramsToForms } from "@/lib/vision/construction";
+import { compileMasses } from "@/lib/vision/massing";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
 import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
@@ -85,6 +89,27 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     base: z.number().min(0).max(400).optional(), levelId: Id.optional(), restsOn: Id.optional(),
     option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
   }),
+  z.object({
+    kind: z.literal("add_mass"), id: Id.optional(), label: z.string().trim().min(1).max(60).optional(),
+    outline: z.array(Point).min(3).max(24), fromLevelId: Id.optional(), toLevelId: Id.optional(),
+    setback: z.number().min(0).max(10).optional(), roof: z.enum(["flat", "barrel", "shell", "none"]).optional(),
+    rise: z.number().min(0.5).max(40).optional(), glazed: z.boolean().optional(), detached: z.boolean().optional(),
+    bay: z.number().min(1.5).max(12).optional(), material: Material.optional(),
+  }),
+  z.object({
+    kind: z.literal("add_program"), key: Id, definitionKey: Id.optional(),
+    label: z.string().trim().min(1).max(60).optional(), at: Point, offset: z.number().finite().optional(),
+    rotation: z.number().finite().optional(), scale: z.number().positive().max(20).optional(),
+    levelId: Id.optional(), instanced: z.boolean().optional(),
+    definition: z.record(z.string(), z.unknown()).optional(),
+    arguments: z.array(z.object({ name: Id, value: z.number().finite() })).max(8).optional(),
+    linear: z.object({ step: Point, count: z.number().int().min(2).max(200) }).optional(),
+    radial: z.object({ radius: z.number().min(0).max(200), step: z.number().finite(), count: z.number().int().min(2).max(200) }).optional(),
+  }),
+  z.object({
+    kind: z.literal("set_program_variable"), instanceKey: Id.optional(), definitionKey: Id.optional(),
+    variable: Id, value: z.number().finite(), acknowledge: z.boolean().optional(),
+  }),
 ]);
 export type ModelOperation = z.infer<typeof ModelOperation>;
 
@@ -158,6 +183,22 @@ export const WireOperation = z.object({
   length: z.number().nullable().optional(),
   depth: z.number().nullable().optional(),
   restsOn: z.string().nullable().optional(),
+  outline: z.array(Point).min(3).max(24).nullable().optional(),
+  setback: z.number().nullable().optional(),
+  roof: z.enum(["flat", "barrel", "shell", "none"]).nullable().optional(),
+  rise: z.number().nullable().optional(),
+  detached: z.boolean().nullable().optional(),
+  bay: z.number().nullable().optional(),
+  programKey: z.string().nullable().optional(),
+  definitionKey: z.string().nullable().optional(),
+  variable: z.string().nullable().optional(),
+  scale: z.number().nullable().optional(),
+  instanced: z.boolean().nullable().optional(),
+  linearCount: z.number().int().nullable().optional(),
+  linearStep: Point.nullable().optional(),
+  radialRadius: z.number().nullable().optional(),
+  radialStep: z.number().nullable().optional(),
+  radialCount: z.number().int().nullable().optional(),
   acknowledge: z.boolean().nullable().optional(),
 });
 export type WireOperation = z.infer<typeof WireOperation>;
@@ -195,6 +236,27 @@ export function normaliseOperation(wire: WireOperation): { ok: true; operation: 
     if (!form.success) return { ok: false, message: `add_form: ${form.error.issues[0]?.message ?? "malformed form"}` };
     const parsed = ModelOperation.safeParse({ kind: "add_form", form: form.data });
     if (!parsed.success) return { ok: false, message: `add_form: ${parsed.error.issues[0]?.message ?? "malformed form"}` };
+    return { ok: true, operation: parsed.data };
+  }
+  if (wire.kind === "add_program") {
+    const candidate = {
+      kind: "add_program",
+      key: wire.programKey ?? wire.id,
+      ...(wire.definitionKey ? { definitionKey: wire.definitionKey } : {}),
+      ...(wire.name ? { label: wire.name } : {}),
+      at: wire.center ?? wire.a,
+      ...(wire.base != null ? { offset: wire.base } : wire.offset != null ? { offset: wire.offset } : {}),
+      ...(wire.rotation != null ? { rotation: wire.rotation } : {}),
+      ...(wire.scale != null ? { scale: wire.scale } : {}),
+      ...(wire.levelId ? { levelId: wire.levelId } : {}),
+      ...(wire.instanced != null ? { instanced: wire.instanced } : {}),
+      ...(wire.linearCount != null && wire.linearStep ? { linear: { count: wire.linearCount, step: wire.linearStep } } : {}),
+      ...(wire.radialCount != null && wire.radialStep != null && wire.radialRadius != null
+        ? { radial: { count: wire.radialCount, step: wire.radialStep, radius: wire.radialRadius } } : {}),
+      ...(wire.variable && wire.value != null ? { arguments: [{ name: wire.variable, value: wire.value }] } : {}),
+    };
+    const parsed = ModelOperation.safeParse(candidate);
+    if (!parsed.success) return { ok: false, message: `add_program: ${parsed.error.issues[0]?.message ?? "malformed"}` };
     return { ok: true, operation: parsed.data };
   }
   const present = Object.fromEntries(Object.entries(wire).filter(([, value]) => value !== null && value !== undefined));
@@ -656,6 +718,169 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         role: op.concept === "minaret" ? "vertical-element" : "secondary-mass" }];
       return { ok: true, model: next, targets: assemblyId ? [...ids, assemblyId] : ids, summary: `Added ${label}${item && item.term !== label ? ` (${item.term})` : ""}${parts.length > 1 ? `: ${parts.map((part) => part.label.slice(label.length + 1)).join(", ")}` : ""}.` };
     }
+    case "add_mass": {
+      const levels = model.levels?.length
+        ? model.levels
+        : [{ id: "level-1", name: "Ground", base: 0, height: model.walls[0]?.height ?? 3.2 }];
+      const from = op.fromLevelId ? levels.findIndex((l) => l.id === op.fromLevelId) : 0;
+      const to = op.toLevelId ? levels.findIndex((l) => l.id === op.toLevelId) : from;
+      if (from < 0 || to < 0 || from > to) return { ok: false, message: "Specify valid ground-to-top levels for the added mass." };
+      const prefix = op.id ?? nextId([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id)], "mass");
+      const taken = new Set([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id)]);
+      if (taken.has(prefix)) return { ok: false, message: `${prefix} is already used.` };
+      const primary: MultiPolygon[] = levels.map((level, idx) => {
+        const fps = (model.footprints ?? []).filter((fp) => !fp.void && same(fp.base, level.base));
+        if (fps.length) return fps.map((fp) => [polygonArea(fp.outline) < 0 ? [...fp.outline].reverse() : fp.outline, ...(fp.holes ?? [])]);
+        if (idx === 0) {
+          const ring = polygonArea(model.floor) < 0 ? [...model.floor].reverse() : model.floor;
+          return [[ring]];
+        }
+        return [];
+      });
+      const addedMaterials: NonNullable<Geometry["elementMaterials"]> = [];
+      const composed = compileMasses([{
+        label: op.label ?? prefix,
+        outline: op.outline,
+        from,
+        to,
+        setback: op.setback,
+        roof: op.roof,
+        rise: op.rise,
+        glazed: op.glazed,
+        detached: op.detached,
+        bay: op.bay,
+        ...(op.material ? { finish: { material: op.material } } : {}),
+        visibleIn: [],
+      }], {
+        levels,
+        primary,
+        slabThickness: levels.map(() => 0.25),
+        preservePrimary: true,
+        evidence: () => "proposed",
+        finish: (elementId, value) => {
+          if (!value) return;
+          const mat = value.material as MaterialName;
+          addedMaterials.push({ elementId, material: mat, color: value.color ?? materialColour(mat) });
+        },
+      });
+      if (composed.issues.length) return { ok: false, message: composed.issues[0] };
+      composed.buildWalls();
+      const slug = (op.label ?? prefix).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 22);
+      const rawSlugPrefix = `mass-1-${slug}`;
+      const rekey = (id: string) => id.startsWith(rawSlugPrefix) ? `${prefix}${id.slice(rawSlugPrefix.length)}` : id;
+      const existingSlabs = model.slabs ?? [];
+      const existingIds = new Set(existingSlabs.map((s) => s.id));
+      const allPlates = composed.plates(existingSlabs);
+      const newSlabs = allPlates
+        .filter((s) => !existingIds.has(s.id) && s.id.startsWith("mass-1-"))
+        .map((s) => ({ ...s, id: rekey(s.id), spaceId: rekey(s.spaceId), provenance: "confirmed" as const }));
+      const newWalls = composed.walls.map((w) => ({ ...w, id: rekey(w.id), provenance: "confirmed" as const }));
+      const newOpenings = composed.openings.map((o) => ({ ...o, id: rekey(o.id), wallId: rekey(o.wallId), provenance: "confirmed" as const }));
+      const newForms = composed.forms.map((f) => ({ ...f, id: rekey(f.id), provenance: "confirmed" as const }));
+      const newFootprints = composed.footprints.filter((fp) => fp.id.startsWith("mass-1-")).map((fp) => ({ ...fp, id: rekey(fp.id) }));
+      const newMats = addedMaterials.map((m) => ({ ...m, elementId: rekey(m.elementId) }));
+      const next = structuredClone(model);
+      next.walls.push(...newWalls);
+      next.openings.push(...newOpenings);
+      if (newSlabs.length) next.slabs = [...existingSlabs, ...newSlabs];
+      if (newForms.length) next.forms = [...(next.forms ?? []), ...newForms];
+      if (newFootprints.length) next.footprints = [...(next.footprints ?? []), ...newFootprints];
+      if (newMats.length) next.elementMaterials = [...(next.elementMaterials ?? []), ...newMats];
+      const targets = [...newWalls, ...newOpenings, ...newSlabs, ...newForms, ...newFootprints].map((item) => item.id);
+      if (targets.some((id) => taken.has(id))) return { ok: false, message: `${prefix} collides with an existing element.` };
+      return { ok: true, model: next, targets, summary: `Added mass ${op.label ?? prefix} with ${newWalls.length} walls.` };
+    }
+    case "add_program": {
+      const currentPrograms = model.programs
+        ? Programs.safeParse(model.programs)
+        : { success: true as const, data: { definitions: [], instances: [] } };
+      if (!currentPrograms.success) return { ok: false, message: "Existing model program definitions are malformed." };
+      const defs = [...currentPrograms.data.definitions];
+      if (op.definition) {
+        const defList = Programs.shape.definitions.element.safeParse(op.definition);
+        if (!defList.success) return { ok: false, message: `Invalid program definition: ${defList.error.issues[0]?.message ?? "malformed"}.` };
+        if (!defs.some((d) => d.key === defList.data.key)) defs.push(defList.data);
+      }
+      const defKey = op.definitionKey ?? (op.definition && typeof op.definition.key === "string" ? op.definition.key : op.key);
+      if (!defs.some((d) => d.key === defKey)) return { ok: false, message: `No program definition ${defKey}.` };
+      if (currentPrograms.data.instances.some((inst) => inst.key === op.key)) return { ok: false, message: `Program instance ${op.key} already exists.` };
+      const levels = model.levels?.length ? model.levels : [{ id: "level-1", name: "Ground", base: 0, height: model.walls[0]?.height ?? 3.2 }];
+      const levelIdx = op.levelId ? levels.findIndex((l) => l.id === op.levelId) : 0;
+      if (op.levelId && levelIdx < 0) return { ok: false, message: `No storey ${op.levelId}.` };
+      const newInstance = {
+        key: op.key,
+        definition: defKey,
+        at: op.at,
+        ...(op.offset !== undefined ? { offset: op.offset } : {}),
+        ...(op.rotation !== undefined ? { rotation: op.rotation } : {}),
+        ...(op.scale !== undefined ? { scale: op.scale } : {}),
+        ...(op.levelId ? { level: levelIdx } : {}),
+        ...(op.instanced !== undefined ? { instanced: op.instanced } : {}),
+        ...(op.arguments?.length ? { arguments: op.arguments } : {}),
+        ...(op.linear ? { linear: op.linear } : {}),
+        ...(op.radial ? { radial: op.radial } : {}),
+      };
+      const updated = Programs.safeParse({ definitions: defs, instances: [...currentPrograms.data.instances, newInstance] });
+      if (!updated.success) return { ok: false, message: `Invalid program placement: ${updated.error.issues[0]?.message ?? "malformed"}.` };
+      const top = Math.max(...levels.map((l) => l.base + l.height));
+      const compiled = compileProgramsToForms({ definitions: updated.data.definitions, instances: [updated.data.instances.at(-1)!] }, levels, top, "confirmed");
+      if (compiled.issues.length) return { ok: false, message: compiled.issues[0] };
+      const taken = new Set([...elementIds(model), ...(model.assemblies ?? []).map((a) => a.id)]);
+      if (compiled.forms.some((f) => taken.has(f.id)) || compiled.assemblies.some((a) => taken.has(a.id))) {
+        return { ok: false, message: `Program ${op.key} collides with existing element ids.` };
+      }
+      const next = structuredClone(model);
+      next.programs = updated.data;
+      next.forms = [...(next.forms ?? []), ...compiled.forms];
+      if (compiled.assemblies.length) next.assemblies = [...(next.assemblies ?? []), ...compiled.assemblies];
+      if (compiled.elementMaterials.length) next.elementMaterials = [...(next.elementMaterials ?? []), ...compiled.elementMaterials];
+      return {
+        ok: true,
+        model: next,
+        targets: [...compiled.forms.map((f) => f.id), ...compiled.assemblies.map((a) => a.id), "programs"],
+        summary: `Placed program ${op.label ?? op.key} (${compiled.forms.length} form${compiled.forms.length === 1 ? "" : "s"}).`,
+      };
+    }
+    case "set_program_variable": {
+      if (!model.programs) return { ok: false, message: "This model has no parametric assembly programs." };
+      const currentPrograms = Programs.safeParse(model.programs);
+      if (!currentPrograms.success) return { ok: false, message: "Existing model program definitions are malformed." };
+      const matching = currentPrograms.data.instances.filter((inst) =>
+        (op.instanceKey ? inst.key === op.instanceKey : true) && (op.definitionKey ? inst.definition === op.definitionKey : true)
+        && (op.instanceKey || op.definitionKey));
+      if (!matching.length) return { ok: false, message: "Name an existing program instanceKey or definitionKey." };
+      const updatedInstances = currentPrograms.data.instances.map((inst) => {
+        if (!matching.some((m) => m.key === inst.key)) return inst;
+        const rest = (inst.arguments ?? []).filter((arg) => arg.name !== op.variable);
+        return { ...inst, arguments: [...rest, { name: op.variable, value: op.value }] };
+      });
+      const updated = Programs.safeParse({ definitions: currentPrograms.data.definitions, instances: updatedInstances });
+      if (!updated.success) return { ok: false, message: `Invalid program variable update: ${updated.error.issues[0]?.message ?? "malformed"}.` };
+      const matchedKeys = matching.map((m) => m.key);
+      const belongsToKey = (id: string | undefined, key: string) =>
+        Boolean(id && new RegExp(`^prog\\.${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:-\\d+)?(?:\\.|$)`).test(id));
+      const oldFormIds = (model.forms ?? []).filter((f) => matchedKeys.some((key) => belongsToKey(f.id, key) || belongsToKey(f.assemblyId, key))).map((f) => f.id);
+      const blocked = refuseAnyConfirmed(origin, oldFormIds, op.acknowledge);
+      if (blocked) return blocked;
+      const levels = model.levels?.length ? model.levels : [{ id: "level-1", name: "Ground", base: 0, height: model.walls[0]?.height ?? 3.2 }];
+      const top = Math.max(...levels.map((l) => l.base + l.height));
+      const compiled = compileProgramsToForms(
+        { definitions: updated.data.definitions, instances: updated.data.instances.filter((i) => matchedKeys.includes(i.key)) },
+        levels, top, "confirmed",
+      );
+      if (compiled.issues.length) return { ok: false, message: compiled.issues[0] };
+      const oldFormSet = new Set(oldFormIds);
+      const oldAssemblySet = new Set((model.assemblies ?? []).filter((a) => matchedKeys.some((key) => belongsToKey(a.id, key))).map((a) => a.id));
+      const next = structuredClone(model);
+      next.programs = updated.data;
+      next.forms = [...(next.forms ?? []).filter((f) => !oldFormSet.has(f.id)), ...compiled.forms];
+      next.assemblies = [...(next.assemblies ?? []).filter((a) => !oldAssemblySet.has(a.id)), ...compiled.assemblies];
+      if (compiled.elementMaterials.length || (next.elementMaterials ?? []).some((m) => oldFormSet.has(m.elementId))) {
+        next.elementMaterials = [...(next.elementMaterials ?? []).filter((m) => !oldFormSet.has(m.elementId)), ...compiled.elementMaterials];
+      }
+      const targets = [...new Set([...oldFormIds, ...oldAssemblySet, ...compiled.forms.map((f) => f.id), ...compiled.assemblies.map((a) => a.id), "programs"])];
+      return { ok: true, model: next, targets, summary: `Set program variable ${op.variable} to ${op.value} on ${matchedKeys.join(", ")}.` };
+    }
   }
 }
 
@@ -792,6 +1017,8 @@ export function describeModel(model: Geometry): string {
         ? `${form.role} custom-mesh ${form.id}: "${form.label}", ${form.vertices.length} vertices, ${form.indices.length / 3} triangles (non-semantic mesh${form.sourceProgram ? `, source ${form.sourceProgram}` : ""}), base ${form.base}${form.provenance === "confirmed" ? ", confirmed" : ""}`
         : `${form.role} revolve ${form.id}: "${form.label}", center (${form.center.join(",")}), profile ${pointsText(form.profile)}, angle ${form.angle}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`);
   const assemblies = (model.assemblies ?? []).map((item) => `assembly ${item.id}: "${item.label}", ${item.role}${item.parentId ? `, part of ${item.parentId}` : ""}`);
+  const programs = ((model.programs?.instances ?? []) as { key?: string; definition?: string; arguments?: { name?: string; value?: number }[] }[])
+    .map((inst) => `program instance ${inst.key ?? "?"} (definition ${inst.definition ?? "?"})${inst.arguments?.length ? `: args ${inst.arguments.map((a) => `${a.name}=${a.value}`).join(", ")}` : ""}`);
   const levels = (model.levels ?? []).map((level) => `level ${level.id}: "${level.name}", base ${level.base}, height ${level.height}`);
   const roomList = (model.rooms ?? []).map((room) => `room ${room.id}: "${room.label}" on ${room.levelId}, ${room.wallIds.length} walls${room.provenance === "confirmed" ? ", confirmed" : ""}`);
   const curves = [...new Set(model.walls.flatMap((wall) => (wall.curveId ? [wall.curveId] : [])))].map((id) => {
@@ -806,6 +1033,7 @@ export function describeModel(model: Geometry): string {
     `façade (set_facade): ${Object.entries(facadeFor(model.design?.styles, model.facade ?? {})).map(([key, value]) => `${key} ${value}`).join(", ")}${model.facade?.provenance === "confirmed" ? ", confirmed" : ""}`,
     ...levels,
     ...assemblies,
+    ...programs,
     ...roomList,
     ...curves,
     ...rooms,
@@ -851,6 +1079,7 @@ export const INTERPRETER_SYSTEM = [
   "A seating block is one selectable component. Change its rows, rowSpacing, stepHeight, seatSpacing, seatWidth, seatDepth, seatHeight, aisleWidth, width (straight), ring or sweep (curved) with set_component. Only edit the selected block. Individual seats and disconnected row ranges do not have separate edit operations.",
   "Façade articulation applies to every exterior wall: set_facade with facadeField and option, value or flag. Fields: head and doorHead (an arch shape), surround and doorSurround (none, band, architrave, alfiz, hood, aedicule, frame, archivolt), sill (none, slab, bracketed), keystone, voussoirs (flags), reveal (metres), glazing (plain, cross, grid, tracery, lattice, louvred), plinth (metres), stringCourse (flag), cornice (none, band, corbelled, classical, chhajja, parapet, crenellated), pilasters (none, bays, corners), niches (none, arched, panel), rustication (flag), joints and fins (metres), spandrels (flag). \"Make the windows pointed\" is set_facade head pointed; \"add a cornice\" is cornice classical or band as the style suggests.",
   "Add a named architectural element with add_concept: concept is a library id (chhatri, minaret, portico, rotunda, pavilion, colonnade, arcade, jaali, onion-dome, flying-buttress and others in architecturalKnowledge), center its plan position, optional size in metres, rotation, option for an arch shape or profile, and restsOn the id of the form it stands on (a chhatri on a roof terrace stands on a level: give levelId and base instead). Studio builds its parts and seats them on one another.",
+  "Add a wing, setback terrace, or detached pavilion with add_mass (outline, optional fromLevelId/toLevelId, roof flat/barrel/shell, setback, glazed, bay). Instantiate an existing modular assembly definition with add_program, or update a program's variable with set_program_variable (instanceKey/definitionKey, variable, value) without altering unrelated elements.",
   "architecturalKnowledge, when given, describes the terms in the request and the selected elements: use it to choose operations that keep the existing design language. To make a design more of a style, change the elements its profile names (arch shapes, profiles, ornament) rather than adding elements it lists as foreign. A question such as \"what is this called?\" needs no operation: answer it in summary from architecturalKnowledge.",
   "architecturalPrecedents, when given, is a documented building whose strategies match the model's language. For \"how can I improve this?\" propose operations that follow one of its strategies where this design lacks it, and name the precedent in summary; never copy its dimensions.",
   "When a selection is given, change only the selected elements and what they contain. Use wallId in set_facade for a selected exterior wall; when changing several walls provide one operation per wall. Omit wallId only for a requested building-wide façade change.",

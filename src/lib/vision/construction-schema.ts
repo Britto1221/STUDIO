@@ -112,7 +112,7 @@ const programForm = formInstruction.omit({
   level: true, assembly: true, visibleIn: true, vertices: true, indices: true, doubleSided: true, clip: true,
   offsetBy: true, subtractOutlines: true,
 }).extend({ role: z.string().max(30), finish: looseFinish.optional() });
-const programs = z.strictObject({
+export const Programs = z.strictObject({
   definitions: z.array(z.strictObject({
     key: programKey, label, role: z.enum(ASSEMBLY).optional(),
     variables: z.array(z.strictObject({ name: programKey, initial: scalar, min: scalar, max: scalar })).max(8).optional(),
@@ -210,7 +210,7 @@ export const ConstructionPlan = z.object({
   })).max(12).optional(),
   forms: z.array(formInstruction).max(24).optional(),
   /** Locally defined reusable assemblies using the same form instructions and deterministic compiler. */
-  programs: programs.optional(),
+  programs: Programs.optional(),
   /**
    * The massing composition beyond the drawn storeys: wings, interlocking and additive blocks, stepped terraces
    * (setback per storey), cantilevered upper volumes (a mass starting above ground that overhangs), and voids
