@@ -4,7 +4,7 @@ import { COMPONENT_ROLE, formTop } from "../geometry/form-stack";
 import { registerPlan, type BuildingResult } from "../geometry/building";
 import { pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
-import { materialColour, type MaterialName } from "../model/materials";
+import { materialColour, MATERIAL_NAMES, type MaterialName } from "../model/materials";
 import { confirmedStoreyHeight } from "./answers";
 import { Geometry, type SpecFact } from "./schemas";
 import type { ConstructionPlan } from "./construction-schema";
@@ -12,7 +12,7 @@ import { expandConcept } from "../architecture/knowledge";
 import { critiqueFacade } from "../architecture/assess";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
-import { compileMasses } from "./massing";
+import { compileMasses, offsetPolygon } from "./massing";
 import { expandAssemblyPrograms } from "./assembly-program";
 import polygon from "polygon-clipping";
 
@@ -24,7 +24,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   const issues: string[] = [];
   // Named library elements become ordinary components, and the undrawn sides are developed from the front.
   const named = (input.concepts ?? []).flatMap((use) => {
-    const expanded = expandConcept(use);
+    const expanded = expandConcept(use as Parameters<typeof expandConcept>[0]);
     if (!expanded.ok) { issues.push(expanded.message); return []; }
     return expanded.components as NonNullable<ConstructionPlan["components"]>;
   });
@@ -40,8 +40,10 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   const links: NonNullable<Geometry["sourceLinks"]> = [];
   const uncertainty: NonNullable<Geometry["uncertainty"]> = [];
   const elementMaterials: NonNullable<Geometry["elementMaterials"]> = [];
-  const finish = (elementId: string, value?: { material: MaterialName; color?: string }) => {
-    if (value) elementMaterials.push({ elementId, material: value.material, color: value.color ?? materialColour(value.material) });
+  const finish = (elementId: string, value?: { material: string; color?: string }) => {
+    if (!value) return;
+    const mat = (MATERIAL_NAMES as readonly string[]).includes(value.material) ? value.material as MaterialName : "plaster";
+    elementMaterials.push({ elementId, material: mat, color: value.color ?? materialColour(mat) });
   };
   const evidence = (id: string, sources: number[] = []) => {
     const valid = [...new Set(sources)].filter((source) => {
@@ -107,7 +109,8 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
         openings.push({ id: openingId, wallId: id, kind: cut.kind, width: cut.width, offset: cut.offset,
           height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess,
           levelId: level.id, provenance: treatment ? "proposed" : evidence(openingId, cut.visibleIn) });
-        if (cut.entrySteps) {
+        const entrySteps = "entrySteps" in cut ? (cut as { entrySteps?: { rise: number; run: number } }).entrySteps : undefined;
+        if (entrySteps) {
           if (index !== 0 || i >= perimeter.length || cut.kind !== "door") {
             issues.push("Entry steps must connect an exterior ground-floor door to the site.");
             continue;
@@ -117,8 +120,8 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
           const at = (distance: number): Point => [point[0] + outward * tangent.y * distance, point[1] - outward * tangent.x * distance];
           const stairId = `${openingId}-steps`;
           entryStairs.push({ id: stairId, label: "Entrance steps", width: cut.width,
-            path: [at(cut.entrySteps.run + edge.thickness / 2), at(edge.thickness / 2)],
-            base: -cut.entrySteps.rise, top: 0, toLevelId: level.id, provenance: evidence(stairId, cut.visibleIn) });
+            path: [at(entrySteps.run + edge.thickness / 2), at(edge.thickness / 2)],
+            base: -entrySteps.rise, top: 0, toLevelId: level.id, provenance: evidence(stairId, cut.visibleIn) });
         }
       }
     }
@@ -360,19 +363,43 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
       ...(form.assemblyId ? { assemblyId: `detail-${form.assemblyId}` } : {}) };
     idMap.set(form.id, common.id);
     const scaled = (number?: number) => number === undefined ? undefined : number * scale;
+    const inst = form.instances ? {
+      instances: form.instances.map((entry) => {
+        const mapped = transform([entry.at[0], entry.at[1]]);
+        return { ...entry, at: [mapped[0], mapped[1], entry.at[2] * scale] as [number, number, number],
+          ...(entry.rotation !== undefined ? { rotation: entry.rotation + turn } : {}),
+          ...(entry.scale !== undefined ? { scale: entry.scale * scale } : {}) };
+      }),
+    } : {};
+    const clip = form.clip ? {
+      clip: form.clip.map(({ normal, offset }) => ({ normal, offset: offset * scale })),
+    } : {};
     if (form.kind === "sweep") {
-      forms.push({ ...form, ...common, spine: { ...form.spine, points: form.spine.points.map(transform) } as typeof form.spine,
+      forms.push({ ...form, ...common, ...inst, ...clip, spine: { ...form.spine, points: form.spine.points.map(transform) } as typeof form.spine,
         width: form.width * scale, height: form.height * scale,
-        endWidth: scaled(form.endWidth), endHeight: scaled(form.endHeight), repeat: scaled(form.repeat) });
+        endWidth: scaled(form.endWidth), endHeight: scaled(form.endHeight), repeat: scaled(form.repeat),
+        ...(form.elevations ? { elevations: form.elevations.map((z) => z * scale) } : {}) });
     } else if (form.kind === "loft") {
-      forms.push({ ...form, ...common, profiles: form.profiles.map((profile) => ({
-        ...profile, elevation: profile.elevation * scale, outline: profile.outline.map(transform),
-      })) });
+      forms.push({ ...form, ...common, ...inst, ...clip, ...(form.thickness !== undefined ? { thickness: form.thickness * scale } : {}),
+        profiles: form.profiles.map((profile) => ({
+          ...profile, elevation: profile.elevation * scale, outline: profile.outline.map(transform),
+        })) });
+    } else if (form.kind === "extrude") {
+      forms.push({ ...form, ...common, ...inst, ...clip, outline: form.outline.map(transform), height: form.height * scale,
+        ...(form.holes ? { holes: form.holes.map((hole) => hole.map(transform)) } : {}),
+        ...(form.thickness !== undefined ? { thickness: form.thickness * scale } : {}),
+        ...(form.bevel !== undefined ? { bevel: form.bevel * scale } : {}) });
+    } else if (form.kind === "mesh") {
+      forms.push({ ...form, ...common, ...inst, ...clip, vertices: form.vertices.map(([vx, vy, vz]) => {
+        const mapped = transform([vx, vy]);
+        return [mapped[0], mapped[1], vz * scale] as [number, number, number];
+      }) });
     } else if (form.kind === "component") {
       forms.push({ ...form, ...common, center: transform(form.center), rotation: ((form.rotation + turn) % 360 + 360) % 360,
         component: scaleComponent(form.component, scale) });
     } else if (form.angle === 360 || (x[0] > origin[0] && Math.abs(x[1] - origin[1]) < 1e-6)) {
-      forms.push({ ...form, ...common, center: transform(form.center), profile: form.profile.map(([r, elevation]) => [r * scale, elevation * scale]) });
+      forms.push({ ...form, ...common, ...inst, ...clip, ...(form.thickness !== undefined ? { thickness: form.thickness * scale } : {}),
+        center: transform(form.center), profile: form.profile.map(([r, elevation]) => [r * scale, elevation * scale]) });
     } else {
       return { geometry: null, issues: ["This partial revolution needs its opening aligned to the reviewed plan."] };
     }
@@ -408,7 +435,7 @@ type Placement = {
   levels: { id: string; base: number }[];
   ground: Point[];
   evidence(id: string, sources?: number[]): "observed" | "inferred" | "proposed";
-  finish(id: string, value?: { material: MaterialName; color?: string }): void;
+  finish(id: string, value?: { material: string; color?: string }): void;
   issues: string[];
   uncertainty: NonNullable<Geometry["uncertainty"]>;
 };
@@ -480,9 +507,13 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
 
   type Item = { label: string; on?: string; kind: "form" | "component"; index: number };
   const instructions = [...(plan.forms ?? []).map((form, index) => ({ ...form, id: `form-${index + 1}`, displayLabel: form.label })), ...expanded.forms];
+  const allComponents = [
+    ...(plan.components ?? []).map((component, index) => ({ ...component, id: `component-${index + 1}`, displayLabel: component.label, index })),
+    ...expanded.components.map((component, index) => ({ ...component, index: (plan.components?.length ?? 0) + index })),
+  ];
   const items: Item[] = [
     ...instructions.map((form, index): Item => ({ label: form.label, on: form.on, kind: "form", index })),
-    ...(plan.components ?? []).map((component, index): Item => ({ label: component.label, on: component.on, kind: "component", index })),
+    ...allComponents.map((component, index): Item => ({ label: component.label, on: component.on, kind: "component", index })),
   ];
   const byLabel = new Map<string, Item>();
   const duplicated = new Set<string>();
@@ -528,8 +559,23 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
       const { id } = form;
       const datum = datumFor(item, form.level, form.offset);
       if (!datum) { issues.push(`${form.displayLabel} refers to an unavailable storey or support.`); continue; }
+      let extrudeFields: Record<string, unknown> = {};
+      if (form.kind === "extrude" && form.outline) {
+        const ccw = polygonArea(form.outline) < 0 ? [...form.outline].reverse() : form.outline;
+        const shifted = form.offsetBy ? offsetPolygon(ccw, form.offsetBy) : ccw;
+        let outline = shifted;
+        let holes = form.holes ?? [];
+        if (form.subtractOutlines?.length) {
+          const diff = polygon.difference([shifted, ...holes], ...form.subtractOutlines.map((ring) => [polygonArea(ring) < 0 ? [...ring].reverse() : ring]));
+          if (!diff.length) { issues.push(`${form.displayLabel}: boolean subtraction removed the entire profile.`); continue; }
+          const [outer, ...inner] = diff[0];
+          outline = outer.slice(0, -1);
+          holes = inner.map((ring) => ring.slice(0, -1));
+        }
+        extrudeFields = { outline, ...(holes.length ? { holes } : {}) };
+      }
       const parsed = Form.safeParse({
-        ...form, label: form.displayLabel, base: datum.base, provenance: context.evidence(id, form.visibleIn),
+        ...form, ...extrudeFields, label: form.displayLabel, base: datum.base, provenance: context.evidence(id, form.visibleIn),
         ...(form.level !== undefined && context.levels[form.level] && Math.abs(datum.base - context.levels[form.level].base) < 1e-6
           ? { levelId: context.levels[form.level].id } : {}),
         ...(datum.restsOn ? { restsOn: datum.restsOn } : {}),
@@ -542,8 +588,8 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
       forms.push(parsed.data);
       continue;
     }
-    const component = plan.components![item.index];
-    const spec = componentFromWire(component);
+    const component = allComponents[item.index] as (typeof allComponents)[number] & { mirror?: "none" | "x" | "y" | "xy"; radial?: number; about?: Point; finish?: { material: string; color?: string } };
+    const spec = componentFromWire(component as Parameters<typeof componentFromWire>[0]);
     if (!spec.ok) { issues.push(`${component.label}: ${spec.message}`); continue; }
     const centre = component.about ?? about;
     const rotation = component.rotation ?? 0;
@@ -571,7 +617,7 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
     const assemblyId = assemblyOf(component.label, component.assembly);
     const placedInstances: Form[] = [];
     for (const [copy, place] of places.entries()) {
-      const id = copy ? `component-${item.index + 1}-${copy + 1}` : `component-${item.index + 1}`;
+      const id = copy ? `${component.id}-${copy + 1}` : component.id;
       const datum = datumFor(item, component.level, component.offset, copy, places.length);
       if (!datum) { issues.push(`${component.label} refers to an unavailable storey or support.`); break; }
       const first = placedInstances[0];
@@ -579,7 +625,7 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
         : first.provenance === "observed" ? "derived" as const : first.provenance;
       if (copy) context.uncertainty.push({ elementId: id, level: "medium", reason: `Repeated from ${component.label} by the composition's symmetry.` });
       const parsed = Form.safeParse({
-        id, label: copy ? `${component.label} ${copy + 1}` : component.label, role: COMPONENT_ROLE[spec.spec.type],
+        id, label: copy ? `${component.displayLabel} ${copy + 1}` : component.displayLabel, role: COMPONENT_ROLE[spec.spec.type],
         kind: "component", base: datum.base, center: place.at, rotation: ((place.rotation % 360) + 360) % 360,
         component: spec.spec, provenance, ...(datum.restsOn ? { restsOn: datum.restsOn } : {}),
         ...(level && !component.offset && !component.on ? { levelId: level.id } : {}),

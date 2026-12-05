@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formCurveKinds, formProfile, formRoles } from "../geometry/form-schema";
+import { formClipPlane, formCurveKinds, formPoint3, formProfile, formRoles } from "../geometry/form-schema";
 import { ComponentWire } from "../geometry/component-schema";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { MATERIAL_NAMES, type MaterialName } from "../model/materials";
@@ -24,68 +24,123 @@ export const SIDE_TREATMENTS = ["continue", "mirror", "secondary", "plain"] as c
 const brief = z.string().trim().min(1).max(160);
 /** The roof a composed mass carries. */
 export const MASS_ROOFS = ["flat", "barrel", "shell", "none"] as const;
-export const CONSTRUCTION_METHODS = ["perimeter-walls", "revolve", "sweep", "loft", "component", "repetition"] as const;
+export const CONSTRUCTION_METHODS = ["perimeter-walls", "revolve", "sweep", "loft", "extrude", "mesh", "component", "repetition"] as const;
 const ASSEMBLY = ["primary-mass", "secondary-mass", "envelope", "roof-system", "vertical-element", "circulation",
   "openings", "repetitive-detail", "ornament", "landscape"] as const;
 /** Which assembly an element belongs to, and what it stands on: another element's label. */
 const placement = { assembly: label.optional(), on: label.optional() };
 const finish = z.object({ material: z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]), color: colour.optional() });
+const looseFinish = z.object({ material: z.string().trim().min(1).max(30), color: colour.optional() });
 
-const opening = z.object({
+const openingBase = z.object({
   kind: z.enum(["door", "window", "passage"]),
   offset: z.number().min(0).max(500), width: distance, height: distance, sill: z.number().min(0).max(30),
   assembly: z.enum(["open", "glazed", "solid"]).optional(),
   recess: z.number().min(-0.6).max(0.6).optional(),
-  entrySteps: z.object({ rise: z.number().min(0.12).max(1.2), run: z.number().min(0.28).max(4) }).optional(),
   visibleIn,
 });
-const wall = z.object({
+const opening = openingBase.extend({
+  entrySteps: z.object({ rise: z.number().min(0.12).max(1.2), run: z.number().min(0.28).max(4) }).optional(),
+});
+const wallBase = z.object({
   thickness: z.number().min(0.08).max(2),
   curveOffset: coordinate.optional(),
   glazed: z.boolean().optional(),
-  openings: z.array(opening).max(16).optional(),
   finish: finish.optional(),
   visibleIn,
 });
+const wall = wallBase.extend({ openings: z.array(opening).max(16).optional() });
+const partitionWall = z.object({
+  thickness: z.number().min(0.08).max(2),
+  curveOffset: coordinate.optional(),
+  glazed: z.boolean().optional(),
+  finish: looseFinish.optional(),
+  visibleIn,
+  openings: z.array(openingBase).max(16).optional(),
+});
 
 const formInstruction = z.object({
-  label, kind: z.enum(["sweep", "loft", "revolve"]), role: z.enum(formRoles),
-  level: levelIndex.optional(), offset: z.number().min(-20).max(400).optional(),
+  label, kind: z.enum(["sweep", "loft", "revolve", "extrude", "mesh"]), role: z.enum(formRoles),
+  level: levelIndex.optional(), offset: z.number().min(-40).max(400).optional(),
   curve: z.enum(formCurveKinds).optional(), points: z.array(point).min(2).max(24).optional(),
+  section: z.array(point).min(3).max(24).optional(),
+  elevations: z.array(coordinate).min(2).max(24).optional(),
   width: distance.optional(), height: distance.optional(), endWidth: distance.optional(), endHeight: distance.optional(), repeat: distance.optional(),
-  profiles: z.array(formProfile).min(2).max(6).optional(), smooth: z.boolean().optional(), center: point.optional(),
+  twist: z.number().min(-720).max(720).optional(),
+  taper: z.number().min(0.05).max(4).optional(),
+  thickness: distance.optional(),
+  bevel: z.number().min(0).max(2).optional(),
+  profiles: z.array(formProfile).min(2).max(16).optional(), smooth: z.boolean().optional(), openEnds: z.boolean().optional(),
+  center: point.optional(),
   profile: z.array(point).min(2).max(32).optional(), angle: z.number().min(5).max(360).optional(),
+  startAngle: z.number().min(-360).max(360).optional(),
+  outline: z.array(point).min(3).max(64).optional(),
+  holes: z.array(z.array(point).min(3).max(64)).max(16).optional(),
+  offsetBy: z.number().min(-20).max(20).optional(),
+  subtractOutlines: z.array(z.array(point).min(3).max(32)).max(8).optional(),
+  vertices: z.array(formPoint3).min(3).max(2400).optional(),
+  indices: z.array(z.number().int().min(0).max(2399)).min(3).max(7200).optional(),
+  doubleSided: z.boolean().optional(),
+  clip: z.array(formClipPlane).max(6).optional(),
   finish: finish.optional(), visibleIn, ...placement,
 });
 
 const programKey = z.string().regex(/^[a-z][a-z0-9]{0,8}$/);
 const scalar = z.number().min(-1000).max(1000);
+const exprString = z.string().trim().min(1).max(160);
 const programPlacement = z.strictObject({
   key: programKey, definition: programKey, at: point, offset: coordinate.optional(),
   rotation: z.number().min(-360).max(360).optional(), scale: z.number().min(0.05).max(10).optional(),
   mirror: z.boolean().optional(),
-  arguments: z.array(z.strictObject({ name: programKey, value: scalar.optional(), variable: programKey.optional() })).max(8).optional(),
-  linear: z.strictObject({ count: z.number().int().min(2).max(16), step: point }).optional(),
-  radial: z.strictObject({ count: z.number().int().min(2).max(16), radius: distance,
+  instanced: z.boolean().optional(),
+  arguments: z.array(z.strictObject({ name: programKey, value: scalar.optional(), variable: programKey.optional(), expr: exprString.optional() })).max(8).optional(),
+  linear: z.strictObject({ count: z.number().int().min(2).max(64), step: point }).optional(),
+  radial: z.strictObject({ count: z.number().int().min(2).max(64), radius: z.number().min(0).max(200),
     step: z.number().min(1).max(180) }).optional(),
+  pathArray: z.strictObject({
+    curve: z.enum(formCurveKinds), points: z.array(point).min(2).max(24),
+    elevations: z.array(coordinate).min(2).max(24).optional(),
+    count: z.number().int().min(2).max(64), alignTangent: z.boolean().optional(),
+  }).optional(),
+  surfaceArray: z.strictObject({
+    corners: z.array(formPoint3).length(4),
+    uCount: z.number().int().min(2).max(24), vCount: z.number().int().min(2).max(24),
+  }).optional(),
 });
+const bindingField = z.enum(["width", "height", "endWidth", "endHeight", "angle", "startAngle", "offset", "twist", "taper", "thickness", "repeat"]);
+const programForm = formInstruction.omit({
+  level: true, assembly: true, visibleIn: true, vertices: true, indices: true, doubleSided: true, clip: true,
+  offsetBy: true, subtractOutlines: true,
+}).extend({ role: z.string().max(30), finish: looseFinish.optional() });
 const programs = z.strictObject({
   definitions: z.array(z.strictObject({
     key: programKey, label, role: z.enum(ASSEMBLY).optional(),
     variables: z.array(z.strictObject({ name: programKey, initial: scalar, min: scalar, max: scalar })).max(8).optional(),
     forms: z.array(z.strictObject({
       key: programKey, observed: z.boolean().optional(),
-      form: formInstruction.omit({ level: true, assembly: true, visibleIn: true }),
+      form: programForm,
       bindings: z.array(z.strictObject({
-        field: z.enum(["width", "height", "endWidth", "endHeight", "angle", "offset"]),
-        variable: programKey, factor: scalar.optional(), add: scalar.optional(),
-      })).max(6).optional(),
+        field: bindingField,
+        variable: programKey.optional(), factor: scalar.optional(), add: scalar.optional(),
+        expr: exprString.optional(),
+      })).max(8).optional(),
     })).max(12).optional(),
+    components: z.array(z.strictObject({
+      key: programKey, observed: z.boolean().optional(),
+      component: z.strictObject({
+        type: z.enum(["dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress", "seating"]),
+        label, on: label.optional(), offset: coordinate.optional(), at: point, rotation: z.number().min(-360).max(360).optional(),
+        shape: z.string().max(24).optional(), arch: z.string().max(24).optional(),
+        radius: distance.optional(), height: distance.optional(), width: distance.optional(), length: distance.optional(),
+        depth: distance.optional(), span: distance.optional(), rise: distance.optional(), thickness: distance.optional(),
+        count: z.number().int().min(0).max(60).optional(), rows: z.number().int().min(1).max(64).optional(),
+        ring: distance.optional(), sweep: z.number().min(1).max(120).optional(),
+      }),
+    })).max(8).optional(),
     instances: z.array(programPlacement).max(12).optional(),
   })).max(12),
   instances: z.array(programPlacement.extend({
     level: levelIndex.optional(), assembly: label.optional(), visibleIn,
-    arguments: z.array(z.strictObject({ name: programKey, value: scalar })).max(8).optional(),
   })).max(12),
 });
 
@@ -133,7 +188,7 @@ export const ConstructionPlan = z.object({
     name: label, height: z.number().min(1.8).max(30),
     // Each perimeter entry starts the wall running to the next entry, including the closing wall.
     perimeter: z.array(wall.extend({ at: point })).min(3).max(32),
-    partitions: z.array(wall.extend({ a: point, b: point })).max(32).optional(),
+    partitions: z.array(partitionWall.extend({ a: point, b: point })).max(32).optional(),
     voids: z.array(z.array(point).min(3).max(24)).max(8).optional(),
     slabThickness: z.number().min(0.08).max(1.5),
     visibleIn,
@@ -199,7 +254,7 @@ export const ConstructionPlan = z.object({
     at: point, size: z.number().min(0.5).max(80).optional(), rotation: z.number().min(-360).max(360).optional(),
     level: levelIndex.optional(), offset: z.number().min(-20).max(80).optional(),
     mirror: z.enum(["none", "x", "y", "xy"]).optional(), radial: z.number().int().min(2).max(16).optional(), about: point.optional(),
-    arch: ComponentWire.shape.arch, shape: ComponentWire.shape.shape, finish: finish.optional(), visibleIn,
+    arch: z.string().max(24).nullable().optional(), shape: z.string().max(24).nullable().optional(), finish: finish.optional(), visibleIn,
   })).max(16).optional(),
   /**
    * Up to three alternatives to the default, only when the request asks for options or the drawings leave a
@@ -207,10 +262,10 @@ export const ConstructionPlan = z.object({
    */
   alternatives: z.array(z.object({
     name: label, rationale: brief,
-    styles: z.array(z.enum(STYLE_IDS)).max(3).optional(),
+    styles: z.array(z.string().max(40)).max(3).optional(),
     sides: z.object({ left: z.enum(SIDE_TREATMENTS), right: z.enum(SIDE_TREATMENTS), rear: z.enum(SIDE_TREATMENTS) }).partial().optional(),
     roof: z.enum(["none", "flat", "shed", "gable"]).optional(),
-    changes: z.array(z.object({ label, arch: ComponentWire.shape.arch, shape: ComponentWire.shape.shape,
+    changes: z.array(z.object({ label, arch: z.string().max(24).nullable().optional(), shape: z.string().max(24).nullable().optional(),
       scale: z.number().min(0.5).max(2).optional(), omit: z.boolean().optional() })).max(12),
   })).max(3).optional(),
   assumptions: z.array(z.string().trim().min(1).max(200)).max(12),

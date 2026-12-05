@@ -97,6 +97,12 @@ function FormDimensions({ geometry, form, onChange }: {
     { key: "endWidth", label: "End width", value: form.endWidth ?? form.width },
     { key: "endHeight", label: "End height", value: form.endHeight ?? form.height },
   ] as const : form.kind === "revolve" ? [{ key: "angle", label: "Revolution (degrees)", value: form.angle }] as const
+    : form.kind === "extrude" ? [
+      { key: "height", label: "Height", value: form.height },
+      ...(form.taper !== undefined ? [{ key: "taper" as const, label: "Taper", value: form.taper }] : []),
+      ...(form.twist !== undefined ? [{ key: "twist" as const, label: "Twist (deg)", value: form.twist }] : []),
+    ] as const
+    : form.kind === "mesh" ? [{ key: "base", label: "Base elevation", value: form.base }] as const
     : form.profiles.map((profile, index) => ({
       key: "profile_elevation" as const, label: `Profile ${index + 1} height`, value: profile.elevation,
     }));
@@ -596,8 +602,11 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       ...(geometry.columns ?? []), ...(geometry.stairs ?? []), ...(geometry.pergolas ?? [])];
     if (!first) return;
     for (let part: THREE.Object3D | null = first.object; part; part = part.parent) {
-      const id = part.userData.id;
-      if (typeof id === "string" && known.some((item) => item.id === id)) {
+      const instanceId = first.instanceId !== undefined && Array.isArray(part.userData.instanceIds)
+        ? String(part.userData.instanceIds[first.instanceId] ?? part.userData.id) : undefined;
+      const id = instanceId ?? part.userData.id;
+      const knownId = part.userData.id;
+      if (typeof id === "string" && (known.some((item) => item.id === id) || (typeof knownId === "string" && known.some((item) => item.id === knownId)))) {
         const toModel = (value: number) => Number((value / METRES_PER[geometry.units]).toPrecision(6));
         onSelectElement(id, event.shiftKey, [toModel(first.point.x), toModel(-first.point.z), toModel(first.point.y)]);
         return;

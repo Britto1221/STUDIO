@@ -174,8 +174,14 @@ export function conceptsForComponent(spec: ComponentSpec): Concept[] {
 /** The concept a model form most likely is, for explanation and retrieval. */
 export function conceptsForForm(form: Form): Concept[] {
   if (form.kind === "component") return conceptsForComponent(form.component);
-  const byRole: Partial<Record<Form["role"], string>> = { canopy: "overhang", balcony: "balcony", screen: "louvers", shell: "freeform-shell", roof: "freeform-shell", rail: "balustrade" };
-  const byKind = { sweep: "swept-profile", loft: "lofted-envelope", revolve: "revolved-profile" } as const;
+  const byRole: Partial<Record<Form["role"], string>> = {
+    canopy: "overhang", balcony: "balcony", screen: "louvers", shell: "freeform-shell", roof: "freeform-shell",
+    rail: "balustrade", truss: "truss", bridge: "skybridge", atrium: "atrium",
+  };
+  const byKind = {
+    sweep: "swept-profile", loft: "lofted-envelope", revolve: "revolved-profile",
+    extrude: "extruded-form", mesh: "freeform-shell",
+  } as const;
   return [byRole[form.role], byKind[form.kind]].map((id) => (id ? BY_ID.get(id) : undefined)).filter((item): item is Concept => Boolean(item));
 }
 

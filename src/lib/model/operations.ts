@@ -61,8 +61,8 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("remove_form"), formId: Id, acknowledge: z.boolean().optional() }),
   z.object({
     kind: z.literal("set_form_parameter"), formId: Id,
-    parameter: z.enum(["base", "width", "endWidth", "height", "endHeight", "repeat", "angle", "profile_elevation"]),
-    value: z.number().finite(), profileIndex: z.number().int().min(0).max(5).optional(), acknowledge: z.boolean().optional(),
+    parameter: z.enum(["base", "width", "endWidth", "height", "endHeight", "repeat", "angle", "taper", "twist", "thickness", "profile_elevation"]),
+    value: z.number().finite(), profileIndex: z.number().int().min(0).max(15).optional(), acknowledge: z.boolean().optional(),
   }),
   z.object({ kind: z.literal("move_form_point"), formId: Id, pointIndex: z.number().int().min(0).max(31), profileIndex: z.number().int().min(0).max(5).optional(), to: Point, acknowledge: z.boolean().optional() }),
   // Parametric architectural components: one named parameter at a time, re-validated as a whole.
@@ -149,7 +149,7 @@ export const WireOperation = z.object({
   endHeight: z.number().nullable().optional(),
   repeat: z.number().nullable().optional(),
   formId: z.string().nullable().optional(),
-  parameter: z.enum(["base", "width", "endWidth", "height", "endHeight", "repeat", "angle", "profile_elevation"]).nullable().optional(),
+  parameter: z.enum(["base", "width", "endWidth", "height", "endHeight", "repeat", "angle", "taper", "twist", "thickness", "profile_elevation"]).nullable().optional(),
   value: z.number().nullable().optional(),
   profileIndex: z.number().nullable().optional(),
   pointIndex: z.number().nullable().optional(),
@@ -532,12 +532,14 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const { parameter, value } = op;
       let candidate: unknown;
       if (parameter === "base") candidate = { ...form, base: value };
-      else if (form.kind === "sweep" && ["width", "endWidth", "height", "endHeight", "repeat"].includes(parameter)) candidate = { ...form, [parameter]: value };
+      else if (form.kind === "sweep" && ["width", "endWidth", "height", "endHeight", "repeat", "twist"].includes(parameter)) candidate = { ...form, [parameter]: value };
       else if (form.kind === "loft" && parameter === "profile_elevation") {
         const index = op.profileIndex;
         if (index === undefined || !form.profiles[index]) return { ok: false, message: "Name an existing loft profile index." };
         candidate = { ...form, profiles: form.profiles.map((profile, i) => i === index ? { ...profile, elevation: value } : profile) };
-      } else if (form.kind === "revolve" && parameter === "angle") candidate = { ...form, angle: value };
+      } else if (form.kind === "loft" && parameter === "thickness") candidate = { ...form, thickness: value };
+      else if (form.kind === "extrude" && ["height", "taper", "twist", "thickness"].includes(parameter)) candidate = { ...form, [parameter]: value };
+      else if (form.kind === "revolve" && (parameter === "angle" || parameter === "thickness")) candidate = { ...form, [parameter]: value };
       else return { ok: false, message: `${parameter} cannot be set on a ${form.kind} form.` };
       return replaceForm(model, form.id, candidate, `Changed ${parameter} on form ${form.id}.`, { origin, acknowledge: op.acknowledge });
     }
@@ -560,6 +562,12 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         } : profile) };
       } else if (form.kind === "component") {
         return { ok: false, message: `${form.id} is a parametric component. Change its parameters with set_component.` };
+      } else if (form.kind === "extrude") {
+        if (op.profileIndex !== undefined) return { ok: false, message: "An extrusion outline has no profile index." };
+        if (!form.outline[op.pointIndex]) return { ok: false, message: `Extrude ${form.id} has no outline vertex ${op.pointIndex + 1}.` };
+        candidate = { ...form, outline: form.outline.map((point, i) => i === op.pointIndex ? op.to : point) };
+      } else if (form.kind === "mesh") {
+        return { ok: false, message: `${form.id} is custom indexed mesh geometry (${form.sourceProgram ?? "custom"}). Edit its base or regenerate the source program.` };
       } else {
         if (op.profileIndex !== undefined) return { ok: false, message: "A revolve profile has no profile index." };
         if (!form.profile[op.pointIndex]) return { ok: false, message: `Revolve ${form.id} has no profile point ${op.pointIndex + 1}.` };
@@ -778,6 +786,10 @@ export function describeModel(model: Geometry): string {
       ? `${form.role} loft ${form.id}: "${form.label}", profiles ${form.profiles.map((profile, profileIndex) => `${profileIndex} at ${profile.elevation}: ${pointsText(profile.outline)}`).join("; ")}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`
       : form.kind === "component"
         ? `${form.role} component ${form.id}: "${form.label}", ${Object.entries(form.component).map(([key, value]) => `${key} ${Array.isArray(value) ? JSON.stringify(value) : value}`).join(", ")}, center (${form.center.join(",")}), rotation ${form.rotation}, base ${form.base}${form.restsOn ? `, rests on ${form.restsOn}` : ""}${form.assemblyId ? `, in assembly ${form.assemblyId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`
+      : form.kind === "extrude"
+        ? `${form.role} extrude ${form.id}: "${form.label}", outline ${pointsText(form.outline)}, height ${form.height}${form.taper ? `, taper ${form.taper}` : ""}${form.twist ? `, twist ${form.twist}` : ""}${form.thickness ? `, thickness ${form.thickness}` : ""}, base ${form.base}${form.instances?.length ? `, ${form.instances.length} instances` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`
+      : form.kind === "mesh"
+        ? `${form.role} custom-mesh ${form.id}: "${form.label}", ${form.vertices.length} vertices, ${form.indices.length / 3} triangles (non-semantic mesh${form.sourceProgram ? `, source ${form.sourceProgram}` : ""}), base ${form.base}${form.provenance === "confirmed" ? ", confirmed" : ""}`
         : `${form.role} revolve ${form.id}: "${form.label}", center (${form.center.join(",")}), profile ${pointsText(form.profile)}, angle ${form.angle}, base ${form.base}${form.levelId ? ` on ${form.levelId}` : ""}${form.provenance === "confirmed" ? ", confirmed" : ""}`);
   const assemblies = (model.assemblies ?? []).map((item) => `assembly ${item.id}: "${item.label}", ${item.role}${item.parentId ? `, part of ${item.parentId}` : ""}`);
   const levels = (model.levels ?? []).map((level) => `level ${level.id}: "${level.name}", base ${level.base}, height ${level.height}`);

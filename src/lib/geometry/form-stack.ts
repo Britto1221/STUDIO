@@ -11,9 +11,14 @@ export const COMPONENT_ROLE: Record<ComponentType, Form["role"]> = {
 export function formTop(form: Form): number {
   switch (form.kind) {
     case "component": return form.base + componentExtent(form.component).height;
-    case "sweep": return form.base + Math.max(form.height, form.endHeight ?? form.height);
+    case "sweep": {
+      const zMax = form.elevations ? Math.max(...form.elevations) : 0;
+      return form.base + zMax + Math.max(form.height, form.endHeight ?? form.height);
+    }
     case "loft": return form.base + Math.max(...form.profiles.map(({ elevation }) => elevation));
     case "revolve": return form.base + Math.max(...form.profile.map(([, y]) => y));
+    case "extrude": return form.base + form.height;
+    case "mesh": return form.base + Math.max(...form.vertices.map(([, , z]) => z));
   }
 }
 

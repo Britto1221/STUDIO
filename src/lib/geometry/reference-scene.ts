@@ -233,9 +233,12 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     const component = form.kind === "component";
     const seating = component && form.component.type === "seating";
     // Masonry components default to the building's wall colour in stone; domes and spires take the roof colour.
-    const kind: SurfaceKind = custom ? surfaceKind(custom.material) : component ? (form.role === "screen" ? "stone" : "stone")
-      : form.role === "screen" || form.role === "rail" ? "frame"
-      : form.role === "balcony" || form.role === "shell" ? "concrete" : "roof";
+    const kind: SurfaceKind = custom ? surfaceKind(custom.material) : component ? "stone"
+      : form.role === "screen" || form.role === "rail" || form.role === "fixture" ? "frame"
+      : form.role === "truss" ? "metal"
+      : form.role === "atrium" ? "glass"
+      : form.role === "landscape" ? "stone"
+      : form.role === "balcony" || form.role === "shell" || form.role === "bridge" || form.role === "core" ? "concrete" : "roof";
     const color = custom?.color ?? (component ? (form.role === "dome" && form.component.type === "dome") || form.role === "spire"
       ? geometry.materials.roof : geometry.materials.walls
       : form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);

@@ -10,21 +10,40 @@ export const convertLength = (v: number, from: LengthUnit, to: LengthUnit) => (v
 
 function convertForm(form: Form, k: number): Form {
   const p = ([x, y]: [number, number]): [number, number] => [x * k, y * k];
+  const p3 = ([x, y, z]: [number, number, number]): [number, number, number] => [x * k, y * k, z * k];
+  const common = {
+    ...(form.clip ? { clip: form.clip.map((plane) => ({ ...plane, offset: plane.offset * k })) } : {}),
+    ...(form.instances ? { instances: form.instances.map((inst) => ({ ...inst, at: p3(inst.at) })) } : {}),
+  };
   if (form.kind === "sweep") return {
-    ...form, base: form.base * k, width: form.width * k,
+    ...form, ...common, base: form.base * k, width: form.width * k,
     ...(form.endWidth !== undefined ? { endWidth: form.endWidth * k } : {}),
     height: form.height * k,
     ...(form.endHeight !== undefined ? { endHeight: form.endHeight * k } : {}),
     ...(form.repeat !== undefined ? { repeat: form.repeat * k } : {}),
+    ...(form.elevations ? { elevations: form.elevations.map((z) => z * k) } : {}),
     spine: { ...form.spine, points: form.spine.points.map(p) } as Extract<Form, { kind: "sweep" }>["spine"],
   };
   if (form.kind === "loft") return {
-    ...form, base: form.base * k,
+    ...form, ...common, base: form.base * k,
+    ...(form.thickness !== undefined ? { thickness: form.thickness * k } : {}),
     profiles: form.profiles.map((profile) => ({ ...profile, elevation: profile.elevation * k, outline: profile.outline.map(p) })),
   };
-  if (form.kind === "component") return { ...form, base: form.base * k, center: p(form.center), component: scaleComponent(form.component, k) };
+  if (form.kind === "extrude") return {
+    ...form, ...common, base: form.base * k, height: form.height * k,
+    outline: form.outline.map(p),
+    ...(form.holes ? { holes: form.holes.map((hole) => hole.map(p)) } : {}),
+    ...(form.thickness !== undefined ? { thickness: form.thickness * k } : {}),
+    ...(form.bevel !== undefined ? { bevel: form.bevel * k } : {}),
+  };
+  if (form.kind === "mesh") return {
+    ...form, ...common, base: form.base * k,
+    vertices: form.vertices.map(p3),
+  };
+  if (form.kind === "component") return { ...form, ...common, base: form.base * k, center: p(form.center), component: scaleComponent(form.component, k) };
   return {
-    ...form, base: form.base * k, center: p(form.center),
+    ...form, ...common, base: form.base * k, center: p(form.center),
+    ...(form.thickness !== undefined ? { thickness: form.thickness * k } : {}),
     profile: form.profile.map(([radius, elevation]) => [radius * k, elevation * k] as [number, number]),
   };
 }

@@ -111,11 +111,37 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     const path = `forms[${i}]`;
     if (elementIds.has(form.id)) err(`${path}.id`, `Duplicate element id "${form.id}".`);
     elementIds.add(form.id);
+    for (const [instIndex, inst] of (form.instances ?? []).entries()) {
+      if (elementIds.has(inst.id)) err(`${path}.instances[${instIndex}].id`, `Duplicate element id "${inst.id}".`);
+      elementIds.add(inst.id);
+    }
     const parsed = FormSchema.safeParse(form);
     if (!parsed.success) for (const issue of parsed.error.issues) err(`${path}.${issue.path.join(".")}`, issue.message);
     if (form.kind === "loft") {
       for (const [index, profile] of form.profiles.entries()) {
         if (isSelfIntersecting(profile.outline)) err(`${path}.profiles[${index}].outline`, "Loft profile crosses itself.");
+      }
+    } else if (form.kind === "extrude") {
+      if (Math.abs(polygonArea(form.outline)) < tol * tol) err(`${path}.outline`, "Extrude outline has no area.");
+      if (isSelfIntersecting(form.outline)) err(`${path}.outline`, "Extrude outline crosses itself.");
+      for (const [index, hole] of (form.holes ?? []).entries()) {
+        if (Math.abs(polygonArea(hole)) < tol * tol || isSelfIntersecting(hole)) {
+          err(`${path}.holes[${index}]`, "Extrude hole must be a simple ring with area.");
+        } else if (hole.some((p) => !pointInPolygon(p, form.outline))) {
+          err(`${path}.holes[${index}]`, "Extrude hole must lie inside the outer outline.");
+        }
+      }
+    } else if (form.kind === "mesh") {
+      for (let t = 0; t + 2 < form.indices.length; t += 3) {
+        const a = form.vertices[form.indices[t]], b = form.vertices[form.indices[t + 1]], c = form.vertices[form.indices[t + 2]];
+        if (!a || !b || !c) continue;
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        if (cx * cx + cy * cy + cz * cz < 1e-14) {
+          warn(`${path}.indices`, "Custom mesh contains a degenerate zero-area triangle.");
+          break;
+        }
       }
     } else if (form.kind === "component") {
       if (form.component.type === "moulding" && isSelfIntersecting(form.component.outline)) err(`${path}.component.outline`, "Moulding outline crosses itself.");

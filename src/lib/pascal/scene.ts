@@ -127,8 +127,13 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     add(level, node.id);
   }
   for (const pergola of g.pergolas ?? []) unsupported.push({ id: pergola.id, kind: "pergola", reason: "Pergola is a custom extension, drawn by Studio in this view." });
-  for (const form of g.forms ?? []) unsupported.push({ id: form.id, kind: form.kind === "component" ? `component_${form.component.type}` : `parametric_${form.kind}`,
-    reason: "Pascal has no matching native node; Studio draws it from its editable parameters inside this view." });
+  for (const form of g.forms ?? []) unsupported.push({
+    id: form.id,
+    kind: form.kind === "component" ? `component_${form.component.type}` : `parametric_${form.kind}`,
+    reason: form.kind === "mesh"
+      ? "Custom indexed mesh geometry: retains source program provenance (not semantically wall/opening editable); Studio draws it in this view."
+      : "Pascal has no matching native node; Studio draws it from its editable parameters inside this view.",
+  });
   for (const opening of g.openings) {
     if (opening.assembly !== undefined || opening.recess) unsupported.push({
       id: opening.id, kind: "opening_finish", reason: "The custom leaf and recess are shown in 3D studio. Pascal uses its standard opening assembly.",
