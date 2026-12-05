@@ -54,7 +54,7 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 | 15–17 Generative UI, calculators, palettes | Partial — registry and interactive cards exist; coverage, correct outputs and persisted interaction need acceptance. |
 | 18–20 Artifacts, 3D cards and mobile viewer | Partial — fixture viewer exercised on desktop/mobile; actual generated artifacts, selection, touch and persistence need integrated validation. |
 | 21–23 Model integrity, multiview, geometry protection | Partial — canonical geometry and protection exist; cross-view consistency and live edit verification remain open. |
-| 24 Presentation artifacts | Partial — sheet recipes and print-to-PDF exist; template-driven jury workflow and actual high-resolution image/PDF exports need completion and visual/output verification. |
+| 24 Presentation artifacts | Partial — sheet recipes, browser print-to-PDF and 150 ppi PNG export exist. Isolated Chromium checks verified embedded image pixels and PDF page sizes; the full in-app jury workflow, automatic PDF download and visual parity remain unverified or incomplete. |
 | 25 Context and project memory | Partial — projects and facts exist; chat integration and cross-session memory need completion. |
 | 26–27 Mascot and operation states | Partial — UI exists; accessible loading, failure, cancellation and motion behavior need full verification. |
 | 28–31 Mobile performance, accessibility, security and settings | Partial — selected tests exist; full mobile/GPU, contrast, keyboard, privacy and security checks remain. |
@@ -62,7 +62,7 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 
 ## Immediate ordered work
 
-1. **Implemented and focused-tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. Full regression remains in progress; area is a gross floor-plate estimate, not proof of functional space.
+1. **Implemented and tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. The 851-test full unit run passed; area is a gross floor-plate estimate, not proof of functional space.
 2. Complete budgeted chat persistence, provider integration and model revision/edit flow with local end-to-end tests.
 3. Complete approved reference/catalogue, spatial and construction workflows and validate provenance and permissions.
 4. Complete jury templates and genuine export artifacts; improve rendering based on inspected output.

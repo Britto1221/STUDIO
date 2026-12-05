@@ -3,9 +3,42 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SheetBoard } from "../../src/features/vision/sheets/board";
 import { sheetPrintDocument } from "../../src/features/vision/sheets/print";
+import { boardCss } from "../../src/features/vision/sheets/board";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
 
 const paperDimensions = { A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297] } as const;
 const samplePlan = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="M20 20H160V100H20ZM90 20V100M20 60H56M122 60H160" fill="none" stroke="#252827" stroke-width="2"/></svg>')}`;
+
+test("rasterises the sheet, including an uploaded image, to a high-resolution PNG", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The exported file is independent of viewport size.");
+  const markup = renderToStaticMarkup(createElement(SheetBoard, {
+    title: "Library", kind: "competition_sheet", size: "A4", orientation: "landscape",
+    sections: [{ id: "plans", image: { label: "Plan", src: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120"><rect width="180" height="120" fill="#f00000"/></svg>')}` } }],
+  }));
+  await page.setContent(`<div id="board">${markup}</div>`);
+  const source = readFileSync("src/features/vision/sheets/image-export.ts", "utf8")
+    .replace(/^import .*;\r?\n/gm, "").replace("export async function", "async function");
+  const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  await page.addScriptTag({ path: require.resolve("html2canvas/dist/html2canvas.min.js") });
+  await page.addScriptTag({ content: `const boardCss = ${JSON.stringify(boardCss)}; const sheetDimensions = () => ({width: 297, height: 210}); ${compiled}; window.exportBoard = sheetImage;` });
+  const result = await page.evaluate(async () => {
+    const exportBoard = (window as unknown as { exportBoard: (board: HTMLElement, size: string, orientation: string) => Promise<Blob> }).exportBoard;
+    const blob = await exportBoard(document.getElementById("board")!, "A4", "landscape");
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let red = 0;
+    for (let index = 0; index < pixels.length; index += 4) if (pixels[index] > 200 && pixels[index + 1] < 50 && pixels[index + 2] < 50) red++;
+    return { width: bitmap.width, height: bitmap.height, type: blob.type, red };
+  });
+  expect(result).toMatchObject({ width: 1753, height: 1240, type: "image/png" });
+  expect(result.red).toBeGreaterThan(1000);
+});
 
 test("exports a single page for every specified physical sheet size and orientation", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "The print document is independent of the screen viewport.");

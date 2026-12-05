@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, Panel, PanelHeader } from "@/components/ui/misc";
 import type { DesignSpec, SpecFact } from "@/lib/vision/schemas";
 import { boardCss, SheetBoard, type SheetImage } from "./board";
 import { printSheet, sheetPrintDocument } from "./print";
+import { sheetImage } from "./image-export";
 import {
   sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
   type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
@@ -34,6 +35,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [edits, setEdits] = useState<Partial<Record<SheetSectionId, SectionEdit>>>({});
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const preview = useRef<HTMLDivElement>(null);
@@ -133,6 +135,27 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }
   }
 
+  async function exportImage() {
+    if (!preview.current || exporting) return;
+    setExporting(true);
+    setError("");
+    setStatus("");
+    try {
+      const blob = await sheetImage(preview.current, size, orientation);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${title.trim().replace(/[\\/:*?"<>|]/g, "-") || "presentation-sheet"}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (live.current) setStatus("High-resolution PNG downloaded.");
+    } catch (reason) {
+      if (live.current) setError(reason instanceof Error ? reason.message : "The sheet image could not be exported.");
+    } finally {
+      if (live.current) setExporting(false);
+    }
+  }
+
   return (
     <Panel className="mt-5 min-w-0">
       <PanelHeader title="Presentation sheet" />
@@ -151,9 +174,14 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             <option value="portrait">Portrait</option>
             <option value="landscape">Landscape</option>
           </Select>}</Field>
-          <Button variant="primary" disabled={printing || uploading || !title.trim()} onClick={() => void exportPdf()}>
-            <Printer aria-hidden />{printing ? "Preparing PDF…" : "Print / Save as PDF"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={printing || exporting || uploading || !title.trim()} onClick={() => void exportImage()}>
+              <Download aria-hidden />{exporting ? "Preparing image…" : "Download PNG"}
+            </Button>
+            <Button variant="primary" disabled={printing || exporting || uploading || !title.trim()} onClick={() => void exportPdf()}>
+              <Printer aria-hidden />{printing ? "Preparing PDF…" : "Print / Save as PDF"}
+            </Button>
+          </div>
         </div>
         {status ? <p className="text-sm text-ink-muted" role="status">{status}</p> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
