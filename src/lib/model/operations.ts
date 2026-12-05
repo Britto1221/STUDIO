@@ -1,4 +1,4 @@
-import polygon, { type MultiPolygon } from "polygon-clipping";
+import { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
 import { validateGeometry, polygonArea } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";

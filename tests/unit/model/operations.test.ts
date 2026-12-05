@@ -303,8 +303,9 @@ describe("massing additions, parametric programs, and custom forms", () => {
     }]);
     expect(added, JSON.stringify(added)).toMatchObject({ ok: true });
     if (!added.ok) return;
-    const formBefore = added.model.forms?.find((f) => f.id.startsWith("prog.canopy."))!;
+    const formBefore = added.model.forms?.find((f) => f.id.startsWith("prog.canopy."));
     expect(formBefore).toBeDefined();
+    if (!formBefore) return;
     expect(formBefore.kind).toBe("sweep");
     if (formBefore.kind === "sweep") expect(formBefore.width).toBeCloseTo(0.32, 3);
 
@@ -329,8 +330,8 @@ describe("massing additions, parametric programs, and custom forms", () => {
     if (!updated.ok) return;
     const changed = changedTargets(added.model, updated.model);
     expect(changed.every((id) => id === "programs" || id.startsWith("prog.canopy"))).toBe(true);
-    const formAfter = updated.model.forms?.find((f) => f.id.startsWith("prog.canopy."))!;
-    if (formAfter.kind === "sweep") expect(formAfter.width).toBeCloseTo(0.64, 3);
+    const formAfter = updated.model.forms?.find((f) => f.id.startsWith("prog.canopy."));
+    if (formAfter?.kind === "sweep") expect(formAfter.width).toBeCloseTo(0.64, 3);
   });
 
   it("edits extrude parameters while honestly describing custom-mesh edit limits", () => {
