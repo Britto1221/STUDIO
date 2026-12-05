@@ -1,0 +1,70 @@
+# Studio feature-lock implementation checklist
+
+Status at 2026-12-06. This is a working inventory, not an acceptance certificate. **Partial** means code exists but the complete requested workflow or evidence is missing. **Unverified** means an implementation or historical report exists but its current end-to-end behavior has not been established. **Blocked** identifies an external prerequisite, not a claim that other work is blocked. The detailed earlier 27-section audit remains in [STUDIO-MASTER-AUDIT.md](STUDIO-MASTER-AUDIT.md); [STUDIO-DIRECTIVE.md](STUDIO-DIRECTIVE.md) records the prior Vision directive. The current attachment adds the reference-intelligence, chat-first and professional-architecture directives. No entries below imply a live AI acceptance pass.
+
+## Current state and provider reconciliation
+
+- Recent commits `67f3926`, `e0ff228`, `7be3749`, `b0c2e22` add per-turn accounting hooks, a chat quota adapter, area correction and construction provenance. The current chat route, user interface and migration are **uncommitted**. Preserve them; the older progress note saying chat is disconnected describes an earlier revision.
+- **Partial:** the current chat route invokes the Gemini tool loop when configured; every turn goes through `budgetChatCall`, whose RPC checks consent and an owned conversation against the shared daily ledger. PGlite and mocked-provider tests cover individual paths. The migration has not been applied to a hosted database; provider schema compatibility, actual quota behavior and live quality are **unverified**. Synthetic tests disable live AI. The established local gate remains closed; no live evaluation is authorized solely by this checklist.
+- **Partial:** deterministic fixture model compilation, mock provider responses and independently generated live outputs are three distinct evidence levels. Existing fixtures and mock tests do not establish independent Gemini generalization.
+
+## Prior Vision and master-engine directives
+
+| Requirement | Status and next evidence |
+| --- | --- |
+| Source audits: Floorimate, BimDown, floorplay, Aedifex and licences | Partial — prior decisions in `PROGRESS.md` and `LICENSES.md`; verify any reused assets/code before further integration. |
+| Intent, scope, clarification and contradiction detection in real Vision flow | Partial — `workflow.ts`, `clarify.ts`, Vision actions and prompts exist; complete end-to-end unfamiliar-reference tests. |
+| Conversational reference upload, questions, supplements and previews | Partial — existing Vision flow and chat image path; multi-turn unified interaction and actual recognition remain unverified. |
+| Joint/multipass recognition, inventory, tracing, localization, verification | Partial — code and fixture tests exist; complete independent image evaluation after gate. |
+| Canonical geometry, stable IDs, provenance, uncertainty and revisions | Partial — canonical model and revision code exist; chat source/revision work is uncommitted and needs integrated persistence tests. |
+| Progressive cross-session modelling, undo/redo, protection | Partial — Vision revisions and guarded operations exist; chat-targeted selection and recovery remain incomplete. |
+| Pascal/Three.js parity and WebGL fallback | Partial — shared canonical model and adapters exist; unsupported elements and device fallback require current end-to-end coverage. |
+| Views, cameras, sections, lighting, materials and mobile performance | Partial — cameras and renderer exist; professional quality, roof isolation, physical phones and framing across all cases remain unverified. |
+| Reference comparison, overlay and targeted correction | Partial — deterministic tools and mocked journeys exist; unfamiliar visual fidelity and corrections remain unverified. |
+| Local validation order, full security/build/browser gate | Partial — current full unit suite passed 85 files/851 tests with one worker and local loopback access; fresh integration, security, build and comprehensive browser checks remain. |
+| Real school-photo and unseen A–J acceptance | Blocked on local gate and separate live authorization; fixture tests are not real-world recognition evidence. |
+
+## Architectural reference and professional design
+
+| Requirement | Status and next evidence |
+| --- | --- |
+| Audit specified procedural, dataset, BIM and theory sources | Partial — `KNOWLEDGE-SOURCES.md` records prior research; verify availability, precise licence, AI-use and per-item rights for each incorporated item. |
+| Curated building, geometry, relationships, materials and provenance index | Partial — local concepts, AAT, precedents and reference index exist; assess source provenance and functional coverage. |
+| Permitted development-time 3D/BIM extraction and multiview references | Not started for a verified, reusable asset set; no bulk import or unlicensed assets. |
+| Monuments of India catalogue and reusable component integration | Partial — selected precedents and independent component techniques exist; catalogue completeness and per-asset rights are unverified. |
+| Retrieval into Gemini construction, disabled/enabled held-out comparison | Partial — code is wired; actual quality comparison with held-out references is blocked by live gate. |
+| General spatial program and hierarchical construction | Partial — schema, tools and compiler exist; dimensional/adjacency fulfillment and model-produced complex buildings remain unverified. |
+| Functional critic, relationships and structural/geometry checks | Partial — deterministic findings exist; coverage is not certification and remains incomplete for circulation and spatial adjacency. |
+| Professional materials, structure, façade, interior, context and render | Partial — renderer and forms exist; known schematic stadium/cinema/airport interiors and professional quality remain open. |
+| Fourteen named stress families and unfamiliar combinations | Partial — hand-authored stress fixtures exist; complete evidence for every required view, detail, edit, performance and independent generation is missing. |
+| Independent generated plans, visual evidence and retrieval comparison | Blocked until local gate and live authorization. No hand-authored fixture substitutes for it. |
+
+## Chat-first directive by section
+
+| Sections | Status and remaining work |
+| --- | --- |
+| 1–3 Mission, audit, capabilities | Partial — chat shell and some calculators/model tools exist; Vision, Workspace, Create and Library are not all callable from conversation. |
+| 4–6 Shell, welcome, visual identity | Partial — local shell and welcome exist; complete interaction and visual acceptance. |
+| 7–8 Themes and typography | Partial — tokens/theme code exists; verify contrast, system setting, mobile readability and font fallback. |
+| 9 Personality and factual honesty | Unverified — prompts exist; test formal, casual, short and failure cases with a live model after gate. |
+| 10 Conversation infrastructure | Partial — persistence/reload/drafts tested locally; streaming, Markdown/math/tables, editing, regeneration and branching need completion or verification. |
+| 11–12 Composer, attachments and tools | Partial — small images supported; PDF, larger uploads, progress, mobile keyboard and complete tool dispatch remain open. |
+| 13 Navigation | Partial — sidebar/recent chats exist; search and accessible mobile behavior need end-to-end acceptance. |
+| 14 Orchestration | Partial — budgeted tool loop and deterministic calculations exist; model schema/provider compatibility, cancellation and all capabilities need end-to-end tests. |
+| 15–17 Generative UI, calculators, palettes | Partial — registry and interactive cards exist; coverage, correct outputs and persisted interaction need acceptance. |
+| 18–20 Artifacts, 3D cards and mobile viewer | Partial — fixture viewer exercised on desktop/mobile; actual generated artifacts, selection, touch and persistence need integrated validation. |
+| 21–23 Model integrity, multiview, geometry protection | Partial — canonical geometry and protection exist; cross-view consistency and live edit verification remain open. |
+| 24 Presentation artifacts | Partial — sheet recipes and print-to-PDF exist; template-driven jury workflow and actual high-resolution image/PDF exports need completion and visual/output verification. |
+| 25 Context and project memory | Partial — projects and facts exist; chat integration and cross-session memory need completion. |
+| 26–27 Mascot and operation states | Partial — UI exists; accessible loading, failure, cancellation and motion behavior need full verification. |
+| 28–31 Mobile performance, accessibility, security and settings | Partial — selected tests exist; full mobile/GPU, contrast, keyboard, privacy and security checks remain. |
+| 32–35 Phases, acceptance A–L, definition of done and final report | Partial — checklist and tests exist; acceptance cannot be declared until actual end-to-end workflows and evidence pass. |
+
+## Immediate ordered work
+
+1. **Implemented and focused-tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. Full regression remains in progress; area is a gross floor-plate estimate, not proof of functional space.
+2. Complete budgeted chat persistence, provider integration and model revision/edit flow with local end-to-end tests.
+3. Complete approved reference/catalogue, spatial and construction workflows and validate provenance and permissions.
+4. Complete jury templates and genuine export artifacts; improve rendering based on inspected output.
+5. Run resource-limited full unit/integration, lint, type, security and production-build checks; investigate stalled or failed suites, then perform comprehensive local browser acceptance.
+6. Only after the local gate passes and live testing is authorized, evaluate held-out inputs with retrieval enabled and disabled, documenting failures and complete evidence. No push, merge or deployment without approval.
