@@ -91,18 +91,20 @@ export function buildLighting(input: Geometry, bounds: THREE.Box3, quality: Rend
   const geometry = convertGeometry(input, "m");
   const group = new THREE.Group();
   group.name = "lighting";
-  // A weak sky fill only: the environment map carries the sky, and a strong uniform fill (1.1 before) lit every
-  // face nearly alike, which flattened white buildings into one tone.
-  group.add(new THREE.HemisphereLight(0xdfe9f3, 0x8a7d6b, 0.45));
+  group.add(new THREE.HemisphereLight(0xe6eff7, 0x9b8f7e, 0.65));
 
   const centre = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const radius = Math.max(size.length() / 2, 1);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.9);
   sun.name = "sun";
   sun.position.copy(centre).addScaledVector(sunDirection(), radius * 2.5);
   sun.target.position.copy(centre);
-  group.add(sun, sun.target);
+  const skyFill = new THREE.DirectionalLight(0xdbe6f2, 0.65);
+  skyFill.name = "sky-fill";
+  skyFill.position.copy(centre).addScaledVector(sunDirection(135, 32), radius * 2.5);
+  skyFill.target.position.copy(centre);
+  group.add(sun, sun.target, skyFill, skyFill.target);
   if (quality.shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);

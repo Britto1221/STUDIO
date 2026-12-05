@@ -57,7 +57,8 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   const wallMaterial = surfaces.get("plaster", geometry.materials.walls);
   const floorMaterial = surfaces.get("tile", geometry.materials.floor);
   const ceilingMaterial = surfaces.get("plaster", geometry.materials.ceiling);
-  const roofMaterial = surfaces.get("roof", geometry.materials.roof);
+  const roofSurfaceKind: SurfaceKind = geometry.roof.kind === "flat" || geometry.roof.kind === "none" ? "concrete" : "roof";
+  const roofMaterial = surfaces.get(roofSurfaceKind, geometry.materials.roof);
   const frameMaterial = surfaces.get("frame", FRAME);
   const glassMaterial = surfaces.get("glass", GLASS);
   const contour = geometry.floor.map(([x, y]) => new THREE.Vector2(x, y));
@@ -247,7 +248,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       : surfaces.get(custom ? kind : "frame", custom?.color ?? "#506779")
       : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
-    const group = buildFormMesh(form, body, tileSize(kind), slots, detail, chairs);
+    const group = buildFormMesh(form, body, form.role === "landscape" || form.role === "plinth" ? Math.max(tileSize(kind), 4.5) : tileSize(kind), slots, detail, chairs);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
     object.add(group);
   }
@@ -266,7 +267,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       const cap = new THREE.Shape(roofContour);
       cap.holes = (geometry.roof.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
       const roofCap = new THREE.ExtrudeGeometry(cap, { depth: 0.12, bevelEnabled: false }).rotateX(-Math.PI / 2);
-      const mesh = solid(new THREE.Mesh(scaleUv(roofCap, tileSize("roof")), roofMaterial), "roof");
+      const mesh = solid(new THREE.Mesh(scaleUv(roofCap, tileSize(roofSurfaceKind)), roofMaterial), "roof");
       mesh.position.y = wallTop;
       roof.add(mesh);
     } else {

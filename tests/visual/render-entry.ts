@@ -76,12 +76,25 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   const lighting = buildLighting(model, bounds, { ...quality, shadowMapSize: 4096 });
   scene.add(lighting.group);
   const size = bounds.getSize(new THREE.Vector3());
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(Math.max(size.x, size.z, size.y) * 14, 96).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: "#c9c4b8", roughness: 0.95 }));
+  const span = Math.max(size.x, size.z, size.y);
+  if (presentation === "realistic") scene.fog = new THREE.Fog("#d4dde4", span * 3.0, span * 10.5);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(span * 14, 96).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: "#cfc9bd", roughness: 0.96 }));
   ground.position.y = bounds.min.y - 0.01;
   ground.receiveShadow = true;
   scene.add(ground);
   return { scene, bounds };
+}
+
+function shootScene(scene: THREE.Scene, camera: THREE.Camera, presentation: ModelPresentation, width: number, height: number) {
+  const prevBg = scene.background;
+  // Orthographic cameras cannot sample spherical HDR equirectangular backgrounds cleanly; use neutral daylight sky instead.
+  if (camera instanceof THREE.OrthographicCamera && presentation === "realistic") {
+    scene.background = new THREE.Color("#dbe3e8");
+  }
+  const canvas = shoot(scene, camera, width, height);
+  scene.background = prevBg;
+  return canvas;
 }
 
 async function view(model: Geometry, name: ReferenceView, width: number, height: number, presentation: ModelPresentation) {
@@ -89,6 +102,9 @@ async function view(model: Geometry, name: ReferenceView, width: number, height:
   const section = { axis: "x" as const, position: 50, flipped: false };
   const { camera, halfFrame, extent } = createReferenceCamera(bounds, name, defaultOrientation(name, section));
   sizeReferenceCamera(camera, width / height, halfFrame, extent);
+  if (camera instanceof THREE.OrthographicCamera && presentation === "realistic") {
+    scene.background = new THREE.Color("#dbe3e8");
+  }
   renderer.setSize(width, height, false);
   renderer.render(scene, camera);
   return renderer.domElement;
@@ -391,7 +407,7 @@ function architectural(bounds: THREE.Box3, aspect: number, azimuth: number, heig
   return camera;
 }
 
-type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section";
+type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section" | "roof-off";
 /** One full-size presentation image with ambient occlusion: the student's render, not a contact-sheet cell. */
 async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500) {
   const { result } = compiled(id);
@@ -400,6 +416,13 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z);
   const centre = bounds.getCenter(new THREE.Vector3());
+  if (kind === "roof-off") {
+    scene.traverse((obj) => {
+      if (["roof", "shell", "vault", "canopy", "truss"].includes(String(obj.userData?.kind ?? "")) || obj.userData?.kind === "roof-infill") {
+        obj.visible = false;
+      }
+    });
+  }
   if (kind === "section") {
     renderer.localClippingEnabled = true;
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), centre.z);
@@ -412,12 +435,13 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
   }
   const camera = kind === "front" || kind === "rear" || kind === "left" || kind === "right" || kind === "aerial" || kind === "interior"
     ? reference(kind)(model, bounds, width / height)
+    : kind === "roof-off" ? architectural(bounds, width / height, 38, Math.min(size.y * 1.15 + 14, 65), span * 1.05 + size.y * 0.5)
     : kind === "section" ? architectural(bounds, width / height, 18, Math.min(size.y * 0.42, 32), span * 1.1 + size.y * 0.5)
     : kind === "perspective" ? architectural(bounds, width / height, 38, Math.min(size.y * 0.45, 40), span * 1.15 + size.y * 0.6)
     : kind === "eye" ? architectural(bounds, width / height, 24, 1.6, span * 0.95 + size.y * 0.35, 1.06)
       : kind === "entrance" ? close(0.5, 0.05, 16, 0.35)(model, bounds, width / height)
         : close(0.22, 0.25, 7, 0.42)(model, bounds, width / height);
-  const canvas = shoot(scene, camera, width, height);
+  const canvas = shootScene(scene, camera, presentation, width, height);
   renderer.localClippingEnabled = false;
   return { image: canvas.toDataURL("image/jpeg", 0.9) };
 }
