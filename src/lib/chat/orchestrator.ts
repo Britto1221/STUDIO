@@ -500,6 +500,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
     const ctx: ArchitecturalToolContext = {
       sourceCount: sourceImages,
       model: input.activeGeometry ?? undefined,
+      spatialProgram: input.activeSpatialProgram ? structuredClone(input.activeSpatialProgram) : undefined,
     };
     try {
       const geminiResult = await input.geminiSynthesis({
@@ -511,7 +512,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       if (geminiResult) {
         toolCalls.push(...geminiResult.usedTools);
         if (ctx.model && ctx.model !== input.activeGeometry) {
-          const inspection = inspectModel(ctx.model, { spatialProgram: ctx.compiledSpatialProgram });
+          const inspection = inspectModel(ctx.model, { spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram });
           const title = ctx.compiledPlan?.title ?? input.activeArtifactTitle ?? "Studio 3D Concept";
           const thumb = renderGeometryThumbnailSvg(ctx.model, title);
           if (!textOnly) {

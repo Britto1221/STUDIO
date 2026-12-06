@@ -54,13 +54,14 @@ const emptyTransforms: NonNullable<VisionInput["state"]["transforms"]> = [];
 
 const imageTypes = { floor_plan: "Floor plan", site_plan: "Site plan", elevation: "Elevation", section: "Section", hand_sketch: "Hand sketch", concept_sketch: "Concept sketch", interior_photo: "Interior photograph", exterior_photo: "Exterior photograph", model_screenshot: "Model screenshot", render: "Render", furniture_sketch: "Furniture sketch", landscape_layout: "Landscape drawing", material_reference: "Material sample", colour_reference: "Colour sample", other: "Other or unknown" } as const;
 
-function StudioDetails({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
+function StudioDetails({ title, children, open, lazy }: { title: string; children: ReactNode; open?: boolean; lazy?: boolean }) {
+  const [expanded, setExpanded] = useState(Boolean(open));
   return (
-    <details className="group min-w-0 rounded-lg border border-line bg-raised" open={open}>
+    <details className="group min-w-0 rounded-lg border border-line bg-raised" open={open} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-ink">
         {title}<ChevronDown className="size-4 text-ink-muted transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="grid min-w-0 gap-3 border-t border-line p-3">{children}</div>
+      {(!lazy || expanded) && <div className="grid min-w-0 gap-3 border-t border-line p-3">{children}</div>}
     </details>
   );
 }
@@ -742,7 +743,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             {verifyOpen && spec ? <Verification key={report?.assetId ?? "new"} saved={report} asset={assets.find((asset) => asset.id === report?.assetId)}
               canVerify={aiAvailable && Boolean(primary && compiled)} busy={Boolean(pending)} onVerify={verify}
               spec={spec} prompt={verificationPrompt ?? compiled?.detailed ?? ""} history={history} /> : null}
-            {sheet ? <StudioDetails title="Presentation sheet">
+            {sheet ? <StudioDetails title="Presentation sheet" lazy>
               <SheetStudio key={sheet} projectTitle={project?.name ?? draft.title} kind={sheet} spec={spec} geometry={canonical}
                 initialSize={sheetPaper?.size} initialOrientation={sheetPaper?.orientation}
                 initialDraft={state.sheetDraft} onDraftChange={(sheetDraft) => updateState({ sheetDraft })}

@@ -126,6 +126,23 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     expect(created.replyText).toContain("not a structural or building-code certification");
   });
 
+  it("makes the saved spatial program available to the active-model inspection tools", async () => {
+    const program = {
+      typology: "library", intent: "Reading room", siteContext: "Urban site",
+      spaces: [{ id: "reading", name: "Reading room", category: "program" as const, zone: "public" as const,
+        level: 0, targetAreaM2: 30, daylight: "filtered" as const, acoustics: "buffered" as const, provenance: "confirmed" as const }],
+      circulation: { primarySpine: "Entry", verticalCores: [], entrances: ["Entry"] },
+      hierarchy: { level1Site: "Site", level2Massing: "Mass", level3Structure: "Frame", level4Envelope: "Walls", level5Detailing: "Furniture" },
+    };
+    await runChatOrchestrator({ message: "Review the spatial program", activeGeometry: fixtureModel(), activeSpatialProgram: program,
+      geminiSynthesis: async ({ toolContext }) => {
+        expect(toolContext.spatialProgram).toEqual(program);
+        expect(toolContext.spatialProgram).not.toBe(program);
+        expect(executeArchitecturalTool("inspect_spatial_program", {}, toolContext).ok).toBe(true);
+        return { replyText: "Reviewed.", usedTools: [] };
+      } });
+  });
+
   it("reports model floor area in square metres without roofs or courtyard voids", async () => {
     const fixture = fixtureModel();
     const slab = fixture.slabs![0];
