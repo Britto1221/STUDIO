@@ -3,7 +3,7 @@ import { DELIVERABLES, SHEET_DELIVERABLES, SHEET_SECTIONS } from "./deliverables
 import { PlanLayout } from "./layout-schema";
 import { Form } from "@/lib/geometry/form-schema";
 import { FacadeSpec } from "@/lib/geometry/facade-schema";
-import { ConstructionPlan } from "./construction-schema";
+import { ConstructionPlan, DoorSwing, RoofDrainage } from "./construction-schema";
 
 export const DeliverableKinds = z.array(z.enum(DELIVERABLES)).max(DELIVERABLES.length);
 const sheetFields = Object.fromEntries(SHEET_SECTIONS.map((section) => [section, z.string().max(700).optional()])) as Record<typeof SHEET_SECTIONS[number], z.ZodOptional<z.ZodString>>;
@@ -12,6 +12,17 @@ export const SheetContent = z.object({
 });
 export type SheetContent = z.infer<typeof SheetContent>;
 
+export const DrawingPreferences = z.object({
+  style: z.enum(["technical", "colour", "furnished", "material", "concept"]),
+  scale: z.literal([20, 50, 100, 200, 500]).optional(),
+  cutA: z.number().min(0.05).max(0.95).optional(),
+  cutB: z.number().min(0.05).max(0.95).optional(),
+  perspectives: z.boolean().optional(),
+  exploded: z.boolean().optional(),
+  northDeg: z.number().min(-360).max(360).optional(),
+});
+export type DrawingPreferences = z.infer<typeof DrawingPreferences>;
+
 /** Editable sheet choices saved with a Vision session; local blob URLs are never persisted. */
 export const SheetDraft = z.object({
   kind: z.enum(SHEET_DELIVERABLES).optional(),
@@ -19,6 +30,7 @@ export const SheetDraft = z.object({
   orientation: z.enum(["portrait", "landscape"]).optional(),
   dpi: z.literal([150, 200, 300]).optional(),
   title: z.string().max(120).optional(),
+  drawing: DrawingPreferences.optional(),
   sections: z.partialRecord(z.enum(SHEET_SECTIONS), z.object({ text: z.string().max(700).optional(), assetId: z.string().max(200).nullable().optional() })).optional(),
 });
 export type SheetDraft = z.infer<typeof SheetDraft>;
@@ -441,6 +453,16 @@ export type SceneSettings = z.infer<typeof SceneSettings>;
 
 export const Geometry = z.object({
   units: z.enum(["m", "mm", "ft"]),
+  /** Imported or entered survey evidence in the model's plan axes and units. */
+  siteEvidence: z.object({
+    source: z.string().trim().min(1).max(120),
+    provenance: z.literal("confirmed"),
+    boundary: z.array(pt).min(3).max(400).optional(),
+    paths: z.array(z.object({
+      label: z.string().trim().min(1).max(80), points: z.array(pt).min(2).max(100), width: z.number().positive().optional(),
+    })).max(24).optional(),
+    northDeg: z.number().min(-360).max(360).optional(),
+  }).optional(),
   floor: z.array(pt).min(3).max(128),
   walls: z
     .array(
@@ -480,6 +502,7 @@ export const Geometry = z.object({
         assembly: z.enum(["open", "glazed", "solid"]).optional(),
         /** Offset from the host wall centre plane, along the positive wall normal in model units. */
         recess: z.number().finite().optional(),
+        swing: DoorSwing.optional(),
         levelId: geometryId.optional(),
         provenance: geometryProvenance.optional(),
       }),
@@ -528,6 +551,7 @@ export const Geometry = z.object({
     outline: z.array(pt).min(3).max(400).optional(),
     /** Courtyards and light wells open through a flat roof. */
     holes: z.array(z.array(pt).min(3).max(64)).max(8).optional(),
+    drainage: z.array(RoofDrainage.element.extend({ path: z.array(pt).min(2).max(16) })).max(16).optional(),
     provenance: geometryProvenance.optional(),
   }),
   /**
@@ -643,7 +667,7 @@ export const DesignSpec = z.object({
     palette: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).max(10),
     people: z.string().max(200),
   }),
-  geometry: Geometry.nullable(),
+  geometry: Geometry.omit({ siteEvidence: true }).nullable(),
   geometryNote: z.string().max(300),
   structuralReferences: z.array(z.string().max(200)).max(4).optional(),
   tasteProfile: z.enum(["faithful", "editorial", "conceptual"]).optional(),

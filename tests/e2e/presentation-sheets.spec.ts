@@ -105,6 +105,8 @@ test("exports two named floor plans and the roof-off view with the incomplete-de
   const fixture = benchmarks[0];
   const levels = fixture.plan.levels.map((level, index) => ({
     ...level, voids: [],
+    perimeter: level.perimeter.map((edge) => ({ ...edge, openings: edge.openings?.map((opening) =>
+      opening.kind === "door" && opening.assembly !== "open" ? { ...opening, swing: { hinge: "start" as const, side: "left" as const } } : opening) })),
     rooms: [{ spaceId: `studio-${index}`, label: index ? "Upper reading room" : "Ground-floor studio",
       outline: level.perimeter.map(({ at }) => at) }],
   }));
@@ -150,13 +152,36 @@ test("exports two named floor plans and the roof-off view with the incomplete-de
     await writeFile(info.outputPath(`named-plans-a1.${format.toLowerCase()}`), bytes);
   }
   await page.getByLabel("Paper size").selectOption("A3");
+  await page.getByText("Drawing set options", { exact: true }).click();
+  await page.getByLabel("Drawing scale", { exact: true }).selectOption("20");
+  await page.getByRole("button", { name: "Download drawing set PDF", exact: true }).click();
+  await expect(page.getByText(/exceeds the page at 1:20/)).toBeVisible();
+  await page.getByLabel("Drawing scale", { exact: true }).selectOption("100");
+  await page.getByLabel("Section A-A position", { exact: true }).selectOption("0.75");
   const drawingDownload = page.waitForEvent("download", { timeout: 60_000 });
   await page.getByRole("button", { name: "Download drawing set PDF", exact: true }).click();
   const drawing = await drawingDownload;
   expect(drawing.suggestedFilename()).toBe("Studio drawing check-drawing-set.pdf");
   const drawingBytes = await readFile((await drawing.path())!);
   expect(drawingBytes.toString("latin1")).toMatch(/\/Count\s*11\b/);
+  expect(drawingBytes.toString("latin1")).not.toMatch(/\/Subtype\s*\/Image\b/);
   await writeFile(info.outputPath("model-drawing-set.pdf"), drawingBytes);
+  await page.getByLabel("Drawing style", { exact: true }).selectOption("colour");
+  await page.getByLabel("Drawing scale", { exact: true }).selectOption("");
+  const colouredDownload = page.waitForEvent("download", { timeout: 60_000 });
+  await page.getByRole("button", { name: "Download drawing set PDF", exact: true }).click();
+  const coloured = await readFile((await (await colouredDownload).path())!);
+  expect(coloured.toString("latin1")).toMatch(/\/Subtype\s*\/Image\b/);
+  await writeFile(info.outputPath("model-drawing-set-colour.pdf"), coloured);
+  await page.getByLabel("Drawing style", { exact: true }).selectOption("material");
+  await page.getByLabel("Known north angle", { exact: true }).fill("35");
+  await page.getByLabel("Include sectional perspectives").check();
+  await page.getByLabel("Include exploded axonometric").check();
+  const materialDownload = page.waitForEvent("download", { timeout: 60_000 });
+  await page.getByRole("button", { name: "Download drawing set PDF", exact: true }).click();
+  const material = await readFile((await (await materialDownload).path())!);
+  expect(material.toString("latin1")).toMatch(/\/Count\s*16\b/);
+  await writeFile(info.outputPath("model-drawing-set-material.pdf"), material);
 });
 
 test("creates a sheet in Vision and downloads its PNG and PDF", async ({ page }, testInfo) => {

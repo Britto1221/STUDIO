@@ -2,12 +2,13 @@ import polygon, { type MultiPolygon } from "polygon-clipping";
 import type { Geometry } from "@/lib/vision/schemas";
 import { isSelfIntersecting, polygonArea, segLength } from "./validate";
 import { METRES_PER } from "./units";
+import { wallPath } from "./wall-path";
 
 type Point = Geometry["floor"][number];
 const area = (parts: MultiPolygon) => parts.reduce((total, [outline, ...holes]) =>
   total + Math.abs(polygonArea(outline)) - holes.reduce((sum, hole) => sum + Math.abs(polygonArea(hole)), 0), 0);
 
-/** Verify a room against the actual host slab and continuous straight wall coverage. */
+/** Verify a room against the actual host slab and continuous, model-derived wall coverage. */
 export function roomBoundary(model: Pick<Geometry, "units" | "walls" | "slabs">, levelId: string, outline: Point[]) {
   const tolerance = 0.05 / METRES_PER[model.units];
   const size = Math.abs(polygonArea(outline));
@@ -15,7 +16,11 @@ export function roomBoundary(model: Pick<Geometry, "units" | "walls" | "slabs">,
   const slab = model.slabs?.find((item) => item.levelId === levelId && !item.role &&
     Math.abs(area(polygon.intersection([outline], [item.outline, ...(item.holes ?? [])])) - size) <= tolerance ** 2);
   if (!slab) return null;
-  const walls = model.walls.filter((wall) => wall.levelId === levelId && !wall.curveOffset);
+  const walls = model.walls.filter((wall) => wall.levelId === levelId).flatMap((wall) => {
+    if (!wall.curveOffset) return [{ id: wall.id, a: wall.a, b: wall.b }];
+    const points = wallPath(wall, model.units).points();
+    return points.slice(1).map((b, i) => ({ id: wall.id, a: points[i], b }));
+  });
   const wallIds = new Set<string>();
   for (const [index, a] of outline.entries()) {
     const b = outline[(index + 1) % outline.length];
@@ -28,7 +33,7 @@ export function roomBoundary(model: Pick<Geometry, "units" | "walls" | "slabs">,
       if (Math.abs(lateral(wall.a)) > tolerance || Math.abs(lateral(wall.b)) > tolerance) return [];
       const first = along(wall.a), last = along(wall.b);
       const start = Math.max(0, Math.min(first, last)), end = Math.min(distance, Math.max(first, last));
-      return end - start > tolerance ? [{ start, end, id: wall.id }] : [];
+      return end - start > 1e-6 / METRES_PER[model.units] ? [{ start, end, id: wall.id }] : [];
     }).sort((left, right) => left.start - right.start);
     let end = 0;
     for (const span of spans) {

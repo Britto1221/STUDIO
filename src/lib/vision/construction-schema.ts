@@ -33,11 +33,18 @@ const placement = { assembly: label.optional(), on: label.optional() };
 const finish = z.object({ material: z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]), color: colour.optional() });
 const looseFinish = z.object({ material: z.string().trim().min(1).max(30), color: colour.optional() });
 
+/** Jamb and opening side relative to the authored wall path from a to b. */
+export const DoorSwing = z.object({ hinge: z.enum(["start", "end"]), side: z.enum(["left", "right"]) });
+export const RoofDrainage = z.array(z.object({
+  label, path: z.array(z.tuple([coordinate, coordinate])).min(2).max(16),
+})).max(16);
+
 const openingBase = z.object({
   kind: z.enum(["door", "window", "passage"]),
   offset: z.number().min(0).max(500), width: distance, height: distance, sill: z.number().min(0).max(30),
   assembly: z.enum(["open", "glazed", "solid"]).optional(),
   recess: z.number().min(-0.6).max(0.6).optional(),
+  swing: DoorSwing.optional(),
   visibleIn,
 });
 const opening = openingBase.extend({
@@ -209,7 +216,9 @@ export const ConstructionPlan = z.object({
     .max(16).optional().describe("Outdoor areas. At grade, use an outline outside the occupied floor plate. Above grade, use an exposed portion of the storey's slab outside its enclosed perimeter."),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
-    slopeAxis: z.enum(["x", "y"]).optional(), visibleIn,
+    slopeAxis: z.enum(["x", "y"]).optional(),
+    drainage: RoofDrainage.optional().describe("Explicit roof drainage paths in plan coordinates, ending at the modelled outlet. Omit when unspecified."),
+    visibleIn,
   }),
   materials: z.object({ floor: colour, walls: colour, ceiling: colour, roof: colour }),
   stairs: z.array(z.object({

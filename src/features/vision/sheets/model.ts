@@ -1,4 +1,4 @@
-import type { DesignSpec, Geometry, SpecFact } from "@/lib/vision/schemas";
+import type { DesignSpec, DrawingPreferences, Geometry, SpecFact } from "@/lib/vision/schemas";
 import type { SHEET_SECTIONS, SheetDeliverable } from "@/lib/vision/deliverables";
 
 export const sheetSizes = {
@@ -7,6 +7,20 @@ export const sheetSizes = {
 
 export type SheetSize = keyof typeof sheetSizes;
 export type SheetOrientation = "portrait" | "landscape";
+export const drawingStyles = {
+  technical: "Technical monochrome",
+  colour: "Coloured architectural",
+  furnished: "Furnished presentation",
+  material: "Material-rendered plans",
+  concept: "Conceptual line drawings",
+} as const satisfies Record<DrawingPreferences["style"], string>;
+
+/** Apply the brief's existing deliverable choices. Drawing generation itself runs locally. */
+export function drawingPreferences(deliverables: DesignSpec["deliverables"] = []): DrawingPreferences {
+  const style = deliverables.includes("rendered_floor_plan") ? "material" : deliverables.includes("material_study_sheet") ? "colour" :
+    deliverables.includes("concept_sketch") ? "concept" : "technical";
+  return { style, perspectives: deliverables.includes("sectional_perspective"), exploded: deliverables.includes("exploded_axonometric") };
+}
 
 export function sheetDimensions(size: SheetSize, orientation: SheetOrientation) {
   const [short, long] = sheetSizes[size];

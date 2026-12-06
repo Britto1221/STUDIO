@@ -4,12 +4,19 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it } from "vitest";
 import { SheetStudio } from "@/features/vision/sheets/sheet-studio";
 import { SheetDraft, type SpecFact } from "@/lib/vision/schemas";
-import { automaticSheetKind, modelSheetContent } from "@/features/vision/sheets/model";
+import { automaticSheetKind, drawingPreferences, modelSheetContent } from "@/features/vision/sheets/model";
 import { compileConstruction } from "@/lib/vision/construction";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 import { SheetBoard } from "@/features/vision/sheets/board";
 
 afterEach(cleanup);
+
+it("uses the brief's drawing deliverables and preserves explicit sheet controls", () => {
+  const preferences = drawingPreferences(["rendered_floor_plan", "exploded_axonometric", "sectional_perspective"]);
+  expect(preferences).toEqual({ style: "material", exploded: true, perspectives: true });
+  const draft = SheetDraft.parse({ drawing: { ...preferences, style: "technical", scale: 100, cutA: 0.75, northDeg: 35 } });
+  expect(draft.drawing).toMatchObject({ style: "technical", scale: 100, cutA: 0.75, northDeg: 35 });
+});
 
 it("selects a site analysis template only when a site fact is confirmed and no model is available", () => {
   const site = { key: "setting", label: "Site Location", value: "Reading court", unit: null, category: "Site", source: "Owner" };

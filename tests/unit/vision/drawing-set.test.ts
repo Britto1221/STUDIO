@@ -1,0 +1,108 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import polygon from "polygon-clipping";
+import { describe, expect, it } from "vitest";
+import { drawingSetPdf } from "@/features/vision/sheets/drawing-set";
+import { clearRoom, clearSpans, planArea, wallPlan } from "@/features/vision/sheets/plan-geometry";
+import { buildVectorDrawingScene } from "@/features/vision/sheets/vector-projection";
+import { roomFromDimensions } from "@/lib/geometry/room";
+import { roomBoundary } from "@/lib/geometry/room-boundary";
+import { convertGeometry } from "@/lib/geometry/units";
+import { wallPath } from "@/lib/geometry/wall-path";
+import { Geometry } from "@/lib/vision/schemas";
+import { compileConstruction } from "@/lib/vision/construction";
+import { benchmarks } from "../../fixtures/architecture/benchmarks";
+
+describe("technical drawing geometry", () => {
+  it("uses model thickness and joints, cuts door openings and deducts walls and voids from room area", () => {
+    const outline: [number, number][] = [[0, 0], [10, 0], [10, 8], [0, 8]];
+    const walls = outline.map((a, i) => ({ id: `w${i}`, a, b: outline[(i + 1) % outline.length], thickness: 0.4, height: 3 }));
+    const bands = wallPlan(walls, [{ id: "door", kind: "door", wallId: "w0", offset: 4, width: 2, height: 2.1, sill: 0 }]);
+    expect(planArea(bands.envelope)).toBeCloseTo(10.4 * 8.4 - 9.6 * 7.6);
+    expect(planArea(bands.solid)).toBeCloseTo(planArea(bands.envelope) - 0.8);
+    expect(planArea(polygon.intersection(bands.solid, [[[4.1, -0.19], [5.9, -0.19], [5.9, 0.19], [4.1, 0.19]]]))).toBe(0);
+    expect(planArea(clearRoom(outline, [[outline, [[3, 2], [4, 2], [4, 3], [3, 3]]]], bands.envelope))).toBeCloseTo(9.6 * 7.6 - 1);
+    expect(clearSpans([[[[0, 0], [6, 0], [6, 2], [2, 2], [2, 7], [0, 7]]]], [3, 1])).toEqual([6, 2]);
+  });
+
+  it("validates enclosed rooms drawn along a canonical curved wall", () => {
+    const model = roomFromDimensions({ length: 6, width: 4, height: 3, units: "m" });
+    const walls = model.walls.map((wall, index) => ({ ...wall, levelId: "ground", ...(index === 0 ? { curveOffset: 0.45 } : {}) }));
+    const curve = walls[0];
+    const outline = [...wallPath(curve).points(), ...model.floor.slice(2)];
+    const room = roomBoundary({ units: "m", walls, slabs: [{
+      id: "ground-slab", spaceId: "ground", label: "Ground", outline, levelId: "ground", base: 0, thickness: 0.2, provenance: "confirmed",
+    }] }, "ground", outline);
+    expect(room?.wallIds).toContain(curve.id);
+    expect(room?.area).not.toBe(6 * 4);
+  });
+
+  it("hides features behind the front wall and produces cut faces when the wall is clipped away", () => {
+    const model = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const bare = buildVectorDrawingScene(model);
+    const withColumn = buildVectorDrawingScene({ ...model, columns: [{ id: "hidden-column", at: [4, 3], radius: 0.25, base: 0, height: 2, provenance: "proposed" }] });
+    try {
+      const elevation = bare.project("front");
+      const hiddenColumn = withColumn.project("front");
+      expect(elevation.edges.length).toBeGreaterThan(0);
+      expect(hiddenColumn.edges).toEqual(elevation.edges);
+      const section = withColumn.project("section", { axis: "z", position: 50, flipped: false });
+      expect(planArea(section.cutFill)).toBeGreaterThan(0);
+      expect(section.edges).not.toEqual(elevation.edges);
+    } finally {
+      bare.dispose();
+      withColumn.dispose();
+    }
+  });
+
+  it("draws a gable ridge without the coplanar triangulation seams", () => {
+    const { geometry } = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
+    if (!geometry) throw new Error("Residence fixture did not compile");
+    const scene = buildVectorDrawingScene(geometry);
+    try {
+      const edges = scene.project("top").edges;
+      expect(edges.some(([a, b]) => Math.abs(a[0] - b[0]) > 5 && Math.abs(a[1] - b[1]) < 0.001)).toBe(true);
+      expect(edges.some(([a, b]) => Math.abs(a[0] - b[0]) > 4 && Math.abs(a[1] - b[1]) > 3)).toBe(false);
+    } finally {
+      scene.dispose();
+    }
+  });
+
+  it.each([
+    { size: "A0", orientation: "landscape", scale: 50, width: 1189, height: 841 },
+    { size: "A4", orientation: "portrait", scale: 100, width: 210, height: 297 },
+  ] as const)("exports the physical $size $orientation page at a fixed scale", async ({ size, orientation, scale, width, height }) => {
+    const model = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const signal = new AbortController().signal;
+    const pdf = Buffer.from(await (await drawingSetPdf(model, "Study", size, orientation, signal, { style: "technical", scale })).arrayBuffer()).toString("latin1");
+    const page = pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+    expect(Number(page?.[1]) * 25.4 / 72).toBeCloseTo(width, 1);
+    expect(Number(page?.[2]) * 25.4 / 72).toBeCloseTo(height, 1);
+  });
+
+  it.each([benchmarks[0], benchmarks[2], benchmarks[5]])("exports vector drawings of $id with no embedded raster views", async (fixture) => {
+    const plan = fixture.id === "A-residence" ? { ...fixture.plan, roof: { ...fixture.plan.roof,
+      drainage: [{ label: "Modelled roof outlet", path: [[1, 1], [1, 0]] as [number, number][] }],
+    } } : fixture.plan;
+    const { geometry, issues } = compileConstruction(plan, fixture.sources);
+    if (!geometry) throw new Error(issues.join(" | "));
+    const authored = Geometry.parse({ ...geometry, furniture: [{ id: "desk", label: "Desk", x: 3, y: 2, w: 1.35, d: 0.6, h: 0.75, rotation: 0, color: "#846c4a" }],
+      ...(fixture.id === "A-residence" ? { siteEvidence: {
+        source: "Authored survey test fixture", provenance: "confirmed", boundary: [[-4, -4], [17, -4], [17, 13], [-4, 13]],
+        paths: [{ label: "Measured entry walk", points: [[6, -4], [6, -1]], width: 1.2 }], northDeg: 35,
+      } } : {}) });
+    const model = fixture.id === "A-residence" ? Geometry.parse(convertGeometry(authored, "mm")) : authored;
+    const signal = new AbortController().signal;
+    const drawing = await drawingSetPdf(model, fixture.name, "A3", "landscape", signal, { style: "technical" });
+    const bytes = Buffer.from(await drawing.arrayBuffer());
+    expect(bytes.toString("latin1")).toMatch(/^%PDF-/);
+    expect(bytes.toString("latin1")).not.toMatch(/\/Subtype\s*\/Image\b/);
+    if (fixture.id === "A-residence") expect(bytes.toString("latin1")).toMatch(/\/Count\s*11\b/);
+    expect(bytes.length).toBeGreaterThan(5000);
+    const directory = process.env.STUDIO_DRAWING_EVIDENCE;
+    if (directory) {
+      await mkdir(directory, { recursive: true });
+      await writeFile(join(directory, `${fixture.id}.pdf`), bytes);
+    }
+  }, 30_000);
+});

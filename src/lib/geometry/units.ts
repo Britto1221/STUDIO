@@ -56,8 +56,11 @@ export function convertGeometry(g: Geometry, to: Geometry["units"]): Geometry {
   return {
     ...g,
     units: to,
+    ...(g.siteEvidence ? { siteEvidence: { ...g.siteEvidence, boundary: g.siteEvidence.boundary?.map(p),
+      paths: g.siteEvidence.paths?.map((path) => ({ ...path, points: path.points.map(p), width: path.width === undefined ? undefined : path.width * k })) } } : {}),
     floor: g.floor.map(p),
-    roof: { ...g.roof, outline: g.roof.outline?.map(p), holes: g.roof.holes?.map((ring) => ring.map(p)) },
+    roof: { ...g.roof, outline: g.roof.outline?.map(p), holes: g.roof.holes?.map((ring) => ring.map(p)),
+      drainage: g.roof.drainage?.map((route) => ({ ...route, path: route.path.map(p) })) },
     footprints: g.footprints?.map((item) => ({ ...item, outline: item.outline.map(p), holes: item.holes?.map((ring) => ring.map(p)), base: item.base * k, height: item.height * k })),
     openings: g.openings.map((o) => ({ ...o, offset: o.offset * k, width: o.width * k, height: o.height * k, sill: o.sill * k,
       ...(o.recess === undefined ? {} : { recess: o.recess * k }) })),

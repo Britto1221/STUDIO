@@ -120,12 +120,13 @@ export async function withModelCapture<T>(
     const bounds = new THREE.Box3().setFromObject(built.object);
     if (bounds.isEmpty()) throw new Error("The model has no visible geometry to capture.");
     await built.ready();
-    const capture: ModelCapture = async (view, cut = { axis: "z", position: 50, flipped: false }) => {
+    const capture: ModelCapture = async (view, requestedCut) => {
       signal?.throwIfAborted();
+      const cut = requestedCut ?? { axis: "z", position: 50, flipped: false };
       const camera = createReferenceCamera(bounds, view, defaultOrientation(view, cut), null, view === "interior" ? interiorStation(geometry) : null);
       sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
       let cutSurface: THREE.Mesh | undefined;
-      if (view === "section") {
+      if (requestedCut || view === "section" || view === "sectional-perspective") {
         const plane = createSectionPlane(bounds, cut);
         const cap = buildSectionFaces(model.object, plane, bounds.getSize(new THREE.Vector3()).length() * 1e-6);
         cutSurface = new THREE.Mesh(cap, cutMaterial);

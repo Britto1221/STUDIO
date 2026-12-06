@@ -5,7 +5,7 @@ import { wallPath } from "@/lib/geometry/wall-path";
 import { roomBoundary, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { METRES_PER } from "@/lib/geometry/units";
 import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/schemas";
-import { Programs } from "@/lib/vision/construction-schema";
+import { DoorSwing, Programs } from "@/lib/vision/construction-schema";
 import { compileProgramsToForms } from "@/lib/vision/construction";
 import { compileMasses } from "@/lib/vision/massing";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
@@ -51,7 +51,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move_wall_end"), wallId: Id, end: z.enum(["a", "b"]), to: Point, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_wall"), wallId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_opening"), id: Id.optional(), wallId: Id, openingKind: z.enum(["door", "window", "passage"]), offset: z.number().min(0), width: Length, height: Length, sill: z.number().min(0),
-    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), acknowledge: z.boolean().optional() }),
+    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_opening"), openingId: Id }),
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
@@ -64,7 +64,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move_room_vertex"), roomId: Id, index: z.number().int().min(0).max(399), to: Point, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_glazing"), wallId: Id.optional(), curveId: Id.optional(), glazed: z.boolean(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_opening"), openingId: Id, openingKind: z.enum(["door", "window", "passage"]).optional(), offset: z.number().min(0).optional(), width: Length.optional(), height: Length.optional(), sill: z.number().min(0).optional(),
-    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), acknowledge: z.boolean().optional() }),
+    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.nullable().optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_form"), form: FormSchema }),
@@ -149,6 +149,7 @@ export const WireOperation = z.object({
   elementId: z.string().nullable().optional(),
   openingKind: z.enum(["door", "window", "passage"]).nullable().optional(),
   assembly: OpeningAssembly.nullable().optional(),
+  swing: DoorSwing.nullable().optional(),
   recess: z.number().nullable().optional(),
   offset: z.number().nullable().optional(),
   width: z.number().nullable().optional(),
@@ -431,7 +432,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (model.openings.some((item) => item.id === id)) return { ok: false, message: `${id} is already used.` };
       const next = structuredClone(model);
       next.openings.push({ id, wallId: op.wallId, kind: op.openingKind, offset: op.offset, width: op.width, height: op.height, sill: op.sill, levelId: wall.levelId,
-        assembly: op.assembly, recess: op.recess });
+        assembly: op.assembly, recess: op.recess, swing: op.openingKind === "door" ? op.swing : undefined });
       return { ok: true, model: next, targets: [wall.id, id], summary: `Added a ${op.openingKind} to wall ${op.wallId}.` };
     }
     case "remove_opening": {
@@ -588,6 +589,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         ...item, kind, offset: op.offset ?? item.offset, width: op.width ?? item.width, height: op.height ?? item.height,
         sill: kind === "door" ? 0 : op.sill ?? item.sill,
         assembly: op.assembly ?? item.assembly, recess: op.recess ?? item.recess,
+        swing: kind === "door" ? op.swing === undefined ? item.swing : op.swing ?? undefined : undefined,
       } : item));
       const clash = next.openings.some((item) => {
         const self = next.openings.find((o) => o.id === op.openingId)!;
@@ -1159,7 +1161,7 @@ export const INTERPRETER_SYSTEM = [
   "Each operation has a kind from the allowed list and only the fields that kind needs.",
   "Storeys: set_level_height, add_level (copyFromLevelId to repeat a storey's layout), rename_level. Rooms: move_room_vertex moves one corner by index. Curved or straight glazing: set_glazing with a curveId or a wallId. Openings: set_opening. Pergolas: extend_pergola by a length at end a or b. Stairs: connect_stair between two storeys.",
   "Add a native glazed or curved wall with add_wall, giving a, b, thickness, height, optionally levelId, glazed, and curveOffset (signed midpoint offset, at most half the chord). Add openings by distance along the host wall's arc.",
-  "Use optional assembly (open, glazed or solid) and recess on add_opening or set_opening. Recess is signed from the wall centre plane and cannot exceed half its thickness.",
+  "Use optional assembly (open, glazed or solid) and recess on add_opening or set_opening. Recess is signed from the wall centre plane and cannot exceed half its thickness. For a specified door swing, hinge is start or end and side is left or right when tracing the host wall from a to b.",
   "Parametric forms: add_form creates a bounded sweep (spineCurve and points, width, height, optional endWidth/endHeight/repeat), loft (profiles with corresponding outlines), or revolve (center, profile, angle). Give every new form a fresh id and a useful role and label. set_form_parameter edits a numeric dimension; profile_elevation requires profileIndex. move_form_point edits a sweep control point, a loft vertex (requires profileIndex), or a revolve profile point. remove_form deletes one form. Never add executable code.",
   "Parametric components (domes, drums, towers, arcades, gateways, vaults, plinths, colonnades, spires, mouldings, screens, buttresses): change one parameter with set_component, giving formId, field and a number in value, a named choice in option (dome profile, arch shape, column order, screen pattern, cap) or a flag. \"Change this arch to ogee\" is set_component with field arch and option ogee; \"make the dome bulbous\" is field shape with option onion. Detail: \"flute these columns\" is field fluted with flag true; \"give the portico a pediment\" is field pediment with a height in value (the colonnade needs an entablature); \"deepen this portal with receding arches\" is field layers (0–4) and depth; \"frame this arch\" is field framed; a gateway's \"depth\" is its recess.",
   "A seating block is one selectable component. Change its rows, rowSpacing, stepHeight, seatSpacing, seatWidth, seatDepth, seatHeight, aisleWidth, width (straight), ring or sweep (curved) with set_component. Only edit the selected block. Individual seats and disconnected row ranges do not have separate edit operations.",

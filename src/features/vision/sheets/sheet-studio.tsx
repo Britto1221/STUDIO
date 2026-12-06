@@ -5,13 +5,13 @@ import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, Panel, PanelHeader } from "@/components/ui/misc";
-import type { DesignSpec, Geometry, SheetDraft, SpecFact } from "@/lib/vision/schemas";
+import type { DesignSpec, DrawingPreferences, Geometry, SheetDraft, SpecFact } from "@/lib/vision/schemas";
 import { boardCss, SheetBoard, type SheetImage } from "./board";
 import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
 import { sheetPdf } from "./pdf-export";
 import {
-  automaticSheetKind, modelSheetContent, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
+  automaticSheetKind, drawingPreferences, drawingStyles, modelSheetContent, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
   type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
 } from "./model";
 
@@ -23,6 +23,7 @@ type SheetStudioProps = {
   spec?: DesignSpec | null;
   confirmedFacts?: readonly SpecFact[];
   incompleteDraft?: boolean;
+  modelRevision?: number;
   assets?: readonly (SheetImage & { id: string })[];
   geometry?: Geometry | null;
   initialDraft?: SheetDraft;
@@ -48,7 +49,7 @@ const imageViews: Partial<Record<SheetSectionId, ModelView[]>> = {
   exterior: ["exterior"], plans: ["overhead", "upperPlan", "cutaway"], sections_elevations: ["elevation", "section"], interior: ["interior"],
 };
 
-export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, incompleteDraft, assets = [], geometry, initialDraft, onDraftChange, onSaveDraft, onUploadImage }: SheetStudioProps) {
+export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, incompleteDraft, modelRevision, assets = [], geometry, initialDraft, onDraftChange, onSaveDraft, onUploadImage }: SheetStudioProps) {
   const [localDraft, setLocalDraft] = useState<SheetDraft>(initialDraft ?? {});
   const draftState = onDraftChange ? initialDraft ?? emptySheetDraft : localDraft;
   const draftRef = useRef(draftState);
@@ -111,6 +112,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   }, [geometry]);
 
   const activeFormat = draftState.kind ?? kind ?? automaticSheetKind(geometry, confirmedFacts);
+  const suggestedDrawings = { ...drawingPreferences(spec?.deliverables), northDeg: geometry?.siteEvidence?.northDeg };
+  const drawingOptions = draftState.drawing ?? suggestedDrawings;
   const size = draftState.size ?? initialSize ?? "A3";
   const orientation = draftState.orientation ?? initialOrientation ?? "landscape";
   const dpi = draftState.dpi ?? 150;
@@ -139,6 +142,10 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     draftRef.current = next;
     if (onDraftChange) onDraftChange(next);
     else setLocalDraft(next);
+  }
+
+  function setDrawingOptions(update: (current: DrawingPreferences) => DrawingPreferences) {
+    updateDraft({ drawing: update(draftRef.current.drawing ?? suggestedDrawings) });
   }
 
   function edit(id: SheetSectionId, patch: { text?: string; assetId?: string | null }) {
@@ -237,7 +244,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
         drawingExport.current = controller;
         const { drawingSetPdf } = await import("./drawing-set");
         controller.signal.throwIfAborted();
-        blob = await drawingSetPdf(geometry, title.trim(), size, orientation, controller.signal);
+        blob = await drawingSetPdf(geometry, title.trim(), size, orientation, controller.signal, { ...drawingOptions, revision: modelRevision });
       } else if (preview.current) {
         const image = await sheetImage(preview.current, size, orientation, dpi, format === "jpeg" ? "jpeg" : "png");
         blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
@@ -305,6 +312,46 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             </Button>
           </div>
         </div>
+        {geometry ? <details>
+          <summary className="cursor-pointer text-sm font-medium">Drawing set options</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Field label="Drawing style">{(id) => <Select id={id} value={drawingOptions.style}
+              onChange={(event) => setDrawingOptions((options) => ({ ...options, style: event.target.value as DrawingPreferences["style"] }))}>
+              {Object.entries(drawingStyles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Select>}</Field>
+            <Field label="Drawing scale">{(id) => <Select id={id} value={drawingOptions.scale ?? ""}
+              onChange={(event) => setDrawingOptions((options) => ({ ...options, scale: (Number(event.target.value) || undefined) as DrawingPreferences["scale"] }))}>
+              <option value="">Fit to paper</option>
+              {[20, 50, 100, 200, 500].map((scale) => <option key={scale} value={scale}>1:{scale}</option>)}
+            </Select>}</Field>
+            {([{ id: "cutA", label: "Section A-A position" }, { id: "cutB", label: "Section B-B position" }] as const).map(({ id: cut, label }) =>
+              <Field key={cut} label={label}>{(id) => <Select id={id} value={drawingOptions[cut] ?? 0.5}
+                onChange={(event) => setDrawingOptions((options) => ({ ...options, [cut]: Number(event.target.value) }))}>
+                {[0.25, 0.5, 0.75].map((position) => <option key={position} value={position}>{position * 100}% of footprint</option>)}
+              </Select>}</Field>)}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={drawingOptions.perspectives ?? false} onChange={(event) => {
+                const perspectives = event.target.checked;
+                setDrawingOptions((options) => ({ ...options, perspectives }));
+              }} />
+              Include sectional perspectives
+            </label>
+            {(geometry.levels?.length ?? 0) > 1 ? <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={drawingOptions.exploded ?? false} onChange={(event) => {
+                const exploded = event.target.checked;
+                setDrawingOptions((options) => ({ ...options, exploded }));
+              }} />
+              Include exploded axonometric
+            </label> : null}
+            <Field label="Known north angle" hint="Degrees clockwise from the top of the plan. Leave blank if unspecified.">{(id, describedBy) =>
+              <Input id={id} aria-describedby={describedBy} type="number" value={drawingOptions.northDeg ?? ""} min={-360} max={360}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  const northDeg = input.value && input.validity.valid ? input.valueAsNumber : undefined;
+                  setDrawingOptions((options) => ({ ...options, northDeg }));
+                }} />}</Field>
+          </div>
+        </details> : null}
         {status ? <p className="text-sm text-ink-muted" role="status">{status}</p> : null}
         {Object.values(localImages).some(Boolean) ? <p className="text-sm text-ink-muted">Uploaded sheet images stay in this browser view; add them again after reopening the session.</p> : null}
         {viewsPending ? <p className="text-sm text-ink-muted" role="status">Generating model views…</p> : null}

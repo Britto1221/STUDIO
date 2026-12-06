@@ -114,7 +114,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
             reason: `Developed from the front elevation's bay rhythm (${treatment}${after ? `, as at ${after}` : ""}); a design proposal, not drawn or measured.` });
         }
         openings.push({ id: openingId, wallId: id, kind: cut.kind, width: cut.width, offset: cut.offset,
-          height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess,
+          height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess, swing: cut.kind === "door" ? cut.swing : undefined,
           levelId: level.id, provenance: treatment ? "proposed" : evidence(openingId, cut.visibleIn) });
         const entrySteps = "entrySteps" in cut ? (cut as { entrySteps?: { rise: number; run: number } }).entrySteps : undefined;
         if (entrySteps) {
@@ -272,7 +272,8 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       ...plan.design.facade, provenance: plan.design.facade ? "inferred" as const : "proposed" as const,
     } } : {}),
     ceiling: false, materials: plan.materials,
-    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1), provenance: roofEvidence },
+    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1),
+      drainage: plan.roof.drainage, provenance: roofEvidence },
     ...(composed ? { footprints: composed.footprints } : {}),
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
     ...(plan.programs ? { programs: plan.programs } : {}),
