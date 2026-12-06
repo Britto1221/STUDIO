@@ -9,6 +9,8 @@ export type MonumentScene = {
   root: THREE.Object3D;
   /** Source builder's architectural subject, separate from the complete site. */
   subjectBounds?: THREE.Box3;
+  /** Pinned source builder's preferred architectural viewing direction, when provided. */
+  subjectView?: { azimuth: number; elevation: number };
   components: Map<string, THREE.Object3D[]>;
   /** Source part numbers let a viewer resolve per-vertex tags in merged meshes. */
   partNumbers?: Map<number, string>;
@@ -44,6 +46,25 @@ export function monumentPartBounds(scene: MonumentScene, part: string): THREE.Bo
     }
   }
   return result.isEmpty() ? null : result;
+}
+
+/** Fit all corners of the focus box to the perspective viewport without treating its depth as screen width. */
+export function fitMonumentPerspective(camera: THREE.PerspectiveCamera, target: THREE.Vector3, bounds: THREE.Box3): void {
+  const vertical = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const horizontal = vertical * camera.aspect;
+  const inverseRotation = camera.quaternion.clone().invert();
+  let distance = 0;
+  for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+    const point = new THREE.Vector3(x, y, z).sub(target).applyQuaternion(inverseRotation);
+    distance = Math.max(distance, point.z + Math.max(Math.abs(point.x) / horizontal, Math.abs(point.y) / vertical));
+  }
+  if (!Number.isFinite(distance) || distance <= 0) return;
+  const direction = camera.position.clone().sub(target).normalize();
+  camera.position.copy(target).addScaledVector(direction, distance * 1.12);
+  camera.near = Math.max(0.01, distance / 10_000);
+  camera.far = Math.max(camera.far, distance * 20);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
 }
 
 /** Index an upstream scene in place, preserving hierarchy, shared resources and instancing. */
@@ -101,7 +122,7 @@ export async function loadMonumentScene(id: string, level: "low" | "high" = "low
     import("./vendor/monuments/anatomy.js"),
     import("./vendor/monuments/data.js"),
   ]);
-  const entries = catalogue.MONUMENTS as unknown as { id: string; fn: string; load: () => Promise<Record<string, () => { group: THREE.Object3D; focus?: THREE.Object3D; subject?: number[] }>> }[];
+  const entries = catalogue.MONUMENTS as unknown as { id: string; fn: string; load: () => Promise<Record<string, () => { group: THREE.Object3D; focus?: THREE.Object3D; subject?: number[]; view?: number[] }>> }[];
   const entry = entries.find((candidate) => candidate.id === id);
   if (!entry) throw new Error("This monument builder is not available.");
   const sourceModule = await entry.load();
@@ -123,6 +144,13 @@ export async function loadMonumentScene(id: string, level: "low" | "high" = "low
   if (!scene.subjectBounds && built.focus && built.focus instanceof THREE.Object3D) {
     const box = new THREE.Box3().setFromObject(built.focus);
     if (!box.isEmpty()) scene.subjectBounds = box;
+  }
+  if (Array.isArray(built.view) && built.view.length === 3 && built.view.every(Number.isFinite)) {
+    const [x, y, z] = built.view;
+    if (Math.hypot(x, y, z) > 0.0001) scene.subjectView = {
+      azimuth: THREE.MathUtils.radToDeg(Math.atan2(x, z)),
+      elevation: THREE.MathUtils.radToDeg(Math.atan2(y, Math.hypot(x, z))),
+    };
   }
   scene.partNumbers = new Map();
   for (const key of scene.components.keys()) {

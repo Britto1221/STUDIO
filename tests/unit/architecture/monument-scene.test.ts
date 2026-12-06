@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
-import { Box3, BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from "three";
-import { indexMonumentScene, loadMonumentScene, monumentPartAtHit, monumentPartBounds } from "@/lib/architecture/monument-scene";
+import { Box3, BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from "three";
+import { fitMonumentPerspective, indexMonumentScene, loadMonumentScene, monumentPartAtHit, monumentPartBounds } from "@/lib/architecture/monument-scene";
 import { buildRedFort } from "@/lib/architecture/vendor/monuments/monuments/red-fort.js";
 import { detail } from "@/lib/architecture/vendor/monuments/detail.js";
 import { resetParts } from "@/lib/architecture/vendor/monuments/anatomy.js";
@@ -11,6 +11,21 @@ import { buildTajDomeAssembly } from "@/lib/architecture/taj-dome-assembly";
 import { exportSceneGlb } from "@/features/vision/export/model";
 
 describe("bounded monument scene adapter", () => {
+  it("fits all architectural bounds within portrait and landscape perspective views", () => {
+    const box = new Box3(new Vector3(-20, 0, -8), new Vector3(20, 15, 8));
+    const center = box.getCenter(new Vector3());
+    for (const aspect of [0.6, 2]) {
+      const camera = new PerspectiveCamera(42, aspect, 0.01, 1000);
+      camera.position.copy(center).add(new Vector3(5, 3, 60));
+      camera.lookAt(center); camera.updateMatrixWorld();
+      fitMonumentPerspective(camera, center, box);
+      for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+        const projected = new Vector3(x, y, z).project(camera);
+        expect(Math.abs(projected.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(projected.y)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
   it("fits source part markers after parent transforms, including batched geometry", () => {
     const root = new Group();
     const parent = new Group();
@@ -57,6 +72,7 @@ describe("bounded monument scene adapter", () => {
       const scene = await loadMonumentScene("qutub-minar", "low");
       expect(scene.subjectBounds?.min.toArray()).toEqual([-9, 0, -9]);
       expect(scene.subjectBounds?.max.toArray()).toEqual([9, 73.6, 9]);
+      expect(scene.subjectView?.azimuth).toBeCloseTo(35.75, 1);
       expect(new Box3().setFromObject(scene.root).getSize(new Vector3()).x).toBeGreaterThan(18);
     } finally { canvas.mockRestore(); }
   }, 30_000);

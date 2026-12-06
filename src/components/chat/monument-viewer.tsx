@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { loadMonumentScene, monumentPartAtHit, monumentPartBounds, type MonumentScene } from "@/lib/architecture/monument-scene";
+import { fitMonumentPerspective, loadMonumentScene, monumentPartAtHit, monumentPartBounds, type MonumentScene } from "@/lib/architecture/monument-scene";
 import { createReferenceCamera, defaultOrientation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { exportSceneGlb } from "@/features/vision/export/model";
 
@@ -46,9 +46,11 @@ export function MonumentViewer({ id, title, onClose }: { id: string; title: stri
         const bounds = new THREE.Box3().setFromObject(monument.root);
         if (bounds.isEmpty()) throw new Error("The source builder returned no visible geometry.");
         const subject = monument.subjectBounds ?? bounds;
-        let setup = createReferenceCamera(subject, "perspective", defaultOrientation("perspective", { axis: "x", position: 50, flipped: false }));
+        const subjectOrientation = monument.subjectView ?? defaultOrientation("perspective", { axis: "x", position: 50, flipped: false });
+        let setup = createReferenceCamera(subject, "perspective", subjectOrientation);
         let camera = setup.camera;
         sizeReferenceCamera(camera, Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1), setup.halfFrame, setup.extent);
+        if (camera instanceof THREE.PerspectiveCamera) fitMonumentPerspective(camera, setup.target, subject);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(setup.target);
         controls.enableDamping = true;
@@ -62,9 +64,10 @@ export function MonumentViewer({ id, title, onClose }: { id: string; title: stri
         const requestDraw = () => { if (!disposed && !frame) frame = requestAnimationFrame(draw); };
         controls.addEventListener("change", requestDraw);
         cameraRef.current = (view, focus = subject) => {
-          setup = createReferenceCamera(focus, view, defaultOrientation(view, { axis: "x", position: 50, flipped: false }));
+          setup = createReferenceCamera(focus, view, view === "perspective" && focus === subject ? subjectOrientation : defaultOrientation(view, { axis: "x", position: 50, flipped: false }));
           camera = setup.camera;
           sizeReferenceCamera(camera, Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1), setup.halfFrame, setup.extent);
+          if (camera instanceof THREE.PerspectiveCamera) fitMonumentPerspective(camera, setup.target, focus);
           controls.object = camera;
           controls.target.copy(setup.target);
           controls.update();
