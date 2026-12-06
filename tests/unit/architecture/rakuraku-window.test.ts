@@ -12,6 +12,15 @@ const input = { id: "window", center: [4, 2] as [number, number], base: 0, rotat
   frameWidth: 0.025, frameDepth: 0.07 };
 
 describe("pinned rakuraku-IFC window construction", () => {
+  it("discovers executable source builders for missing envelope and circulation parts", () => {
+    const result = executeArchitecturalTool("retrieve_architectural_knowledge", {
+      query: "courtyard building", missing: ["sliding windows", "guardrails"],
+    }, { sourceCount: 0 });
+    expect(result).toMatchObject({ ok: true, data: { sourceAssemblies: expect.arrayContaining([
+      expect.objectContaining({ tool: "place_rakuraku_window" }),
+      expect.objectContaining({ tool: "place_rakuraku_handrail" }),
+    ]) } });
+  });
   it("places selectable source frame, sashes and glass, persists and exports", async () => {
     const source = canonicalRakurakuWindow(input);
     expect(source.assemblies.map(({ label }) => label)).toEqual(expect.arrayContaining([expect.stringContaining("glass"), expect.stringContaining("sash")]));

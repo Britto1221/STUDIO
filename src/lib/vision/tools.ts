@@ -147,8 +147,16 @@ const TOOLS: AnyToolSpec[] = [
       const ref = retrieveReferenceIntelligence(args.query, { limit: 2, maxChars: 1400 });
       const monuments = retrieveMonuments(args.query);
       const payload = {
-          sourceAssemblies: monuments.some(({ id }) => id === "taj-mahal") && /\bminarets?\b/i.test(args.query)
-            ? [{ id: "taj-mahal-minaret", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters), provenance: "Pinned Monuments of India Taj Mahal minaret builder" }] : [],
+          sourceAssemblies: [
+            ...(monuments.some(({ id }) => id === "taj-mahal") && /\bminarets?\b/i.test(args.query)
+              ? [{ id: "taj-mahal-minaret", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters), provenance: "Pinned Monuments of India Taj Mahal minaret builder" }] : []),
+            ...[
+              { id: "rakuraku-handrail", tool: "place_rakuraku_handrail", schema: rakurakuHandrailParameters, terms: /\b(?:handrails?|guardrails?|railings?|balustrades?)\b/i },
+              { id: "rakuraku-window", tool: "place_rakuraku_window", schema: rakurakuWindowParameters, terms: /\b(?:windows?|glazing|sashes?)\b/i },
+            ].filter(({ terms }) => terms.test([args.query, ...(args.missing ?? [])].join(" "))).map(({ id, tool, schema }) => ({
+              id, tool, parameters: toGeminiSchema(schema), provenance: "Pinned rakuraku-IFC member builder (MIT)",
+            })),
+          ],
           builders: builders.map((item) => {
             const fields = [...new Set([...(item.parameters ?? []), ...(item.geometry?.kind === "component" ? Object.keys(item.geometry.preset) : [])])]
               .filter((key): key is keyof typeof ComponentWire.shape => key in ComponentWire.shape);

@@ -46,7 +46,7 @@ export const sheetRecipes = {
   },
   competition_sheet: {
     label: "Competition sheet", main: "exterior",
-    sections: ["concept", "exterior", "plans", "sections_elevations", "spatial_intent", "site_context", "climate", "materials", "annotations"],
+    sections: ["concept", "exterior", "plans", "sections_elevations", "spatial_intent", "site_context", "materials", "annotations"],
   },
   material_study_sheet: {
     label: "Material study sheet", main: "materials",

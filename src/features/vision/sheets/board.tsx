@@ -98,6 +98,8 @@ export const boardCss = `
 .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 34cqw; }
 .vision-sheet[data-orientation="landscape"] .vision-sheet-image { height: 11cqw; }
 .vision-sheet[data-orientation="landscape"] .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 21cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"] .vision-sheet-image { height: 9cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"] .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 18cqw; }
 .vision-sheet-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .vision-sheet-swatches { display: block; max-width: 70%; height: 1.8cqw; margin-top: 0.7cqw; }
 .vision-sheet .vision-sheet-stages {

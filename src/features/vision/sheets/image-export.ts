@@ -41,6 +41,7 @@ export async function sheetImage(board: HTMLElement, size: SheetSize, orientatio
   const container = document.createElement("div");
   container.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
   container.style.width = `${cssWidth}px`;
+  container.style.containerType = "inline-size";
   container.style.color = "#23241e";
   const style = document.createElement("style");
   style.textContent = `${boardCss}\n.vision-sheet { min-height: ${cssHeight}px; }`;
