@@ -46,7 +46,7 @@ export const sheetRecipes = {
   },
   competition_sheet: {
     label: "Competition sheet", main: "exterior",
-    sections: ["concept", "exterior", "plans", "sections_elevations", "site_context", "climate", "materials", "annotations"],
+    sections: ["concept", "exterior", "plans", "sections_elevations", "spatial_intent", "site_context", "climate", "materials", "annotations"],
   },
   material_study_sheet: {
     label: "Material study sheet", main: "materials",
@@ -82,7 +82,8 @@ export function modelSheetContent(model?: Geometry | null): Partial<Record<Sheet
     model.basis?.note ? `Scale basis: ${model.basis.note}` : "",
   ].filter(Boolean).join(" · ");
   return {
-    ...(model.design?.intent?.trim() ? { concept: `Model design intent (proposed): ${model.design.intent.trim()}` } : {}),
+    ...(model.design?.intent?.trim() ? { concept: `Model design intent (proposed): ${model.design.intent.trim()}` }
+      : model.design?.typology?.trim() ? { concept: `Model concept (proposed): ${model.design.typology.trim()}${model.design.composition.trim() ? ` · ${model.design.composition.trim()} composition` : ""}` } : {}),
     ...(spaces.length ? { spatial_intent: `Modelled spaces: ${spaces.join(" · ")}`.slice(0, sheetTextLimit) } : {}),
     ...(annotations ? { annotations: `Model-derived: ${annotations}`.slice(0, sheetTextLimit) } : {}),
     ...(colours.length ? { colours: `Model display colours: ${colours.join(" · ")}` } : {}),

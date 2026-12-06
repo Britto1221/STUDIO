@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Geometry } from "@/lib/vision/schemas";
 import { scaleUv, surfaceFactory, surfaceKind, tileSize, worldScaleBoxUv, type SurfaceKind } from "./pbr";
 import { convertGeometry } from "./units";
@@ -216,6 +217,41 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
         sill + height - frame, inset, openingAssembly === "solid");
     }
     panel(start, length, 0, wall.height);
+    // Frame and infill boxes share the wall's selection ID and never participate in section
+    // solids. Combine them by material and shadow behaviour while leaving structural panels
+    // separate so section cuts and individual wall selection retain their existing meaning.
+    if (!path.arc) {
+      const batches = new Map<string, THREE.Mesh[]>();
+      for (const child of assembly.children) {
+        if (!(child instanceof THREE.Mesh) || child.userData.section !== false || !(child.geometry instanceof THREE.BoxGeometry)) continue;
+        const material = child.material;
+        if (Array.isArray(material)) continue;
+        const key = `${material.uuid}|${child.userData.kind}|${child.castShadow}`;
+        const list = batches.get(key) ?? [];
+        list.push(child);
+        batches.set(key, list);
+      }
+      for (const list of batches.values()) {
+        if (list.length < 2) continue;
+        const parts = list.map((mesh) => {
+          mesh.updateMatrix();
+          return mesh.geometry.clone().applyMatrix4(mesh.matrix);
+        });
+        const merged = mergeGeometries(parts, false);
+        parts.forEach((part) => part.dispose());
+        if (!merged) continue;
+        const first = list[0];
+        const batch = new THREE.Mesh(merged, first.material);
+        batch.castShadow = first.castShadow;
+        batch.receiveShadow = first.receiveShadow;
+        batch.userData = { ...first.userData };
+        for (const mesh of list) {
+          assembly.remove(mesh);
+          mesh.geometry.dispose();
+        }
+        assembly.add(batch);
+      }
+    }
   }
 
   for (const furniture of geometry.furniture) {

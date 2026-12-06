@@ -162,7 +162,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
     ? findDuplicates(sources.map((asset) => prints[asset.id])) : [];
   const analysis = state.analysis;
   const deliverables = intendedDeliverables(draft.instruction, analysis?.deliverables, state.deliverableOverride);
-  const sheet = deliverables.find(isSheetDeliverable);
+  const sheet = deliverables.find(isSheetDeliverable) ?? (state.geometry || projectModel?.geometry ? "competition_sheet" : undefined);
   const sheetPaper = sheet ? sheetPaperFromInstruction(draft.instruction) : null;
   const mode = draft.mode === "custom" && deliverables.includes("rendered_floor_plan") ? "render_floor_plan" : draft.mode;
   const kind = manualKind ?? analysis?.imageKind ?? (draft.mode === "render_floor_plan" || /\b(?:this|the attached|my) floor plan\b/i.test(draft.instruction)
@@ -723,7 +723,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
           </section>
         ) : null}
 
-        {(analysis || spec || draft.instruction.trim()) ? (
+        {(analysis || spec || draft.instruction.trim() || canonical) ? (
           <section aria-labelledby="step-export" className="grid gap-4">
             <h2 id="step-export" className="font-display text-xl text-ink">Brief and export</h2>
             {!spec ? <div className="flex flex-wrap gap-2">

@@ -10,6 +10,7 @@ import { buildTajDome } from "@/lib/architecture/taj-dome";
 import { canonicalTajAssembly } from "@/lib/architecture/taj-dome-canonical";
 import { canonicalTajMinaret } from "@/lib/architecture/taj-minaret-canonical";
 import { canonicalRakurakuHandrail, rakurakuHandrailParameters } from "@/lib/architecture/rakuraku-handrail";
+import { canonicalRakurakuWindow, rakurakuWindowParameters } from "@/lib/architecture/rakuraku-window";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -83,7 +84,8 @@ function placeSourceAssembly(ctx: ArchitecturalToolContext, source: ReturnType<t
   const sourceIds = new Set(source.forms.map(({ id }) => id));
   ctx.model = { ...result.model, forms: result.model.forms?.map((form) => sourceIds.has(form.id) ? { ...form, provenance: "derived" as const } : form) };
   if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...operations];
-  return { ok: true, data: { source: "Monuments of India, Taj Mahal", assemblies: source.assemblies.length, forms: source.forms.length } };
+  const first = source.forms[0];
+  return { ok: true, data: { source: first?.kind === "mesh" ? first.sourceProgram : undefined, assemblies: source.assemblies.length, forms: source.forms.length } };
 }
 
 const tajMinaretParameters = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,38}$/), height: z.number().positive().max(1000), center: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]), base: z.number().min(0).max(100000), rotation: z.number().min(-360).max(360) });
@@ -424,6 +426,16 @@ const TOOLS: AnyToolSpec[] = [
       if (ctx.model.units !== "m") return { ok: false, error: "The source handrail requires model units in metres." };
       try { return placeSourceAssembly(ctx, canonicalRakurakuHandrail(args)); }
       catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the handrail." }; }
+    },
+  }),
+  defineTool({
+    name: "place_rakuraku_window",
+    description: "Place a source-built window frame, sash and glazing in a prepared opening on a newly compiled metre model. This does not cut the host wall.",
+    schema: rakurakuWindowParameters,
+    run: (args, ctx) => {
+      if (ctx.model?.units !== "m") return { ok: false, error: "Construct a model in metres before placing the source window." };
+      try { return placeSourceAssembly(ctx, canonicalRakurakuWindow(args)); }
+      catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the window." }; }
     },
   }),
   defineTool({

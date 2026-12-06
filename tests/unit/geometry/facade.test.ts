@@ -37,6 +37,17 @@ const triangles = (object: THREE.Object3D) => meshes(object).reduce((sum, mesh) 
 }, 0);
 
 describe("façade grammar", () => {
+  it("reduces shadow-pass mesh submissions on the same detailed building", () => {
+    const scene = buildReferenceScene(model({ styles: ["neoclassical"] }), { detail: 4, textures: false }).object;
+    const visible = meshes(scene);
+    const before = visible.filter((mesh) => mesh.castShadow || mesh.userData.lod === 4).length;
+    const after = visible.filter((mesh) => mesh.castShadow).length;
+    const fine = visible.filter((mesh) => mesh.userData.lod === 4).length;
+    expect({ visible: visible.length, before, after, fine }).toEqual({ visible: 45, before: 39, after: 28, fine: 11 });
+    expect(fine).toBeGreaterThan(0);
+    expect(before - after).toBe(fine);
+    expect(after).toBeGreaterThan(0);
+  });
   it("takes defaults from the design language and lets explicit choices override them", () => {
     expect(facadeFor(["gothic"])).toMatchObject({ head: "lancet", glazing: "tracery", cornice: "parapet" });
     expect(facadeFor(["mughal"])).toMatchObject({ head: "pointed", surround: "alfiz", glazing: "lattice", cornice: "chhajja" });

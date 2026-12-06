@@ -28,6 +28,8 @@ it("derives only actual model display colours and explicit material assignments"
   if (built.geometry.rooms?.length) expect(palette.spatial_intent).toContain(built.geometry.rooms[0].label);
   const withIntent = { ...built.geometry, design: { typology: "library", composition: "courtyard", intent: "A shaded reading court" } };
   expect(modelSheetContent(withIntent).concept).toBe("Model design intent (proposed): A shaded reading court");
+  expect(modelSheetContent({ ...built.geometry, design: { typology: "library", composition: "courtyard" } }).concept)
+    .toBe("Model concept (proposed): library · courtyard composition");
   expect(modelSheetContent()).toEqual({});
 });
 
