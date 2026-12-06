@@ -110,6 +110,7 @@ describe("chat persistence failures", () => {
     });
     expect((await POST(req)).status).toBe(200);
     expect(mocks.orchestrate.mock.calls[0][0].activeGeometry.materials.walls).toBe(geometry.materials.walls);
+    expect(mocks.orchestrate.mock.calls[0][0].activeConstructionPlan).toEqual(source.constructionPlan);
     expect(mocks.save.mock.calls[0][1]).toMatchObject({ parentId: "parent", version: 3, payload: { source: { constructionPlan: source.constructionPlan, subsequentOperations: [operation] } } });
   });
 
@@ -122,6 +123,15 @@ describe("chat persistence failures", () => {
     expect((await POST(req)).status).toBe(404);
     expect(mocks.orchestrate).not.toHaveBeenCalled();
     expect(mocks.append).not.toHaveBeenCalled();
+  });
+
+  it("does not expose a malformed saved construction program to chat tools", async () => {
+    const geometry = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry!;
+    mocks.get.mockResolvedValue({ id: "parent", kind: "3d_model", conversation_id: "conversation", payload: { geometry, source: { constructionPlan: { title: "invalid" } } } });
+    const req = new Request("http://localhost/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Inspect", conversationId: "conversation", activeArtifactId: "parent" }) });
+    expect((await POST(req)).status).toBe(200);
+    expect(mocks.orchestrate.mock.calls[0][0].activeConstructionPlan).toBeUndefined();
   });
 
   it("uses the latest saved model when a client omits its artifact id", async () => {

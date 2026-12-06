@@ -9,6 +9,7 @@ import { generateWithTools } from "@/lib/gemini/provider";
 import { ARCHITECTURAL_TOOL_DECLARATIONS, executeArchitecturalTool } from "@/lib/vision/tools";
 import { Geometry } from "@/lib/vision/schemas";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
+import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import type { ArtifactRow } from "@/types/db";
 import { appendChatMessage, createConversation, getArtifact, listArtifacts, saveArtifact, updateConversation } from "@/features/chat/store";
 import { ChatTurnRequest, type ChatTurnResponse, type ToolCallSummary } from "@/lib/chat/schema";
@@ -154,12 +155,15 @@ export async function POST(request: Request) {
   const storedSource = activeArtifact?.payload.source;
   const storedSpatial = storedSource && typeof storedSource === "object" && !Array.isArray(storedSource)
     ? SpatialProgram.safeParse((storedSource as { spatialProgram?: unknown }).spatialProgram) : null;
+  const storedPlan = storedSource && typeof storedSource === "object" && !Array.isArray(storedSource)
+    ? ConstructionPlan.safeParse((storedSource as { constructionPlan?: unknown }).constructionPlan) : null;
   const result = await runChatOrchestrator({
     message: req.message,
     attachments: req.attachments,
     activeGeometry,
     activeArtifactTitle,
     activeSpatialProgram: storedSpatial?.success ? storedSpatial.data : undefined,
+    activeConstructionPlan: storedPlan?.success ? storedPlan.data : undefined,
     toolPreference: req.toolPreference,
     history: req.history,
     geminiSynthesis: ai.enabled && sb && conversationId ? async ({ message, knowledgeDigest, contextSummary, toolContext }) => {

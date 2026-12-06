@@ -66,6 +66,19 @@ Reviewed 2026-12-06. “AI terms not separately established” means the inspect
 | [HABS/HAER/HALS](https://www.nps.gov/subjects/heritagedocumentation/collection.htm) | Measured drawings, photographs and site documentation; no records shipped. | NPS says materials created for these programs are public domain; item-level records may include other material or access restrictions. Check each item's rights and AI-use conditions before selecting evaluation references. |
 | [Monuments of India](https://github.com/amananandrai/monuments-of-india/blob/367d134e375ae20100b2e9b9c0726a014dfe02b4/LICENSE) | Procedural source builders and components; pinned JavaScript and metadata integrated. | Code is MIT with notice; upstream third-party textures, fonts and maps have separate licences and are not bundled. AI-specific data rights and historical accuracy are not established by the code licence. Complete protected editing and output validation. |
 | [ProceduralBuildingsThreeJS](https://github.com/achrefelouafi/ProceduralBuildingsThreeJS) | Repetition, facade generation and material batching informed independent Studio methods. | Repository code is MIT; check any separate assets before use and retain notice if code is copied. No code copied; AI-specific terms not separately established. |
+
+### Component source investigation, 2026-12-06
+
+These are source reviews, not claims of integrated component coverage. Individual assets and their dependencies require review before reuse.
+
+| Source | Reviewed scope and integration status |
+| --- | --- |
+| Pascal | The installed Pascal packages are recorded in [LICENSES.md](LICENSES.md). Their presence does not establish general-purpose component composition or complete editable-building coverage. |
+| [Open BIM Suite](https://github.com/OpenAEC-Foundation/open-bim-suite) | Repository source is LGPL-3.0-or-later and includes desktop-oriented workflows and separately licensed dependencies. No component code imported in this review; applicability and redistribution obligations remain to be assessed. |
+| [Infinigen](https://github.com/princeton-vl/infinigen) | BSD-3-Clause source; Blender/Python procedural generation is not a browser component runtime. No assets imported in this review; individual assets and dependencies need rights and conversion checks. |
+| [rakuraku-IFC](https://github.com/Kurikara-dev/rakuraku-IFC) | MIT source includes parametric building members, including doors, windows, stairs and roofing. No construction code imported in this review; check third-party notices and suitability for Studio's canonical model. |
+| [Open Parametric Assets](https://github.com/rftlstudio/open-parametric-assets) | Repository identifies Apache-2.0 code and CC-BY-4.0 data, with parametric furniture and equipment examples. Assumption: this is the requested resource. No assets or code imported in this review; pin a revision and verify notices and per-asset provenance before integration. |
+| Monuments of India and ProceduralBuildingsThreeJS | Status is recorded in the rows above. Reusable source assemblies and broader source component extraction remain incomplete. |
 | [ShapeML](https://github.com/stefalie/shapeml) | Procedural split and repetition ideas informed independent facade grammar. | GPL-3.0 code is not copied into this project. Any distribution of adapted code requires analysis of GPL obligations; AI-specific terms not separately established. |
 
 ## Use and reuse of architectural references

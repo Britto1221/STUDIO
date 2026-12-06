@@ -31,6 +31,8 @@ export type ArchitecturalToolContext = {
   model?: Geometry;
   /** Immutable snapshot of the program actually compiled into the current model. */
   compiledPlan?: ConstructionPlan;
+  /** Validated source of an existing saved model, available for inspection only. */
+  savedPlan?: ConstructionPlan;
   compiledSpatialProgram?: SpatialProgram;
   editsSinceCompilation?: ModelOperation[];
 };
@@ -343,6 +345,21 @@ const TOOLS: AnyToolSpec[] = [
           components: parsed.data.components?.length ?? 0,
         },
       };
+    },
+  }),
+  defineTool({
+    name: "inspect_reusable_assemblies",
+    description: "List reusable definitions in the saved model's construction program, or retrieve one definition by key for reuse. The saved model remains unchanged.",
+    schema: z.object({ key: z.string().regex(/^[a-z][a-z0-9]{0,8}$/).optional() }),
+    run: (args, ctx) => {
+      const definitions = ctx.savedPlan?.programs?.definitions;
+      if (!definitions) return { ok: false, error: "No saved reusable assembly definitions are available for this model." };
+      if (args.key) {
+        const definition = definitions.find((item) => item.key === args.key);
+        return definition ? { ok: true, data: { definition: structuredClone(definition) } }
+          : { ok: false, error: "No saved assembly has that key." };
+      }
+      return { ok: true, data: { definitions: definitions.map(({ key, label, role }) => ({ key, label, role })) } };
     },
   }),
   defineTool({

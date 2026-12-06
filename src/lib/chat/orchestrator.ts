@@ -28,6 +28,7 @@ export type ChatOrchestratorInput = {
   activeGeometry?: Geometry | null;
   activeArtifactTitle?: string;
   activeSpatialProgram?: SpatialProgram;
+  activeConstructionPlan?: ConstructionPlan;
   toolPreference?: string;
   history?: { role: "user" | "assistant" | "system"; content: string }[];
   projectContext?: { name: string; tasks?: { title: string; status: string }[]; specsCount?: number } | null;
@@ -501,6 +502,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       sourceCount: sourceImages,
       model: input.activeGeometry ?? undefined,
       spatialProgram: input.activeSpatialProgram ? structuredClone(input.activeSpatialProgram) : undefined,
+      savedPlan: input.activeConstructionPlan ? structuredClone(input.activeConstructionPlan) : undefined,
     };
     try {
       const geminiResult = await input.geminiSynthesis({

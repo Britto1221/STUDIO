@@ -3,6 +3,7 @@ import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { applyOperations } from "@/lib/model/operations";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import { compileConstruction } from "@/lib/vision/construction";
+import { executeArchitecturalTool } from "@/lib/vision/tools";
 
 const assembly = (): ConstructionPlan => ConstructionPlan.parse({
   title: "Forked rain canopy and a lantern", references: [], assumptions: [],
@@ -39,6 +40,25 @@ const assembly = (): ConstructionPlan => ConstructionPlan.parse({
 });
 
 describe("composable architectural programs", () => {
+  it("retrieves a saved custom assembly without exposing a mutable source or changing the model", () => {
+    const plan = assembly();
+    const context = { sourceCount: 0, savedPlan: plan };
+    const list = executeArchitecturalTool("inspect_reusable_assemblies", {}, context);
+    expect(list).toMatchObject({ ok: true, data: { definitions: [{ key: "branch" }, { key: "cluster" }] } });
+    const result = executeArchitecturalTool("inspect_reusable_assemblies", { key: "branch" }, context);
+    if (!result.ok) throw new Error(result.error);
+    const definition = result.data.definition as NonNullable<ConstructionPlan["programs"]>["definitions"][number];
+    const reused = assembly();
+    reused.programs = { definitions: [structuredClone(definition)], instances: [
+      { key: "newbay", definition: "branch", at: [8, 2], scale: 0.5, arguments: [{ name: "reach", value: 2 }] },
+    ] };
+    const compiled = compileConstruction(reused, 0);
+    expect(compiled.geometry?.forms?.find(({ id }) => id === "prog.newbay.beam")).toMatchObject({ width: 2.1, assemblyId: "prog.newbay" });
+    definition.label = "Changed copy";
+    expect(plan.programs!.definitions[0].label).toBe("Forked canopy branch");
+    expect(executeArchitecturalTool("inspect_reusable_assemblies", { key: "missing" }, context).ok).toBe(false);
+    expect(executeArchitecturalTool("inspect_reusable_assemblies", {}, { sourceCount: 0 }).ok).toBe(false);
+  });
   it("compiles user-defined geometry through nested transforms, dimensions and supports with stable IDs", () => {
     const plan = assembly();
     const result = compileConstruction(plan, 0);

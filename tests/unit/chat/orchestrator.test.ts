@@ -143,6 +143,18 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
       } });
   });
 
+  it("makes a saved construction program available for read-only assembly inspection", async () => {
+    const plan = structuredClone(benchmarks[0].plan);
+    plan.programs = { definitions: [{ key: "custom", label: "Custom frame", forms: [] }], instances: [] };
+    await runChatOrchestrator({ message: "Inspect the custom assembly", activeGeometry: fixtureModel(), activeConstructionPlan: plan,
+      geminiSynthesis: async ({ toolContext }) => {
+        expect(toolContext.savedPlan).toEqual(plan);
+        expect(toolContext.savedPlan).not.toBe(plan);
+        expect(executeArchitecturalTool("inspect_reusable_assemblies", { key: "custom" }, toolContext)).toMatchObject({ ok: true, data: { definition: { key: "custom" } } });
+        return { replyText: "Reviewed.", usedTools: [] };
+      } });
+  });
+
   it("reports model floor area in square metres without roofs or courtyard voids", async () => {
     const fixture = fixtureModel();
     const slab = fixture.slabs![0];
