@@ -336,6 +336,8 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   const blocks: GenUiBlock[] = [];
 
   const q = message.toLowerCase();
+  const architecturalBrief = /^(?:(?:please|help me|can you|could you|i want to)\s+)*(?:design|brainstorm|conceptualise|conceptualize|build|create|develop|generate|model|sketch)\b/i.test(message) &&
+    /\b(?:architecture|3d|building|school|hospital|airport|cinema|stadium|museum|skyscraper|pavilion|house|gallery|tower|library|terminal|courtyard|hall|mosque|temple|monument)s?\b/i.test(message);
 
   // Named source models are selected before any provider call. Requests combining a landmark
   // with another design or an edit still go through the normal protected workflow.
@@ -384,7 +386,8 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   }
 
   // 3. Deterministic Calculators
-  const calcIntent = attachments.length ? null : detectCalculatorIntent(message, input.toolPreference);
+  const calcIntent = attachments.length || (architecturalBrief && !input.toolPreference) || input.toolPreference === "3d"
+    ? null : detectCalculatorIntent(message, input.toolPreference);
   if (calcIntent) {
     const required: Record<string, string[]> = {
       staircase: ["rise"], ramp: ["rise"], "site-coverage": ["site", "footprint", "floors"],
@@ -587,7 +590,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   }
 
   // Model creation requires a real construction program, not a fixed example building.
-  if (input.toolPreference === "3d" ||
+  if (input.toolPreference === "3d" || architecturalBrief ||
     /\b(build|create|generate|design|model|make|sketch)\b.*\b(3d|pavilion|building|studio|house|gallery|courtyard|tower|hall|canopy|museum|stadium)\b/i.test(q)) {
     return {
       replyText: "I couldn't generate a construction program for this request. No 3D model was created. Open Vision to work with the existing modelling workflow.",

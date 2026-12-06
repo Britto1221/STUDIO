@@ -110,6 +110,16 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     expect(edited.createdGeometry?.materials?.walls).not.toBe(created.createdGeometry?.materials?.walls);
   });
 
+  it("routes a school brief that mentions circulation and stairs to architectural synthesis", async () => {
+    const geminiSynthesis = vi.fn().mockResolvedValue({ replyText: "A courtyard separates the teaching wings.", usedTools: [] });
+    const response = await runChatOrchestrator({
+      message: "Design a primary school with two stairs, ramp access and a shaded courtyard.",
+      geminiSynthesis,
+    });
+    expect(geminiSynthesis).toHaveBeenCalledOnce();
+    expect(response.replyText).toContain("teaching wings");
+  });
+
   it("retains the program actually used to produce the model and its reference context", async () => {
     const created = await runChatOrchestrator({
       message: "Design a station building",
