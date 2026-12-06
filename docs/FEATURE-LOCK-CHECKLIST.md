@@ -63,6 +63,24 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 | 28–31 Mobile performance, accessibility, security and settings | Partial — selected tests exist; full mobile/GPU, contrast, keyboard, privacy and security checks remain. |
 | 32–35 Phases, acceptance A–L, definition of done and final report | Partial — checklist and tests exist; acceptance cannot be declared until actual end-to-end workflows and evidence pass. |
 
+## Consolidated master directive (sections 1–57)
+
+The final master directive supersedes earlier progress descriptions. The classifications below are conservative and refer to the evidence in this document, not product acceptance.
+
+| Master sections | Classification | Implementation and verification evidence / remaining work |
+| --- | --- | --- |
+| 1–4 Mission, lock, inventory, architecture | Partially implemented | This checklist and `STUDIO-MASTER-AUDIT.md`; preserve the existing stack and user data. A complete end-to-end product audit remains open. |
+| 5 Gemini routing and accounting | Partially implemented | `src/lib/chat/orchestrator.ts`, `src/app/api/chat/route.ts`, provider budget tests and migrations. Account-specific model availability, current pricing, spending limits, thinking-token accounting and hosted verification remain open. No paid use is authorized without an explicit limit. |
+| 6–8 Knowledge and retrieval | Partially implemented | `KNOWLEDGE-SOURCES.md`, `KNOWLEDGE-COVERAGE.md`, `src/lib/architecture/knowledge.ts`, `src/lib/vision/tools.ts` and architecture tests. Source-specific permissions, record verification and controlled live comparisons remain open. |
+| 9–13 Monument builders and component reuse | Partially implemented | `monument-scene.ts`, pinned vendor builders, source audits and `tests/e2e/monument-chat.spec.ts`; full canonical editability, source component breadth, fidelity and all-monument browser exports remain open. |
+| 14–18 DSL, spatial programming, inspection and editing | Partially implemented | `src/lib/vision/construction.ts`, `spatial-program.ts`, `src/lib/model/operations.ts` and architecture tests. Connected circulation, complete source-program replay and independent complex-generation evidence remain open. |
+| 19–21 Rendering and model-derived drawings | Partially implemented | `src/features/vision/geometry3d`, `src/lib/geometry` and browser construction fixtures. Professional visual acceptance, consistent model-derived drawing sets and real-device checks remain open. |
+| 22–28 Chat, identity, tools, artifacts, mobile and memory | Partially implemented | `src/components/chat`, `src/lib/chat`, chat routes and browser tests. Streaming, complete tool integration, full project memory and hosted isolation are not established. |
+| 29–32 Jury templates, art direction and exports | Partially implemented | `src/features/vision/sheets` and `tests/e2e/presentation-sheets.spec.ts`; the layout fixture also exercises a model-derived exterior view and PNG/PDF export. Five sheet recipes are present; automatic complete presentations, the approximately 38-template target, saved editable model-linked sheets and full resolution options remain open. |
+| 33–49 Workflows A–O and combined workflows | Failed verification / partially implemented | The latest complete synthetic browser run at `33c2de4` had 53 passes, 30 skips and one desktop preview timeout; the revised desktop layout-to-sheet workflow subsequently passed as a focused fixture run. The required combined and independently generated journeys remain incomplete. |
+| 50–51 Independent AI and visual acceptance | Blocked | Requires a passing local gate, separate live evaluation authorization and an explicitly authorized spending limit; authored fixtures are not independent AI evidence. |
+| 52–57 Final regression, reporting and definition of done | Partially implemented | Production build and focused tests have run; rerun full checks at the final implementation commit, preserve failures and skips, and prepare the readiness report only after remaining work is assessed. |
+
 ## Immediate ordered work
 
 1. **Implemented and tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. Area is a gross floor-plate estimate, not proof of functional space.

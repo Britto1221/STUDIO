@@ -743,7 +743,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               canVerify={aiAvailable && Boolean(primary && compiled)} busy={Boolean(pending)} onVerify={verify}
               spec={spec} prompt={verificationPrompt ?? compiled?.detailed ?? ""} history={history} /> : null}
             {sheet ? <StudioDetails title="Presentation sheet">
-              <SheetStudio key={sheet} projectTitle={project?.name ?? draft.title} kind={sheet} spec={spec}
+              <SheetStudio key={sheet} projectTitle={project?.name ?? draft.title} kind={sheet} spec={spec} geometry={canonical}
                 initialSize={sheetPaper?.size} initialOrientation={sheetPaper?.orientation}
                 confirmedFacts={[...projectFacts, ...(analysis ? factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts) : [])]} assets={sources.flatMap((asset) => {
                   const src = reference?.id === asset.id ? reference.url : asset.url;

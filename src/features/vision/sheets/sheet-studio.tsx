@@ -5,7 +5,7 @@ import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, Panel, PanelHeader } from "@/components/ui/misc";
-import type { DesignSpec, SpecFact } from "@/lib/vision/schemas";
+import type { DesignSpec, Geometry, SpecFact } from "@/lib/vision/schemas";
 import { boardCss, SheetBoard, type SheetImage } from "./board";
 import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
@@ -23,11 +23,12 @@ type SheetStudioProps = {
   spec?: DesignSpec | null;
   confirmedFacts?: readonly SpecFact[];
   assets?: readonly (SheetImage & { id: string })[];
+  geometry?: Geometry | null;
 };
 
 type SectionEdit = { text?: string; assetId?: string; upload?: SheetImage };
 
-export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [] }: SheetStudioProps) {
+export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [], geometry }: SheetStudioProps) {
   const [format, setFormat] = useState<SheetKind>();
   const [selectedSize, setSize] = useState<SheetSize>();
   const [selectedOrientation, setOrientation] = useState<SheetOrientation>();
@@ -39,6 +40,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [modelView, setModelView] = useState<{ geometry: Geometry; image: SheetImage }>();
+  const [modelViewError, setModelViewError] = useState("");
   const preview = useRef<HTMLDivElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
   const uploads = useRef(new Map<SheetSectionId, string>());
@@ -55,6 +58,19 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     };
   }, []);
 
+  useEffect(() => {
+    if (!geometry) return;
+    let disposed = false;
+    let url: string | undefined;
+    void import("./model-view").then(({ presentationModelView }) => presentationModelView(geometry)).then((blob) => {
+      if (disposed) return;
+      url = URL.createObjectURL(blob);
+      setModelView({ geometry, image: { src: url, label: "Exterior view generated from the current model" } });
+      setModelViewError("");
+    }).catch(() => { if (!disposed) setModelViewError("The model view could not be generated. You can choose an image for the sheet."); });
+    return () => { disposed = true; if (url) URL.revokeObjectURL(url); };
+  }, [geometry]);
+
   const activeFormat = format ?? kind ?? "concept_sheet";
   const size = selectedSize ?? initialSize ?? "A3";
   const orientation = selectedOrientation ?? initialOrientation ?? "landscape";
@@ -68,7 +84,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     const proposed = recipe.sections.some((preferred) => preferred === id) || spec?.sheetContent?.sections[id]?.trim();
     return edits[id]?.text ?? (proposed ? draft[id] ?? "" : "");
   };
-  const getImage = (id: SheetSectionId) => edits[id]?.upload ?? assets.find((asset) => asset.id === edits[id]?.assetId);
+  const getImage = (id: SheetSectionId) => edits[id]?.upload ?? assets.find((asset) => asset.id === edits[id]?.assetId)
+    ?? (id === "exterior" && !Object.hasOwn(edits[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry ? modelView.image : undefined);
   const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id) }))
     .filter(({ text, image }) => text || image);
   const { width, height } = sheetDimensions(size, orientation);
@@ -189,6 +206,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
           </div>
         </div>
         {status ? <p className="text-sm text-ink-muted" role="status">{status}</p> : null}
+        {modelViewError ? <p className="text-sm text-ink-muted" role="status">{modelViewError}</p> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
           <div className="grid min-w-0 content-start gap-3">

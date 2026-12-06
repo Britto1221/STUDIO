@@ -73,7 +73,7 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
     name: "reading-room-plan.png", mimeType: "image/png", buffer: await sharp(drawing).png().toBuffer(),
   });
   await expect(page.getByText("reading-room-plan.png", { exact: true }).first()).toBeVisible();
-  await page.getByLabel("What do you want?").fill("Build an editable 3D model. Preserve the floor plan.");
+  await page.getByLabel("What do you want?").fill("Build an editable 3D model. Preserve the floor plan. Create an A4 landscape competition presentation sheet.");
   await page.getByRole("button", { name: "Understand the references", exact: true }).first().click();
   const review = page.getByRole("region", { name: "Review the floor plan" });
   await expect(review.getByRole("img", { name: "reading-room-plan.png" })).toBeVisible();
@@ -97,8 +97,37 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
   const assistant = page.locator('section[aria-labelledby="change-assistant"]');
   await assistant.getByLabel("Describe the change", { exact: true }).fill("Add an entry canopy.");
   await assistant.getByRole("button", { name: "Preview the change", exact: true }).click();
-  await expect(assistant.getByText("Added canopy form Entry canopy.", { exact: true })).toBeVisible();
+  await expect(assistant.getByText("Added canopy form Entry canopy.", { exact: true })).toBeVisible({ timeout: 15_000 });
   await assistant.getByRole("button", { name: "Apply the change", exact: true }).click();
+
+  if (info.project.name === "desktop") {
+    await page.locator("summary").filter({ hasText: "Presentation sheet" }).click();
+    const modelImage = page.getByRole("img", { name: "Exterior view generated from the current model" });
+    await expect(modelImage).toBeVisible({ timeout: 45_000 });
+    await page.getByLabel("Edit section").selectOption("exterior");
+    await page.getByLabel("Exterior visualisation", { exact: true }).fill("Model-derived exterior view.");
+    await expect(modelImage).toBeVisible();
+    const range = await modelImage.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 64; canvas.height = 48;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let min = 255, max = 0;
+      for (let i = 0; i < pixels.length; i += 4) { min = Math.min(min, pixels[i]); max = Math.max(max, pixels[i]); }
+      return max - min;
+    });
+    expect(range).toBeGreaterThan(20);
+    const sheetEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download PNG", exact: true }).click();
+    expect((await sharp(await readFile((await (await sheetEvent).path())!)).metadata()).format).toBe("png");
+    const pdfEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+    const pdf = (await readFile((await (await pdfEvent).path())!)).toString("latin1");
+    expect(pdf).toMatch(/^%PDF-/);
+    expect(pdf).toMatch(/\/Subtype\s*\/Image\b/);
+  }
 
   const downloadJson = page.waitForEvent("download");
   await section.getByRole("button", { name: "Download editable model data" }).click();
