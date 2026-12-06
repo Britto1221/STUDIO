@@ -111,6 +111,8 @@ The subsequent opt-in Chromium CPU profile and phase instrumentation identify dr
 
 Core-first directive update: preserve the existing jury system and defer further jury implementation until core building generation and native visual quality pass acceptance. The full synthetic browser sweep at `3de58ce` passed 59 tests and skipped 40. TypeScript passed in the synthetic production build. The full unit suite at `815db39` passed 909 tests across 94 files, and the subsequent chat routing change passed 32 focused tests. These checks used local fixtures or controlled provider responses. Path tracing, live isolation and independent generation remain outside that passing evidence.
 
+At `c8469ed`, all 910 unit tests passed and the focused desktop/mobile viewer regression passed. The offline native Three.js harness rendered six views each for the authored stadium, multiplex and airport. The bowl, façade glazing and terminal canopy remain legible across views. Interior eye-level quality, furnished cutaways, environmental context and professional lighting were outside these captures. The software Chromium harness times are not interactive viewer measurements.
+
 1. **Implemented and tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. Area is a gross floor-plate estimate, not proof of functional space.
 2. Complete budgeted chat persistence, provider integration and model revision/edit flow with local end-to-end tests.
 3. Complete approved reference/catalogue, spatial and construction workflows and validate provenance and permissions.
