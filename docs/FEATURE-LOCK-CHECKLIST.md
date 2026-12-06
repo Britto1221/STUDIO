@@ -4,7 +4,7 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 
 ## Current state and provider reconciliation
 
-- Recent commits `67f3926`, `e0ff228`, `7be3749`, `b0c2e22` add per-turn accounting hooks, a chat quota adapter, area correction and construction provenance. The current chat route, user interface and migration are **uncommitted**. Preserve them; the older progress note saying chat is disconnected describes an earlier revision.
+- The chat route, user interface, migration and model persistence were checkpointed in `7b3bad8`; contextual knowledge and source assemblies followed in `4dc13a8`. The older progress note saying chat is disconnected describes an earlier revision.
 - **Partial:** the current chat route invokes the Gemini tool loop when configured; every turn goes through `budgetChatCall`, whose RPC checks consent and an owned conversation against the shared daily ledger. PGlite and mocked-provider tests cover individual paths. The migration has not been applied to a hosted database; provider schema compatibility, actual quota behavior and live quality are **unverified**. Synthetic tests disable live AI. The established local gate remains closed; no live evaluation is authorized solely by this checklist.
 - **Partial:** deterministic fixture model compilation, mock provider responses and independently generated live outputs are three distinct evidence levels. Existing fixtures and mock tests do not establish independent Gemini generalization.
 
@@ -16,12 +16,12 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 | Intent, scope, clarification and contradiction detection in real Vision flow | Partial — `workflow.ts`, `clarify.ts`, Vision actions and prompts exist; complete end-to-end unfamiliar-reference tests. |
 | Conversational reference upload, questions, supplements and previews | Partial — existing Vision flow and chat image path; multi-turn unified interaction and actual recognition remain unverified. |
 | Joint/multipass recognition, inventory, tracing, localization, verification | Partial — code and fixture tests exist; complete independent image evaluation after gate. |
-| Canonical geometry, stable IDs, provenance, uncertainty and revisions | Partial — canonical model and revision code exist; chat source/revision work is uncommitted and needs integrated persistence tests. |
+| Canonical geometry, stable IDs, provenance, uncertainty and revisions | Partial — canonical model and committed chat revision code exist; source assembly operation history does not reconstruct its material and assembly definitions. |
 | Progressive cross-session modelling, undo/redo, protection | Partial — Vision revisions and guarded operations exist; chat-targeted selection and recovery remain incomplete. |
 | Pascal/Three.js parity and WebGL fallback | Partial — shared canonical model and adapters exist; unsupported elements and device fallback require current end-to-end coverage. |
 | Views, cameras, sections, lighting, materials and mobile performance | Partial — cameras and renderer exist; professional quality, roof isolation, physical phones and framing across all cases remain unverified. |
 | Reference comparison, overlay and targeted correction | Partial — deterministic tools and mocked journeys exist; unfamiliar visual fidelity and corrections remain unverified. |
-| Local validation order, full security/build/browser gate | Partial — current full unit suite passed 85 files/851 tests with one worker and local loopback access; fresh integration, security, build and comprehensive browser checks remain. |
+| Local validation order, full security/build/browser gate | Partial — the full one-worker unit suite passed 90 files/884 tests at `4dc13a8`; the following full synthetic browser run passed 52, skipped 30, and failed two viewer cases. Both failed cases passed in a focused rerun after the viewer fix in `33c2de4`; a fresh complete browser run and final full checks remain required. |
 | Real school-photo and unseen A–J acceptance | Blocked on local gate and separate live authorization; fixture tests are not real-world recognition evidence. |
 
 ## Architectural reference and professional design
@@ -33,7 +33,7 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 | Curated building, geometry, relationships, materials and provenance index | Partial — local concepts, AAT, precedents and reference index exist; assess source provenance and functional coverage. |
 | Contextual retrieval and operational knowledge | Partial — retrieval incorporates the request, selected forms, confirmed facts, typology, styles, missing items and review findings; component parameter schemas and measured payload bytes are returned. Deterministic brief recognition is not evidence that generated architecture improves. Coverage, per-record verification and independent evaluation remain open. |
 | Permitted development-time 3D/BIM extraction and multiview references | Not started for a verified, reusable asset set; no bulk import or unlicensed assets. |
-| Monuments of India catalogue and reusable component integration | Partial — pinned builders are lazy-loaded from an allowlist; all 225 passed a low-detail construction and budget audit with a stub canvas. A synthetic Red Fort chat journey saved and reopened the source artifact, rendered its scene, and downloaded PNG and GLB. The scene index retains hierarchy, shared geometry, instances and source part markers. A Taj shell can enter canonical geometry; a full source-based dome assembly was compared with upstream part bounds and exported as GLB in a local test. Canonical assembly editing, full model integration, per-monument visual and GLB acceptance, material fidelity and real-device performance remain incomplete. |
+| Monuments of India catalogue and reusable component integration | Partial — pinned builders are lazy-loaded from an allowlist; all 225 passed low- and high-detail construction and budget audits with a stub canvas. A synthetic Red Fort chat journey saved and reopened the high-detail source artifact, captured a nonblank PNG and exported a structurally checked GLB. The scene index retains hierarchy, shared geometry, instances and source part markers. A Taj shell can enter canonical geometry; a full source-based dome assembly was compared with upstream part bounds and exported as GLB in a local test. Canonical assembly editing, full model integration, per-monument visual and GLB acceptance, material fidelity and real-device performance remain incomplete. |
 | Retrieval into Gemini construction, disabled/enabled held-out comparison | Partial — code is wired; actual quality comparison with held-out references is blocked by live gate. |
 | General spatial program and hierarchical construction | Partial — schema, tools and compiler exist; dimensional/adjacency fulfillment and model-produced complex buildings remain unverified. |
 | Functional critic, relationships and structural/geometry checks | Partial — deterministic findings exist; coverage is not certification and remains incomplete for circulation and spatial adjacency. |
@@ -65,7 +65,7 @@ Status at 2026-12-06. This is a working inventory, not an acceptance certificate
 
 ## Immediate ordered work
 
-1. **Implemented and tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. The 851-test full unit run passed; area is a gross floor-plate estimate, not proof of functional space.
+1. **Implemented and tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. Area is a gross floor-plate estimate, not proof of functional space.
 2. Complete budgeted chat persistence, provider integration and model revision/edit flow with local end-to-end tests.
 3. Complete approved reference/catalogue, spatial and construction workflows and validate provenance and permissions.
 4. Complete jury templates and genuine export artifacts; improve rendering based on inspected output.
