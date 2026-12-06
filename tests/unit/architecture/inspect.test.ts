@@ -104,4 +104,39 @@ describe("architectural self-inspection and expanded knowledge", () => {
     expect(report.findings.some((f) => f.category === "roof-relationship")).toBe(true);
     expect(report.findings.some((f) => f.category === "missing-detail")).toBe(true);
   });
+
+  it("flags multi-storey buildings missing stairs, overlapping furniture/fixtures, and empty enclosed interiors", () => {
+    const multiNoStairs = compileConstruction(base({
+      levels: [
+        {
+          name: "Ground", height: 3.4, slabThickness: 0.25, perimeter: [
+            { at: [0, 0], thickness: 0.3, openings: [{ kind: "door", offset: 4, width: 1.5, height: 2.2, sill: 0 }] },
+            { at: [10, 0], thickness: 0.3 },
+            { at: [10, 8], thickness: 0.3 },
+            { at: [0, 8], thickness: 0.3 },
+          ],
+        },
+        {
+          name: "Upper", height: 3.2, slabThickness: 0.25, perimeter: [
+            { at: [0, 0], thickness: 0.3 }, { at: [10, 0], thickness: 0.3 },
+            { at: [10, 8], thickness: 0.3 }, { at: [0, 8], thickness: 0.3 },
+          ],
+        },
+      ],
+    }), 0);
+    expect(multiNoStairs.geometry).not.toBeNull();
+    const multiReport = inspectModel(multiNoStairs.geometry!);
+    expect(multiReport.findings.some((f) => f.category === "blocked-circulation" && /Multi-storey building/i.test(f.message))).toBe(true);
+    expect(multiReport.findings.some((f) => f.category === "missing-detail" && /interior furniture/i.test(f.message))).toBe(true);
+
+    const clashingFurniture = compileConstruction(base({
+      components: [
+        { type: "furniture", label: "Desk A", at: [0, 0], level: 0, shape: "desk-chair", width: 2.4, depth: 1.2, height: 0.75 },
+        { type: "furniture", label: "Desk B", at: [0.4, 0], level: 0, shape: "desk-chair", width: 2.4, depth: 1.2, height: 0.75 },
+      ],
+    }), 0);
+    expect(clashingFurniture.geometry).not.toBeNull();
+    const clashReport = inspectModel(clashingFurniture.geometry!);
+    expect(clashReport.findings.some((f) => f.category === "unintended-intersection" && /Desk A.*Desk B/i.test(f.message))).toBe(true);
+  });
 });

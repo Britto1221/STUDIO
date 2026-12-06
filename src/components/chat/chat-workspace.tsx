@@ -70,10 +70,11 @@ export function ChatWorkspace({
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, sending]);
 
-  async function submitPrompt(promptText: string, overrideAttachments?: ChatAttachment[]) {
+  async function submitPrompt(promptText: string, overrideAttachments?: ChatAttachment[], baseHistory?: ChatMessageView[]) {
     const trimmed = promptText.trim();
     if (!trimmed || sending) return;
 
+    const historyMessages = baseHistory ?? messages;
     const outgoingAttachments = overrideAttachments ?? attachments;
     const userMsg: ChatMessageView = {
       id: `user-${Date.now().toString(36)}`,
@@ -85,7 +86,7 @@ export function ChatWorkspace({
       createdAt: new Date().toISOString(),
     };
 
-    const nextMessages = [...messages, userMsg];
+    const nextMessages = [...historyMessages, userMsg];
     setMessages(nextMessages);
     setInput("");
     inputRef.current = "";
@@ -107,7 +108,7 @@ export function ChatWorkspace({
           activeGeometry: activeGeometry ?? undefined,
           activeArtifactId,
           toolPreference,
-          history: messages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+          history: historyMessages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
         }),
       });
 
@@ -192,10 +193,16 @@ export function ChatWorkspace({
   function handleRetry(assistantIndex: number) {
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (messages[i]?.role === "user") {
-        void submitPrompt(messages[i].content, messages[i].attachments);
+        void submitPrompt(messages[i].content, messages[i].attachments, messages.slice(0, i));
         return;
       }
     }
+  }
+
+  function handleEditUserMessage(userIndex: number, nextContent: string) {
+    const target = messages[userIndex];
+    if (!target || target.role !== "user") return;
+    void submitPrompt(nextContent, target.attachments, messages.slice(0, userIndex));
   }
 
   return (
@@ -218,6 +225,7 @@ export function ChatWorkspace({
               void submitPrompt(prompt);
             }}
             onRetry={handleRetry}
+            onEditUserMessage={handleEditUserMessage}
           />
         )}
         <div ref={bottomRef} className="h-2" />

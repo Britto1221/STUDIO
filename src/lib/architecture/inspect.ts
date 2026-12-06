@@ -252,18 +252,35 @@ export function inspectModel(
           basis: "inferred",
         });
       } else if (a.form.kind === "component" && b.form.kind === "component"
-        && a.form.component.type === "seating" && b.form.component.type === "seating"
         && a.form.restsOn !== b.form.id && b.form.restsOn !== a.form.id
+        && (!a.form.assemblyId || a.form.assemblyId !== b.form.assemblyId)
+        && Math.abs(a.form.base - b.form.base) < 2.5
         && overlapsBox(a.box, b.box, 0.25)) {
-        push({
-          category: "unintended-intersection",
-          severity: "issue",
-          message: `Seating blocks "${a.form.label}" and "${b.form.label}" overlap in plan/elevation.`,
-          elementIds: [a.form.id, b.form.id],
-          basis: "inferred",
-        });
+        const overlappingKinds = new Set(["seating", "staircase", "ramp", "furniture", "fixture", "colonnade", "gateway", "tower"]);
+        if (overlappingKinds.has(a.form.component.type) && overlappingKinds.has(b.form.component.type)) {
+          push({
+            category: "unintended-intersection",
+            severity: "issue",
+            message: `${a.form.component.type === "seating" && b.form.component.type === "seating" ? "Seating blocks" : "Components"} "${a.form.label}" and "${b.form.label}" overlap in plan/elevation.`,
+            elementIds: [a.form.id, b.form.id],
+            basis: "inferred",
+          });
+        }
       }
     }
+  }
+
+  // 6b. Multi-storey vertical circulation continuity
+  const hasVerticalCirculation = (model.stairs?.length ?? 0) > 0
+    || forms.some((f) => f.role === "core" || (f.kind === "component" && (f.component.type === "staircase" || f.component.type === "ramp")));
+  if ((model.levels?.length ?? 0) > 1 && !hasVerticalCirculation) {
+    push({
+      category: "blocked-circulation",
+      severity: "issue",
+      message: `Multi-storey building has ${model.levels!.length} levels without any stair, ramp, or vertical circulation core connecting storeys.`,
+      elementIds: model.levels!.map((l) => l.id),
+      basis: "inferred",
+    });
   }
 
   // 7. Missing surfaces / roof relationship
@@ -352,6 +369,22 @@ export function inspectModel(
         basis: "inferred",
       });
     }
+  }
+
+  // 10b. Empty enclosed interior check (Section 13: flag habitable buildings without any interior furnishing/fixtures)
+  const enclosedArea = (model.slabs ?? [])
+    .filter((s) => s.role !== "roof" && !/plaza|terrace|court|void|roof|apron/i.test(s.label))
+    .reduce((sum, s) => sum + Math.abs(polygonArea(s.outline)), 0);
+  const hasInteriorElements = model.furniture.length > 0
+    || forms.some((f) => f.kind === "component" && (f.component.type === "furniture" || f.component.type === "seating" || f.component.type === "fixture"));
+  if (model.walls.length >= 4 && enclosedArea >= 12 && !hasInteriorElements) {
+    push({
+      category: "missing-detail",
+      severity: "note",
+      message: "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+      elementIds: (model.slabs ?? []).slice(0, 3).map((s) => s.id),
+      basis: "inferred",
+    });
   }
 
   if (options.spatialProgram) {

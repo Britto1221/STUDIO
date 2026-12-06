@@ -31,6 +31,7 @@ describe("contextual architectural retrieval", () => {
       requirements: ["Public concourse with accessible seating"], maxChars: 1200 });
     expect(result.builders.map(({ id }) => id)).toContain("seating-block");
     expect(result.digest.startsWith("BUILD seating-block:")).toBe(true);
+    expect(result.digest).toContain("typical:");
     expect(result.digest.length).toBeLessThanOrEqual(1200);
     expect(result.bytes).toBe(new TextEncoder().encode(result.digest).length);
     const compact = retrieveContextualKnowledge({ query: "tiered seating", maxChars: 150 });

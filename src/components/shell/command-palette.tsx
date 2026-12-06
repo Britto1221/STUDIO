@@ -3,7 +3,7 @@
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FolderKanban, Plus, Ruler, ScanEye } from "lucide-react";
+import { FolderKanban, MessageSquare, Plus, Ruler, ScanEye } from "lucide-react";
 import { NAV, SETTINGS_NAV } from "./nav";
 import { CALCULATORS } from "@/features/calculators/registry";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -11,13 +11,17 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 const EVENT = "sk:command-palette";
 export const openCommandPalette = () => window.dispatchEvent(new Event(EVENT));
 
-type Recent = { projects: { id: string; name: string }[]; sessions: { id: string; title: string }[] };
+type Recent = {
+  projects: { id: string; name: string }[];
+  sessions: { id: string; title: string }[];
+  conversations: { id: string; title: string }[];
+};
 
 export function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [recent, setRecent] = useState<Recent>({ projects: [], sessions: [] });
+  const [recent, setRecent] = useState<Recent>({ projects: [], sessions: [], conversations: [] });
 
   useEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -46,8 +50,9 @@ export function CommandPalette() {
     Promise.all([
       sb.from("projects").select("id,name").neq("status", "archived").order("updated_at", { ascending: false }).limit(8),
       sb.from("vision_sessions").select("id,title").order("updated_at", { ascending: false }).limit(5),
-    ]).then(([p, s]) => {
-      if (!cancelled) setRecent({ projects: p.data ?? [], sessions: s.data ?? [] });
+      sb.from("conversations").select("id,title").eq("archived", false).order("updated_at", { ascending: false }).limit(8),
+    ]).then(([p, s, c]) => {
+      if (!cancelled) setRecent({ projects: p.data ?? [], sessions: s.data ?? [], conversations: c.data ?? [] });
     });
     return () => {
       cancelled = true;
@@ -91,6 +96,15 @@ export function CommandPalette() {
               <Plus className="size-4 text-ink-faint" /> New Vision session
             </Command.Item>
           </Command.Group>
+          {recent.conversations.length > 0 && (
+            <Command.Group heading="Conversations" className={group}>
+              {recent.conversations.map((c) => (
+                <Command.Item key={c.id} value={`chat conversation ${c.title} ${c.id}`} onSelect={() => go(`/app?c=${c.id}`)} className={item}>
+                  <MessageSquare className="size-4 text-ink-faint" /> {c.title}
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
           {recent.projects.length > 0 && (
             <Command.Group heading="Projects" className={group}>
               {recent.projects.map((p) => (

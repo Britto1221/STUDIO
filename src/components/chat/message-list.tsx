@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Pencil, RotateCcw } from "lucide-react";
 import type { Artifact3dBlock, ArtifactMonumentBlock, ChatMessageView } from "@/lib/chat/schema";
 import { GenUiRenderer } from "./gen-ui/cards";
 import { StudioMascot } from "./mascot";
@@ -100,6 +100,7 @@ export function MessageList({
   onOpenMonument,
   onPickPrompt,
   onRetry,
+  onEditUserMessage,
 }: {
   messages: ChatMessageView[];
   sending: boolean;
@@ -107,8 +108,11 @@ export function MessageList({
   onOpenMonument?: (block: ArtifactMonumentBlock) => void;
   onPickPrompt: (prompt: string) => void;
   onRetry: (messageIndex: number) => void;
+  onEditUserMessage?: (messageIndex: number, nextContent: string) => void;
 }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
 
   function handleCopy(id: string, text: string) {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -120,8 +124,9 @@ export function MessageList({
     <div className="mx-auto w-full max-w-3xl space-y-5 px-3 pt-4 pb-6 sm:px-5">
       {messages.map((msg, idx) => {
         if (msg.role === "user") {
+          const isEditing = editingId === msg.id;
           return (
-            <div key={msg.id} className="flex justify-end">
+            <div key={msg.id} className="group flex flex-col items-end gap-1">
               <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-line bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-ink shadow-[0_1px_2px_rgba(53,50,46,0.03)] sm:max-w-[75%]">
                 {msg.attachments?.length ? (
                   <div className="mb-2 flex flex-wrap gap-1.5">
@@ -142,8 +147,59 @@ export function MessageList({
                     )}
                   </div>
                 ) : null}
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                {isEditing ? (
+                  <form
+                    className="space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const trimmed = editDraft.trim();
+                      if (!trimmed || !onEditUserMessage) return;
+                      setEditingId(null);
+                      onEditUserMessage(idx, trimmed);
+                    }}
+                  >
+                    <textarea
+                      rows={2}
+                      value={editDraft}
+                      onChange={(e) => setEditDraft(e.target.value)}
+                      aria-label="Edit prompt"
+                      className="w-full min-w-[220px] resize-y rounded-lg border border-line bg-raised px-2.5 py-1.5 text-[14px] text-ink focus:outline-none sm:min-w-[320px]"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="rounded-md px-2.5 py-1 text-[12px] text-ink-muted hover:bg-raised"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!editDraft.trim() || sending}
+                        className="rounded-md bg-accent px-2.5 py-1 text-[12px] font-medium text-accent-ink disabled:opacity-40"
+                      >
+                        Save & send
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                )}
               </div>
+              {onEditUserMessage && !sending && !isEditing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(msg.id);
+                    setEditDraft(msg.content);
+                  }}
+                  aria-label="Edit message"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-faint opacity-80 transition-opacity hover:bg-surface hover:text-ink sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                >
+                  <Pencil className="size-3" />
+                  <span>Edit</span>
+                </button>
+              ) : null}
             </div>
           );
         }

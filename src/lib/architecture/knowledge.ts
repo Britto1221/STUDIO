@@ -218,13 +218,22 @@ export function retrieveContextualKnowledge(input: {
   const ids = [...new Set([...selected, ...(input.include ?? []).filter((id) => BY_ID.has(id)), ...requested, ...contextual])];
   const concepts = ids.map((id) => BY_ID.get(id)).filter((item): item is Concept => Boolean(item)).slice(0, Math.max(0, input.limit ?? 8));
   const builders = concepts.filter(({ geometry }) => geometry?.kind === "component" || geometry?.kind === "recipe");
+  const maxChars = input.maxChars ?? 2400;
   const hints = builders.map((item) => {
     const mapping = item.geometry!;
     const kind = mapping.kind === "component" ? mapping.type : "recipe";
     const parameters = item.parameters?.length ? item.parameters.join(", ") : "see component parameters";
-    return `BUILD ${item.id}: ${kind}; parameters: ${parameters}.`;
+    const defaults = mapping.kind === "component"
+      ? Object.entries(mapping.preset)
+        .filter(([, v]) => typeof v === "number" || typeof v === "string")
+        .slice(0, 4)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", ")
+      : "";
+    const compact = `BUILD ${item.id}: ${kind}; parameters: ${parameters}.`;
+    const rich = defaults ? `BUILD ${item.id}: ${kind}; parameters: ${parameters} (typical: ${defaults}).` : compact;
+    return rich.length <= maxChars ? rich : compact;
   });
-  const maxChars = input.maxChars ?? 2400;
   const lines = [...hints, ...concepts.map(describeConcept)];
   const accepted: string[] = [];
   for (const line of lines) if ([...accepted, line].join("\n").length <= maxChars) accepted.push(line);
