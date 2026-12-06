@@ -140,6 +140,10 @@ export const boardCss = `
 }
 .vision-sheet-image[data-pair="true"] img { min-height: 0; min-width: 0; }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 16cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) { font-size: 1.15cqw; padding: 2.8cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-heading h3 { font-size: 4.2cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-image { height: 8cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 14cqw; }
 .vision-sheet-swatches { display: block; max-width: 70%; height: 1.8cqw; margin-top: 0.7cqw; }
 .vision-sheet .vision-sheet-stages {
   display: grid;
