@@ -23,9 +23,21 @@ it("derives only actual model display colours and explicit material assignments"
   const palette = modelSheetContent({ ...built.geometry, elementMaterials: [{ elementId: "wall-1", material: "brick", color: "#b5654a" }] });
   expect(palette.materials).toBe("Model material assignments: brick");
   expect(palette.colours).toContain(built.geometry.materials.walls.toLowerCase());
+  expect(palette.annotations).toContain(`${built.geometry.walls.length} walls`);
+  expect(palette.annotations).toContain(`${built.geometry.openings.filter(({ kind }) => kind === "door").length} door`);
+  if (built.geometry.rooms?.length) expect(palette.spatial_intent).toContain(built.geometry.rooms[0].label);
   const withIntent = { ...built.geometry, design: { typology: "library", composition: "courtyard", intent: "A shaded reading court" } };
   expect(modelSheetContent(withIntent).concept).toBe("Model design intent (proposed): A shaded reading court");
   expect(modelSheetContent()).toEqual({});
+});
+
+it("updates automatic sheet captions when the canonical model changes", () => {
+  const built = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
+  if (!built.geometry) throw new Error("Fixture model did not compile");
+  const earlier = modelSheetContent(built.geometry).annotations;
+  const revised = modelSheetContent({ ...built.geometry, walls: built.geometry.walls.slice(1), revision: (built.geometry.revision ?? 0) + 1 });
+  expect(revised.annotations).toContain(`${built.geometry.walls.length - 1} walls`);
+  expect(revised.annotations).not.toBe(earlier);
 });
 
 it("uses confirmed facts and lets users edit their title, copy, and image selection", () => {

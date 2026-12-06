@@ -68,8 +68,23 @@ export function modelSheetContent(model?: Geometry | null): Partial<Record<Sheet
   if (!model) return {};
   const colours = [...new Set(Object.values(model.materials).map((colour) => colour.toLowerCase()))];
   const names = [...new Set((model.elementMaterials ?? []).map(({ material }) => material))];
+  const spaces = [...new Set((model.rooms ?? []).map(({ label }) => label.trim()).filter(Boolean))];
+  const levels = model.levels?.length ?? 0;
+  const openings = model.openings.reduce((count, opening) => {
+    count[opening.kind] = (count[opening.kind] ?? 0) + 1;
+    return count;
+  }, {} as Record<string, number>);
+  const annotations = [
+    levels ? `${levels} modelled level${levels === 1 ? "" : "s"}` : "",
+    `${model.walls.length} walls`,
+    ...Object.entries(openings).map(([kind, count]) => `${count} ${kind}${count === 1 ? "" : "s"}`),
+    model.stairs?.length ? `${model.stairs.length} stair${model.stairs.length === 1 ? "" : "s"}` : "",
+    model.basis?.note ? `Scale basis: ${model.basis.note}` : "",
+  ].filter(Boolean).join(" · ");
   return {
     ...(model.design?.intent?.trim() ? { concept: `Model design intent (proposed): ${model.design.intent.trim()}` } : {}),
+    ...(spaces.length ? { spatial_intent: `Modelled spaces: ${spaces.join(" · ")}`.slice(0, sheetTextLimit) } : {}),
+    ...(annotations ? { annotations: `Model-derived: ${annotations}`.slice(0, sheetTextLimit) } : {}),
     ...(colours.length ? { colours: `Model display colours: ${colours.join(" · ")}` } : {}),
     ...(names.length ? { materials: `Model material assignments: ${names.join(", ")}`.slice(0, sheetTextLimit) } : {}),
   };

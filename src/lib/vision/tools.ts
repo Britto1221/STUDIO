@@ -9,6 +9,7 @@ import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monumen
 import { buildTajDome } from "@/lib/architecture/taj-dome";
 import { canonicalTajAssembly } from "@/lib/architecture/taj-dome-canonical";
 import { canonicalTajMinaret } from "@/lib/architecture/taj-minaret-canonical";
+import { canonicalRakurakuHandrail, rakurakuHandrailParameters } from "@/lib/architecture/rakuraku-handrail";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -33,6 +34,7 @@ export type ArchitecturalToolContext = {
   compiledPlan?: ConstructionPlan;
   /** Validated source of an existing saved model, available for inspection only. */
   savedPlan?: ConstructionPlan;
+  pendingDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   compiledSpatialProgram?: SpatialProgram;
   editsSinceCompilation?: ModelOperation[];
 };
@@ -60,6 +62,14 @@ function defineTool<TArgs>(spec: {
 }
 
 const emptySchema = z.object({});
+
+function withPendingDefinitions(plan: ConstructionPlan, pending: ArchitecturalToolContext["pendingDefinitions"]) {
+  if (!pending?.length) return ConstructionPlan.safeParse(plan);
+  return ConstructionPlan.safeParse({ ...plan, programs: {
+    definitions: [...(plan.programs?.definitions ?? []).filter((definition) => !pending.some((item) => item.key === definition.key)), ...pending],
+    instances: plan.programs?.instances ?? [],
+  } });
+}
 
 function placeSourceAssembly(ctx: ArchitecturalToolContext, source: ReturnType<typeof canonicalTajAssembly>): ToolCallResult {
   if (!ctx.model) return { ok: false, error: "Construct a model before placing a source assembly." };
@@ -332,17 +342,20 @@ const TOOLS: AnyToolSpec[] = [
       if (!parsed.success) {
         return { ok: false, error: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
       }
-      ctx.plan = parsed.data;
+      const merged = withPendingDefinitions(parsed.data, ctx.pendingDefinitions);
+      if (!merged.success) return { ok: false, error: merged.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+      ctx.plan = merged.data;
+      ctx.pendingDefinitions = [];
       return {
         ok: true,
         data: {
-          title: parsed.data.title,
-          levels: parsed.data.levels.length,
-          masses: parsed.data.masses?.length ?? 0,
-          forms: parsed.data.forms?.length ?? 0,
-          programDefinitions: parsed.data.programs?.definitions.length ?? 0,
-          programInstances: parsed.data.programs?.instances.length ?? 0,
-          components: parsed.data.components?.length ?? 0,
+          title: merged.data.title,
+          levels: merged.data.levels.length,
+          masses: merged.data.masses?.length ?? 0,
+          forms: merged.data.forms?.length ?? 0,
+          programDefinitions: merged.data.programs?.definitions.length ?? 0,
+          programInstances: merged.data.programs?.instances.length ?? 0,
+          components: merged.data.components?.length ?? 0,
         },
       };
     },
@@ -372,9 +385,12 @@ const TOOLS: AnyToolSpec[] = [
         return { ok: false, error: parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
       }
       if (!ctx.plan) {
+        const definitions = [...(ctx.pendingDefinitions ?? []).filter((item) => item.key !== parsed.data.key), parsed.data];
+        if (definitions.length > 12) return { ok: false, error: "At most 12 reusable assembly definitions may be staged." };
+        ctx.pendingDefinitions = definitions;
         return {
           ok: true,
-          data: { validated: true, key: parsed.data.key, note: "Validated definition; attach inside plan.programs to compile." },
+          data: { staged: true, key: parsed.data.key, definitionCount: definitions.length },
         };
       }
       const existing = ctx.plan.programs?.definitions ?? [];
@@ -397,6 +413,17 @@ const TOOLS: AnyToolSpec[] = [
       try { source = canonicalTajAssembly(args); }
       catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the source assembly." }; }
       return placeSourceAssembly(ctx, source);
+    },
+  }),
+  defineTool({
+    name: "place_rakuraku_handrail",
+    description: "Build and place the pinned rakuraku-IFC source handrail as selectable canonical rail and post parts on a newly compiled metre model.",
+    schema: rakurakuHandrailParameters,
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "Construct a model before placing a handrail." };
+      if (ctx.model.units !== "m") return { ok: false, error: "The source handrail requires model units in metres." };
+      try { return placeSourceAssembly(ctx, canonicalRakurakuHandrail(args)); }
+      catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the handrail." }; }
     },
   }),
   defineTool({
@@ -438,7 +465,9 @@ const TOOLS: AnyToolSpec[] = [
         if (!parsed.success) {
           return { ok: false, error: parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
         }
-        plan = parsed.data;
+        const merged = withPendingDefinitions(parsed.data, ctx.pendingDefinitions);
+        if (!merged.success) return { ok: false, error: merged.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+        plan = merged.data;
         ctx.plan = plan;
       }
       if (!plan) return { ok: false, error: "No construction plan has been created yet." };
@@ -449,6 +478,7 @@ const TOOLS: AnyToolSpec[] = [
       const report = inspectModel(compiled.geometry, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
       ctx.model = compiled.geometry;
       ctx.compiledPlan = structuredClone(plan);
+      ctx.pendingDefinitions = [];
       ctx.compiledSpatialProgram = ctx.spatialProgram ? structuredClone(ctx.spatialProgram) : undefined;
       ctx.editsSinceCompilation = [];
       return {

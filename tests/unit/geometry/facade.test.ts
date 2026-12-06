@@ -54,6 +54,10 @@ describe("façade grammar", () => {
     expect(meshes(detailed).some((mesh) => mesh.userData.kind === "glass")).toBe(true);
     // Every façade piece keeps an id so it stays selectable.
     expect(meshes(detailed).filter((mesh) => mesh.userData.lod).every((mesh) => typeof mesh.userData.id === "string")).toBe(true);
+    const fine = meshes(detailed).filter((mesh) => mesh.userData.lod === 4);
+    expect(fine.length).toBeGreaterThan(0);
+    expect(fine.every((mesh) => !mesh.castShadow)).toBe(true);
+    expect(meshes(detailed).some((mesh) => mesh.userData.lod === 3 && mesh.castShadow)).toBe(true);
     const counts = ([1, 2, 3, 4] as const).map((detail) => triangles(buildReferenceScene(geometry, { detail }).object));
     expect(counts[2]).toBeGreaterThan(counts[1]);
     expect(counts[3]).toBeGreaterThan(counts[2]);

@@ -3,7 +3,7 @@ import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { applyOperations } from "@/lib/model/operations";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import { compileConstruction } from "@/lib/vision/construction";
-import { executeArchitecturalTool } from "@/lib/vision/tools";
+import { executeArchitecturalTool, type ArchitecturalToolContext } from "@/lib/vision/tools";
 
 const assembly = (): ConstructionPlan => ConstructionPlan.parse({
   title: "Forked rain canopy and a lantern", references: [], assumptions: [],
@@ -40,6 +40,23 @@ const assembly = (): ConstructionPlan => ConstructionPlan.parse({
 });
 
 describe("composable architectural programs", () => {
+  it("stages an unfamiliar DSL assembly before a building plan and compiles it without losing the source definition", () => {
+    const plan = assembly();
+    const definition = plan.programs!.definitions[0];
+    const context: ArchitecturalToolContext = { sourceCount: 0 };
+    expect(executeArchitecturalTool("create_reusable_assembly", { definition }, context)).toMatchObject({ ok: true, data: { staged: true } });
+    const bare = { ...plan, programs: { definitions: [], instances: [{ key: "bay", definition: "branch", at: [2, 3], level: 0 }] } };
+    expect(executeArchitecturalTool("create_architectural_program", { plan: bare }, context)).toMatchObject({ ok: true, data: { programDefinitions: 1 } });
+    expect(context.plan?.programs?.definitions[0]).toEqual(definition);
+    expect(context.pendingDefinitions).toEqual([]);
+    const result = executeArchitecturalTool("execute_construction_program", {}, context);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.counts).toBeDefined();
+    const direct: ArchitecturalToolContext = { sourceCount: 0 };
+    expect(executeArchitecturalTool("create_reusable_assembly", { definition }, direct).ok).toBe(true);
+    expect(executeArchitecturalTool("execute_construction_program", { plan: bare }, direct).ok).toBe(true);
+    expect(direct.compiledPlan?.programs?.definitions[0]).toEqual(definition);
+  });
   it("retrieves a saved custom assembly without exposing a mutable source or changing the model", () => {
     const plan = assembly();
     const context = { sourceCount: 0, savedPlan: plan };

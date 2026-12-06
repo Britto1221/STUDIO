@@ -126,7 +126,12 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
         body: surface.material, accent: surfaces.get(surface.kind, shade(color, 0.86)), frame: frameMaterial, glass: glassMaterial,
         leaf: surfaces.get("timber", "#574236"), tile: tileSize(surface.kind),
       }, detail as FacadeDetail);
-      for (const mesh of meshes) assembly.add(mesh);
+      for (const mesh of meshes) {
+        // Fine trim is visible in the colour pass. Its dense, shallow relief adds hundreds of
+        // shadow submissions without a meaningful silhouette change, especially on software GPUs.
+        if (mesh.userData.lod === 4) mesh.castShadow = false;
+        assembly.add(mesh);
+      }
       continue;
     }
     function ribbon(from: number, to: number, bottom: number, top: number, depth: number, material: THREE.Material, kind: string, inset = 0) {

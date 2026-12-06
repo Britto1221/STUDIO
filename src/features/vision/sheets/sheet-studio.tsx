@@ -81,7 +81,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     return () => { disposed = true; urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [geometry]);
 
-  const activeFormat = draftState.kind ?? kind ?? "concept_sheet";
+  const activeFormat = draftState.kind ?? kind ?? (geometry ? "competition_sheet" : "concept_sheet");
   const size = draftState.size ?? initialSize ?? "A3";
   const orientation = draftState.orientation ?? initialOrientation ?? "landscape";
   const recipe = sheetRecipes[activeFormat];
