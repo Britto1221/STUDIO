@@ -726,10 +726,11 @@ const TOOLS: AnyToolSpec[] = [
       if (!compiled.geometry) {
         return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
       }
-      ctx.model = { ...compiled.geometry, ...(ctx.spatialProgram && !compiled.geometry.design ? { design: {
+      const model: Geometry = { ...compiled.geometry, ...(ctx.spatialProgram && !compiled.geometry.design ? { design: {
         typology: ctx.spatialProgram.typology, composition: "freeform", intent: ctx.spatialProgram.intent.slice(0, 240),
       } } : {}) };
-      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
+      const report = inspectModel(model, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
+      ctx.model = model;
       ctx.compiledPlan = structuredClone(plan);
       ctx.pendingDefinitions = [];
       ctx.compiledSpatialProgram = ctx.spatialProgram ? structuredClone(ctx.spatialProgram) : undefined;

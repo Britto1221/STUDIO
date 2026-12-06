@@ -106,7 +106,7 @@ The interactive viewport now avoids PMREM environment generation on detected sof
 
 ## Free-tier live evaluation
 
-The engine correction pass confirmed the new **Studio** project’s Free tier in Google AI Studio. The configured key matched the dashboard's masked entry, and read-only model metadata for Hydrogen and Flash-Lite returned HTTP 200. The held-out generation run has been deferred until after implementation. [Per-brief failure analysis and engine changes](acceptance/2026-12-06/generation-failure-analysis.md)
+The engine correction pass matched the configured key to the **Studio** project and received HTTP 200 from read-only Hydrogen and Flash-Lite model metadata. During corrected-engine validation, that same project showed **Free tier unavailable** and instructed the owner to set up paid billing. The current project is blocked for free generation even though it can access model metadata. No live generation was sent. [Per-brief failure analysis and engine changes](acceptance/2026-12-06/generation-failure-analysis.md)
 
 The follow-up directive authorizes Gemini's free tier with a paid ceiling of $0 and allows local jury implementation before independent acceptance. Google AI Studio showed **Default Gemini Project** on the free tier with `gemini-4-hydrogen` at **5 RPM, 250,000 input TPM and 20 RPD**. It also showed `gemini-3.5-flash-lite` at **15 RPM, 250,000 input TPM and 500 RPD**. The prior rate-limit notice on the dashboard describes observed usage, separate from the displayed quota.
 

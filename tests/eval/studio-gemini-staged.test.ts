@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/server", () => ({ currentUser: async () => ({ id: auth.i
 
 const cases = {
   cinema: [
-    "Develop an editable single-screen cinema for a 24 m × 36 m infill site with a public street to the south. Include a 48-seat auditorium with a screen and central aisle, an entry lobby with a ticket desk, an accessible toilet, and a separate projection/service room. Provide the actual rooms and connections, then furnish and inspect the building.",
+    "Develop an editable independent cinema for a 28 m × 38 m infill site with a public street to the south. Provide a 48-seat auditorium and a 24-seat screening room, each with a screen and stepped seating. Include an entry lobby, ticket desk, concessions, accessible toilets and a separate projection/service route. Model and furnish the actual rooms and connections, then develop and inspect the exterior.",
     "Continue the same cinema. Inspect the spatial program and geometry first. Add the missing elements identified by the inspection, preserve the existing layout, and capture exterior and interior viewpoints.",
   ],
   school: [
@@ -25,9 +25,17 @@ const cases = {
     "Develop your first concept into an editable model. Include the rooms, doors, shaded teaching court, orientation and climate measures, classroom furnishings and actual connections. Inspect the result and capture relevant views.",
     "Continue the same learning centre, use the spatial check to identify missing requirements, make targeted corrections, and capture the finished views.",
   ],
+  mosque: [
+    "Develop an original neighbourhood mosque on a corner plot, with a prayer hall, sheltered arrival, separate ablution rooms, an accessible public route and a planted forecourt. Adapt Studio's real source-derived Taj Mahal dome assembly to fit the new roof. This is an original building. Discover and place the pinned source assembly, combine it with independently editable registry components, and inspect the supports, materials and interior.",
+    "Inspect and refine the mosque. Verify the recorded source of the dome, its support and scale, and the ablution-to-prayer route. Preserve unrelated geometry and capture exterior and interior views.",
+  ],
   assembly: [
     "Design a small editable waterside visitor and repair shelter. Include a reception, a dry repair room and an outdoor covered waiting area. Reuse a known building component and independently design a parametrically repeated device to deflect splash while admitting breezes. Create, save and place that new reusable assembly, and inspect the result.",
     "In this separate conversation in the same project, use the reusable assembly that was saved for the waterside shelter. Adapt one of its parameters to make a smaller instance for a sheltered queue at a new visitor kiosk. Build and inspect the new model, preserving the first design.",
+  ],
+  organic: [
+    "Create an original editable estuary arts centre on a site that bends along the water. Provide a workshop and wash-up room, a sound-separated community hall, two galleries, toilets and an entry spine. Develop meaningful curved walls and an original continuous roof supported by an understandable structural rhythm. Use suitable reusable components, furnish the interior and inspect circulation and roof supports.",
+    "Continue the same estuary centre. Reinspect the actual rooms, access, interior fixtures and roof supports. Correct the most consequential validated gaps and capture exterior, roof-off and interior views.",
   ],
 } as const;
 

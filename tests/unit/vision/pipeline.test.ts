@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import * as inspection from "@/lib/architecture/inspect";
-import { ArchitecturalToolContext, ARCHITECTURAL_TOOL_DECLARATIONS, executeArchitecturalTool } from "@/lib/vision/tools";
+import { ArchitecturalToolContext, ARCHITECTURAL_TOOL_DECLARATIONS, chatToolDeclarations, executeArchitecturalTool } from "@/lib/vision/tools";
 import { materialColour } from "@/lib/model/materials";
 import { compileAndInspectConstruction, deriveKnowledgeContext, runArchitecturalPipeline } from "@/lib/vision/pipeline";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import { SketchModel } from "@/lib/vision/schemas";
+import { SpatialProgram } from "@/lib/vision/spatial-program";
 import trace from "../../fixtures/sketches/school-plan-a.trace.json";
 
 const basePlan = (): ConstructionPlan => ConstructionPlan.parse({
@@ -76,6 +77,41 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     expect(ctx.knowledgeDigest).toBeTruthy();
     expect(ctx.precedents.length).toBeGreaterThan(0);
     expect(ctx.precedentDigest).toBeTruthy();
+  });
+
+  it("appends storeys before compiling and exposes only the tools needed at each stage", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0 };
+    const declarations = () => chatToolDeclarations(ctx, true);
+    const toolNames = () => declarations().map(({ name }) => name);
+    expect(toolNames()).toContain("create_spatial_program");
+    expect(toolNames()).not.toContain("create_architectural_program");
+    const program = SpatialProgram.parse({ typology: "Studio", intent: "Two floors", siteContext: "Urban infill",
+      spaces: [0, 1].map((level) => ({ id: `studio-${level}`, name: `Studio ${level}`, category: level ? "program" : "arrival",
+        zone: "public", level, targetAreaM2: 70, daylight: "filtered", acoustics: "buffered" })),
+      circulation: { primarySpine: "Entrance", verticalCores: ["Stair"], entrances: ["Front door"] },
+      hierarchy: { level1Site: "Street", level2Massing: "Stacked", level3Structure: "Frame", level4Envelope: "Walls", level5Detailing: "Finish" } });
+    expect(executeArchitecturalTool("create_spatial_program", { program }, ctx).ok).toBe(true);
+    const primary = declarations().find(({ name }) => name === "create_architectural_program");
+    const full = ARCHITECTURAL_TOOL_DECLARATIONS.find(({ name }) => name === "create_architectural_program");
+    expect(JSON.stringify(primary).length).toBeLessThan(JSON.stringify(full).length / 2);
+    const [ground] = basePlan().levels;
+    expect(executeArchitecturalTool("create_architectural_program", { plan: basePlan() }, ctx).ok).toBe(true);
+    expect(toolNames()).toContain("stage_construction_storey");
+    const upper = { ...ground, name: "Upper studio", rooms: [{ spaceId: "studio-1", label: "Upper studio", outline: ground.perimeter.map(({ at }) => at) }] };
+    expect(executeArchitecturalTool("stage_construction_storey", { index: 2, storey: upper }, ctx).ok).toBe(false);
+    expect(ctx.plan?.levels).toEqual([ground]);
+    expect(executeArchitecturalTool("stage_construction_storey", { index: 1, storey: upper }, ctx).ok).toBe(true);
+    expect(ctx.plan?.levels[0]).toEqual(ground);
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    expect(ctx.model?.rooms).toEqual([expect.objectContaining({ programSpaceId: "studio-1", levelId: "level-2" })]);
+    expect(ctx.model?.walls[0]).toMatchObject({ id: "level-1-wall-1", a: ground.perimeter[0].at });
+    expect(toolNames()).toContain("apply_targeted_correction");
+    expect(toolNames()).not.toContain("execute_construction_program");
+    expect(toolNames()).not.toContain("create_reusable_assembly");
+    expect(executeArchitecturalTool("list_available_components", { category: "opening", needsCustomDefinition: true }, ctx).ok).toBe(true);
+    expect(toolNames()).toContain("create_reusable_assembly");
+    expect(toolNames()).toContain("place_rakuraku_window");
+    expect(toolNames()).not.toContain("place_taj_dome_assembly");
   });
 
   it("executes the full multi-step tool loop: knowledge -> precedent -> assembly -> program -> compile -> inspect -> repair", async () => {

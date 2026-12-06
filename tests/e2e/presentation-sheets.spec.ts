@@ -95,6 +95,41 @@ test("saves an editable model-linked jury sheet and inherits its draft for a new
   expect(data?.map(({ parent_id }) => parent_id).sort()).toEqual([first, next].sort());
 });
 
+test("exports a named ground-floor plan with the incomplete-design label", async ({ page }, info) => {
+  test.skip(process.env.E2E_LIVE === "1" || info.project.name !== "desktop", "Uses an authored model in the isolated desktop browser.");
+  test.setTimeout(120_000);
+  const credentials = { email: process.env.E2E_TEST_EMAIL!, password: process.env.E2E_TEST_PASSWORD! };
+  const database = createClient(`http://127.0.0.1:${process.env.E2E_MOCK_PORT}`, "mock-publishable-key-for-local-tests",
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await database.auth.signInWithPassword(credentials)).error).toBeNull();
+  const fixture = benchmarks[0];
+  const [ground, ...upper] = fixture.plan.levels;
+  const { geometry, issues } = compileConstruction({ ...fixture.plan, levels: [{ ...ground, rooms: [{
+    spaceId: "ground", label: "Ground-floor studio", outline: ground.perimeter.map(({ at }) => at),
+  }] }, ...upper] }, fixture.sources);
+  expect(geometry, issues.join(" | ")).toBeTruthy();
+  const id = randomUUID();
+  expect((await database.from("artifacts").insert({ id, kind: "3d_model", title: "Studio drawing check",
+    payload: { geometry, architecturalStatus: "incomplete_draft" } })).error).toBeNull();
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(credentials.email);
+  await page.getByLabel("Password", { exact: true }).fill(credentials.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  await page.goto(`/app/creations/${id}/sheet`);
+  const sheet = page.getByRole("article", { name: "Sheet preview" });
+  await expect(sheet.getByText("Incomplete design draft", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("img", { name: "Ground-floor plan with named spaces and a metre scale" })).toBeVisible({ timeout: 60_000 });
+  for (const format of ["PNG", "PDF"] as const) {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();
+    const bytes = await readFile((await (await download).path())!);
+    if (format === "PNG") expect(await sharp(bytes).metadata()).toMatchObject({ format: "png", width: 2480, height: 1753 });
+    else expect(bytes.toString("latin1")).toMatch(/\/Count\s*1\b/);
+    await writeFile(info.outputPath(`named-plan-draft.${format.toLowerCase()}`), bytes);
+  }
+});
+
 test("creates a sheet in Vision and downloads its PNG and PDF", async ({ page }, testInfo) => {
   test.skip(process.env.E2E_LIVE === "1" || testInfo.project.name !== "desktop", "Local synthetic account and desktop only.");
   test.setTimeout(120_000);

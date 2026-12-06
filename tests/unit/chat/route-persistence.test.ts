@@ -244,10 +244,10 @@ describe("chat persistence failures", () => {
       key: "louver01", label: "Louver Module", role: "envelope",
       forms: [{ key: "fin", form: { kind: "extrude", role: "screen", label: "Fin", outline: [[0, 0], [0.2, 0], [0.2, 0.5], [0, 0.5]], height: 2 } }],
     };
-    mocks.list.mockResolvedValueOnce([{
-      id: "prior-model", kind: "3d_model", conversation_id: "other-conv",
+    mocks.list.mockImplementation(async (_client, filters) => filters.kind === "3d_model" && filters.projectId === null ? [{
+      id: "prior-model", kind: "3d_model", conversation_id: "other-conv", updated_at: "2026-12-06T00:00:00Z",
       payload: { geometry: { programs: { definitions: [savedDef, { key: "bad" }], instances: [] } } },
-    }]);
+    }] : []);
     await POST(request());
     expect(mocks.orchestrate.mock.calls[0][0].savedDefinitions).toEqual([savedDef]);
   });
