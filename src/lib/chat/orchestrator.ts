@@ -634,7 +634,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
     const lead = refIntel.blueprints[0];
     return {
       replyText: lead
-        ? `For **${lead.typology}** (${lead.ifcClass}), Studio's verified reference index prioritises ${lead.circulationPattern} Structural strategy: ${lead.structuralStrategy}. Envelope: ${lead.layers.envelope}.`
+        ? `For **${lead.typology}** (${lead.ifcClass}), Studio's curated reference index suggests ${lead.circulationPattern} Structural strategy: ${lead.structuralStrategy}. Envelope: ${lead.layers.envelope}.`
         : "Retrieved Studio's IFC spatial hierarchy principles and architectural component recipes. Tell me the building type or element you're working on and we can compose a SpatialProgram or 3D study.",
       blocks,
       toolCalls,
@@ -644,7 +644,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   // 9. Conversational general fallback (plain, helpful, honest about workspace capabilities)
   const projNote = input.projectContext ? ` Working within project **${input.projectContext.name}**.` : "";
   return {
-    replyText: `Ready when you are.${projNote} Ask me to:\n- **Design or edit a 3D model** (for example: *"Build a single-storey courtyard pavilion with perimeter colonnade"*)\n- **Run architectural calculations** (staircase risers, accessible ramp gradient, FAR / ground coverage, scale conversion, concrete & brick quantities)\n- **Create a material palette, sheet layout, or check geometry protection**`,
+    replyText: `Ready when you are.${projNote} Ask me to:\n- **Design or edit a 3D model** (for example: *"Build a single-storey courtyard pavilion with perimeter colonnade"*)\n- **Run architectural calculations** (staircase risers, accessible ramp gradient, FAR / ground coverage, scale conversion, concrete & brick quantities)\n- **Create a material palette or check geometry protection**`,
     blocks: [],
     toolCalls,
   };

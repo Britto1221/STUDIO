@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
 import { BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial } from "three";
-import { indexMonumentScene, loadMonumentScene, monumentPartAtHit } from "@/lib/architecture/monument-scene";
+import { indexMonumentScene, loadMonumentScene, monumentPartAtHit, monumentPartBounds } from "@/lib/architecture/monument-scene";
 import { buildRedFort } from "@/lib/architecture/vendor/monuments/monuments/red-fort.js";
 import { detail } from "@/lib/architecture/vendor/monuments/detail.js";
 import { resetParts } from "@/lib/architecture/vendor/monuments/anatomy.js";
@@ -11,6 +11,19 @@ import { buildTajDomeAssembly } from "@/lib/architecture/taj-dome-assembly";
 import { exportSceneGlb } from "@/features/vision/export/model";
 
 describe("bounded monument scene adapter", () => {
+  it("fits source part markers after parent transforms, including batched geometry", () => {
+    const root = new Group();
+    const parent = new Group();
+    parent.position.set(10, 2, -3);
+    const marker = new Group();
+    marker.userData.partMark = { key: "gateway", box: [-1, 0, -2, 1, 4, 2] };
+    parent.add(marker); root.add(parent);
+    const scene = indexMonumentScene(root);
+    const bounds = monumentPartBounds(scene, "gateway");
+    expect(bounds?.min.toArray()).toEqual([9, 2, -5]);
+    expect(bounds?.max.toArray()).toEqual([11, 6, -1]);
+    expect(monumentPartBounds(scene, "missing")).toBeNull();
+  });
   it("keeps semantic hierarchy and shared geometry while charging for instances", () => {
     const root = new Group();
     const part = new Group();

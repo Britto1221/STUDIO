@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { expect, test } from "./local-test";
 import sharp from "sharp";
 import { elementsFromLayout } from "../../src/lib/vision/layout-elements";
@@ -104,6 +104,10 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
     await page.locator("summary").filter({ hasText: "Presentation sheet" }).click();
     const modelImage = page.getByRole("img", { name: "Exterior view generated from the current model" });
     await expect(modelImage).toBeVisible({ timeout: 45_000 });
+    const elevation = page.getByRole("img", { name: "Front elevation generated from the current model" });
+    await expect(elevation).toBeVisible();
+    await elevation.evaluate((image: HTMLImageElement) => image.decode());
+    expect(await elevation.getAttribute("src")).not.toEqual(await modelImage.getAttribute("src"));
     await page.getByLabel("Edit section").selectOption("exterior");
     await page.getByLabel("Exterior visualisation", { exact: true }).fill("Model-derived exterior view.");
     await expect(modelImage).toBeVisible();
@@ -121,10 +125,16 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
     expect(range).toBeGreaterThan(20);
     const sheetEvent = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download PNG", exact: true }).click();
-    expect((await sharp(await readFile((await (await sheetEvent).path())!)).metadata()).format).toBe("png");
+    const sheetPng = await readFile((await (await sheetEvent).path())!);
+    await writeFile(info.outputPath("model-linked-sheet.png"), sheetPng);
+    await info.attach("Model-linked sheet", { body: sheetPng, contentType: "image/png" });
+    expect((await sharp(sheetPng).metadata()).format).toBe("png");
     const pdfEvent = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download PDF", exact: true }).click();
-    const pdf = (await readFile((await (await pdfEvent).path())!)).toString("latin1");
+    const pdfBytes = await readFile((await (await pdfEvent).path())!);
+    await writeFile(info.outputPath("model-linked-sheet.pdf"), pdfBytes);
+    await info.attach("Model-linked sheet PDF", { body: pdfBytes, contentType: "application/pdf" });
+    const pdf = pdfBytes.toString("latin1");
     expect(pdf).toMatch(/^%PDF-/);
     expect(pdf).toMatch(/\/Subtype\s*\/Image\b/);
   }

@@ -3,8 +3,8 @@ import { createReferenceCamera, defaultOrientation, sizeReferenceCamera } from "
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import type { Geometry } from "@/lib/vision/schemas";
 
-/** Render a bounded, model-derived exterior view for the presentation, without changing the editor camera. */
-export async function presentationModelView(geometry: Geometry): Promise<Blob> {
+/** Render bounded views from one model revision without changing the editor camera. */
+export async function presentationModelViews(geometry: Geometry): Promise<{ exterior: Blob; elevation: Blob }> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
   const geometries = new Set<THREE.BufferGeometry>();
@@ -23,12 +23,16 @@ export async function presentationModelView(geometry: Geometry): Promise<Blob> {
     scene.add(sun);
     const bounds = new THREE.Box3().setFromObject(built.object);
     if (bounds.isEmpty()) throw new Error("The model has no visible geometry to capture.");
-    const view = "perspective";
-    const camera = createReferenceCamera(bounds, view, defaultOrientation(view, { axis: "x", position: 50, flipped: false }));
-    sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
     await built.ready();
-    renderer.render(scene, camera.camera);
-    return await new Promise<Blob>((resolve, reject) => renderer.domElement.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The model view could not be captured.")), "image/png"));
+    const capture = async (view: "perspective" | "front") => {
+      const camera = createReferenceCamera(bounds, view, defaultOrientation(view, { axis: "x", position: 50, flipped: false }));
+      sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
+      renderer.render(scene, camera.camera);
+      return await new Promise<Blob>((resolve, reject) => renderer.domElement.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The model view could not be captured.")), "image/png"));
+    };
+    const exterior = await capture("perspective");
+    const elevation = await capture("front");
+    return { exterior, elevation };
   } finally {
     geometries.forEach((item) => item.dispose());
     built?.materials.forEach((item) => item.dispose());

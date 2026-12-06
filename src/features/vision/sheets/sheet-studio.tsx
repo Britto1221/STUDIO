@@ -40,7 +40,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [modelView, setModelView] = useState<{ geometry: Geometry; image: SheetImage }>();
+  const [modelView, setModelView] = useState<{ geometry: Geometry; exterior: SheetImage; elevation: SheetImage }>();
   const [modelViewError, setModelViewError] = useState("");
   const preview = useRef<HTMLDivElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
@@ -61,14 +61,18 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   useEffect(() => {
     if (!geometry) return;
     let disposed = false;
-    let url: string | undefined;
-    void import("./model-view").then(({ presentationModelView }) => presentationModelView(geometry)).then((blob) => {
+    const urls: string[] = [];
+    void import("./model-view").then(({ presentationModelViews }) => presentationModelViews(geometry)).then((images) => {
       if (disposed) return;
-      url = URL.createObjectURL(blob);
-      setModelView({ geometry, image: { src: url, label: "Exterior view generated from the current model" } });
+      const exterior = URL.createObjectURL(images.exterior);
+      urls.push(exterior);
+      const elevation = URL.createObjectURL(images.elevation);
+      urls.push(elevation);
+      setModelView({ geometry, exterior: { src: exterior, label: "Exterior view generated from the current model" },
+        elevation: { src: elevation, label: "Front elevation generated from the current model" } });
       setModelViewError("");
     }).catch(() => { if (!disposed) setModelViewError("The model view could not be generated. You can choose an image for the sheet."); });
-    return () => { disposed = true; if (url) URL.revokeObjectURL(url); };
+    return () => { disposed = true; urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [geometry]);
 
   const activeFormat = format ?? kind ?? "concept_sheet";
@@ -85,7 +89,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     return edits[id]?.text ?? (proposed ? draft[id] ?? "" : "");
   };
   const getImage = (id: SheetSectionId) => edits[id]?.upload ?? assets.find((asset) => asset.id === edits[id]?.assetId)
-    ?? (id === "exterior" && !Object.hasOwn(edits[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry ? modelView.image : undefined);
+    ?? (recipe.sections.some((section) => section === id) && !Object.hasOwn(edits[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry
+      ? id === "exterior" ? modelView.exterior : id === "sections_elevations" ? modelView.elevation : undefined : undefined);
   const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id) }))
     .filter(({ text, image }) => text || image);
   const { width, height } = sheetDimensions(size, orientation);

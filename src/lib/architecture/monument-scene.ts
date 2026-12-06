@@ -27,6 +27,23 @@ export function monumentPartAtHit(scene: MonumentScene, hit: THREE.Intersection)
   return null;
 }
 
+/** Bounding box for tagged source parts, including markers retained after source batching. */
+export function monumentPartBounds(scene: MonumentScene, part: string): THREE.Box3 | null {
+  const result = new THREE.Box3();
+  scene.root.updateMatrixWorld(true);
+  for (const node of scene.components.get(part) ?? []) {
+    const marker = node.userData.partMark as { box?: unknown } | undefined;
+    if (Array.isArray(marker?.box) && marker.box.length === 6 && marker.box.every((n: unknown) => typeof n === "number" && Number.isFinite(n))) {
+      const values = marker.box as number[];
+      const box = new THREE.Box3(new THREE.Vector3(values[0], values[1], values[2]), new THREE.Vector3(values[3], values[4], values[5]));
+      if (!box.isEmpty()) result.union(box.applyMatrix4(node.matrixWorld));
+    } else {
+      result.union(new THREE.Box3().setFromObject(node));
+    }
+  }
+  return result.isEmpty() ? null : result;
+}
+
 /** Index an upstream scene in place, preserving hierarchy, shared resources and instancing. */
 export function indexMonumentScene(root: THREE.Object3D, budget: MonumentBudget = MONUMENT_BUDGET): MonumentScene {
   const geometries = new Set<THREE.BufferGeometry>();

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { expect, test } from "./local-test";
 
@@ -20,11 +20,45 @@ test(`builds and reopens the actual ${name} source artifact without a provider c
   const viewer = page.getByRole("dialog", { name: `${name} 3D model viewer` });
   await expect(viewer.getByRole("button", { name: "Capture PNG" })).toBeEnabled({ timeout: 60_000 });
   await expect(viewer.locator("canvas")).toBeVisible();
+  await expect(viewer.getByRole("button", { name: "Fit selected" })).toBeDisabled();
+  await viewer.getByRole("button", { name: "Fit all" }).click();
   const pngEvent = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Capture PNG" }).click();
   const png = await readFile((await (await pngEvent).path())!);
+  await writeFile(info.outputPath("source-perspective.png"), png);
+  await info.attach("Source model perspective", { body: png, contentType: "image/png" });
   expect(png.subarray(0, 8)).toEqual(Buffer.from("89504e470d0a1a0a", "hex"));
   expect((await sharp(png).stats()).channels[0].stdev).toBeGreaterThan(5);
+  if (name === "Qutub Minar") {
+    const canvas = viewer.locator("canvas");
+    const size = await canvas.boundingBox();
+    if (!size) throw new Error("The source canvas has no size.");
+    await canvas.click({ position: { x: size.width * 0.52, y: size.height * 0.49 } });
+    await expect(viewer.getByRole("button", { name: "Fit selected" })).toBeEnabled();
+    await viewer.getByRole("button", { name: "Fit selected" }).click();
+    const detailEvent = page.waitForEvent("download");
+    await viewer.getByRole("button", { name: "Capture PNG" }).click();
+    const detail = await readFile((await (await detailEvent).path())!);
+    await writeFile(info.outputPath("source-selected.png"), detail);
+    expect(detail.equals(png)).toBe(false);
+    await viewer.getByRole("button", { name: "Fit all" }).click();
+  }
+  if (name === "Red Fort") {
+    for (const preset of ["Top", "Rear", "Left", "Right", "Isometric", "Aerial", "3D"]) {
+      const button = viewer.getByRole("button", { name: preset, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+    }
+  }
+  await viewer.getByRole("button", { name: "Front", exact: true }).click();
+  await expect(viewer.getByRole("button", { name: "Front", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const frontEvent = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Capture PNG" }).click();
+  const front = await readFile((await (await frontEvent).path())!);
+  await writeFile(info.outputPath("source-front.png"), front);
+  await info.attach("Source model front", { body: front, contentType: "image/png" });
+  expect(front.subarray(0, 8)).toEqual(Buffer.from("89504e470d0a1a0a", "hex"));
+  expect(front.equals(png)).toBe(false);
   const glbEvent = page.waitForEvent("download", { timeout: 60_000 });
   await viewer.getByRole("button", { name: "Export GLB" }).click();
   const glb = await readFile((await (await glbEvent).path())!);
