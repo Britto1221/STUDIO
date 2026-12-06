@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formClipPlane, formCurveKinds, formPoint3, formProfile, formRoles } from "../geometry/form-schema";
-import { ComponentWire } from "../geometry/component-schema";
+import { COMPONENT_TYPES, ComponentWire } from "../geometry/component-schema";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { MATERIAL_NAMES, type MaterialName } from "../model/materials";
 
@@ -128,7 +128,7 @@ export const Programs = z.strictObject({
     components: z.array(z.strictObject({
       key: programKey, observed: z.boolean().optional(),
       component: z.strictObject({
-        type: z.enum(["dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress", "seating"]),
+        type: z.enum(COMPONENT_TYPES),
         label, on: label.optional(), offset: coordinate.optional(), at: point, rotation: z.number().min(-360).max(360).optional(),
         shape: z.string().max(24).optional(), arch: z.string().max(24).optional(),
         radius: distance.optional(), height: distance.optional(), width: distance.optional(), length: distance.optional(),

@@ -19,8 +19,17 @@ export const TOWER_CAPS = ["none", "flat", "dome", "onion", "cone", "pointed"] a
 export const MOULDING_PROFILES = ["fillet", "torus", "cornice", "cyma", "chhajja", "crenellation", "dentil"] as const;
 export const COLUMN_ORDERS = ["plain", "tuscan", "doric", "ionic", "corinthian", "composite", "lotus"] as const;
 export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star", "balusters", "tracery", "star-cross"] as const;
+export const TRUSS_SHAPES = ["warren", "pratt", "bowstring", "arched", "space-frame"] as const;
+export const LOUVER_SHAPES = ["vertical", "horizontal", "eggcrate"] as const;
+export const BALCONY_GUARDS = ["solid", "posts", "glass"] as const;
+export const SKYLIGHT_SHAPES = ["gable", "pyramid", "barrel", "monitor"] as const;
+export const STAIRCASE_SHAPES = ["straight", "l-shaped", "u-shaped", "spiral"] as const;
+export const FURNITURE_SHAPES = ["desk-chair", "table-group", "bench", "reception-counter", "bookshelf", "bed", "workstation", "exhibition-plinth"] as const;
+export const FIXTURE_SHAPES = ["screen", "lectern", "acoustic-baffle", "pendant-light", "kiosk", "check-in-island", "sanitary-pod"] as const;
+export const LANDSCAPE_SHAPES = ["tree", "planter", "water-basin", "stepped-terrace", "bollard-row", "paved-plaza"] as const;
 export const COMPONENT_TYPES = [
   "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress", "seating",
+  "truss", "canopy", "louver", "balcony", "skylight", "staircase", "ramp", "furniture", "fixture", "landscape",
 ] as const;
 export type ArchShape = (typeof ARCH_SHAPES)[number];
 export type ComponentType = (typeof COMPONENT_TYPES)[number];
@@ -71,6 +80,49 @@ export const ComponentSpec = z.discriminatedUnion("type", [
     rowSpacing: length, stepHeight: offset, seatSpacing: length, seatWidth: length,
     seatDepth: length, seatHeight: length, thickness: length, aisleWidth: offset,
     ring: length.optional(), sweep: z.number().min(1).max(120).optional(),
+  }),
+  z.object({
+    type: z.literal("truss"), length, span: length, height: length, depth: length.optional(),
+    bays: z.number().int().min(1).max(32), shape: z.enum(TRUSS_SHAPES),
+  }),
+  z.object({
+    type: z.literal("canopy"), width: length, depth: length, height: length, thickness: length,
+    slopeDeg: z.number().min(-30).max(30).optional(), columns: z.boolean().optional(),
+    count: z.number().int().min(1).max(16).optional(),
+  }),
+  z.object({
+    type: z.literal("louver"), width: length, height: length, depth: length,
+    count: z.number().int().min(2).max(48), tiltDeg: z.number().min(-75).max(75).optional(),
+    shape: z.enum(LOUVER_SHAPES),
+  }),
+  z.object({
+    type: z.literal("balcony"), width: length, depth: length, height: length, thickness: length,
+    shape: z.enum(BALCONY_GUARDS),
+  }),
+  z.object({
+    type: z.literal("skylight"), width: length, length, height: length,
+    bays: z.number().int().min(1).max(16), shape: z.enum(SKYLIGHT_SHAPES),
+  }),
+  z.object({
+    type: z.literal("staircase"), width: length, height: length, length,
+    shape: z.enum(STAIRCASE_SHAPES), railing: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("ramp"), width: length, height: length, length,
+    railing: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("furniture"), shape: z.enum(FURNITURE_SHAPES),
+    width: length, depth: length, height: length, count: z.number().int().min(1).max(16).optional(),
+  }),
+  z.object({
+    type: z.literal("fixture"), shape: z.enum(FIXTURE_SHAPES),
+    width: length, depth: length, height: length, count: z.number().int().min(1).max(24).optional(),
+  }),
+  z.object({
+    type: z.literal("landscape"), shape: z.enum(LANDSCAPE_SHAPES),
+    width: length.optional(), depth: length.optional(), height: length, radius: length.optional(),
+    count: z.number().int().min(1).max(16).optional(),
   }),
 ]);
 export type ComponentSpec = z.infer<typeof ComponentSpec>;
@@ -227,6 +279,28 @@ export function componentExtent(spec: ComponentSpec): { height: number; radius: 
       height: spec.thickness + (spec.rows - 1) * spec.stepHeight + spec.seatHeight,
       radius: spec.ring ? spec.ring + spec.rows * spec.rowSpacing : Math.hypot((spec.width ?? 0) / 2, spec.rows * spec.rowSpacing),
     };
+    case "truss": return { height: spec.height, radius: Math.hypot(spec.length / 2, (spec.depth ?? spec.span) / 2) };
+    case "canopy": return { height: spec.height + spec.thickness, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
+    case "louver": return { height: spec.height, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
+    case "balcony": return { height: spec.thickness + spec.height, radius: Math.hypot(spec.width / 2, spec.depth / 2) };
+    case "skylight": return { height: spec.height, radius: Math.hypot(spec.width / 2, spec.length / 2) };
+    case "staircase": return {
+      height: spec.height + (spec.railing ? 1.0 : 0),
+      radius: spec.shape === "spiral" ? Math.max(spec.width, spec.length / 2) : Math.hypot(spec.width / 2, spec.length / 2),
+    };
+    case "ramp": return { height: spec.height + (spec.railing ? 1.0 : 0), radius: Math.hypot(spec.width / 2, spec.length / 2) };
+    case "furniture": {
+      const span = spec.width * (spec.count ?? 1);
+      return { height: spec.height, radius: Math.hypot(span / 2, spec.depth / 2) };
+    }
+    case "fixture": {
+      const span = spec.width * (spec.count ?? 1);
+      return { height: spec.height, radius: Math.hypot(span / 2, spec.depth / 2) };
+    }
+    case "landscape": {
+      const r = spec.radius ?? Math.hypot((spec.width ?? 2) / 2, (spec.depth ?? 2) / 2);
+      return { height: spec.height, radius: r * Math.max(1, Math.min(4, spec.count ?? 1)) };
+    }
   }
 }
 
@@ -299,7 +373,16 @@ export function componentIssues(spec: ComponentSpec): string[] {
       if (seatingCapacity(spec) > 4000) issues.push("Seating: use multiple blocks and circulation breaks for more than 4,000 seats.");
       break;
     }
-    case "spire": case "buttress": break;
+    case "spire": case "buttress": case "truss": case "louver": case "balcony": case "skylight": case "furniture": case "fixture": case "landscape": break;
+    case "canopy":
+      if (spec.thickness >= spec.height) issues.push("Canopy: thickness must be smaller than height.");
+      break;
+    case "staircase":
+      if (spec.shape !== "spiral" && spec.length < spec.height * 0.5) issues.push("Staircase: run length is too steep for the rise.");
+      break;
+    case "ramp":
+      if (spec.length < spec.height * 4) issues.push("Ramp: run length is too steep for an accessible ramp (use at least 4x rise).");
+      break;
   }
   return issues;
 }
@@ -321,7 +404,8 @@ export function drumSides(spec: Extract<ComponentSpec, { type: "drum" }>) {
 /** Every named choice a component can take, in one list: the flat wire form cannot key a choice by type. */
 export const COMPONENT_CHOICES = [...new Set([
   ...DOME_PROFILES, ...VAULT_SHAPES, ...PLINTH_PLANS, ...SPIRE_SHAPES, ...TOWER_CAPS, ...MOULDING_PROFILES,
-  ...COLUMN_ORDERS, ...SCREEN_PATTERNS,
+  ...COLUMN_ORDERS, ...SCREEN_PATTERNS, ...TRUSS_SHAPES, ...LOUVER_SHAPES, ...BALCONY_GUARDS, ...SKYLIGHT_SHAPES,
+  ...STAIRCASE_SHAPES, ...FURNITURE_SHAPES, ...FIXTURE_SHAPES, ...LANDSCAPE_SHAPES,
 ])] as [string, ...string[]];
 
 const n = z.number().nullable().optional();
@@ -338,10 +422,12 @@ export const ComponentWire = z.object({
   pierWidth: n, stepHeight: n, inset: n, size: n, cell: n, entablature: n, ring: n, openingWidth: n, openingHeight: n,
   capHeight: n, finial: n, count: n, sides: n, ribs: n, bands: n, layers: n, pediment: n,
   rows: n, rowSpacing: n, seatSpacing: n, seatWidth: n, seatDepth: n, seatHeight: n, aisleWidth: n, sweep: n,
+  slopeDeg: n, tiltDeg: n,
   balconies: z.array(z.object({ height: z.number(), projection: z.number() })).max(4).nullable().optional(),
   outline: z.array(point).max(32).nullable().optional(),
   blind: z.boolean().nullable().optional(), columns: z.boolean().nullable().optional(),
   half: z.boolean().nullable().optional(), framed: z.boolean().nullable().optional(), fluted: z.boolean().nullable().optional(),
+  railing: z.boolean().nullable().optional(),
 });
 export type ComponentWire = z.infer<typeof ComponentWire>;
 
@@ -380,6 +466,46 @@ export function componentFromWire(wire: ComponentWire): Result {
       seatSpacing: w.seatSpacing ?? 0.55, seatWidth: w.seatWidth ?? 0.49, seatDepth: w.seatDepth ?? 0.46,
       seatHeight: w.seatHeight ?? 0.86, thickness: w.thickness ?? 0.22, aisleWidth: w.aisleWidth ?? 0,
       ring: w.ring, sweep: w.sweep,
+    }; break;
+    case "truss": candidate = {
+      length: w.length ?? w.span, span: w.span ?? w.length, height: w.height ?? 1.5, depth: w.depth,
+      bays: int(w.count) ?? 6, shape: choice(TRUSS_SHAPES, "warren"),
+    }; break;
+    case "canopy": candidate = {
+      width: w.width ?? 6, depth: w.depth ?? 3, height: w.height ?? 3.4, thickness: w.thickness ?? 0.22,
+      slopeDeg: w.slopeDeg, columns: w.columns ?? true, count: int(w.count) ?? 2,
+    }; break;
+    case "louver": candidate = {
+      width: w.width ?? 4, height: w.height ?? 3, depth: w.depth ?? 0.35,
+      count: int(w.count) ?? 10, tiltDeg: w.tiltDeg ?? 25, shape: choice(LOUVER_SHAPES, "vertical"),
+    }; break;
+    case "balcony": candidate = {
+      width: w.width ?? 4, depth: w.depth ?? 1.6, height: w.height ?? 1.05, thickness: w.thickness ?? 0.2,
+      shape: choice(BALCONY_GUARDS, "glass"),
+    }; break;
+    case "skylight": candidate = {
+      width: w.width ?? 4, length: w.length ?? w.width ?? 6, height: w.height ?? 1.2,
+      bays: int(w.count) ?? 4, shape: choice(SKYLIGHT_SHAPES, "gable"),
+    }; break;
+    case "staircase": candidate = {
+      width: w.width ?? 1.5, height: w.height ?? 3.2, length: w.length ?? 4.8,
+      shape: choice(STAIRCASE_SHAPES, "straight"), railing: w.railing ?? true,
+    }; break;
+    case "ramp": candidate = {
+      width: w.width ?? 1.5, height: w.height ?? 0.9, length: w.length ?? (w.height ?? 0.9) * 12,
+      railing: w.railing ?? true,
+    }; break;
+    case "furniture": candidate = {
+      shape: choice(FURNITURE_SHAPES, "desk-chair"),
+      width: w.width ?? 1.4, depth: w.depth ?? 0.8, height: w.height ?? 0.75, count: int(w.count) ?? 1,
+    }; break;
+    case "fixture": candidate = {
+      shape: choice(FIXTURE_SHAPES, "screen"),
+      width: w.width ?? 2.4, depth: w.depth ?? 0.6, height: w.height ?? 1.2, count: int(w.count) ?? 1,
+    }; break;
+    case "landscape": candidate = {
+      shape: choice(LANDSCAPE_SHAPES, "tree"),
+      width: w.width, depth: w.depth, height: w.height ?? 4.5, radius: w.radius, count: int(w.count) ?? 1,
     }; break;
   }
   const clean = Object.fromEntries(Object.entries({ type: w.type, ...candidate }).filter(([, v]) => v !== undefined));

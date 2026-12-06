@@ -274,21 +274,40 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     const custom = own.get(form.id);
     const component = form.kind === "component";
     const seating = component && form.component.type === "seating";
-    // Masonry components default to the building's wall colour in stone; domes and spires take the roof colour.
-    const kind: SurfaceKind = custom ? surfaceKind(custom.material) : component ? "stone"
+    const compType = component ? form.component.type : null;
+    const isTree = compType === "landscape" && form.component.type === "landscape" && form.component.shape === "tree";
+    const isWater = compType === "landscape" && form.component.type === "landscape" && form.component.shape === "water-basin";
+    const kind: SurfaceKind = custom ? surfaceKind(custom.material) : compType === "truss" || compType === "louver" ? "metal"
+      : compType === "furniture" ? "timber"
+      : compType === "fixture" ? "render"
+      : compType === "skylight" || compType === "balcony" || compType === "staircase" || compType === "ramp" ? "concrete"
+      : isTree ? "timber"
+      : component ? "stone"
       : form.role === "screen" || form.role === "rail" || form.role === "fixture" ? "frame"
       : form.role === "truss" ? "metal"
       : form.role === "atrium" ? "glass"
       : form.role === "landscape" ? "stone"
       : form.role === "balcony" || form.role === "shell" || form.role === "bridge" || form.role === "core" ? "concrete" : "roof";
-    const color = custom?.color ?? (component ? (form.role === "dome" && form.component.type === "dome") || form.role === "spire"
-      ? geometry.materials.roof : geometry.materials.walls
+    const defaultCompColor = compType === "truss" ? "#565d64"
+      : compType === "louver" ? "#9d7c58"
+      : compType === "furniture" ? "#b08a5a"
+      : compType === "fixture" ? "#dad5cc"
+      : isTree ? "#7a5c3e"
+      : isWater ? "#c4beb2"
+      : compType === "landscape" ? "#c9c2b5"
+      : (form.role === "dome" && compType === "dome") || form.role === "spire" ? geometry.materials.roof : geometry.materials.walls;
+    const color = custom?.color ?? (component ? defaultCompColor
       : form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);
     const body = surfaces.get(kind, color);
     const slots = (slot: ComponentSlot) => seating ? slot === "body" ? surfaces.get("concrete", geometry.materials.floor)
       : slot === "metal" ? surfaces.get("metal", "#353b40")
       : surfaces.get(custom ? kind : "frame", custom?.color ?? "#506779")
-      : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
+      : isTree && slot === "accent" ? surfaces.get("plaster", "#5c7c4a")
+      : compType === "landscape" && slot === "accent" ? surfaces.get("plaster", "#65824f")
+      : isWater && slot === "glass" ? surfaces.get("glass", "#6fa1ad")
+      : compType === "furniture" && slot === "accent" ? surfaces.get("render", "#5f6e78")
+      : compType === "fixture" && slot === "accent" ? surfaces.get("metal", "#3b4046")
+      : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", compType === "truss" || compType === "staircase" || compType === "ramp" || compType === "balcony" || compType === "skylight" ? "#454b52" : "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
     const group = buildFormMesh(form, body, form.role === "landscape" || form.role === "plinth" ? Math.max(tileSize(kind), 4.5) : tileSize(kind), slots, detail, chairs);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };

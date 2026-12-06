@@ -5,6 +5,8 @@ import type { Form } from "./form-schema";
 export const COMPONENT_ROLE: Record<ComponentType, Form["role"]> = {
   dome: "dome", drum: "dome", tower: "tower", arcade: "arcade", gateway: "gateway", vault: "vault", plinth: "plinth",
   colonnade: "colonnade", spire: "spire", moulding: "ornament", screen: "screen", buttress: "buttress", seating: "seating",
+  truss: "truss", canopy: "canopy", louver: "screen", balcony: "balcony", skylight: "roof",
+  staircase: "core", ramp: "core", furniture: "fixture", fixture: "fixture", landscape: "landscape",
 };
 
 /** Highest point of a form, in model units: what a form resting on it stands on. */

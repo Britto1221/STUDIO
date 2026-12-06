@@ -33,7 +33,8 @@ const COMPONENT_FIELDS = ["rotation", "radius", "topRadius", "height", "rise", "
   "springing", "pierWidth", "stepHeight", "inset", "size", "cell", "entablature", "ring", "openingWidth", "openingHeight",
   "capHeight", "finial", "bays", "openings", "steps", "count", "sides", "ribs", "bands", "stages", "flying",
   "profile", "arch", "shape", "plan", "cap", "order", "pattern", "blind", "columns", "layers", "pediment", "half", "framed", "fluted",
-  "rows", "rowSpacing", "seatSpacing", "seatWidth", "seatDepth", "seatHeight", "aisleWidth", "sweep"] as const;
+  "rows", "rowSpacing", "seatSpacing", "seatWidth", "seatDepth", "seatHeight", "aisleWidth", "sweep",
+  "slopeDeg", "tiltDeg", "railing"] as const;
 
 export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({

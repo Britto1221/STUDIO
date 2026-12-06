@@ -133,17 +133,27 @@ type ComponentCatalogEntry = {
 const COMPONENT_CATALOG: ComponentCatalogEntry[] = [
   { type: "colonnade", category: "structure", summary: "Linear or radial column row with classical/lotus orders, optional entablature and pediment.", fields: ["type", "length", "count", "radius", "height", "shape", "entablature", "ring", "fluted", "depth", "pediment"] },
   { type: "buttress", category: "structure", summary: "Stepped masonry pier or flying buttress against a wall.", fields: ["type", "height", "width", "depth", "count", "span"] },
+  { type: "truss", category: "structure", summary: "Long-span structural truss or 3D space-frame (warren, pratt, bowstring, arched, space-frame).", fields: ["type", "length", "span", "height", "depth", "count", "shape"] },
+  { type: "canopy", category: "roof", summary: "Cantilevered or column-supported architectural entrance canopy/shelter with underside ribs.", fields: ["type", "width", "depth", "height", "thickness", "slopeDeg", "columns", "count"] },
   { type: "arcade", category: "facade", summary: "Multi-bay arched gallery or colonnade opening.", fields: ["type", "length", "count", "depth", "height", "springing", "pierWidth", "arch", "columns"] },
   { type: "screen", category: "facade", summary: "Perforated jaali, mashrabiya, balustrade or Gothic tracery screen.", fields: ["type", "width", "height", "depth", "shape", "cell", "arch"] },
   { type: "moulding", category: "facade", summary: "Mitred cornice, chhajja eave, dentil or crenellated parapet along a plan outline.", fields: ["type", "outline", "shape", "size"] },
+  { type: "louver", category: "facade", summary: "Vertical, horizontal or eggcrate brise-soleil shading fin array with perimeter frame.", fields: ["type", "width", "height", "depth", "count", "tiltDeg", "shape"] },
+  { type: "balcony", category: "facade", summary: "Projecting balcony slab with solid parapet, post rail or glazed balustrade.", fields: ["type", "width", "depth", "height", "thickness", "shape"] },
   { type: "gateway", category: "opening", summary: "Framed arched portal, pishtaq or blind iwan recess with receding archivolts.", fields: ["type", "width", "height", "depth", "span", "springing", "arch", "blind", "layers", "framed"] },
   { type: "dome", category: "roof", summary: "Hemispherical, pointed, onion, elliptical or faceted dome with optional ribs and finial.", fields: ["type", "radius", "rise", "shape", "thickness", "count", "finial", "half"] },
   { type: "drum", category: "roof", summary: "Cylindrical or polygonal tambour supporting a dome, optionally pierced by arched openings.", fields: ["type", "radius", "height", "sides", "count", "openingWidth", "openingHeight", "arch", "thickness"] },
   { type: "vault", category: "roof", summary: "Barrel, pointed, groin, ribbed or cloister vault spanning a bay.", fields: ["type", "length", "span", "thickness", "shape"] },
+  { type: "skylight", category: "roof", summary: "Glazed roof lantern or monitor skylight (gable, pyramid, barrel, monitor) with curb and mullions.", fields: ["type", "width", "length", "height", "count", "shape"] },
+  { type: "staircase", category: "circulation", summary: "Articulated straight, L-shaped, U-shaped or spiral staircase with treads, stringer and guardrails.", fields: ["type", "width", "height", "length", "shape", "railing"] },
+  { type: "ramp", category: "circulation", summary: "Accessible sloped ramp with edge curbs, posts and handrails.", fields: ["type", "width", "height", "length", "railing"] },
   { type: "seating", category: "interior", summary: "Tiered straight or radial spectator seating block with aisles and articulated chairs.", fields: ["type", "width", "rows", "rowSpacing", "stepHeight", "seatSpacing", "seatWidth", "seatDepth", "seatHeight", "thickness", "aisleWidth", "ring", "sweep"] },
+  { type: "furniture", category: "furniture", summary: "Parametric furniture & room clusters (desk-chair, table-group, bench, reception-counter, bookshelf, bed, workstation, exhibition-plinth).", fields: ["type", "shape", "width", "depth", "height", "count"] },
+  { type: "fixture", category: "equipment", summary: "Interior architectural fixtures & equipment (screen, lectern, acoustic-baffle, pendant-light, kiosk, check-in-island, sanitary-pod).", fields: ["type", "shape", "width", "depth", "height", "count"] },
   { type: "tower", category: "historical", summary: "Tapered shaft with bands, corbelled balconies, lantern and cap (minaret, campanile, obelisk).", fields: ["type", "radius", "topRadius", "height", "sides", "balconies", "bands", "shape", "capHeight", "finial"] },
   { type: "spire", category: "historical", summary: "Cone, pyramid, needle, finial or crocketed spire.", fields: ["type", "radius", "height", "shape", "sides"] },
   { type: "plinth", category: "landscape", summary: "Stepped rectangular, circular or octagonal podium/chabutra base.", fields: ["type", "width", "depth", "count", "stepHeight", "inset", "shape"] },
+  { type: "landscape", category: "landscape", summary: "Site & courtyard landscape elements (tree, planter, water-basin, stepped-terrace, bollard-row, paved-plaza).", fields: ["type", "shape", "width", "depth", "height", "radius", "count"] },
 ];
 
 function schemaForFields(fields: (keyof typeof ComponentWire.shape)[]) {

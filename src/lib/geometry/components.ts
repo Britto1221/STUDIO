@@ -602,6 +602,413 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
       }
       break;
     }
+    case "truss": {
+      const chord = Math.max(0.06, Math.min(0.28, spec.height * 0.12));
+      const web = chord * 0.72;
+      const strut = (a: [number, number, number], b: [number, number, number], size: number, slot: ComponentSlot = "metal") => {
+        const va = new T.Vector3(...a), vb = new T.Vector3(...b);
+        const len = va.distanceTo(vb);
+        if (len < 1e-4) return;
+        const m = new T.Matrix4().lookAt(va, vb, new T.Vector3(0, 1, 0));
+        m.setPosition(va.clone().add(vb).multiplyScalar(0.5));
+        parts.add(slot, box(size, size, len, tile), m);
+      };
+      if (spec.shape === "space-frame") {
+        const d = spec.depth ?? spec.span;
+        const baysX = spec.bays;
+        const baysZ = Math.max(1, Math.round(baysX * (d / spec.length)));
+        const dx = spec.length / baysX, dz = d / baysZ;
+        const x0 = -spec.length / 2, z0 = -d / 2;
+        for (let ix = 0; ix <= baysX; ix++) {
+          strut([x0 + ix * dx, spec.height, z0], [x0 + ix * dx, spec.height, -z0], chord);
+        }
+        for (let iz = 0; iz <= baysZ; iz++) {
+          strut([x0, spec.height, z0 + iz * dz], [-x0, spec.height, z0 + iz * dz], chord);
+        }
+        for (let ix = 0; ix < baysX; ix++) for (let iz = 0; iz < baysZ; iz++) {
+          const cx = x0 + (ix + 0.5) * dx, cz = z0 + (iz + 0.5) * dz;
+          for (const ox of [0, 1]) for (const oz of [0, 1]) {
+            strut([cx, 0, cz], [x0 + (ix + ox) * dx, spec.height, z0 + (iz + oz) * dz], web);
+          }
+          if (ix + 1 < baysX) strut([cx, 0, cz], [cx + dx, 0, cz], chord, "accent");
+          if (iz + 1 < baysZ) strut([cx, 0, cz], [cx, 0, cz + dz], chord, "accent");
+        }
+        break;
+      }
+      const x0 = -spec.length / 2, bayLen = spec.length / spec.bays;
+      const topY = (u: number) => {
+        if (spec.shape === "bowstring") return spec.height * (0.4 + 0.6 * Math.sin(Math.PI * u));
+        if (spec.shape === "arched") return spec.height * (0.35 + 0.65 * Math.sin(Math.PI * u));
+        return spec.height;
+      };
+      const botY = (u: number) => spec.shape === "arched" ? spec.height * 0.45 * Math.sin(Math.PI * u) : 0;
+      const depthOffsets = spec.depth && spec.depth > chord * 2 ? [-spec.depth / 2, spec.depth / 2] : [0];
+      for (const z of depthOffsets) {
+        for (let i = 0; i < spec.bays; i++) {
+          const u0 = i / spec.bays, u1 = (i + 1) / spec.bays;
+          const ax = x0 + i * bayLen, bx = x0 + (i + 1) * bayLen;
+          strut([ax, topY(u0), z], [bx, topY(u1), z], chord);
+          strut([ax, botY(u0), z], [bx, botY(u1), z], chord);
+          strut([ax, botY(u0), z], [ax, topY(u0), z], web);
+          if (spec.shape === "pratt") {
+            const leftHigh = i < spec.bays / 2;
+            strut(leftHigh ? [ax, topY(u0), z] : [ax, botY(u0), z], leftHigh ? [bx, botY(u1), z] : [bx, topY(u1), z], web);
+          } else {
+            const even = i % 2 === 0;
+            strut(even ? [ax, botY(u0), z] : [ax, topY(u0), z], even ? [bx, topY(u1), z] : [bx, botY(u1), z], web);
+          }
+        }
+        strut([x0 + spec.length, botY(1), z], [x0 + spec.length, topY(1), z], web);
+      }
+      if (depthOffsets.length === 2) {
+        for (let i = 0; i <= spec.bays; i++) {
+          const x = x0 + i * bayLen, u = i / spec.bays;
+          strut([x, topY(u), depthOffsets[0]], [x, topY(u), depthOffsets[1]], web, "accent");
+          strut([x, botY(u), depthOffsets[0]], [x, botY(u), depthOffsets[1]], web, "accent");
+        }
+      }
+      break;
+    }
+    case "canopy": {
+      const slope = T.MathUtils.degToRad(spec.slopeDeg ?? 0);
+      const roofMat = new T.Matrix4().makeRotationX(slope).premultiply(at(0, spec.height + spec.thickness / 2, 0));
+      parts.add("body", box(spec.width, spec.thickness, spec.depth, tile), roofMat);
+      const ribs = Math.max(2, spec.count ?? 4);
+      const ribH = Math.max(0.08, spec.thickness * 0.7);
+      for (let i = 0; i < ribs; i++) {
+        const x = ribs === 1 ? 0 : -spec.width * 0.46 + (spec.width * 0.92 * i) / (ribs - 1);
+        const ribMat = new T.Matrix4().makeRotationX(slope).premultiply(at(x, spec.height - ribH / 2, 0));
+        parts.add("accent", box(Math.max(0.08, spec.width * 0.025), ribH, spec.depth * 0.94, tile), ribMat);
+      }
+      if (spec.columns !== false) {
+        const cols = Math.max(2, Math.min(6, spec.count ?? 2));
+        const r = Math.max(0.09, Math.min(0.28, spec.height * 0.045));
+        const colZ = -spec.depth * 0.28;
+        for (let i = 0; i < cols; i++) {
+          const x = -spec.width * 0.4 + (spec.width * 0.8 * i) / Math.max(1, cols - 1);
+          const colH = Math.max(0.5, spec.height - Math.tan(slope) * colZ);
+          parts.add("metal", new T.CylinderGeometry(r, r * 1.15, colH, 12).translate(0, colH / 2, 0), at(x, 0, colZ));
+        }
+      }
+      break;
+    }
+    case "louver": {
+      const frame = Math.max(0.04, Math.min(0.12, Math.min(spec.width, spec.height) * 0.04));
+      for (const side of [-1, 1]) {
+        parts.add("metal", box(frame, spec.height, spec.depth, tile), at(side * (spec.width / 2 - frame / 2), spec.height / 2, 0));
+        parts.add("metal", box(spec.width, frame, spec.depth, tile), at(0, side < 0 ? frame / 2 : spec.height - frame / 2, 0));
+      }
+      const tilt = T.MathUtils.degToRad(spec.tiltDeg ?? 25);
+      const bladeT = Math.max(0.02, spec.depth * 0.12);
+      const addHorizontal = () => {
+        for (let i = 0; i < spec.count; i++) {
+          const y = frame + ((spec.height - 2 * frame) * (i + 0.5)) / spec.count;
+          parts.add("body", box(spec.width - 2 * frame, bladeT, spec.depth * 0.92, tile),
+            new T.Matrix4().makeRotationX(tilt).premultiply(at(0, y, 0)));
+        }
+      };
+      const addVertical = () => {
+        for (let i = 0; i < spec.count; i++) {
+          const x = -spec.width / 2 + frame + ((spec.width - 2 * frame) * (i + 0.5)) / spec.count;
+          parts.add("body", box(bladeT, spec.height - 2 * frame, spec.depth * 0.92, tile),
+            new T.Matrix4().makeRotationY(tilt).premultiply(at(x, spec.height / 2, 0)));
+        }
+      };
+      if (spec.shape === "horizontal") addHorizontal();
+      else if (spec.shape === "vertical") addVertical();
+      else { addHorizontal(); addVertical(); }
+      break;
+    }
+    case "balcony": {
+      parts.add("body", box(spec.width, spec.thickness, spec.depth, tile), at(0, spec.thickness / 2, 0));
+      const railY = spec.thickness;
+      if (spec.shape === "solid") {
+        const w = 0.14;
+        parts.add("body", box(spec.width, spec.height, w, tile), at(0, railY + spec.height / 2, spec.depth / 2 - w / 2));
+        for (const side of [-1, 1]) {
+          parts.add("body", box(w, spec.height, spec.depth, tile), at(side * (spec.width / 2 - w / 2), railY + spec.height / 2, 0));
+        }
+        parts.add("accent", box(spec.width + 0.04, 0.06, w + 0.04, tile), at(0, railY + spec.height + 0.03, spec.depth / 2 - w / 2));
+      } else {
+        const post = 0.05;
+        const cap = 0.05;
+        parts.add("metal", box(spec.width, cap, cap, tile), at(0, railY + spec.height - cap / 2, spec.depth / 2 - cap / 2));
+        for (const side of [-1, 1]) {
+          parts.add("metal", box(cap, cap, spec.depth, tile), at(side * (spec.width / 2 - cap / 2), railY + spec.height - cap / 2, 0));
+        }
+        const frontPosts = Math.max(2, Math.round(spec.width / 0.9) + 1);
+        for (let i = 0; i < frontPosts; i++) {
+          const x = -spec.width / 2 + cap / 2 + ((spec.width - cap) * i) / (frontPosts - 1);
+          parts.add("metal", box(post, spec.height, post, tile), at(x, railY + spec.height / 2, spec.depth / 2 - cap / 2));
+        }
+        if (spec.shape === "glass") {
+          parts.add("glass", box(spec.width - cap * 2, spec.height - cap * 1.4, 0.02, tile), at(0, railY + (spec.height - cap) / 2, spec.depth / 2 - cap / 2), false);
+          for (const side of [-1, 1]) {
+            parts.add("glass", box(0.02, spec.height - cap * 1.4, spec.depth - cap, tile), at(side * (spec.width / 2 - cap / 2), railY + (spec.height - cap) / 2, 0), false);
+          }
+        } else {
+          parts.add("metal", box(spec.width, 0.03, 0.03, tile), at(0, railY + spec.height * 0.5, spec.depth / 2 - cap / 2));
+        }
+      }
+      break;
+    }
+    case "skylight": {
+      const curb = Math.min(0.25, spec.height * 0.25);
+      const mullion = 0.06;
+      const hw = spec.width / 2, hl = spec.length / 2;
+      // Perimeter curb
+      for (const side of [-1, 1]) {
+        parts.add("body", box(spec.width, curb, 0.14, tile), at(0, curb / 2, side * (hl - 0.07)));
+        parts.add("body", box(0.14, curb, spec.length, tile), at(side * (hw - 0.07), curb / 2, 0));
+      }
+      const roofH = Math.max(0.2, spec.height - curb);
+      if (spec.shape === "pyramid") {
+        const apex: [number, number, number] = [0, spec.height, 0];
+        const corners: [number, number, number][] = [[-hw, curb, -hl], [hw, curb, -hl], [hw, curb, hl], [-hw, curb, hl]];
+        const pos: number[] = [];
+        for (let i = 0; i < 4; i++) pos.push(...corners[i], ...corners[(i + 1) % 4], ...apex);
+        const g = new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        parts.add("glass", g, undefined, false);
+        for (const c of corners) {
+          const va = new T.Vector3(...c), vb = new T.Vector3(...apex);
+          const m = new T.Matrix4().lookAt(va, vb, new T.Vector3(0, 1, 0)).setPosition(va.clone().add(vb).multiplyScalar(0.5));
+          parts.add("metal", box(mullion, mullion, va.distanceTo(vb), tile), m);
+        }
+      } else if (spec.shape === "barrel") {
+        const segs = 16;
+        const glassCurve = archCurve("semicircular", spec.width, segs).map(([x, y]): [number, number] => [x, curb + (y / hw) * roofH]);
+        const outerCurve = archCurve("semicircular", spec.width + 0.04, segs).map(([x, y]): [number, number] => [x, curb + (y / hw) * (roofH + 0.02)]);
+        parts.add("glass", extrude([...outerCurve, ...glassCurve.slice().reverse()], spec.length, tile), undefined, false);
+        for (let i = 0; i <= spec.bays; i++) {
+          const z = -hl + (spec.length * i) / spec.bays;
+          parts.add("metal", extrude([...outerCurve, ...glassCurve.slice().reverse()], mullion, tile), at(0, 0, z));
+        }
+      } else {
+        // Gable or monitor
+        const slopeLen = Math.hypot(hw, roofH), angle = Math.atan2(roofH, hw);
+        for (const side of [-1, 1]) {
+          const pane = box(slopeLen, 0.025, spec.length, tile);
+          parts.add("glass", pane, new T.Matrix4().makeRotationZ(-side * angle).premultiply(at(side * hw / 2, curb + roofH / 2, 0)), false);
+          for (let i = 0; i <= spec.bays; i++) {
+            const z = -hl + (spec.length * i) / spec.bays;
+            parts.add("metal", box(slopeLen, mullion, mullion, tile), new T.Matrix4().makeRotationZ(-side * angle).premultiply(at(side * hw / 2, curb + roofH / 2, z)));
+          }
+        }
+        parts.add("metal", box(mullion, mullion, spec.length, tile), at(0, spec.height, 0));
+      }
+      break;
+    }
+    case "staircase": {
+      const steps = Math.max(4, Math.min(48, Math.round(spec.height / 0.175)));
+      const riser = spec.height / steps;
+      if (spec.shape === "spiral") {
+        const radius = Math.max(0.8, spec.width);
+        const postR = Math.max(0.12, radius * 0.14);
+        parts.add("metal", new T.CylinderGeometry(postR, postR, spec.height + (spec.railing ? 1 : 0), 16).translate(0, (spec.height + (spec.railing ? 1 : 0)) / 2, 0));
+        for (let i = 0; i < steps; i++) {
+          const angle = (2 * Math.PI * i) / Math.max(12, steps);
+          const y = (i + 0.5) * riser;
+          const tread = box(radius - postR * 0.8, 0.06, (2 * Math.PI * radius) / Math.max(12, steps) * 1.05, tile);
+          parts.add("accent", tread, new T.Matrix4().makeTranslation((radius + postR * 0.6) / 2, y, 0).premultiply(new T.Matrix4().makeRotationY(angle)));
+          if (spec.railing) {
+            const px = Math.cos(angle) * (radius - 0.06), pz = -Math.sin(angle) * (radius - 0.06);
+            parts.add("metal", box(0.04, 0.95, 0.04, tile), at(px, y + 0.48, pz));
+          }
+        }
+        break;
+      }
+      const addFlight = (start: [number, number, number], heading: number, runLen: number, riseLen: number, flightSteps: number) => {
+        const treadRun = runLen / flightSteps, stepRise = riseLen / flightSteps;
+        const rot = new T.Matrix4().makeRotationY(heading);
+        const move = (lx: number, ly: number, lz: number) => new T.Matrix4().makeTranslation(lx, ly, lz).premultiply(rot).premultiply(at(start[0], start[1], start[2]));
+        for (let i = 0; i < flightSteps; i++) {
+          const h = stepRise * (i + 1);
+          parts.add("body", box(spec.width, stepRise, treadRun * 1.04, tile), move(0, h - stepRise / 2, -(i + 0.5) * treadRun));
+        }
+        const diag = Math.hypot(runLen, riseLen), pitch = Math.atan2(riseLen, runLen);
+        parts.add("body", box(spec.width * 0.92, 0.16, diag, tile),
+          new T.Matrix4().makeRotationX(pitch).premultiply(move(0, riseLen / 2 - 0.08, -runLen / 2)));
+        if (spec.railing) {
+          for (const side of [-1, 1]) {
+            const rx = side * (spec.width / 2 - 0.04);
+            parts.add("metal", box(0.04, 0.05, diag, tile), new T.Matrix4().makeRotationX(pitch).premultiply(move(rx, riseLen / 2 + 0.92, -runLen / 2)));
+            for (const end of [0.05, 0.5, 0.95]) {
+              parts.add("metal", box(0.04, 0.94, 0.04, tile), move(rx, riseLen * end + 0.47, -runLen * end));
+            }
+          }
+        }
+      };
+      if (spec.shape === "straight") {
+        addFlight([0, 0, spec.length / 2], 0, spec.length, spec.height, steps);
+      } else if (spec.shape === "l-shaped") {
+        const halfSteps = Math.max(2, Math.floor(steps / 2));
+        const run1 = Math.max(1, spec.length * 0.55), run2 = Math.max(1, spec.length * 0.55);
+        addFlight([0, 0, run1 / 2], 0, run1, spec.height * 0.5, halfSteps);
+        parts.add("body", box(spec.width, 0.2, spec.width, tile), at(0, spec.height * 0.5 - 0.1, -run1 / 2 - spec.width / 2));
+        addFlight([spec.width / 2, spec.height * 0.5, -run1 / 2 - spec.width / 2], -Math.PI / 2, run2, spec.height * 0.5, steps - halfSteps);
+      } else {
+        const halfSteps = Math.max(2, Math.floor(steps / 2));
+        const run = Math.max(1, spec.length - spec.width);
+        const gap = spec.width * 0.15;
+        addFlight([-(spec.width / 2 + gap / 2), 0, spec.length / 2], 0, run, spec.height * 0.5, halfSteps);
+        parts.add("body", box(spec.width * 2 + gap, 0.2, spec.width, tile), at(0, spec.height * 0.5 - 0.1, spec.length / 2 - run - spec.width / 2));
+        addFlight([spec.width / 2 + gap / 2, spec.height * 0.5, spec.length / 2 - run], Math.PI, run, spec.height * 0.5, steps - halfSteps);
+      }
+      break;
+    }
+    case "ramp": {
+      const diag = Math.hypot(spec.length, spec.height), pitch = Math.atan2(spec.height, spec.length);
+      const thick = Math.min(0.22, spec.height * 0.5);
+      const toe = Math.min(spec.length * 0.25, thick / Math.max(0.05, spec.height / spec.length));
+      const slab = extrude([[-spec.length / 2, 0], [-spec.length / 2 + toe, 0], [spec.length / 2, Math.max(0.02, spec.height - thick)], [spec.length / 2, spec.height], [-spec.length / 2, 0.02]], spec.width, tile);
+      parts.add("body", slab, new T.Matrix4().makeRotationY(-Math.PI / 2));
+      for (const side of [-1, 1]) {
+        const rx = side * (spec.width / 2 - 0.05);
+        parts.add("accent", box(0.08, 0.12, diag, tile), new T.Matrix4().makeRotationX(pitch).premultiply(at(rx, spec.height / 2 + 0.06, 0)));
+        if (spec.railing !== false) {
+          parts.add("metal", box(0.045, 0.045, diag, tile), new T.Matrix4().makeRotationX(pitch).premultiply(at(rx, spec.height / 2 + 0.92, 0)));
+          const posts = Math.max(2, Math.round(spec.length / 1.8) + 1);
+          for (let i = 0; i < posts; i++) {
+            const t = i / (posts - 1);
+            parts.add("metal", box(0.04, 0.92, 0.04, tile), at(rx, spec.height * t + 0.46, spec.length / 2 - spec.length * t));
+          }
+        }
+      }
+      break;
+    }
+    case "furniture": {
+      const count = spec.count ?? 1;
+      const stride = spec.width * 1.15;
+      const xStart = -((count - 1) * stride) / 2;
+      for (let i = 0; i < count; i++) {
+        const cx = xStart + i * stride;
+        const w = spec.width, d = spec.depth, h = spec.height;
+        if (spec.shape === "bench") {
+          parts.add("body", box(w, 0.06, d, tile), at(cx, h * 0.48, 0));
+          for (const sx of [-1, 1]) parts.add("metal", box(0.06, h * 0.45, d * 0.8, tile), at(cx + sx * (w * 0.4), h * 0.225, 0));
+        } else if (spec.shape === "bookshelf") {
+          const shelves = Math.max(3, Math.round(h / 0.38));
+          for (const sx of [-1, 1]) parts.add("body", box(0.04, h, d, tile), at(cx + sx * (w / 2 - 0.02), h / 2, 0));
+          parts.add("body", box(w, h, 0.03, tile), at(cx, h / 2, -d / 2 + 0.015));
+          for (let s = 0; s <= shelves; s++) parts.add("body", box(w, 0.035, d, tile), at(cx, (h - 0.035) * s / shelves + 0.02, 0));
+        } else if (spec.shape === "reception-counter") {
+          parts.add("body", box(w, h * 0.72, d, tile), at(cx, h * 0.36, 0));
+          parts.add("accent", box(w * 1.04, 0.06, d * 0.45, tile), at(cx, h - 0.03, d * 0.25));
+          parts.add("body", box(w, h * 0.28, 0.08, tile), at(cx, h * 0.86, d * 0.35));
+        } else if (spec.shape === "bed") {
+          parts.add("body", box(w, h * 0.4, d, tile), at(cx, h * 0.2, 0));
+          parts.add("accent", box(w * 0.94, h * 0.35, d * 0.92, tile), at(cx, h * 0.52, d * 0.02));
+          parts.add("body", box(w, h, 0.08, tile), at(cx, h / 2, -d / 2 + 0.04));
+        } else if (spec.shape === "exhibition-plinth") {
+          parts.add("body", box(w, h * 0.55, d, tile), at(cx, h * 0.275, 0));
+          parts.add("glass", box(w * 0.94, h * 0.45, d * 0.94, tile), at(cx, h * 0.775, 0), false);
+        } else {
+          // desk-chair, table-group, workstation
+          const topH = h;
+          parts.add("body", box(w, 0.05, d, tile), at(cx, topH - 0.025, 0));
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+            parts.add("metal", box(0.05, topH - 0.05, 0.05, tile), at(cx + sx * (w / 2 - 0.06), (topH - 0.05) / 2, sz * (d / 2 - 0.06)));
+          }
+          if (spec.shape === "desk-chair" || spec.shape === "workstation") {
+            const chairZ = d * 0.55;
+            parts.add("accent", box(0.46, 0.06, 0.44, tile), at(cx, 0.45, chairZ));
+            parts.add("accent", box(0.44, 0.42, 0.05, tile), at(cx, 0.68, chairZ + 0.2));
+            parts.add("metal", new T.CylinderGeometry(0.03, 0.16, 0.42, 8).translate(0, 0.21, 0), at(cx, 0, chairZ));
+          }
+          if (spec.shape === "table-group") {
+            for (const side of [-1, 1]) {
+              parts.add("accent", box(0.45, 0.06, 0.42, tile), at(cx, 0.45, side * (d / 2 + 0.3)));
+              parts.add("accent", box(0.45, 0.4, 0.05, tile), at(cx, 0.66, side * (d / 2 + 0.5)));
+            }
+          }
+        }
+      }
+      break;
+    }
+    case "fixture": {
+      const count = spec.count ?? 1;
+      const stride = spec.width * 1.25;
+      const xStart = -((count - 1) * stride) / 2;
+      for (let i = 0; i < count; i++) {
+        const cx = xStart + i * stride;
+        const w = spec.width, d = spec.depth, h = spec.height;
+        if (spec.shape === "screen") {
+          parts.add("metal", box(w + 0.16, h + 0.16, Math.max(0.08, d * 0.4), tile), at(cx, h / 2 + 0.08, 0));
+          parts.add("body", box(w, h, Math.max(0.04, d * 0.2), tile), at(cx, h / 2 + 0.08, d * 0.15));
+        } else if (spec.shape === "acoustic-baffle") {
+          const blades = Math.max(3, count > 1 ? 4 : 8);
+          for (let b = 0; b < blades; b++) {
+            const z = -d / 2 + (d * (b + 0.5)) / blades;
+            parts.add("body", box(w, h, 0.06, tile), at(cx, h / 2, z));
+          }
+          break;
+        } else if (spec.shape === "pendant-light") {
+          const r = Math.min(w, d) * 0.45;
+          parts.add("metal", new T.CylinderGeometry(0.025, 0.025, h * 0.65, 8).translate(0, h * 0.675, 0), at(cx, 0, 0));
+          parts.add("accent", new T.CylinderGeometry(r * 0.45, r, h * 0.35, 16).translate(0, h * 0.175, 0), at(cx, 0, 0));
+        } else if (spec.shape === "check-in-island") {
+          parts.add("body", box(w, h * 0.8, d, tile), at(cx, h * 0.4, 0));
+          parts.add("accent", box(w * 0.96, 0.06, d * 1.05, tile), at(cx, h * 0.83, 0));
+          parts.add("metal", box(w * 0.6, h * 0.22, 0.08, tile), at(cx, h * 0.95, 0));
+        } else if (spec.shape === "sanitary-pod") {
+          parts.add("body", box(w, h, d, tile), at(cx, h / 2, 0));
+          parts.add("accent", box(w * 0.4, 0.18, d * 0.35, tile), at(cx, h * 0.45, -d * 0.22));
+        } else {
+          // lectern / kiosk
+          parts.add("body", box(w, h * 0.85, d, tile), at(cx, h * 0.425, 0));
+          parts.add("accent", box(w * 1.06, 0.06, d * 1.08, tile), at(cx, h * 0.9, 0));
+        }
+      }
+      break;
+    }
+    case "landscape": {
+      const count = spec.count ?? 1;
+      const w = spec.width ?? (spec.radius ? spec.radius * 2 : 2.5);
+      const d = spec.depth ?? w;
+      const stride = Math.max(w, d) * 1.35;
+      const xStart = -((count - 1) * stride) / 2;
+      for (let i = 0; i < count; i++) {
+        const cx = xStart + i * stride;
+        if (spec.shape === "tree") {
+          const r = spec.radius ?? Math.max(1.1, w * 0.45);
+          const trunkR = Math.max(0.1, r * 0.11);
+          const trunkH = spec.height * 0.45;
+          parts.add("body", new T.CylinderGeometry(trunkR * 0.72, trunkR * 1.15, trunkH, 10).translate(0, trunkH / 2, 0), at(cx, 0, 0));
+          const canopyH = spec.height - trunkH;
+          parts.add("accent", new T.DodecahedronGeometry(r, 1).scale(1, canopyH / (2 * r), 1).translate(0, trunkH + canopyH * 0.48, 0), at(cx, 0, 0));
+        } else if (spec.shape === "water-basin") {
+          const rim = Math.min(0.35, Math.min(w, d) * 0.08);
+          for (const side of [-1, 1]) {
+            parts.add("body", box(w, spec.height, rim, tile), at(cx, spec.height / 2, side * (d / 2 - rim / 2)));
+            parts.add("body", box(rim, spec.height, d - 2 * rim, tile), at(cx + side * (w / 2 - rim / 2), spec.height / 2, 0));
+          }
+          parts.add("glass", box(w - 2 * rim, Math.max(0.05, spec.height * 0.72), d - 2 * rim, tile), at(cx, spec.height * 0.38, 0), false);
+        } else if (spec.shape === "planter") {
+          parts.add("body", box(w, spec.height * 0.65, d, tile), at(cx, spec.height * 0.325, 0));
+          parts.add("accent", box(w * 0.88, spec.height * 0.4, d * 0.88, tile), at(cx, spec.height * 0.75, 0));
+        } else if (spec.shape === "stepped-terrace") {
+          const tiers = 3;
+          for (let t = 0; t < tiers; t++) {
+            const k = 1 - t * 0.22;
+            const th = spec.height / tiers;
+            parts.add("body", box(w * k, th, d * k, tile), at(cx, th * (t + 0.5), 0));
+          }
+        } else if (spec.shape === "bollard-row") {
+          const posts = Math.max(2, count);
+          const span = Math.max(w, 2);
+          for (let p = 0; p < posts; p++) {
+            const px = -span / 2 + (span * p) / (posts - 1);
+            parts.add("metal", new T.CylinderGeometry(0.08, 0.09, spec.height, 10).translate(0, spec.height / 2, 0), at(px, 0, 0));
+          }
+          break;
+        } else {
+          // paved-plaza
+          parts.add("body", box(w, spec.height, d, tile), at(cx, spec.height / 2, 0));
+        }
+      }
+      break;
+    }
   }
   return parts;
 }

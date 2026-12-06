@@ -25,7 +25,9 @@ import { validateGeometry } from "@/lib/geometry/validate";
 import { applyOperations } from "@/lib/model/operations";
 import { Form as FormSchema } from "@/lib/geometry/form-schema";
 import {
-  ARCH_SHAPES, COLUMN_ORDERS, DOME_PROFILES, MOULDING_PROFILES, PLINTH_PLANS, SCREEN_PATTERNS, SPIRE_SHAPES, TOWER_CAPS, VAULT_SHAPES,
+  ARCH_SHAPES, BALCONY_GUARDS, COLUMN_ORDERS, DOME_PROFILES, FIXTURE_SHAPES, FURNITURE_SHAPES,
+  LANDSCAPE_SHAPES, LOUVER_SHAPES, MOULDING_PROFILES, PLINTH_PLANS, SCREEN_PATTERNS, SKYLIGHT_SHAPES,
+  SPIRE_SHAPES, STAIRCASE_SHAPES, TOWER_CAPS, TRUSS_SHAPES, VAULT_SHAPES,
 } from "@/lib/geometry/component-schema";
 import { Geometry as GeometrySchema, type Geometry } from "@/lib/vision/schemas";
 import { downloadFile } from "../browser";
@@ -148,11 +150,13 @@ const COMPONENT_LABELS: Record<string, string> = {
   inset: "Step inset", size: "Size", cell: "Pattern cell", entablature: "Entablature", ring: "Ring radius",
   openingWidth: "Opening width", openingHeight: "Opening height", capHeight: "Cap height", finial: "Finial height",
   bays: "Bays", openings: "Openings", steps: "Steps", count: "Number", sides: "Sides", ribs: "Ribs", bands: "Bands",
+  slopeDeg: "Slope (deg)", tiltDeg: "Blade tilt (deg)",
 };
 const COMPONENT_COUNTS = new Set(["bays", "openings", "steps", "count", "sides", "ribs", "bands"]);
 const COMPONENT_OPTIONS: Record<string, readonly string[]> = {
-  profile: [...DOME_PROFILES, ...MOULDING_PROFILES], arch: ARCH_SHAPES, shape: [...VAULT_SHAPES, ...SPIRE_SHAPES], plan: PLINTH_PLANS,
-  cap: TOWER_CAPS, order: COLUMN_ORDERS, pattern: SCREEN_PATTERNS,
+  profile: [...DOME_PROFILES, ...MOULDING_PROFILES], arch: ARCH_SHAPES,
+  shape: [...VAULT_SHAPES, ...SPIRE_SHAPES, ...TRUSS_SHAPES, ...LOUVER_SHAPES, ...BALCONY_GUARDS, ...SKYLIGHT_SHAPES, ...STAIRCASE_SHAPES, ...FURNITURE_SHAPES, ...FIXTURE_SHAPES, ...LANDSCAPE_SHAPES],
+  plan: PLINTH_PLANS, cap: TOWER_CAPS, order: COLUMN_ORDERS, pattern: SCREEN_PATTERNS,
 };
 
 /** Direct editing of a parametric component: its numbers and its named choices, through the same atomic operations. */

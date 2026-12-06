@@ -51,6 +51,20 @@ const SPECS: ComponentSpec[] = [
   { type: "spire", radius: 0.4, height: 3.2, shape: "crocketed" },
   { type: "moulding", outline: [[-5, -4], [5, -4], [5, 4], [-5, 4]], profile: "dentil", size: 0.6 },
   { type: "screen", width: 2.4, height: 2.4, depth: 0.1, pattern: "star-cross", cell: 0.4 },
+  { type: "truss", length: 16, span: 16, height: 1.8, depth: 1.2, bays: 8, shape: "warren" },
+  { type: "truss", length: 12, span: 12, height: 1.4, depth: 8, bays: 4, shape: "space-frame" },
+  { type: "canopy", width: 6, depth: 3, height: 3.4, thickness: 0.22, slopeDeg: 5, columns: true, count: 3 },
+  { type: "louver", width: 4, height: 3, depth: 0.35, count: 8, tiltDeg: 20, shape: "vertical" },
+  { type: "balcony", width: 4, depth: 1.6, height: 1.05, thickness: 0.2, shape: "glass" },
+  { type: "skylight", width: 4, length: 6, height: 1.2, bays: 4, shape: "gable" },
+  { type: "staircase", width: 1.5, height: 3.2, length: 4.8, shape: "u-shaped", railing: true },
+  { type: "ramp", width: 1.5, height: 0.9, length: 10.8, railing: true },
+  { type: "furniture", shape: "desk-chair", width: 1.2, depth: 0.7, height: 0.75, count: 3 },
+  { type: "furniture", shape: "bookshelf", width: 2.2, depth: 0.45, height: 2.1, count: 2 },
+  { type: "fixture", shape: "check-in-island", width: 2.2, depth: 1.2, height: 1.15, count: 3 },
+  { type: "fixture", shape: "acoustic-baffle", width: 6, depth: 8, height: 0.45, count: 5 },
+  { type: "landscape", shape: "tree", width: 3.2, depth: 3.2, height: 5.5, radius: 1.6, count: 2 },
+  { type: "landscape", shape: "water-basin", width: 8, depth: 4, height: 0.45, count: 1 },
 ];
 
 function meshes(spec: ComponentSpec) {

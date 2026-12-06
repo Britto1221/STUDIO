@@ -169,6 +169,16 @@ export function conceptsForComponent(spec: ComponentSpec): Concept[] {
     case "screen": ids.push(spec.pattern === "balusters" ? "balustrade" : spec.pattern === "tracery" ? "tracery" : spec.pattern === "grid" ? "mashrabiya" : "jaali"); break;
     case "buttress": ids.push(spec.flying ? "flying-buttress" : "buttress"); break;
     case "seating": ids.push("seating-block"); break;
+    case "truss": ids.push("truss"); break;
+    case "canopy": ids.push("overhang"); break;
+    case "louver": ids.push("brise-soleil"); break;
+    case "balcony": ids.push("balcony"); break;
+    case "skylight": ids.push("daylighting"); break;
+    case "staircase": ids.push("staircase"); break;
+    case "ramp": ids.push("universal-access"); break;
+    case "furniture": ids.push("human-clearance"); break;
+    case "fixture": ids.push(spec.shape === "acoustic-baffle" ? "acoustic-baffle" : "equipment-access"); break;
+    case "landscape": ids.push("landscaped-plaza"); break;
   }
   return ids.map((id) => BY_ID.get(id)).filter((item): item is Concept => Boolean(item));
 }
