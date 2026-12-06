@@ -22,7 +22,7 @@ import { Analysis, CompiledPrompt, Depth, DesignSpec, Element, Geometry, SpecFac
 import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
-import { generateJson, ProviderAttemptError } from "./provider";
+import { generateJson, ProviderAttemptError, ProviderOutputError } from "./provider";
 import { readJointly } from "./joint";
 import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
@@ -124,7 +124,7 @@ function seal(apiKey: string, namespace: string, input: string) {
 
 async function finishRequest(
   sb: DbClient, id: string, token: string,
-  options: { data?: { data: unknown; seal: string }; error?: string; tokensIn?: number | null; tokensOut?: number | null },
+  options: { data?: { data: unknown; seal: string }; error?: string; tokensIn?: number | null; tokensOut?: number | null; thinkingTokens?: number | null },
 ) {
   const completed = await sb.rpc("finish_vision_request", {
     p_id: id,
@@ -133,6 +133,7 @@ async function finishRequest(
     p_error: options.error ?? null,
     p_tokens_in: options.tokensIn ?? null,
     p_tokens_out: options.tokensOut ?? null,
+    p_thinking_tokens: options.thinkingTokens ?? null,
   });
   if (completed.error || completed.data !== true) throw dbError();
 }
@@ -208,11 +209,12 @@ function passModelCall(args: {
       });
       await finishRequest(sb, claim.requestId, token, {
         data: { data: generated.data, seal: responseSeal(generated.data) },
-        tokensIn: generated.tokensIn, tokensOut: generated.tokensOut,
+        tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens,
       });
       return generated.data;
     } catch (failure) {
-      await finishRequest(sb, claim.requestId, token, { error: failure instanceof AiError ? failure.code : "invalid_output" });
+      await finishRequest(sb, claim.requestId, token, { error: failure instanceof AiError ? failure.code : "invalid_output",
+        ...(failure instanceof ProviderOutputError ? failure.usage : {}) });
       throw failure;
     }
   };
@@ -351,7 +353,7 @@ async function execute<TModel, TResult>(args: {
       return { ok: true, data: valid.data, cached: true, usage };
     }
 
-    let generated: Awaited<ReturnType<typeof generateJson<TModel>>>;
+    let generated: Awaited<ReturnType<typeof generateJson<TModel>>> | undefined;
     let valid: z.ZodSafeParseSuccess<TResult>;
     try {
       generated = await generateJson({
@@ -362,7 +364,9 @@ async function execute<TModel, TResult>(args: {
       valid = checked;
     } catch (failure) {
       const code = failure instanceof AiError ? failure.code : "invalid_output";
-      await finishRequest(sb, claim.requestId, token, { error: code });
+      await finishRequest(sb, claim.requestId, token, { error: code,
+        ...(generated ? { tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens }
+          : failure instanceof ProviderOutputError ? failure.usage : {}) });
       if (attempt === 0 && failure instanceof ProviderAttemptError && failure.retryable && !signal.aborted) {
         await delay(1500, undefined, { signal }).catch(() => {});
         continue;
@@ -371,7 +375,7 @@ async function execute<TModel, TResult>(args: {
     }
     await finishRequest(sb, claim.requestId, token, {
       data: { data: valid.data, seal: responseSeal(valid.data) },
-      tokensIn: generated.tokensIn, tokensOut: generated.tokensOut,
+      tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens,
     });
     return { ok: true, data: valid.data, cached: false, usage };
   }

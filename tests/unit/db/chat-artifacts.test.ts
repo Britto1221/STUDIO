@@ -70,8 +70,10 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
     expect(claim).toMatchObject({ action: "call", today: 1, session: 1 });
     expect(await reserve(C, "b".repeat(64))).toEqual({ action: "budget_session" });
     const id = (claim as { requestId: string }).requestId;
-    expect((await as(B, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1) as done", [id, token]))).rows[0].done).toBe(false);
-    expect((await as(C, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1) as done", [id, token]))).rows[0].done).toBe(true);
+    expect((await as(B, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1, 7) as done", [id, token]))).rows[0].done).toBe(false);
+    expect((await as(C, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1, -1) as done", [id, token]))).rows[0].done).toBe(false);
+    expect((await as(C, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1, 7) as done", [id, token]))).rows[0].done).toBe(true);
+    expect((await as(C, () => q("select tokens_in, tokens_out, thinking_tokens from public.ai_requests where id = $1", [id]))).rows[0]).toMatchObject({ tokens_in: 2, tokens_out: 1, thinking_tokens: 7 });
     expect(await reserve(C, "c".repeat(64), 1, 10)).toMatchObject({ action: "budget_daily" });
     const vision = (await as(C, () => q("insert into public.vision_sessions (title) values ('Quota check') returning id"))).rows[0].id;
     const visionClaim = await as(C, () => q(`select public.reserve_vision_request($1, 'analyze', $2, 'test-model', 1, 10, 60,

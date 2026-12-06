@@ -17,6 +17,13 @@ export class ProviderAttemptError extends AiError {
   readonly retryable: boolean;
 }
 
+/** A provider response can consume tokens even when its payload cannot be used. */
+export class ProviderOutputError extends AiError {
+  constructor(error: AiError, public usage: { tokensIn: number | null; tokensOut: number | null; thinkingTokens: number | null }) {
+    super(error.code, error.message, error.retryAfter);
+  }
+}
+
 function retryAfterSeconds(value: string | null) {
   if (!value) return undefined;
   const delay = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
@@ -88,12 +95,18 @@ export async function generateJson<T>(input: {
   } catch (error) {
     // Why an answer could not be read (cut off at the token limit, or a refusal), without its content.
     console.warn(`[gemini] invalid_output: finish ${response.candidates?.[0]?.finishReason ?? "unknown"}, ${response.text?.length ?? 0} chars, ${response.usageMetadata?.candidatesTokenCount ?? "?"} answer and ${response.usageMetadata?.thoughtsTokenCount ?? 0} thinking tokens`);
+    if (error instanceof AiError) throw new ProviderOutputError(error, {
+      tokensIn: response.usageMetadata?.promptTokenCount ?? null,
+      tokensOut: response.usageMetadata?.candidatesTokenCount ?? null,
+      thinkingTokens: response.usageMetadata?.thoughtsTokenCount ?? null,
+    });
     throw error;
   }
   return {
     data,
     tokensIn: response.usageMetadata?.promptTokenCount ?? null,
     tokensOut: response.usageMetadata?.candidatesTokenCount ?? null,
+    thinkingTokens: response.usageMetadata?.thoughtsTokenCount ?? null,
     model: input.model,
   };
 }

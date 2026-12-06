@@ -40,6 +40,7 @@ export async function budgetChatCall(
       p_id: requestId, p_token: token, p_response: response ? {} : null, p_error: failure,
       p_tokens_in: response?.usageMetadata?.promptTokenCount ?? null,
       p_tokens_out: response?.usageMetadata?.candidatesTokenCount ?? null,
+      p_thinking_tokens: response?.usageMetadata?.thoughtsTokenCount ?? null,
     });
     if (completed.error || completed.data !== true) throw new AiError("provider_error", "The AI request could not be recorded.");
   };

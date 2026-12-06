@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   sessionLimit: 12,
   plan: null as unknown,
   calls: 0,
+  malformed: false,
+  finish: null as Record<string, unknown> | null,
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -37,8 +39,8 @@ vi.mock("@/lib/supabase/server", () => {
       from: (table: string) => chain(table === "profiles"
         ? { ai_enabled: true, ai_consent_at: "2026-01-01T00:00:00Z" }
         : { project_id: null, instruction: "Edit the model", depth: "guided" }),
-      rpc: async (name: string) => {
-        if (name === "finish_vision_request") return { data: true, error: null };
+      rpc: async (name: string, args: Record<string, unknown>) => {
+        if (name === "finish_vision_request") { state.finish = args; return { data: true, error: null }; }
         if (state.reservations >= state.sessionLimit) return { data: { action: "budget_session" }, error: null };
         state.reservations += 1;
         return { data: { action: "call", requestId: crypto.randomUUID(), today: state.reservations, session: state.reservations }, error: null };
@@ -47,13 +49,16 @@ vi.mock("@/lib/supabase/server", () => {
   };
 });
 
-vi.mock("@/lib/gemini/provider", () => ({
-  ProviderAttemptError: class extends Error { retryable = false; code = "provider_error"; },
+vi.mock("@/lib/gemini/provider", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/gemini/provider")>();
+  const { AiError } = await import("@/lib/gemini/policy");
+  return { ...actual,
   generateJson: vi.fn(async () => {
     state.calls += 1;
+    if (state.malformed) throw new actual.ProviderOutputError(new AiError("invalid_output", "Malformed"), { tokensIn: 8, tokensOut: 3, thinkingTokens: 11 });
     return { data: state.plan, tokensIn: 1, tokensOut: 1 };
   }),
-}));
+}; });
 
 let editVision: (typeof import("@/lib/gemini/vision"))["editVision"];
 beforeAll(async () => {
@@ -79,6 +84,8 @@ beforeEach(() => {
   state.reservations = 0;
   state.sessionLimit = 12;
   state.calls = 0;
+  state.malformed = false;
+  state.finish = null;
   state.plan = {
     operations: [
       { kind: "set_roof", roofKind: "gable", pitchDeg: 30 },
@@ -91,6 +98,12 @@ beforeEach(() => {
 });
 
 describe("the edit route returns a checked plan and changes nothing", () => {
+  it("records reported usage even when the provider response is malformed", async () => {
+    state.malformed = true;
+    const response = await editVision(post(body()));
+    expect(response.status).toBe(502);
+    expect(state.finish).toMatchObject({ p_error: "invalid_output", p_tokens_in: 8, p_tokens_out: 3, p_thinking_tokens: 11 });
+  });
   it("drops an operation that does not validate, keeps the others, and strips every acknowledgement", async () => {
     const response = await editVision(post(body()));
     expect(response.status).toBe(200);

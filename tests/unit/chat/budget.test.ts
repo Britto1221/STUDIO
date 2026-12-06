@@ -11,11 +11,11 @@ const client = (rpc: ReturnType<typeof vi.fn>) => ({ rpc }) as unknown as Supaba
 describe("chat provider accounting", () => {
   it("reserves before sending and records token usage", async () => {
     const rpc = vi.fn().mockResolvedValueOnce({ data: { action: "call", requestId: id } }).mockResolvedValueOnce({ data: true });
-    const send = vi.fn().mockResolvedValue({ usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 3 } } as GenerateContentResponse);
+    const send = vi.fn().mockResolvedValue({ usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 3, thoughtsTokenCount: 11 } } as GenerateContentResponse);
     await budgetChatCall(client(rpc), config, conversation, send);
     expect(rpc.mock.calls[0][0]).toBe("reserve_chat_request");
     expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(send.mock.invocationCallOrder[0]);
-    expect(rpc.mock.calls[1]).toMatchObject(["finish_vision_request", { p_id: id, p_tokens_in: 8, p_tokens_out: 3 }]);
+    expect(rpc.mock.calls[1]).toMatchObject(["finish_vision_request", { p_id: id, p_tokens_in: 8, p_tokens_out: 3, p_thinking_tokens: 11 }]);
   });
 
   it("never sends when quota is denied or the reservation fails", async () => {

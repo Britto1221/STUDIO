@@ -61,7 +61,7 @@ describe("Gemini SDK adapter", () => {
   it("requires a reservation around every tool-loop provider call and stops when quota is denied", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "inspect", args: {} } }] }, finishReason: "STOP" }],
-      usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6 },
+      usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6, thoughtsTokenCount: 4 },
     }));
     vi.stubGlobal("fetch", fetch);
     const reserved: number[] = [];
@@ -84,10 +84,10 @@ describe("Gemini SDK adapter", () => {
   it("sends labelled multimodal structured output through the SDK and parses token usage", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ text: "{\"summary\":\"Studio plan\"}" }] }, finishReason: "STOP" }],
-      usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6 },
+      usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6, thoughtsTokenCount: 4 },
     }));
     vi.stubGlobal("fetch", fetch);
-    await expect(generateJson(input)).resolves.toEqual({ data: { summary: "Studio plan" }, tokensIn: 12, tokensOut: 6, model: "gemini-3.5-flash-lite" });
+    await expect(generateJson(input)).resolves.toEqual({ data: { summary: "Studio plan" }, tokensIn: 12, tokensOut: 6, thinkingTokens: 4, model: "gemini-3.5-flash-lite" });
     expect(fetch).toHaveBeenCalledOnce();
     expect(String(fetch.mock.calls[0][0])).toContain("models/gemini-3.5-flash-lite:generateContent");
     const init = fetch.mock.calls[0][1];
@@ -132,9 +132,10 @@ describe("Gemini SDK adapter", () => {
   it("rejects malformed structured output and does not send an aborted request", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ text: "{}" }] }, finishReason: "STOP" }],
+      usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6, thoughtsTokenCount: 4 },
     }));
     vi.stubGlobal("fetch", fetch);
-    await expect(generateJson(input)).rejects.toMatchObject({ code: "invalid_output" });
+    await expect(generateJson(input)).rejects.toMatchObject({ code: "invalid_output", usage: { tokensIn: 12, tokensOut: 6, thinkingTokens: 4 } });
     await expect(generateJson({ ...input, signal: AbortSignal.abort() })).rejects.toMatchObject({ code: "timeout", retryable: false });
     expect(fetch).toHaveBeenCalledOnce();
   });
