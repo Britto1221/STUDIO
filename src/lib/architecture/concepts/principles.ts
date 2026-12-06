@@ -22,7 +22,7 @@ export const PRINCIPLES: Concept[] = [
   principle("balance", "Balance", ["visual balance", "equilibrium"], "A state in which elements of different visual weight are arranged to feel stable, symmetrically or not.",
     "Where the design is asymmetric, balance a large mass with several smaller ones or a tower against a long low wing rather than forcing symmetry."),
   principle("proportion", "Proportion", ["ratio", "proportions", "harmonic proportion", "golden ratio"], "The relation of parts to one another and to the whole, often by ratio.",
-    "Derive developed dimensions from the drawn ones: depth from width and height (typically 0.6–1.2 of the width for compact monuments), opening heights from drawn openings, dome rise from the drum."),
+    "Use drawn or confirmed dimensions where available; label inferred depth, opening heights and dome proportions as assumptions for review."),
   principle("scale", "Scale", ["human scale", "monumental scale", "size relationship"], "The size of a building or element relative to the human body and to its surroundings.",
     "Hold storey heights and door sizes to human scale; monumental elements may be larger, but stairs, doors and parapets stay at human dimensions."),
   principle("unity", "Unity", ["coherence", "consistency", "one language"], "The quality of all parts belonging to one whole.",

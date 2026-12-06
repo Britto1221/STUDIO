@@ -2,19 +2,20 @@ import type { FunctionDeclaration } from "@google/genai";
 import { z } from "zod";
 import { toGeminiSchema } from "@/lib/gemini/policy";
 import { inspectModel } from "@/lib/architecture/inspect";
-import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { AAT_ATTRIBUTION, aatFor, retrieveContextualKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
 import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
 import { buildTajDome } from "@/lib/architecture/taj-dome";
+import { canonicalTajAssembly } from "@/lib/architecture/taj-dome-canonical";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
-import { componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
+import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
 import { applyOperations, describeModel, normaliseOperation, selectionScope, WireOperation, type ModelOperation } from "@/lib/model/operations";
 import { compileConstruction } from "./construction";
 import { ConstructionPlan, Programs } from "./construction-schema";
-import type { Analysis, Geometry, SketchModel, SpecFact } from "./schemas";
+import { Geometry, type Analysis, type SketchModel, type SpecFact } from "./schemas";
 import { evaluateSpatialFulfillment, SpatialProgram, validateSpatialProgram } from "./spatial-program";
 
 /** Shared mutable tool-execution state for one bounded architectural reasoning session. */
@@ -90,26 +91,59 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "retrieve_architectural_knowledge",
-    description: "Retrieve verified architectural terminology, spatial principles, structural systems, and geometric construction recipes for the design.",
+    description: "Retrieve curated architectural terminology, conceptual planning guidance and executable construction recipes. Check local standards and engineering requirements separately.",
     schema: z.object({
       query: z.string().min(1).max(400),
       include: z.array(z.string().max(40)).max(8).optional(),
       limit: z.number().int().min(1).max(16).optional(),
+      selectedElementIds: z.array(z.string().max(60)).max(8).optional(),
+      stage: z.enum(["brief", "planning", "construction", "review"]).optional(),
+      missing: z.array(z.string().max(80)).max(8).optional(),
     }),
-    run: (args) => {
-      const { concepts, digest } = retrieveKnowledge(args.query, { include: args.include, limit: args.limit ?? 8, maxChars: 2400 });
+    run: (args, ctx) => {
+      const selected = new Set(args.selectedElementIds ?? []);
+      const findings = args.stage === "review" && ctx.model
+        ? inspectModel(ctx.model, { spatialProgram: ctx.spatialProgram }).findings.slice(0, 8).map(({ message }) => message) : [];
+      const { concepts, builders, digest, bytes } = retrieveContextualKnowledge({
+        query: args.query, include: args.include, missing: args.missing,
+        typology: ctx.spatialProgram?.typology ?? ctx.plan?.strategy?.typology,
+        styles: ctx.plan?.design?.styles,
+        requirements: (ctx.facts ?? []).filter((fact) => fact.provenance === "confirmed").slice(0, 8).map((fact) => `${fact.label} ${fact.value}`),
+        selectedForms: (ctx.model?.forms ?? []).filter((form) => selected.has(form.id)),
+        findings, limit: args.limit ?? 8, maxChars: 2400,
+      });
       const ref = retrieveReferenceIntelligence(args.query, { limit: 2, maxChars: 1400 });
       const monuments = retrieveMonuments(args.query);
-      return {
-        ok: true,
-        data: {
+      const payload = {
+          builders: builders.map((item) => {
+            const fields = [...new Set([...(item.parameters ?? []), ...(item.geometry?.kind === "component" ? Object.keys(item.geometry.preset) : [])])]
+              .filter((key): key is keyof typeof ComponentWire.shape => key in ComponentWire.shape);
+            const shape = Object.fromEntries(fields.map((key) => [key, ComponentWire.shape[key]]));
+            const schema = item.geometry?.kind === "recipe" ? z.object({ size: z.number().positive().optional(), rotation: z.number().optional() }) : z.object(shape);
+            return { id: item.id, kind: item.geometry?.kind, type: item.geometry?.kind === "component" ? item.geometry.type : undefined,
+              parameters: toGeminiSchema(schema) };
+          }),
           count: concepts.length,
-          concepts: concepts.map((c) => ({ id: c.id, term: c.term, category: c.category, geometry: c.geometry, definition: c.definition })),
+          concepts: concepts.map((c) => ({ id: c.id, term: c.term, category: c.category, geometry: c.geometry, definition: c.definition,
+            provenance: "Studio-authored guidance; independent verification and professional review required",
+            licence: "Studio-authored; project licence not specified here",
+            references: c.sources ?? [],
+            ...(aatFor(c.id) ? { aat: { id: aatFor(c.id)!.aat, attribution: AAT_ATTRIBUTION, licence: "ODC-By 1.0" } } : {}),
+          })),
           blueprints: ref.blueprints.map((b) => ({ id: b.id, typology: b.typology, ifcClass: b.ifcClass })),
-          monuments,
+          monuments: monuments.map(({ id, name, place, built, style, material, components, source, metadataSource }) =>
+            ({ id, name, place, built, style, material, components, source, metadataSource })),
           digest: [digest, ref.digest, describeMonuments(monuments)].filter(Boolean).join("\n\n"),
-        },
+          knowledgeDigestBytes: bytes,
+          truncated: false,
       };
+      // Keep tool responses bounded as well as the narrative digest; remove lower-priority detail first.
+      const size = () => new TextEncoder().encode(JSON.stringify(payload)).length;
+      while (size() > 16_000 && payload.concepts.length) { payload.concepts.pop(); payload.truncated = true; }
+      while (size() > 16_000 && payload.monuments.length) { payload.monuments.pop(); payload.truncated = true; }
+      while (size() > 16_000 && payload.builders.length) { payload.builders.pop(); payload.truncated = true; }
+      payload.count = payload.concepts.length;
+      return { ok: true, data: { ...payload, retrievalPayloadBytes: new TextEncoder().encode(JSON.stringify(payload)).length } };
     },
   }),
   defineTool({
@@ -316,6 +350,29 @@ const TOOLS: AnyToolSpec[] = [
     },
   }),
   defineTool({
+    name: "place_taj_dome_assembly",
+    description: "Place the actual source-built Taj Mahal drum, dome, lotus crown and finial on a newly compiled model, scaled and positioned in metres.",
+    schema: z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,38}$/), radius: z.number().positive().max(1000), center: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]), base: z.number().min(0).max(100000) }),
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "Construct a model before placing the Taj assembly." };
+      if (ctx.model.units !== "m") return { ok: false, error: "The source assembly currently requires model units in metres." };
+      let source: ReturnType<typeof canonicalTajAssembly>;
+      try { source = canonicalTajAssembly(args); }
+      catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the source assembly." }; }
+      const old = ctx.model;
+      const candidate = { ...old, assemblies: [...(old.assemblies ?? []), ...source.assemblies], elementMaterials: [...(old.elementMaterials ?? []), ...source.materials] };
+      const parsed = Geometry.safeParse(candidate);
+      if (!parsed.success) return { ok: false, error: "The source assembly exceeds model limits." };
+      const operations: ModelOperation[] = source.forms.map((form) => ({ kind: "add_form", form }));
+      const result = applyOperations(parsed.data, operations);
+      if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
+      const sourceIds = new Set(source.forms.map(({ id }) => id));
+      ctx.model = { ...result.model, forms: result.model.forms?.map((form) => sourceIds.has(form.id) ? { ...form, provenance: "derived" as const } : form) };
+      if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...operations];
+      return { ok: true, data: { source: "Monuments of India, Taj Mahal", assemblies: source.assemblies.length, forms: source.forms.length } };
+    },
+  }),
+  defineTool({
     name: "place_taj_dome_shell",
     description: "Place the actual Taj Mahal upstream dome shell on a newly constructed model, scaled and positioned in metres. The source's separate crown, drum and finial are not included.",
     schema: z.object({ id: z.string().min(1).max(60), radius: z.number().positive().max(1000), center: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]), base: z.number().min(0).max(100000) }),
@@ -326,7 +383,7 @@ const TOOLS: AnyToolSpec[] = [
       const operation: ModelOperation = { kind: "add_form", form };
       const result = applyOperations(ctx.model, [operation]);
       if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
-      ctx.model = result.model;
+      ctx.model = { ...result.model, forms: result.model.forms?.map((item) => item.id === form.id ? { ...item, provenance: "derived" as const } : item) };
       if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), operation];
       return { ok: true, data: { id: form.id, source: form.kind === "mesh" ? form.sourceProgram : undefined, scope: "dome shell only" } };
     },

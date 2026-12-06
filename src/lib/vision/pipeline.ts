@@ -1,5 +1,6 @@
 import { inspectModel, type InspectionReport } from "@/lib/architecture/inspect";
-import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { retrieveContextualKnowledge } from "@/lib/architecture/knowledge";
+import type { Form } from "@/lib/geometry/form-schema";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
 import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
@@ -77,14 +78,18 @@ export function deriveKnowledgeContext(input: {
   text: string;
   include?: string[];
   styles?: string[];
+  typology?: string;
+  requirements?: string[];
+  selectedForms?: Form[];
+  missing?: string[];
+  findings?: string[];
   knowledgeChars?: number;
   precedentChars?: number;
   referenceChars?: number;
 }) {
-  const knowledge = retrieveKnowledge(input.text, {
-    include: input.include,
-    maxChars: input.knowledgeChars ?? 2400,
-  });
+  const knowledge = retrieveContextualKnowledge({ query: input.text, include: input.include, typology: input.typology, styles: input.styles,
+    requirements: input.requirements, selectedForms: input.selectedForms, missing: input.missing,
+    findings: input.findings, maxChars: input.knowledgeChars ?? 2400 });
   const references = retrieveReferenceIntelligence(input.text, {
     styles: input.styles,
     maxChars: input.referenceChars ?? 1600,

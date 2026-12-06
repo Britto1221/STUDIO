@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Copy, RotateCcw } from "lucide-react";
-import type { Artifact3dBlock, ChatMessageView } from "@/lib/chat/schema";
+import type { Artifact3dBlock, ArtifactMonumentBlock, ChatMessageView } from "@/lib/chat/schema";
 import { GenUiRenderer } from "./gen-ui/cards";
 import { StudioMascot } from "./mascot";
 
@@ -97,12 +97,14 @@ export function MessageList({
   messages,
   sending,
   onOpen3d,
+  onOpenMonument,
   onPickPrompt,
   onRetry,
 }: {
   messages: ChatMessageView[];
   sending: boolean;
   onOpen3d: (block: Artifact3dBlock) => void;
+  onOpenMonument?: (block: ArtifactMonumentBlock) => void;
   onPickPrompt: (prompt: string) => void;
   onRetry: (messageIndex: number) => void;
 }) {
@@ -162,6 +164,7 @@ export function MessageList({
                     key={block.id}
                     block={block}
                     onOpen3d={onOpen3d}
+                    onOpenMonument={onOpenMonument}
                     onPickPrompt={onPickPrompt}
                   />
                 ))}

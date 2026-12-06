@@ -12,6 +12,13 @@ function fixtureModel() {
 }
 
 describe("Chat Orchestrator & Tool Dispatch", () => {
+  it("selects the pinned Red Fort builder without invoking the provider", async () => {
+    const provider = vi.fn();
+    const result = await runChatOrchestrator({ message: "Build me the Red Fort", geminiSynthesis: provider });
+    expect(provider).not.toHaveBeenCalled();
+    expect(result.createdMonument?.id).toBe("red-fort");
+    expect(result.blocks[0]).toMatchObject({ type: "artifact_monument", monumentId: "red-fort" });
+  });
   it("respects direct text-only instructions without emitting GenUI blocks", async () => {
     const res = await runChatOrchestrator({
       message: "Calculate staircase with floor height 3200 mm. Give me the text alone.",

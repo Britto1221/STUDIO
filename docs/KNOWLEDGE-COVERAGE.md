@@ -1,0 +1,31 @@
+# Architectural knowledge coverage
+
+This maps the requested subjects to current code, not to claims of professional completeness. Studio-authored guidance is conceptual; source citations are reading references, not blanket permission to copy source material. The [source audit](KNOWLEDGE-SOURCES.md) records rights and unresolved AI-use questions. No entry below certifies compliance or demonstrates that a live model produced a better building.
+
+| Subject | Existing connection | Remaining evidence or gap |
+|---|---|---|
+| Terminology | Getty AAT aliases and Studio concepts in `knowledge.ts`. | Broader vocabulary and individual source verification. |
+| History | Style profiles carry periods and regions; curated precedents carry names and dates. | Broader representation and independent verification. |
+| Styles | `concepts/styles.ts` maps style profiles to forms, openings and materials. | Validate against unfamiliar briefs without imposing a style on confirmed geometry. |
+| Building typologies | `principles.ts`, `systems.ts`, `assemblies.ts` and `design-practice.ts` include a library and the requested benchmark families. | Recognition tests do not establish functional completeness. |
+| Functional planning | `SpatialProgram` represents spaces, categories, zones and target areas. | Many functional relationships are not geometrically certified. |
+| Spatial relationships | Programs contain adjacency and circulation; inspector reports some deficits. | Full adjacency and obstruction validation. |
+| Circulation | Concourse, vomitory and circulation continuity guidance map to openings and program relationships. | Trace continuous horizontal and vertical routes against built geometry. |
+| Anthropometry | Human-clearance concept identifies approaches and turning areas. | No population-specific anthropometric dataset or numerical clearance certification. |
+| Dimensions | Model units, component dimensions and Measure tools are implemented. | Source-specific dimensional guidance and verification across assemblies. |
+| Accessibility | Universal-access and human-clearance concepts flag routes and local review. | Jurisdiction-specific requirements and specialist accessibility assessment. |
+| Construction methods | Construction plan, reusable program definitions and component recipes. | Expand verified methods and source-level construction relationships. |
+| Structural concepts | Trusses, shells, cores and supports have modelling guidance. | Structural analysis, member sizing and safety certification are outside current checks. |
+| Materials | Material names, element overrides and source-model materials exist. | Verify source texture/shader parity and product-specific data. |
+| Architectural detailing | Facade grammar, parametric components and source parts. | More detail classes and source-to-canonical editability. |
+| Façade composition | Style profiles, openings, bays and facade grammar. | Independent verification on unseen elevations. |
+| Interior architecture | Spatial programs, openings, furniture and seating components. | Coherent rooms, visibility and actual navigation in independently generated models. |
+| Furniture and equipment | Furniture geometry, seating and equipment-access guidance. | Accurate equipment-specific use and service clearances. |
+| Acoustics | Acoustic needs in spatial programs and isolation/baffle concepts. | No acoustic simulation or verified performance. |
+| Daylighting | Daylighting and solar-orientation guidance. | Site-aware daylight and glare calculations. |
+| Natural ventilation | Cross- and stack-ventilation concepts. | Airflow calculations and climate-specific assessment. |
+| Climate-responsive design | Orientation, shading and ventilation guidance. | Site-specific climate and seasonal performance evaluation. |
+| Landscape | Landscape forms and landscaped-plaza concept. | Terrain, drainage, planting and site-specific validation. |
+| Presentation | Sheet recipes, drawing-annotation concept and image/PDF export. | Automatic model-derived imagery, chat integration and jury acceptance. |
+
+The 13-family retrieval tests establish that representative phrases retrieve relevant concepts and stay within the tested payload bound. They do not compare independently generated buildings. Retrieval-on/off evaluations, actual provider token usage, visual quality and professional assessment remain behind the local validation and live Gemini gates.

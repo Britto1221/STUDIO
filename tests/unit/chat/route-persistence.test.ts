@@ -59,6 +59,35 @@ describe("chat persistence failures", () => {
     expect(mocks.save.mock.calls[0][1].payload).toEqual({ geometry, source });
   });
 
+  it("persists a source monument descriptor and returns its saved artifact id", async () => {
+    const source = { id: "red-fort", name: "Red Fort", revision: "367d134e375ae20100b2e9b9c0726a014dfe02b4" };
+    mocks.orchestrate.mockResolvedValue({ replyText: "Open it", toolCalls: [], createdMonument: source,
+      blocks: [{ type: "artifact_monument", id: "card", title: "Red Fort", monumentId: "red-fort", revision: source.revision }] });
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    expect(mocks.save.mock.calls[0][1].payload).toEqual({ sourceMonument: source });
+    expect((await response.json()).assistantMessage.blocks[0].artifactId).toBe("artifact");
+  });
+
+  it("blocks provider edits when the active artifact is a source monument", async () => {
+    mocks.get.mockResolvedValue({ id: "source", kind: "3d_model", conversation_id: "conversation", payload: { sourceMonument: { id: "red-fort" } } });
+    mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", timeoutMs: 10000 });
+    mocks.generate.mockImplementation(async (input) => {
+      expect(input.onToolCall("execute_construction_program", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("place_taj_dome_shell", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("place_taj_dome_assembly", {})).toMatchObject({ ok: false });
+      return { summary: "Use the editor." };
+    });
+    mocks.orchestrate.mockImplementation(async (input) => {
+      const result = await input.geminiSynthesis({ message: "Edit", knowledgeDigest: "", contextSummary: "", toolContext: { sourceCount: 0 } });
+      return { replyText: result.replyText, blocks: [], toolCalls: result.usedTools };
+    });
+    const req = new Request("http://localhost/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Edit", conversationId: "conversation", activeArtifactId: "source" }) });
+    expect((await POST(req)).status).toBe(200);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
   it("reports a creation-save failure rather than claiming the model was saved", async () => {
     const geometry = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry;
     mocks.orchestrate.mockResolvedValue({ replyText: "Created", blocks: [], toolCalls: [], createdGeometry: geometry });
@@ -149,6 +178,7 @@ describe("chat persistence failures", () => {
       expect(input.onToolCall("execute_construction_program", {})).toMatchObject({ ok: false });
       expect(input.onToolCall("apply_targeted_correction", {})).toMatchObject({ ok: false });
       expect(input.onToolCall("place_taj_dome_shell", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("place_taj_dome_assembly", {})).toMatchObject({ ok: false });
       return { summary: "Use the editor." };
     });
     mocks.orchestrate.mockImplementation(async (input) => {

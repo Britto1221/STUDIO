@@ -5,6 +5,7 @@ import { FORMS, PRINCIPLES, TYPOLOGIES } from "./concepts/principles";
 import { STYLES } from "./concepts/styles";
 import { ASSEMBLY_CONCEPTS } from "./concepts/assemblies";
 import { SYSTEM_CONCEPTS } from "./concepts/systems";
+import { DESIGN_PRACTICE } from "./concepts/design-practice";
 import AAT from "./data/aat.json";
 import { Concept, type GeometryMapping } from "./schema";
 
@@ -12,7 +13,7 @@ import { Concept, type GeometryMapping } from "./schema";
 // words (professional or everyday) to Studio's buildable geometry. Pure and deterministic. Only the concepts a
 // request needs are retrieved, so a Gemini request carries a few hundred tokens of knowledge, never the library.
 
-export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS, ...SYSTEM_CONCEPTS];
+export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS, ...SYSTEM_CONCEPTS, ...DESIGN_PRACTICE];
 const BY_ID = new Map(CONCEPTS.map((concept) => [concept.id, concept]));
 
 export const STYLE_IDS = STYLES.map(({ id }) => id) as [string, ...string[]];
@@ -184,6 +185,41 @@ export function conceptsForForm(form: Form): Concept[] {
     extrude: "extruded-form", mesh: "freeform-shell",
   } as const;
   return [byRole[form.role], byKind[form.kind]].map((id) => (id ? BY_ID.get(id) : undefined)).filter((item): item is Concept => Boolean(item));
+}
+
+/** Bounded retrieval from the actual model and project context, without treating context as instructions. */
+export function retrieveContextualKnowledge(input: {
+  query: string;
+  include?: string[];
+  requirements?: string[];
+  typology?: string;
+  styles?: string[];
+  selectedForms?: Form[];
+  missing?: string[];
+  findings?: string[];
+  limit?: number;
+  maxChars?: number;
+}): Retrieved & { builders: Concept[]; bytes: number } {
+  const selected = (input.selectedForms ?? []).flatMap(conceptsForForm).map(({ id }) => id);
+  const requested = findConcepts(input.query).map(({ concept }) => concept.id);
+  const contextualText = [input.typology ?? "", ...(input.styles ?? []), ...(input.requirements ?? []),
+    ...(input.missing ?? []), ...(input.findings ?? [])].join(" ");
+  const contextual = findConcepts(contextualText).map(({ concept }) => concept.id);
+  const ids = [...new Set([...selected, ...(input.include ?? []).filter((id) => BY_ID.has(id)), ...requested, ...contextual])];
+  const concepts = ids.map((id) => BY_ID.get(id)).filter((item): item is Concept => Boolean(item)).slice(0, Math.max(0, input.limit ?? 8));
+  const builders = concepts.filter(({ geometry }) => geometry?.kind === "component" || geometry?.kind === "recipe");
+  const hints = builders.map((item) => {
+    const mapping = item.geometry!;
+    const kind = mapping.kind === "component" ? mapping.type : "recipe";
+    const parameters = item.parameters?.length ? item.parameters.join(", ") : "see component parameters";
+    return `BUILD ${item.id}: ${kind}; parameters: ${parameters}.`;
+  });
+  const maxChars = input.maxChars ?? 2400;
+  const lines = [...hints, ...concepts.map(describeConcept)];
+  const accepted: string[] = [];
+  for (const line of lines) if ([...accepted, line].join("\n").length <= maxChars) accepted.push(line);
+  const digest = accepted.join("\n");
+  return { concepts, builders, digest, bytes: new TextEncoder().encode(digest).length };
 }
 
 // ------------------------------------------------------------------ concepts to plan components

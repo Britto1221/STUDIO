@@ -87,6 +87,8 @@ const FormUnion = z.discriminatedUnion("kind", [
     /** Vertices in [planX, planY, elevationAboveBase]. Custom mesh geometry retains source provenance but not semantic wall/opening editability. */
     vertices: z.array(formPoint3).min(3).max(2400),
     indices: z.array(z.number().int().min(0).max(2399)).min(3).max(7200),
+    normals: z.array(formPoint3).min(3).max(2400).optional(),
+    uvs: z.array(formPoint).min(3).max(2400).optional(),
     doubleSided: z.boolean().optional(),
     sourceProgram: z.string().max(120).optional(),
   }),
@@ -139,6 +141,12 @@ export const Form = FormUnion.superRefine((form, context) => {
     return;
   }
   if (form.kind === "mesh") {
+    if (form.normals && form.normals.length !== form.vertices.length) {
+      context.addIssue({ code: "custom", path: ["normals"], message: "Mesh normals must match the vertex count." });
+    }
+    if (form.uvs && form.uvs.length !== form.vertices.length) {
+      context.addIssue({ code: "custom", path: ["uvs"], message: "Mesh UVs must match the vertex count." });
+    }
     if (form.indices.length % 3 !== 0) {
       context.addIssue({ code: "custom", path: ["indices"], message: "Custom mesh indices must form complete triangles (multiple of 3)." });
     }

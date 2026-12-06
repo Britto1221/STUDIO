@@ -1,8 +1,8 @@
 import { inspectModel, type InspectionReport } from "@/lib/architecture/inspect";
-import { retrieveKnowledge } from "@/lib/architecture/knowledge";
+import { retrieveContextualKnowledge, retrieveKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { precedentsForText } from "@/lib/architecture/precedents";
-import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
+import { describeMonuments, MONUMENT_SOURCE_REVISION, retrieveMonuments } from "@/lib/architecture/monuments";
 import { floorAreaSqm } from "@/lib/geometry/floor-area";
 import type { ArchitecturalToolContext } from "@/lib/vision/tools";
 import { applyOperations, describeModel, type ModelOperation } from "@/lib/model/operations";
@@ -44,6 +44,7 @@ export type ChatOrchestratorOutput = {
   blocks: GenUiBlock[];
   toolCalls: ToolCallSummary[];
   createdGeometry?: Geometry;
+  createdMonument?: { id: string; name: string; revision: typeof MONUMENT_SOURCE_REVISION };
   createdTitle?: string;
   thumbnailUrl?: string;
   createdOperations?: ModelOperation[];
@@ -335,6 +336,24 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
 
   const q = message.toLowerCase();
 
+  // Named source models are selected before any provider call. Requests combining a landmark
+  // with another design or an edit still go through the normal protected workflow.
+  if (!textOnly && !attachments.length && /\b(build|create|generate|model)\b/i.test(message)
+    && !/\b(with|inspired|style|like|dome|component|part|image|drawing|render|pdf)\b/i.test(message)) {
+    const matches = retrieveMonuments(message);
+    if (matches.length === 1) {
+      const monument = matches[0];
+      const descriptor = { id: monument.id, name: monument.name, revision: MONUMENT_SOURCE_REVISION } as const;
+      return {
+        replyText: `Open ${monument.name} to build the pinned Monuments of India source model.`,
+        blocks: textOnly ? [] : [{ type: "artifact_monument", id: `monument-${Date.now().toString(36)}`,
+          title: monument.name, monumentId: monument.id, revision: MONUMENT_SOURCE_REVISION }],
+        toolCalls: [{ name: "select_monument_builder", status: "ok", summary: "Pinned source builder selected" }],
+        createdMonument: descriptor,
+      };
+    }
+  }
+
   if (attachments.length && !input.geminiSynthesis) {
     return {
       replyText: "Chat cannot read these attachments yet. Open Vision to analyse a drawing or image; no attachment was analysed here.",
@@ -474,7 +493,10 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   // 1. Optional live Gemini tool loop if wired by server route.
   if (input.geminiSynthesis) {
     const refIntel = retrieveReferenceIntelligence(message, { limit: 4 });
-    const knowledgeDigest = [retrieveKnowledge(message).digest, refIntel.digest, describeMonuments(retrieveMonuments(message))].filter(Boolean).join("\n\n");
+    const contextual = retrieveContextualKnowledge({ query: message, typology: input.activeSpatialProgram?.typology,
+      styles: input.activeGeometry?.design?.styles, requirements: input.activeSpatialProgram?.spaces.slice(0, 8).map(({ name }) => name),
+      findings: input.activeGeometry ? inspectModel(input.activeGeometry, { spatialProgram: input.activeSpatialProgram }).findings.slice(0, 6).map(({ message }) => message) : [] });
+    const knowledgeDigest = [contextual.digest, refIntel.digest, describeMonuments(retrieveMonuments(message))].filter(Boolean).join("\n\n");
     const ctx: ArchitecturalToolContext = {
       sourceCount: sourceImages,
       model: input.activeGeometry ?? undefined,

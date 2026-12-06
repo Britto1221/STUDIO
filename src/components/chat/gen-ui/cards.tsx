@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Box, Check, Copy, Maximize2, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
-import type { Artifact3dBlock, CalculatorBlock, ChecklistBlock, ComparisonBlock, DocumentBlock, ErrorRecoveryBlock, GenUiBlock, GeometryProtectionBlock, MaterialBoardBlock, PaletteBlock, TableBlock, ArtifactSheetBlock } from "@/lib/chat/schema";
+import type { Artifact3dBlock, ArtifactMonumentBlock, CalculatorBlock, ChecklistBlock, ComparisonBlock, DocumentBlock, ErrorRecoveryBlock, GenUiBlock, GeometryProtectionBlock, MaterialBoardBlock, PaletteBlock, TableBlock, ArtifactSheetBlock } from "@/lib/chat/schema";
 import { runCalculatorBlock } from "@/lib/chat/calc-runner";
 import { cn } from "@/lib/utils";
 
@@ -456,10 +456,12 @@ function ErrorRecoveryCard({
 export function GenUiRenderer({
   block,
   onOpen3d,
+  onOpenMonument,
   onPickPrompt,
 }: {
   block: GenUiBlock;
   onOpen3d?: (block: Artifact3dBlock) => void;
+  onOpenMonument?: (block: ArtifactMonumentBlock) => void;
   onPickPrompt?: (prompt: string) => void;
 }) {
   switch (block.type) {
@@ -479,6 +481,10 @@ export function GenUiRenderer({
       return <TableCard block={block} />;
     case "artifact_3d":
       return <ModelArtifactCard block={block} onOpen3d={onOpen3d} />;
+    case "artifact_monument":
+      return <CardFrame title={block.title} subtitle="Monuments of India · source model" badge="3D model">
+        <button type="button" onClick={() => onOpenMonument?.(block)} className="rounded-md border border-line px-3 py-2 text-sm text-ink hover:bg-surface">Open source model</button>
+      </CardFrame>;
     case "artifact_sheet":
       return <SheetArtifactCard block={block} />;
     case "document":

@@ -280,15 +280,16 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
   if (form.kind === "mesh") {
     const pos: number[] = [];
     const uvs: number[] = [];
-    for (const [x, y, z] of form.vertices) {
+    for (const [index, [x, y, z]] of form.vertices.entries()) {
       pos.push(x, form.base + z, -y);
-      uvs.push(x / textureTile, (y + z) / textureTile);
+      uvs.push(...(form.uvs?.[index] ?? [x / textureTile, (y + z) / textureTile]));
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
     geo.setIndex(form.indices);
-    geo.computeVertexNormals();
+    if (form.normals) geo.setAttribute("normal", new T.Float32BufferAttribute(form.normals.flatMap(([x, y, z]) => [x, z, -y]), 3));
+    else geo.computeVertexNormals();
     const mat = form.doubleSided ? material.clone() : material;
     if (form.doubleSided) mat.side = T.DoubleSide;
     add(geo, undefined, 0, mat, { editability: "custom-mesh", sourceProgram: form.sourceProgram });

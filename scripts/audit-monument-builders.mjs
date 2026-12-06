@@ -5,11 +5,12 @@ import { Mesh, InstancedMesh } from "three";
 
 const context = new Proxy({}, { get: (_, key) => key === "measureText" ? () => ({ width: 100 }) : () => {} });
 globalThis.document = { createElement: () => ({ getContext: () => context }) };
+const level = process.argv[2] === "high" ? "high" : "low";
 const catalogue = JSON.parse(readFileSync("src/lib/architecture/data/monuments-of-india.json", "utf8"));
 const results = [];
 for (const { id } of catalogue) {
   try {
-    const scene = await loadMonumentScene(id, "low");
+    const scene = await loadMonumentScene(id, level);
     results.push({ id, ok: true, ...scene.stats });
     const geometries = new Set();
     scene.root.traverse((node) => {
@@ -23,7 +24,7 @@ for (const { id } of catalogue) {
   if (globalThis.gc) globalThis.gc();
   if (results.length % 25 === 0) console.log(`Audited ${results.length}/${catalogue.length}`);
 }
-writeFileSync("docs/monument-low-detail-audit.json", `${JSON.stringify(results, null, 2)}\n`);
+writeFileSync(`docs/monument-${level}-detail-audit.json`, `${JSON.stringify(results, null, 2)}\n`);
 const failed = results.filter((result) => !result.ok);
-console.log(`${results.length - failed.length}/${results.length} builders passed the low-detail resource audit.`);
+console.log(`${results.length - failed.length}/${results.length} builders passed the ${level}-detail resource audit.`);
 if (failed.length) { console.log(JSON.stringify(failed)); process.exitCode = 1; }

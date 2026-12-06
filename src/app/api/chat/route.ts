@@ -103,6 +103,7 @@ export async function POST(request: Request) {
   let activeGeometry: typeof req.activeGeometry = req.activeGeometry;
   let activeArtifactTitle: string | undefined;
   let activeArtifact: ArtifactRow | null = null;
+  let activeSourceMonument = false;
 
   if (sb && req.activeArtifactId) {
     activeArtifact = await getArtifact(sb, req.activeArtifactId);
@@ -114,11 +115,16 @@ export async function POST(request: Request) {
     activeArtifact = latest[0] ?? null;
   }
   if (activeArtifact) {
+    if (activeArtifact.payload.sourceMonument) {
+      activeSourceMonument = true;
+      activeArtifact = null;
+    } else {
     const candidate = activeArtifact.payload.geometry ?? activeArtifact.payload;
     const parsedModel = Geometry.safeParse(candidate);
     if (!parsedModel.success) return NextResponse.json({ error: "The saved model could not be read." }, { status: 409 });
     activeGeometry = parsedModel.data;
     activeArtifactTitle = activeArtifact.title;
+    }
   }
 
   if (sb) {
@@ -161,12 +167,12 @@ export async function POST(request: Request) {
       const history = req.history.filter((item) => item.role !== "system").slice(-12);
       const generated = await generateWithTools({
         apiKey: ai.apiKey, model: ai.model, system: CHAT_AGENT_SYSTEM,
-        parts: [{ text: JSON.stringify({ history, message, activeModel: contextSummary, referenceKnowledge: knowledgeDigest }) }, ...imageParts],
+        parts: [{ text: JSON.stringify({ history, message, activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary, referenceKnowledge: knowledgeDigest }) }, ...imageParts],
         declarations: ARCHITECTURAL_TOOL_DECLARATIONS, maxTurns: 4, maxOutputTokens: 8192,
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 45_000))]),
         runProviderCall: (_turn, send) => budgetChatCall(sb, ai, conversationId, send),
         onToolCall: (name, args) => {
-          const blocked = Boolean(activeGeometry) && (name === "execute_construction_program" || name === "apply_targeted_correction" || name === "place_taj_dome_shell");
+          const blocked = Boolean(activeGeometry || activeSourceMonument) && (name === "execute_construction_program" || name === "apply_targeted_correction" || name === "place_taj_dome_shell" || name === "place_taj_dome_assembly");
           const outcome = blocked
             ? { ok: false as const, error: "Existing models require the model editor and confirmation for changes." }
             : executeArchitecturalTool(name, args, toolContext);
@@ -193,7 +199,17 @@ export async function POST(request: Request) {
     });
     if (!savedMsg) return NextResponse.json({ error: "Your message was saved, but the reply could not be saved. Please retry." }, { status: 503 });
 
-    if (result.createdGeometry) {
+    if (result.createdMonument) {
+      const savedArt = await saveArtifact(sb, {
+        conversationId, messageId: savedMsg.id, projectId: req.projectId ?? null, kind: "3d_model",
+        title: result.createdMonument.name, summary: "Pinned Monuments of India source builder",
+        payload: { sourceMonument: result.createdMonument },
+      });
+      if (!savedArt) return NextResponse.json({ error: "The monument could not be saved as a creation. Please retry." }, { status: 503 });
+      savedArtifactId = savedArt.id;
+      blocks = blocks.map((block) => block.type === "artifact_monument" ? { ...block, artifactId: savedArt.id } : block);
+      await updateConversation(sb, conversationId, { model_id: savedArt.id });
+    } else if (result.createdGeometry) {
       const previousSource = activeArtifact?.payload.source;
       const inheritedSource = previousSource && typeof previousSource === "object" && !Array.isArray(previousSource)
         && Array.isArray((previousSource as { subsequentOperations?: unknown }).subsequentOperations)

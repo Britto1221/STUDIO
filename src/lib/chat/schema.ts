@@ -166,6 +166,16 @@ export const Artifact3dBlock = z.object({
 });
 export type Artifact3dBlock = z.infer<typeof Artifact3dBlock>;
 
+export const ArtifactMonumentBlock = z.object({
+  type: z.literal("artifact_monument"),
+  id: z.string(),
+  artifactId: z.string().optional(),
+  title: z.string(),
+  monumentId: z.string().regex(/^[a-z0-9-]+$/).max(80),
+  revision: z.literal("367d134e375ae20100b2e9b9c0726a014dfe02b4"),
+});
+export type ArtifactMonumentBlock = z.infer<typeof ArtifactMonumentBlock>;
+
 export const ArtifactSheetBlock = z.object({
   type: z.literal("artifact_sheet"),
   id: z.string(),
@@ -213,6 +223,7 @@ export const GenUiBlock = z.discriminatedUnion("type", [
   ChecklistBlock,
   TableBlock,
   Artifact3dBlock,
+  ArtifactMonumentBlock,
   ArtifactSheetBlock,
   DocumentBlock,
   ErrorRecoveryBlock,

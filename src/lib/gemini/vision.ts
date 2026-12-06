@@ -28,7 +28,6 @@ import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
 import { readLayout } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
-import { conceptsForForm } from "@/lib/architecture/knowledge";
 import { inspectModel } from "@/lib/architecture/inspect";
 import { deriveKnowledgeContext } from "@/lib/vision/pipeline";
 
@@ -425,6 +424,7 @@ export const analyzeVision = visionRoute({
     const cleaned = localEvidence?.cleaned;
     const knowledge = deriveKnowledgeContext({
       text: `${instruction} ${preferences ? JSON.stringify(preferences) : ""}`,
+      requirements: projectFacts.filter((fact) => fact.provenance === "confirmed").slice(0, 8).map((fact) => `${fact.label} ${fact.value}`),
       knowledgeChars: 2400,
       precedentChars: 1200,
     });
@@ -547,15 +547,16 @@ const EditRequest = z.object({
 export const editVision = visionRoute({
   kind: "edit", system: INTERPRETER_SYSTEM, request: EditRequest, schema: OperationPlan, result: OperationPlan, maxOutputTokens: 4_000,
   prepare: ({ model, request, selection, point }) => {
+    const inspection = inspectModel(model);
     const knowledge = deriveKnowledgeContext({
       text: request,
-      include: [...(model.design?.styles ?? []), ...(model.forms ?? [])
-        .filter(({ id }) => selection?.includes(id)).flatMap((form) => conceptsForForm(form).map(({ id }) => id))],
       styles: model.design?.styles ?? [],
+      typology: model.design?.typology,
+      selectedForms: (model.forms ?? []).filter(({ id }) => selection?.includes(id)),
+      findings: inspection.findings.slice(0, 6).map(({ message }) => message),
       knowledgeChars: 2400,
       precedentChars: 700,
     });
-    const inspection = inspectModel(model);
     return {
       text: { model: describeModel(model), request, selection: selection ?? [],
         ...(point && selection?.includes(point.elementId) ? { point } : {}),

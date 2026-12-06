@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import type { Artifact3dBlock, ChatAttachment, ChatMessageView, ChatTurnResponse } from "@/lib/chat/schema";
+import type { Artifact3dBlock, ArtifactMonumentBlock, ChatAttachment, ChatMessageView, ChatTurnResponse } from "@/lib/chat/schema";
 import type { Geometry } from "@/lib/vision/schemas";
 import { ChatComposer } from "./composer";
 import { MessageList } from "./message-list";
@@ -12,6 +12,7 @@ const FullScreenArtifactViewer = dynamic(
   () => import("./artifact-viewer").then((m) => m.FullScreenArtifactViewer),
   { ssr: false },
 );
+const MonumentViewer = dynamic(() => import("./monument-viewer").then((m) => m.MonumentViewer), { ssr: false });
 
 export function ChatWorkspace({
   initialConversationId,
@@ -40,6 +41,7 @@ export function ChatWorkspace({
   const [activeArtifactId, setActiveArtifactId] = useState<string | undefined>(initialActiveArtifactId);
   const [sending, setSending] = useState(false);
   const [viewerModel, setViewerModel] = useState<{ title: string; geometry: Geometry } | null>(null);
+  const [viewerMonument, setViewerMonument] = useState<ArtifactMonumentBlock | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -211,6 +213,7 @@ export function ChatWorkspace({
             messages={messages}
             sending={sending}
             onOpen3d={(block) => setViewerModel({ title: block.title, geometry: block.geometry })}
+            onOpenMonument={setViewerMonument}
             onPickPrompt={(prompt) => {
               void submitPrompt(prompt);
             }}
@@ -257,6 +260,7 @@ export function ChatWorkspace({
           }}
         />
       ) : null}
+      {viewerMonument ? <MonumentViewer id={viewerMonument.monumentId} title={viewerMonument.title} onClose={() => setViewerMonument(null)} /> : null}
     </div>
   );
 }
