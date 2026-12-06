@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { segLength } from "@/lib/geometry/validate";
 import { convertGeometry } from "@/lib/geometry/units";
 import { floorAreaSqm } from "@/lib/geometry/floor-area";
 import type { InspectionFinding } from "@/lib/architecture/inspect";
@@ -107,7 +106,7 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
 
   const levelsInProgram = new Set(program.spaces.map((s) => s.level));
   const modelStoreys = model.levels?.length ?? 1;
-  if (levelsInProgram.size > 1 && modelStoreys < levelsInProgram.size && (model.forms ?? []).filter((f) => f.role === "bridge" || f.role === "core").length === 0) {
+  if (levelsInProgram.size > 1 && modelStoreys < levelsInProgram.size) {
     findings.push({
       category: "inconsistent-levels",
       severity: "issue",
@@ -119,7 +118,7 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
 
   // Multi-level circulation connectivity
   const hasVerticalCirculation = (model.stairs?.length ?? 0) > 0
-    || (model.forms ?? []).some((f) => f.role === "core" || f.role === "bridge" || f.role === "seating");
+    || (model.forms ?? []).some((f) => f.role === "core");
   if ((levelsInProgram.size > 1 || program.circulation.verticalCores.length > 0) && !hasVerticalCirculation) {
     findings.push({
       category: "blocked-circulation",
@@ -131,13 +130,12 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
   }
 
   // Entry portals connecting exterior site to interior spaces
-  const hasEntry = model.openings.some((o) => o.kind === "door" || o.kind === "passage")
-    || model.walls.some((w) => w.glazed && segLength(w.a, w.b) >= 2.4);
+  const hasEntry = model.openings.some((o) => o.kind === "door" || o.kind === "passage");
   if (!hasEntry && program.spaces.some((s) => s.category === "arrival" || s.entry)) {
     findings.push({
       category: "opening-host",
       severity: "issue",
-      message: "No entrance door or portal connects the site to the arrival foyer.",
+      message: "No entrance door or passage is represented in the model; verify the route from the site to the arrival foyer.",
       elementIds: [],
       basis: "proposed",
     });

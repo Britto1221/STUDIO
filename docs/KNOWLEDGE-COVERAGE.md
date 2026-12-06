@@ -29,3 +29,5 @@ This maps the requested subjects to current code, not to claims of professional 
 | Presentation | Sheet recipes, drawing-annotation concept and image/PDF export. | Automatic model-derived imagery, chat integration and jury acceptance. |
 
 The 13-family retrieval tests establish that representative phrases retrieve relevant concepts and stay within the tested payload bound. They do not compare independently generated buildings. Retrieval-on/off evaluations, actual provider token usage, visual quality and professional assessment remain behind the local validation and live Gemini gates.
+
+The spatial inspector checks for represented doors or passages and for stairs or a core; it does not establish that those elements form a connected, unobstructed route. Seating, bridges and glazing alone are not evidence of a vertical route or entrance. A source-derived Taj assembly is saved in the geometry snapshot, but its recorded add-form operations do not include its assembly and material definitions; the operation history alone is not a complete reconstruction recipe.

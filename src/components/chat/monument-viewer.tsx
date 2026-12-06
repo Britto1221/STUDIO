@@ -95,6 +95,9 @@ export function MonumentViewer({ id, title, onClose }: { id: string; title: stri
     {error ? <p role="alert" className="p-3">{error}</p> : null}
     {!ready && !error ? <p role="status" className="p-3">Building source model…</p> : null}
     <div ref={host} className="min-h-0 flex-1" style={{ touchAction: "none" }} />
-    <footer className="border-t border-line p-3 text-sm">{selected || "Drag to orbit. Select a labelled part to inspect it."}</footer>
+    <footer className="flex flex-wrap justify-between gap-2 border-t border-line p-3 text-sm">
+      <span>{selected || "Drag to orbit. Select a labelled part to inspect it."}</span>
+      <a href="https://github.com/amananandrai/monuments-of-india/tree/367d134e375ae20100b2e9b9c0726a014dfe02b4" target="_blank" rel="noopener noreferrer" className="underline">Monuments of India · Aman Anand Rai · MIT</a>
+    </footer>
   </div>;
 }

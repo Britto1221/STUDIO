@@ -6,6 +6,24 @@ import { evaluateSpatialFulfillment, SpatialProgram } from "@/lib/vision/spatial
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
 describe("spatial fulfilment", () => {
+  it("does not mistake seating, a bridge, or a glazed wall for a vertical route or entrance", () => {
+    const result = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
+    if (!result.geometry) throw new Error("Fixture has no geometry");
+    const program = SpatialProgram.parse({
+      typology: "library", intent: "Two floors", siteContext: "Urban site",
+      spaces: [0, 1].map((level) => ({ id: `floor-${level}`, name: `Floor ${level}`, category: level ? "program" : "arrival",
+        zone: "public", level, targetAreaM2: 20, daylight: "filtered", acoustics: "buffered" })),
+      circulation: { primarySpine: "Lobby", verticalCores: ["stair"], entrances: ["Lobby"] },
+      hierarchy: { level1Site: "Site", level2Massing: "Mass", level3Structure: "Frame", level4Envelope: "Walls", level5Detailing: "Finish" },
+    });
+    const model = { ...result.geometry, levels: [], stairs: [], openings: [],
+      walls: result.geometry.walls.map((wall) => ({ ...wall, glazed: true })),
+      forms: (["seating", "bridge"] as const).map((role) => ({ id: role, label: role, role, kind: "sweep" as const,
+        base: 0, provenance: "proposed" as const, spine: { curve: "polyline" as const, points: [[0, 0], [5, 0]] as [[number, number], [number, number]] }, width: 1, height: 1 })) };
+    const findings = evaluateSpatialFulfillment(program, model).findings;
+    expect(findings.map((finding) => finding.category)).toEqual(expect.arrayContaining(["blocked-circulation", "opening-host", "inconsistent-levels"]));
+  });
+
   it("unions overlapping plates per elevation, fills covered voids, and counts distinct floors", () => {
     const result = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
     if (!result.geometry?.slabs?.length) throw new Error("Fixture has no floor slab");
