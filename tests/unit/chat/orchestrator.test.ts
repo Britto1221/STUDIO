@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runChatOrchestrator } from "@/lib/chat/orchestrator";
 import { compileConstruction } from "@/lib/vision/construction";
-import { executeArchitecturalTool } from "@/lib/vision/tools";
+import { executeArchitecturalTool, type ArchitecturalToolContext } from "@/lib/vision/tools";
 import { convertGeometry } from "@/lib/geometry/units";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
@@ -213,5 +213,51 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     const doc = res.blocks.find((b) => b.type === "document");
     expect(doc).toBeDefined();
     expect(res.toolCalls.some((t) => t.name === "retrieve_reference_intelligence" && t.status === "ok")).toBe(true);
+  });
+
+  it("routes open-ended school design briefs and complex active-model edits to Gemini synthesis", async () => {
+    const openBrief = vi.fn().mockResolvedValue({ replyText: "Let's develop two courtyard school concepts.", usedTools: [] });
+    const res1 = await runChatOrchestrator({
+      message: "I need to design a school and have no ideas. Help me develop one.",
+      geminiSynthesis: openBrief,
+    });
+    expect(openBrief).toHaveBeenCalledOnce();
+    expect(res1.replyText).toContain("courtyard school");
+
+    const model = fixtureModel();
+    const editSynthesis = vi.fn().mockImplementation(async ({ toolContext }) => {
+      const outcome = executeArchitecturalTool("apply_targeted_correction", {
+        operations: [{ kind: "set_surface_material", surface: "roof", material: "copper" }],
+      }, toolContext);
+      expect(outcome.ok).toBe(true);
+      return { replyText: "Updated roof finish to copper.", usedTools: [{ name: "apply_targeted_correction", status: "ok", summary: "roof updated" }] };
+    });
+    const res2 = await runChatOrchestrator({
+      message: "Make the walls sandstone and add a shaded courtyard pergola with seating",
+      activeGeometry: model,
+      geminiSynthesis: editSynthesis,
+    });
+    expect(editSynthesis).toHaveBeenCalledOnce();
+    expect(res2.createdOperations).toEqual([{ kind: "set_surface_material", surface: "roof", material: "copper" }]);
+    expect(res2.createdInspection).toBeDefined();
+  });
+
+  it("discovers available components and preserves source assembly material/assembly lineage", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0 };
+    const catalog = executeArchitecturalTool("list_available_components", { category: "all" }, ctx);
+    expect(catalog.ok).toBe(true);
+    if (catalog.ok) {
+      expect((catalog.data.components as { type: string }[]).some((c) => c.type === "seating")).toBe(true);
+      expect((catalog.data.sourceBuilders as { id: string }[]).some((b) => b.id === "rakuraku-handrail")).toBe(true);
+    }
+
+    ctx.model = fixtureModel();
+    ctx.compiledPlan = structuredClone(benchmarks[0].plan);
+    const placed = executeArchitecturalTool("place_rakuraku_handrail", {
+      id: "guard-1", center: [0, 0], base: 0, rotation: 0, length: 3, railHeight: 1.05, railDiameter: 0.04, postPitch: 1, midRails: 1, toeboard: false,
+    }, ctx);
+    expect(placed.ok).toBe(true);
+    expect(ctx.editsSinceCompilation?.some((op) => op.kind === "add_assembly")).toBe(true);
+    expect(ctx.editsSinceCompilation?.some((op) => op.kind === "set_element_material")).toBe(true);
   });
 });

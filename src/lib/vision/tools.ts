@@ -18,6 +18,7 @@ import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/
 import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
 import { applyOperations, describeModel, normaliseOperation, selectionScope, WireOperation, type ModelOperation } from "@/lib/model/operations";
+import { MATERIAL_NAMES, type MaterialName } from "@/lib/model/materials";
 import { compileConstruction } from "./construction";
 import { ConstructionPlan, Programs } from "./construction-schema";
 import { Geometry, type Analysis, type SketchModel, type SpecFact } from "./schemas";
@@ -40,6 +41,7 @@ export type ArchitecturalToolContext = {
   pendingDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   compiledSpatialProgram?: SpatialProgram;
   editsSinceCompilation?: ModelOperation[];
+  appliedOperations?: ModelOperation[];
 };
 
 export type ToolCallResult =
@@ -84,6 +86,12 @@ function withPendingDefinitions(plan: ConstructionPlan, pending: ArchitecturalTo
   } });
 }
 
+function recordAppliedOperations(ctx: ArchitecturalToolContext, ops: ModelOperation[]) {
+  const cloned = structuredClone(ops);
+  ctx.appliedOperations = [...(ctx.appliedOperations ?? []), ...cloned];
+  if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...cloned];
+}
+
 function placeSourceAssembly(ctx: ArchitecturalToolContext, source: ReturnType<typeof canonicalTajAssembly>): ToolCallResult {
   if (!ctx.model) return { ok: false, error: "Construct a model before placing a source assembly." };
   const old = ctx.model;
@@ -95,14 +103,91 @@ function placeSourceAssembly(ctx: ArchitecturalToolContext, source: ReturnType<t
   if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
   const sourceIds = new Set(source.forms.map(({ id }) => id));
   ctx.model = { ...result.model, forms: result.model.forms?.map((form) => sourceIds.has(form.id) ? { ...form, provenance: "derived" as const } : form) };
-  if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...operations];
+  const validMaterial = (name: string): MaterialName => (MATERIAL_NAMES as readonly string[]).includes(name) ? name as MaterialName : "plaster";
+  const lineageOps: ModelOperation[] = [
+    ...source.assemblies.map((assembly): ModelOperation => ({ kind: "add_assembly", ...assembly })),
+    ...operations,
+    ...source.materials.map((item): ModelOperation => ({
+      kind: "set_element_material", elementId: item.elementId, material: validMaterial(item.material), color: item.color,
+    })),
+  ];
+  recordAppliedOperations(ctx, lineageOps);
   const first = source.forms[0];
   return { ok: true, data: { source: first?.kind === "mesh" ? first.sourceProgram : undefined, assemblies: source.assemblies.length, forms: source.forms.length } };
 }
 
 const tajMinaretParameters = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,38}$/), height: z.number().positive().max(1000), center: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]), base: z.number().min(0).max(100000), rotation: z.number().min(-360).max(360) });
 
+const COMPONENT_CATEGORIES = [
+  "all", "structure", "facade", "roof", "opening", "circulation", "interior", "furniture", "equipment", "historical", "landscape",
+] as const;
+
+type ComponentCatalogEntry = {
+  type: string;
+  category: Exclude<(typeof COMPONENT_CATEGORIES)[number], "all">;
+  summary: string;
+  fields: (keyof typeof ComponentWire.shape)[];
+};
+
+const COMPONENT_CATALOG: ComponentCatalogEntry[] = [
+  { type: "colonnade", category: "structure", summary: "Linear or radial column row with classical/lotus orders, optional entablature and pediment.", fields: ["type", "length", "count", "radius", "height", "shape", "entablature", "ring", "fluted", "depth", "pediment"] },
+  { type: "buttress", category: "structure", summary: "Stepped masonry pier or flying buttress against a wall.", fields: ["type", "height", "width", "depth", "count", "span"] },
+  { type: "arcade", category: "facade", summary: "Multi-bay arched gallery or colonnade opening.", fields: ["type", "length", "count", "depth", "height", "springing", "pierWidth", "arch", "columns"] },
+  { type: "screen", category: "facade", summary: "Perforated jaali, mashrabiya, balustrade or Gothic tracery screen.", fields: ["type", "width", "height", "depth", "shape", "cell", "arch"] },
+  { type: "moulding", category: "facade", summary: "Mitred cornice, chhajja eave, dentil or crenellated parapet along a plan outline.", fields: ["type", "outline", "shape", "size"] },
+  { type: "gateway", category: "opening", summary: "Framed arched portal, pishtaq or blind iwan recess with receding archivolts.", fields: ["type", "width", "height", "depth", "span", "springing", "arch", "blind", "layers", "framed"] },
+  { type: "dome", category: "roof", summary: "Hemispherical, pointed, onion, elliptical or faceted dome with optional ribs and finial.", fields: ["type", "radius", "rise", "shape", "thickness", "count", "finial", "half"] },
+  { type: "drum", category: "roof", summary: "Cylindrical or polygonal tambour supporting a dome, optionally pierced by arched openings.", fields: ["type", "radius", "height", "sides", "count", "openingWidth", "openingHeight", "arch", "thickness"] },
+  { type: "vault", category: "roof", summary: "Barrel, pointed, groin, ribbed or cloister vault spanning a bay.", fields: ["type", "length", "span", "thickness", "shape"] },
+  { type: "seating", category: "interior", summary: "Tiered straight or radial spectator seating block with aisles and articulated chairs.", fields: ["type", "width", "rows", "rowSpacing", "stepHeight", "seatSpacing", "seatWidth", "seatDepth", "seatHeight", "thickness", "aisleWidth", "ring", "sweep"] },
+  { type: "tower", category: "historical", summary: "Tapered shaft with bands, corbelled balconies, lantern and cap (minaret, campanile, obelisk).", fields: ["type", "radius", "topRadius", "height", "sides", "balconies", "bands", "shape", "capHeight", "finial"] },
+  { type: "spire", category: "historical", summary: "Cone, pyramid, needle, finial or crocketed spire.", fields: ["type", "radius", "height", "shape", "sides"] },
+  { type: "plinth", category: "landscape", summary: "Stepped rectangular, circular or octagonal podium/chabutra base.", fields: ["type", "width", "depth", "count", "stepHeight", "inset", "shape"] },
+];
+
+function schemaForFields(fields: (keyof typeof ComponentWire.shape)[]) {
+  const shape = Object.fromEntries(fields.filter((f) => f in ComponentWire.shape).map((f) => [f, ComponentWire.shape[f]]));
+  return toGeminiSchema(z.object(shape));
+}
+
 const TOOLS: AnyToolSpec[] = [
+  defineTool({
+    name: "list_available_components",
+    description: "Discover available parametric architectural component families, source builders, and saved/staged custom DSL assemblies along with their parameter schemas.",
+    schema: z.object({ category: z.enum(COMPONENT_CATEGORIES).optional() }),
+    run: (args, ctx) => {
+      const cat = args.category ?? "all";
+      const components = COMPONENT_CATALOG.filter((item) => cat === "all" || item.category === cat).map((item) => ({
+        type: item.type,
+        category: item.category,
+        summary: item.summary,
+        parameters: schemaForFields(item.fields),
+      }));
+      const sourceBuilders = [
+        { id: "rakuraku-handrail", category: "circulation", tool: "place_rakuraku_handrail", parameters: toGeminiSchema(rakurakuHandrailParameters) },
+        { id: "rakuraku-window", category: "opening", tool: "place_rakuraku_window", parameters: toGeminiSchema(rakurakuWindowParameters) },
+        { id: "rakuraku-folded-roof", category: "roof", tool: "place_rakuraku_folded_roof", parameters: toGeminiSchema(rakurakuRoofParameters) },
+        { id: "rakuraku-parapet", category: "facade", tool: "place_rakuraku_parapet", parameters: toGeminiSchema(rakurakuParapetParameters) },
+        { id: "taj-mahal-dome", category: "historical", tool: "place_taj_dome_assembly", parameters: toGeminiSchema(z.object({ id: z.string(), radius: z.number(), center: z.tuple([z.number(), z.number()]), base: z.number() })) },
+        { id: "taj-mahal-minaret", category: "historical", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters) },
+      ].filter((item) => cat === "all" || item.category === cat);
+      const customAssemblies = [
+        ...(ctx.pendingDefinitions ?? []),
+        ...(ctx.plan?.programs?.definitions ?? []),
+        ...(ctx.savedPlan?.programs?.definitions ?? []),
+      ].map((d) => ({ key: d.key, label: d.label, role: d.role, variables: d.variables ?? [] }));
+      return {
+        ok: true,
+        data: {
+          category: cat,
+          components,
+          sourceBuilders,
+          customAssemblies,
+          dslNote: "If no built-in component fits, define a custom parametric assembly via create_reusable_assembly (sweep/loft/revolve/extrude with pathArray/surfaceArray/linear/radial and math expr bindings).",
+        },
+      };
+    },
+  }),
   defineTool({
     name: "inspect_reference",
     description: "Inspect the analysed architectural references, extracted spaces, confirmed dimensions, and unresolved ambiguities.",
@@ -508,7 +593,7 @@ const TOOLS: AnyToolSpec[] = [
       const result = applyOperations(ctx.model, [operation]);
       if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
       ctx.model = { ...result.model, forms: result.model.forms?.map((item) => item.id === form.id ? { ...item, provenance: "derived" as const } : item) };
-      if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), operation];
+      recordAppliedOperations(ctx, [operation]);
       return { ok: true, data: { id: form.id, source: form.kind === "mesh" ? form.sourceProgram : undefined, scope: "dome shell only" } };
     },
   }),
@@ -540,6 +625,7 @@ const TOOLS: AnyToolSpec[] = [
       ctx.pendingDefinitions = [];
       ctx.compiledSpatialProgram = ctx.spatialProgram ? structuredClone(ctx.spatialProgram) : undefined;
       ctx.editsSinceCompilation = [];
+      ctx.appliedOperations = [];
       return {
         ok: true,
         data: {
@@ -619,7 +705,7 @@ const TOOLS: AnyToolSpec[] = [
       const before = inspectModel(ctx.model, review);
       const after = inspectModel(applied.model, review);
       ctx.model = applied.model;
-      if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...structuredClone(ops)];
+      recordAppliedOperations(ctx, ops);
       return {
         ok: true,
         data: {

@@ -43,6 +43,26 @@ describe("Gemini SDK adapter", () => {
     expect(accounted).toEqual([0, 1, 2]);
     expect(result.summary).toBe("Review complete.");
   });
+
+  it("forwards tool-produced inline images to the next Gemini turn without bloating functionResponse", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(Response.json({
+        candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "capture_model_viewpoints", args: {} } }] }, finishReason: "STOP" }],
+      }))
+      .mockResolvedValueOnce(Response.json({
+        candidates: [{ content: { role: "model", parts: [{ text: "Inspected rendered perspective." }] }, finishReason: "STOP" }],
+      }));
+    vi.stubGlobal("fetch", fetch);
+    const result = await generateWithTools({
+      ...input, declarations: ARCHITECTURAL_TOOL_DECLARATIONS,
+      onToolCall: () => ({ ok: true, data: { views: ["perspective"] }, _images: [{ name: "perspective", mimeType: "image/png", data: "AQID" }] }),
+      runProviderCall: (_turn, send) => send(),
+    });
+    const nextUserParts = JSON.parse(String(fetch.mock.calls[1][1]?.body)).contents.at(-1).parts;
+    expect(nextUserParts[0].functionResponse.response).toEqual({ ok: true, data: { views: ["perspective"] } });
+    expect(nextUserParts).toContainEqual({ inlineData: { mimeType: "image/png", data: "AQID" } });
+    expect(result.summary).toBe("Inspected rendered perspective.");
+  });
   it("sends the actual construction-plan fields in its tool declaration", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ text: "Ready." }] }, finishReason: "STOP" }],
@@ -75,7 +95,7 @@ describe("Gemini SDK adapter", () => {
 
   it("rejects an excessive tool-call batch before executing it", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
-      candidates: [{ content: { role: "model", parts: Array.from({ length: 17 }, () => ({ functionCall: { name: "inspect", args: {} } })) }, finishReason: "STOP" }],
+      candidates: [{ content: { role: "model", parts: Array.from({ length: 33 }, () => ({ functionCall: { name: "inspect", args: {} } })) }, finishReason: "STOP" }],
     }));
     vi.stubGlobal("fetch", fetch);
     const dispatch = vi.fn();

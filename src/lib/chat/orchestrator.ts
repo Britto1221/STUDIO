@@ -336,8 +336,8 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   const blocks: GenUiBlock[] = [];
 
   const q = message.toLowerCase();
-  const architecturalBrief = /^(?:(?:please|help me|can you|could you|i want to)\s+)*(?:design|brainstorm|conceptualise|conceptualize|build|create|develop|generate|model|sketch)\b/i.test(message) &&
-    /\b(?:architecture|3d|building|school|hospital|airport|cinema|stadium|museum|skyscraper|pavilion|house|gallery|tower|library|terminal|courtyard|hall|mosque|temple|monument)s?\b/i.test(message);
+  const architecturalBrief = /^(?:(?:please|help me|can you|could you|would you|i want to|i need to|i'd like to|we want to|let'?s)\s+)*(?:help me\s+)?(?:design|brainstorm|conceptualise|conceptualize|build|create|develop|generate|model|sketch|propose|plan)\b/i.test(message) &&
+    /\b(?:architecture|architectural|3d|building|school|hospital|airport|cinema|stadium|museum|skyscraper|pavilion|house|gallery|tower|library|terminal|courtyard|hall|mosque|temple|monument|cultural|centre|center|campus|station|clinic|theatre|theater|residence|villa|apartment|office|complex)s?\b/i.test(message);
 
   // Named source models are selected before any provider call. Requests combining a landmark
   // with another design or an edit still go through the normal protected workflow.
@@ -447,8 +447,13 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
     }
   }
 
-  // 6. Edit active 3D model deterministically when requested
-  if (input.activeGeometry && !attachments.length) {
+  // 6. Edit active 3D model deterministically for simple single-property offline edits.
+  // When Gemini is wired and the request asks for multi-part, geometric, component or design refinements, route to Gemini.
+  const complexModification = Boolean(input.geminiSynthesis) && (
+    message.length > 80
+    || /\b(add|place|insert|remove|delete|extend|move|resize|furnish|refine|improve|inspect|fix|correct|courtyard|pergola|seating|stair|ramp|window|door|canopy|dome|tower|column|room|wing|interior|facade|façade|proportion|lighting|truss|louver|louvre|balcony|skylight|landscape|tree|plaza|water|and\s+(?:add|make|set|change|place|remove))\b/i.test(q)
+  );
+  if (input.activeGeometry && !attachments.length && !complexModification) {
     const edited = tryDeterministicEdit(input.activeGeometry, message);
     if (edited) {
       const inspection = inspectModel(edited.next, { spatialProgram: input.activeSpatialProgram });
@@ -500,6 +505,9 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
     const contextual = retrieveContextualKnowledge({ query: message, typology: input.activeSpatialProgram?.typology,
       styles: input.activeGeometry?.design?.styles, requirements: input.activeSpatialProgram?.spaces.slice(0, 8).map(({ name }) => name),
       findings: input.activeGeometry ? inspectModel(input.activeGeometry, { spatialProgram: input.activeSpatialProgram }).findings.slice(0, 6).map(({ message }) => message) : [] });
+    const activeInspection = input.activeGeometry
+      ? inspectModel(input.activeGeometry, { spatialProgram: input.activeSpatialProgram })
+      : null;
     const knowledgeDigest = [contextual.digest, refIntel.digest, describeMonuments(retrieveMonuments(message))].filter(Boolean).join("\n\n");
     const ctx: ArchitecturalToolContext = {
       sourceCount: sourceImages,
@@ -507,11 +515,14 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       spatialProgram: input.activeSpatialProgram ? structuredClone(input.activeSpatialProgram) : undefined,
       savedPlan: input.activeConstructionPlan ? structuredClone(input.activeConstructionPlan) : undefined,
     };
+    const contextSummary = input.activeGeometry && activeInspection
+      ? `${describeModel(input.activeGeometry)}\n\nCurrent inspection (${activeInspection.counts.error} errors, ${activeInspection.counts.issue} issues, ${activeInspection.counts.note} notes):\n${activeInspection.findings.slice(0, 8).map((f) => `- [${f.severity}] ${f.category}: ${f.message}`).join("\n") || "No findings."}`
+      : "No active 3D model.";
     try {
       const geminiResult = await input.geminiSynthesis({
         message,
         knowledgeDigest,
-        contextSummary: input.activeGeometry ? describeModel(input.activeGeometry) : "No active 3D model.",
+        contextSummary,
         toolContext: ctx,
       });
       if (geminiResult) {
@@ -546,6 +557,8 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
             createdGeometry: ctx.model,
             createdTitle: title,
             thumbnailUrl: thumb,
+            createdInspection: inspection,
+            ...(!ctx.compiledPlan && ctx.appliedOperations?.length ? { createdOperations: ctx.appliedOperations } : {}),
             ...(ctx.compiledPlan ? { createdSource: {
               constructionPlan: ctx.compiledPlan,
               ...(ctx.compiledSpatialProgram ? { spatialProgram: ctx.compiledSpatialProgram } : {}),

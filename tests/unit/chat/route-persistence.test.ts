@@ -185,17 +185,16 @@ describe("chat persistence failures", () => {
     expect(mocks.budget.mock.calls[0][2]).toBe("conversation");
   });
 
-  it("blocks model replacement and unconfirmed AI edits when a model is active", async () => {
+  it("blocks full model replacement on active models while allowing targeted modifications with stripped acknowledge", async () => {
     const model = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry;
     expect(model).toBeTruthy();
     mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", dailyLimit: 4, sessionLimit: 2, timeoutMs: 10000 });
+    mocks.execute.mockReturnValue({ ok: true, data: { applied: [] } });
     mocks.generate.mockImplementation(async (input) => {
       expect(input.onToolCall("execute_construction_program", {})).toMatchObject({ ok: false });
-      expect(input.onToolCall("apply_targeted_correction", {})).toMatchObject({ ok: false });
-      expect(input.onToolCall("place_taj_dome_shell", {})).toMatchObject({ ok: false });
-      expect(input.onToolCall("place_taj_dome_assembly", {})).toMatchObject({ ok: false });
-      expect(input.onToolCall("place_taj_minaret_assembly", {})).toMatchObject({ ok: false });
-      return { summary: "Use the editor." };
+      input.onToolCall("apply_targeted_correction", { operations: [{ kind: "set_surface_material", surface: "roof", material: "copper", acknowledge: true }] });
+      input.onToolCall("place_rakuraku_handrail", { id: "rail" });
+      return { summary: "Updated model." };
     });
     mocks.orchestrate.mockImplementation(async (input) => {
       const result = await input.geminiSynthesis({ message: "Edit", knowledgeDigest: "", contextSummary: "", toolContext: { sourceCount: 0, model } });
@@ -206,7 +205,10 @@ describe("chat persistence failures", () => {
       body: JSON.stringify({ message: "Edit", activeGeometry: model }),
     });
     expect((await POST(req)).status).toBe(200);
-    expect(mocks.execute).not.toHaveBeenCalled();
+    expect(mocks.execute).toHaveBeenCalledTimes(2);
+    expect(mocks.execute.mock.calls[0][0]).toBe("apply_targeted_correction");
+    expect(mocks.execute.mock.calls[0][1]).toMatchObject({ operations: [{ kind: "set_surface_material", acknowledge: undefined }] });
+    expect(mocks.execute.mock.calls[1][0]).toBe("place_rakuraku_handrail");
   });
 
   it("forwards validated image bytes to the budgeted model request and rejects mismatched files", async () => {

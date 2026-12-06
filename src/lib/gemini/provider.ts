@@ -111,6 +111,12 @@ export async function generateJson<T>(input: {
   };
 }
 
+export type ToolImageAttachment = {
+  name: string;
+  mimeType: "image/png" | "image/jpeg" | "image/webp";
+  data: string;
+};
+
 /**
  * Bounded multi-turn Gemini tool-use loop within one caller-budgeted session.
  * Executes declared architectural tools deterministically and returns the final text summary + token counts.
@@ -142,10 +148,11 @@ export async function generateWithTools(input: {
     },
   });
 
-  const maxTurns = Math.max(1, Math.min(input.maxTurns ?? 4, 6));
+  const maxTurns = Math.max(1, Math.min(input.maxTurns ?? 6, 10));
   const contents: Content[] = [{ role: "user", parts: input.parts }];
   let totalIn = 0;
   let totalOut = 0;
+  let totalThinking = 0;
   let lastText = "";
   let toolCallCount = 0;
 
@@ -164,13 +171,14 @@ export async function generateWithTools(input: {
       }));
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
+      totalThinking += response.usageMetadata?.thoughtsTokenCount ?? 0;
       const calls = response.functionCalls ?? [];
       if (!calls.length) {
         lastText = response.text ?? "";
         break;
       }
       toolCallCount += calls.length;
-      if (toolCallCount > 16) throw new AiError("invalid_output", "The AI requested too many tool operations. No model was saved.");
+      if (toolCallCount > 32) throw new AiError("invalid_output", "The AI requested too many tool operations. No model was saved.");
 
       const modelContent = response.candidates?.[0]?.content;
       contents.push(modelContent ?? {
@@ -179,19 +187,31 @@ export async function generateWithTools(input: {
       });
 
       const responseParts: Part[] = [];
+      const extraImageParts: Part[] = [];
       for (const call of calls) {
         const name = call.name ?? "unknown";
         const args = (call.args && typeof call.args === "object" ? call.args : {}) as Record<string, unknown>;
-        const output = await input.onToolCall(name, args);
+        const rawOutput = await input.onToolCall(name, args);
+        const { _images, ...cleanOutput } = rawOutput as Record<string, unknown> & { _images?: ToolImageAttachment[] };
         responseParts.push({
           functionResponse: {
             id: call.id,
             name,
-            response: output,
+            response: cleanOutput,
           },
         });
+        if (Array.isArray(_images)) {
+          for (const img of _images) {
+            if (img?.data && img?.mimeType) {
+              extraImageParts.push(
+                { text: `Model visual capture: ${img.name}` },
+                { inlineData: { mimeType: img.mimeType, data: img.data } },
+              );
+            }
+          }
+        }
       }
-      contents.push({ role: "user", parts: responseParts });
+      contents.push({ role: "user", parts: [...responseParts, ...extraImageParts] });
     }
   } catch (error) {
     if (error instanceof AiError) throw error;
@@ -203,6 +223,7 @@ export async function generateWithTools(input: {
     summary: lastText,
     tokensIn: totalIn || null,
     tokensOut: totalOut || null,
+    thinkingTokens: totalThinking || null,
     model: input.model,
   };
 }

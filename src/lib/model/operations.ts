@@ -48,7 +48,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_opening"), openingId: Id }),
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
-  z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material }),
+  z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
   z.object({ kind: z.literal("set_surface_material"), surface: Surface, material: Material }),
   // Storeys
   z.object({ kind: z.literal("set_level_height"), levelId: Id, height: Length, acknowledge: z.boolean().optional() }),
@@ -62,6 +62,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_form"), form: FormSchema }),
+  z.object({ kind: z.literal("add_assembly"), id: Id, label: z.string().trim().min(1).max(60), role: z.string().trim().min(1).max(40), parentId: Id.optional() }),
   z.object({ kind: z.literal("remove_form"), formId: Id, acknowledge: z.boolean().optional() }),
   z.object({
     kind: z.literal("set_form_parameter"), formId: Id,
@@ -414,7 +415,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
     }
     case "set_element_material": {
       if (!elementIds(model).includes(op.elementId)) return { ok: false, message: `No element ${op.elementId}.` };
-      return viaEdit(model, { kind: "set_material", elementId: op.elementId, material: op.material, color: materialColour(op.material) }, [op.elementId], `Set ${op.elementId} to ${op.material}.`);
+      return viaEdit(model, { kind: "set_material", elementId: op.elementId, material: op.material, color: op.color ?? materialColour(op.material) }, [op.elementId], `Set ${op.elementId} to ${op.material}.`);
     }
     case "set_surface_material": {
       const next = structuredClone(model);
@@ -578,6 +579,13 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const next = structuredClone(model);
       next.forms = [...(next.forms ?? []), { ...op.form, provenance: "confirmed" }];
       return { ok: true, model: next, targets: [op.form.id], summary: `Added ${op.form.role} form ${op.form.label}.` };
+    }
+    case "add_assembly": {
+      if ((model.assemblies ?? []).some((a) => a.id === op.id)) return { ok: false, message: `${op.id} assembly is already used.` };
+      if (op.parentId && !(model.assemblies ?? []).some((a) => a.id === op.parentId)) return { ok: false, message: `No parent assembly ${op.parentId}.` };
+      const next = structuredClone(model);
+      next.assemblies = [...(next.assemblies ?? []), { id: op.id, label: op.label, role: op.role, ...(op.parentId ? { parentId: op.parentId } : {}) }];
+      return { ok: true, model: next, targets: [op.id], summary: `Added assembly ${op.label}.` };
     }
     case "remove_form": {
       const form = model.forms?.find((item) => item.id === op.formId);
