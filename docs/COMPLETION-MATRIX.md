@@ -1,6 +1,6 @@
 # Studio Authoritative Completion Matrix
 
-Updated 2026-12-06 on `poc/architectural-engine`. The grouped matrix includes historical evidence. The single-building acceptance checkpoint below records the current directive's narrower gate and unresolved requirements.
+Updated 2026-12-07 on `poc/architectural-engine`. The grouped matrix includes historical evidence. The single-building acceptance checkpoint below records the current directive's gate and unresolved requirements.
 
 This matrix tracks grouped acceptance requirements. Historical test evidence is identified separately from runs on the current working tree. A grouped count does not establish acceptance for each individual capability in the directive.
 
@@ -60,7 +60,27 @@ Executable families come from `component-schema.ts`, `components.ts`, `construct
 | Interiors | Parametric shelving, desks, seating, reception counters, sanitary pods, acoustic baffles and other fixtures. | Additional equipment, services, object-level controls and functional clearances by room type. |
 | Heritage and landscape | Reusable monument-derived elements, towers, mouldings, gateways, trees, planters, basins and plazas. | Editable source parameters for more assemblies, surveyed terrain, grading, planting and drainage. |
 
+### Offline workflow evidence
+
+| Gate items | Local evidence | Acceptance still outstanding |
+| --- | --- | --- |
+| 1, 16. Brainstorming to construction and conversational correction | The browser builds and exports a proposed model from a written idea and applies a selected façade edit. The staged route tests saved work after an interrupted provider turn. | The full process from an empty concept through multiple design alternatives, an agreed program, independent construction, inspection and correction. |
+| 2–9. School, cinema, library, hospital, stadium, airport, residence and organic architecture | Authored construction fixtures cover all eight types. The cinema browser export, layout conversion and organic model export exercise the app. The spatial test checks a small two-storey reading model, stair, access door and terrace. | Functional program completion and visual review for each typology. The library fixture exercises specific geometry and circulation conditions. The Chennai project has a separate brief. |
+| 10–13. Monuments, component reuse and missing components | The browser saves and reopens five source monuments. The canonical adapter suite covers reusable Taj parts and source-derived rakuraku geometry. `staged-route.test.ts` saves a custom assembly and reuses it in another chat on the same project. | More source parts editable as construction parameters and successful generation and reuse on unseen briefs. |
+| 14–15. Photo and drawing reconstruction | The layout workflow turns traced lines and opening proposals into editable geometry and exports it. Reference fixtures exercise compiled geometry based on images and drawings. | Independent assessment with fresh photos, multiview references, elevations, sections and sketches, including evidence attribution and protection of measured geometry. |
+| 17–18, 21, 23. Memory, mobile, calculators and persistence | Browser coverage includes project-linked conversations after reload, model revisions, a project calculation attachment, protected rendering-package export and responsive chat and viewer controls. | Physical-device performance and complete project-memory behaviour throughout the library workflow. |
+| 19–20, 25. Drawings, jury boards and actual files | Browser assertions cover GLB downloads and model-linked jury exports. Plan and export files are inspected separately from the browser labels. | The remaining drawing types, template compositions, and a professional jury board generated from the independent project. |
+| 22, 24. Recovery, security and isolation | Controlled quota and retry paths, persistence and rollback tests, browser route protections and PGlite policies exercise the local failure paths. | Hosted storage and row isolation, hosted production smoke, and provider accounting for the new approved run. |
+
 ## Local gate and skip classification
+
+### Storey circulation and jury exports at `e832926`
+
+- The full unit, integration and local database run completed 948 passing tests in 96 files and reported a Vitest fork startup timeout for `model-revisions.test.ts`. The focused rerun passed all 7 revision checks and all 13 spatial and staged-construction checks. Together the runs cover the 955 expected tests. The full run and the recovery run are separate executions.
+- The cross-device browser run reported 65 passes, 45 skips and a 15-second Vision download timeout. The fresh desktop rerun on the final implementation passed all 14 applicable construction and presentation checks. Its two skips require a saved live evaluation model and hardware path tracing. The Vision download passed on the rerun. The report names are `test-results/studio-offline-current.json` and `test-results/studio-storeys-final.json`.
+- The final synthetic and standard webpack builds, TypeScript check and changed-file lint passed. The first standard build attempt failed with a Windows `EPERM` error creating a prerender directory. The retry used local fixture environment variables and normal file access. Both builds retained the Pascal package and webpack chunk warnings. The full lint run reported 105 existing vendor warnings and zero errors.
+- The two-storey authored drawing fixture exported A3 PNG, JPEG and PDF and A1 PNG and PDF. The A1 image is 4,966 × 3,507 pixels at the requested 150 DPI raster dimensions. Poppler reported a single A1 landscape page and rendered the PDF for visual inspection. The render preserves the plan proportions, both floor labels and the roof-off view. The exterior panel has substantial white space, and the labels need more room for a professional board. The actual files are retained under `test-results/studio-storeys-final/`.
+- Provider spend for this checkpoint was $0. The synthetic runs used controlled responses, authored models and local stand-ins. The independent Chennai project, live accounting and production acceptance are pending.
 
 The corrected-engine checkpoint `2580000` passed 954 unit, integration and local database checks. The full browser run surfaced a one-page export regression in the newly populated drawing sheet. The final layout at `8d8e779` passed five desktop presentation checks from a fresh build. [Corrected-engine validation](acceptance/2026-12-06/corrected-engine-validation.md)
 
