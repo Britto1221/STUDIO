@@ -286,6 +286,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       : form.role === "balcony" || form.role === "shell" ? geometry.materials.walls : geometry.materials.roof);
     const body = surfaces.get(kind, color);
     const slots = (slot: ComponentSlot) => seating ? slot === "body" ? surfaces.get("concrete", geometry.materials.floor)
+      : slot === "metal" ? surfaces.get("metal", "#353b40")
       : surfaces.get(custom ? kind : "frame", custom?.color ?? "#506779")
       : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;

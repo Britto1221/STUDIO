@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Box3, InstancedMesh } from "three";
+import { Box3, InstancedMesh, Matrix4 } from "three";
 import { compileAndInspectConstruction } from "@/lib/vision/pipeline";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { seatingCapacity } from "@/lib/geometry/component-schema";
@@ -31,6 +31,17 @@ describe("open-ended architectural stress programs (no typology generators)", ()
         const instanced: InstancedMesh[] = [];
         scene.object.traverse((node) => { if (node instanceof InstancedMesh) instanced.push(node); });
         expect(instanced.length).toBeGreaterThan(0);
+        const frames = instanced.filter((mesh) => mesh.userData.kind === "seat" && mesh.userData.slot === "metal");
+        if (benchmark.expectSeats) expect(frames.length).toBeGreaterThan(0);
+        for (const frame of frames) {
+          const upholstery = instanced.find((mesh) => mesh.userData.id === frame.userData.id && mesh.userData.slot === "accent");
+          expect(upholstery?.count).toBe(frame.count);
+          expect(upholstery?.material).not.toBe(frame.material);
+          const framePlacement = new Matrix4(), seatPlacement = new Matrix4();
+          frame.getMatrixAt(frame.count - 1, framePlacement);
+          upholstery!.getMatrixAt(frame.count - 1, seatPlacement);
+          expect(framePlacement.elements).toEqual(seatPlacement.elements);
+        }
       }
 
       vi.stubGlobal("FileReader", class {

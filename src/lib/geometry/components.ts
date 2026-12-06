@@ -789,14 +789,35 @@ export function buildComponentMeshes(spec: ComponentSpec, place: { center: [numb
   return group;
 }
 
-function chairGeometry(width: number, depth: number, height: number, tile: number) {
+function chairGeometry(width: number, depth: number, height: number, tile: number, detailed: boolean) {
   const seat = box(width, height * 0.12, depth, tile).translate(0, height * 0.48, 0);
   const backrest = box(width, height * 0.51, depth * 0.14, tile)
     .rotateX(-0.13).translate(0, height * 0.745, -depth * 0.39);
   const base = box(width * 0.38, height * 0.44, depth * 0.54, tile).translate(0, height * 0.22, 0);
-  const geometry = mergeGeometries([seat, backrest, base])!;
+  const geometry = mergeGeometries(detailed ? [seat, backrest] : [seat, backrest, base])!;
   seat.dispose(); backrest.dispose(); base.dispose();
   return geometry;
+}
+
+function chairFrame(width: number, depth: number, height: number, tile: number) {
+  const radius = Math.min(width, depth, height) * 0.045;
+  const parts: T.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const x = side * width * 0.38;
+    for (const end of [-1, 1]) {
+      const leg = new T.CylinderGeometry(radius, radius * 0.82, height * 0.46, 6);
+      parts.push(leg.translate(x, height * 0.23, end * depth * 0.29));
+    }
+    parts.push(box(radius * 2.8, height * 0.035, depth * 0.72, tile).translate(x, height * 0.43, 0));
+    parts.push(new T.CylinderGeometry(radius, radius, height * 0.50, 6)
+      .rotateX(-0.13).translate(x, height * 0.66, -depth * 0.36));
+    parts.push(new T.CylinderGeometry(radius, radius, height * 0.25, 6)
+      .translate(x, height * 0.55, depth * 0.24));
+    parts.push(box(radius * 3.4, height * 0.048, depth * 0.68, tile).translate(x, height * 0.68, -depth * 0.04));
+  }
+  const frame = mergeGeometries(parts)!;
+  parts.forEach((part) => part.dispose());
+  return frame;
 }
 
 function buildSeating(spec: SeatingSpec, materials: (slot: ComponentSlot) => T.Material, tile: number, id: string, detail: number,
@@ -830,14 +851,23 @@ function buildSeating(spec: SeatingSpec, materials: (slot: ComponentSlot) => T.M
   treads.castShadow = treads.receiveShadow = true;
   if (detail < 2) return [treads];
 
-  const key = [seatWidth, seatDepth, seatHeight, tile].join("/");
+  const detailed = detail >= 4;
+  const key = [seatWidth, seatDepth, seatHeight, tile, detailed].join("/");
   let chair = sharedChairs?.get(key);
   if (!chair) {
-    chair = chairGeometry(seatWidth, seatDepth, seatHeight, tile);
+    chair = chairGeometry(seatWidth, seatDepth, seatHeight, tile, detailed);
     sharedChairs?.set(key, chair);
   }
   const layout = Array.from({ length: rows }, (_, row) => seatsInRow(spec, row));
-  const chairs = new T.InstancedMesh(chair, materials("accent"), layout.reduce((total, row) => total + row.count, 0));
+  const count = layout.reduce((total, row) => total + row.count, 0);
+  const chairs = new T.InstancedMesh(chair, materials("accent"), count);
+  let supports: T.InstancedMesh | undefined;
+  if (detailed) {
+    const frameKey = `${key}/frame`;
+    const frame = sharedChairs?.get(frameKey) ?? chairFrame(seatWidth, seatDepth, seatHeight, tile);
+    sharedChairs?.set(frameKey, frame);
+    supports = new T.InstancedMesh(frame, materials("metal"), count);
+  }
   const rowStarts: number[] = [];
   let index = 0;
   for (const [row, { radius, count, spacing }] of layout.entries()) {
@@ -847,12 +877,20 @@ function buildSeating(spec: SeatingSpec, materials: (slot: ComponentSlot) => T.M
       const angle = sweep ? station / radius : 0;
       const x = sweep ? radius * Math.sin(angle) : station;
       const z = sweep ? -radius * Math.cos(angle) : -radius;
-      chairs.setMatrixAt(index++, at(x, thickness + row * stepHeight, z, -angle));
+      const transform = at(x, thickness + row * stepHeight, z, -angle);
+      chairs.setMatrixAt(index, transform);
+      supports?.setMatrixAt(index, transform);
+      index++;
     }
   }
   chairs.computeBoundingBox();
   chairs.computeBoundingSphere();
   chairs.castShadow = chairs.receiveShadow = true;
   chairs.userData = { id, kind: "seat", section: false, slot: "accent", rowStarts };
-  return [treads, chairs];
+  if (!supports) return [treads, chairs];
+  supports.computeBoundingBox();
+  supports.computeBoundingSphere();
+  supports.castShadow = supports.receiveShadow = true;
+  supports.userData = { ...chairs.userData, slot: "metal" };
+  return [treads, chairs, supports];
 }
