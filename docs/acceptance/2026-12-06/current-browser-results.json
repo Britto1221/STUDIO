@@ -1,0 +1,832 @@
+{
+  "baseline": "3e51d2d",
+  "scope": "current working tree, isolated synthetic production build",
+  "workers": 1,
+  "retries": 0,
+  "results": {
+    "startTime": "2026-12-06T13:17:36.038Z",
+    "duration": 834228.4349999999,
+    "expected": 62,
+    "skipped": 40,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "cases": [
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "composes a jury sheet from the authored multiplex cinema model",
+      "status": "passed",
+      "durationMs": 35953,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "composes a jury sheet from the authored multiplex cinema model",
+      "status": "skipped",
+      "durationMs": 135,
+      "skipReason": "Uses the local authored cinema fixture."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "composes a jury sheet from the authored multiplex cinema model",
+      "status": "skipped",
+      "durationMs": 129,
+      "skipReason": "Uses the local authored cinema fixture."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "constructs and exports the conventional reference fixture",
+      "status": "passed",
+      "durationMs": 19456,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "constructs and exports the conventional reference fixture",
+      "status": "skipped",
+      "durationMs": 94,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "constructs and exports the conventional reference fixture",
+      "status": "skipped",
+      "durationMs": 69,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "constructs and exports the curved reference fixture",
+      "status": "passed",
+      "durationMs": 21795,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "constructs and exports the curved reference fixture",
+      "status": "skipped",
+      "durationMs": 85,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "constructs and exports the curved reference fixture",
+      "status": "skipped",
+      "durationMs": 72,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "constructs and exports the organic reference fixture",
+      "status": "passed",
+      "durationMs": 19908,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "constructs and exports the organic reference fixture",
+      "status": "skipped",
+      "durationMs": 93,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "constructs and exports the organic reference fixture",
+      "status": "skipped",
+      "durationMs": 86,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "constructs and exports the freeform reference fixture",
+      "status": "passed",
+      "durationMs": 19771,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "constructs and exports the freeform reference fixture",
+      "status": "skipped",
+      "durationMs": 82,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "constructs and exports the freeform reference fixture",
+      "status": "passed",
+      "durationMs": 10813,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "constructs and exports the multistorey reference fixture",
+      "status": "passed",
+      "durationMs": 29005,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "constructs and exports the multistorey reference fixture",
+      "status": "skipped",
+      "durationMs": 91,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "constructs and exports the multistorey reference fixture",
+      "status": "skipped",
+      "durationMs": 94,
+      "skipReason": "Four desktop fixtures and one mobile fixture against the isolated stand-in."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "builds and exports a conceptual model from a written idea",
+      "status": "passed",
+      "durationMs": 12180,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "builds and exports a conceptual model from a written idea",
+      "status": "skipped",
+      "durationMs": 83,
+      "skipReason": "Uses the isolated provider on desktop."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "builds and exports a conceptual model from a written idea",
+      "status": "skipped",
+      "durationMs": 99,
+      "skipReason": "Uses the isolated provider on desktop."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "builds and edits a reusable construction program in the model viewer",
+      "status": "passed",
+      "durationMs": 28200,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "builds and edits a reusable construction program in the model viewer",
+      "status": "skipped",
+      "durationMs": 76,
+      "skipReason": "Uses an isolated construction response."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "builds and edits a reusable construction program in the model viewer",
+      "status": "skipped",
+      "durationMs": 101,
+      "skipReason": "Uses an isolated construction response."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "picks a façade in the viewer and applies a scoped chat edit",
+      "status": "passed",
+      "durationMs": 47238,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "picks a façade in the viewer and applies a scoped chat edit",
+      "status": "passed",
+      "durationMs": 39218,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "picks a façade in the viewer and applies a scoped chat edit",
+      "status": "passed",
+      "durationMs": 20551,
+      "skipReason": null
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "desktop",
+      "test": "renders and exports a path-traced freeform building",
+      "status": "skipped",
+      "durationMs": 129,
+      "skipReason": "Run explicitly on a WebGPU-capable browser host."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "tablet",
+      "test": "renders and exports a path-traced freeform building",
+      "status": "skipped",
+      "durationMs": 141,
+      "skipReason": "Run explicitly on a WebGPU-capable browser host."
+    },
+    {
+      "file": "architectural-construction.spec.ts",
+      "project": "mobile",
+      "test": "renders and exports a path-traced freeform building",
+      "status": "skipped",
+      "durationMs": 109,
+      "skipReason": "Run explicitly on a WebGPU-capable browser host."
+    },
+    {
+      "file": "architecture-layout.spec.ts",
+      "project": "desktop",
+      "test": "reviews a layout, builds actual openings, and saves and exports the model",
+      "status": "passed",
+      "durationMs": 114965,
+      "skipReason": null
+    },
+    {
+      "file": "architecture-layout.spec.ts",
+      "project": "tablet",
+      "test": "reviews a layout, builds actual openings, and saves and exports the model",
+      "status": "passed",
+      "durationMs": 46060,
+      "skipReason": null
+    },
+    {
+      "file": "architecture-layout.spec.ts",
+      "project": "mobile",
+      "test": "reviews a layout, builds actual openings, and saves and exports the model",
+      "status": "passed",
+      "durationMs": 28894,
+      "skipReason": null
+    },
+    {
+      "file": "chat-mobile.spec.ts",
+      "project": "desktop",
+      "test": "renders chat cards and a mocked model in the full-screen viewer without horizontal overflow",
+      "status": "passed",
+      "durationMs": 32769,
+      "skipReason": null
+    },
+    {
+      "file": "chat-mobile.spec.ts",
+      "project": "tablet",
+      "test": "renders chat cards and a mocked model in the full-screen viewer without horizontal overflow",
+      "status": "passed",
+      "durationMs": 19300,
+      "skipReason": null
+    },
+    {
+      "file": "chat-mobile.spec.ts",
+      "project": "mobile",
+      "test": "renders chat cards and a mocked model in the full-screen viewer without horizontal overflow",
+      "status": "passed",
+      "durationMs": 17407,
+      "skipReason": null
+    },
+    {
+      "file": "chat-persistence.spec.ts",
+      "project": "desktop",
+      "test": "starts and reopens a project-linked chat",
+      "status": "passed",
+      "durationMs": 4025,
+      "skipReason": null
+    },
+    {
+      "file": "chat-persistence.spec.ts",
+      "project": "tablet",
+      "test": "starts and reopens a project-linked chat",
+      "status": "passed",
+      "durationMs": 3165,
+      "skipReason": null
+    },
+    {
+      "file": "chat-persistence.spec.ts",
+      "project": "mobile",
+      "test": "starts and reopens a project-linked chat",
+      "status": "passed",
+      "durationMs": 2548,
+      "skipReason": null
+    },
+    {
+      "file": "chat-persistence.spec.ts",
+      "project": "desktop",
+      "test": "keeps a chat after reload and confirms deletion",
+      "status": "passed",
+      "durationMs": 4254,
+      "skipReason": null
+    },
+    {
+      "file": "chat-persistence.spec.ts",
+      "project": "tablet",
+      "test": "keeps a chat after reload and confirms deletion",
+      "status": "passed",
+      "durationMs": 3165,
+      "skipReason": null
+    },
+    {
+      "file": "chat-persistence.spec.ts",
+      "project": "mobile",
+      "test": "keeps a chat after reload and confirms deletion",
+      "status": "passed",
+      "durationMs": 2574,
+      "skipReason": null
+    },
+    {
+      "file": "live-isolation.spec.ts",
+      "project": "desktop",
+      "test": "live authenticated users are isolated in PostgREST and private Storage",
+      "status": "skipped",
+      "durationMs": 1,
+      "skipReason": "Use two disposable accounts and E2E_LIVE_ISOLATION=1 on a test project."
+    },
+    {
+      "file": "live-isolation.spec.ts",
+      "project": "tablet",
+      "test": "live authenticated users are isolated in PostgREST and private Storage",
+      "status": "skipped",
+      "durationMs": 1,
+      "skipReason": "Use two disposable accounts and E2E_LIVE_ISOLATION=1 on a test project."
+    },
+    {
+      "file": "live-isolation.spec.ts",
+      "project": "mobile",
+      "test": "live authenticated users are isolated in PostgREST and private Storage",
+      "status": "skipped",
+      "durationMs": 0,
+      "skipReason": "Use two disposable accounts and E2E_LIVE_ISOLATION=1 on a test project."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "desktop",
+      "test": "builds and reopens the actual Red Fort source artifact without a provider call",
+      "status": "passed",
+      "durationMs": 19554,
+      "skipReason": null
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "tablet",
+      "test": "builds and reopens the actual Red Fort source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 100,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "mobile",
+      "test": "builds and reopens the actual Red Fort source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 93,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "desktop",
+      "test": "builds and reopens the actual Taj Mahal source artifact without a provider call",
+      "status": "passed",
+      "durationMs": 11049,
+      "skipReason": null
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "tablet",
+      "test": "builds and reopens the actual Taj Mahal source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 94,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "mobile",
+      "test": "builds and reopens the actual Taj Mahal source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 86,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "desktop",
+      "test": "builds and reopens the actual Charminar source artifact without a provider call",
+      "status": "passed",
+      "durationMs": 10045,
+      "skipReason": null
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "tablet",
+      "test": "builds and reopens the actual Charminar source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 103,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "mobile",
+      "test": "builds and reopens the actual Charminar source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 89,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "desktop",
+      "test": "builds and reopens the actual Qutub Minar source artifact without a provider call",
+      "status": "passed",
+      "durationMs": 9645,
+      "skipReason": null
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "tablet",
+      "test": "builds and reopens the actual Qutub Minar source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 86,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "mobile",
+      "test": "builds and reopens the actual Qutub Minar source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 87,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "desktop",
+      "test": "builds and reopens the actual Hawa Mahal source artifact without a provider call",
+      "status": "passed",
+      "durationMs": 9993,
+      "skipReason": null
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "tablet",
+      "test": "builds and reopens the actual Hawa Mahal source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 114,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "monument-chat.spec.ts",
+      "project": "mobile",
+      "test": "builds and reopens the actual Hawa Mahal source artifact without a provider call",
+      "status": "skipped",
+      "durationMs": 83,
+      "skipReason": "Local synthetic account only."
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "desktop",
+      "test": "creates a sheet in Vision and downloads its PNG and PDF",
+      "status": "passed",
+      "durationMs": 12079,
+      "skipReason": null
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "tablet",
+      "test": "creates a sheet in Vision and downloads its PNG and PDF",
+      "status": "skipped",
+      "durationMs": 105,
+      "skipReason": "Local synthetic account and desktop only."
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "mobile",
+      "test": "creates a sheet in Vision and downloads its PNG and PDF",
+      "status": "skipped",
+      "durationMs": 94,
+      "skipReason": "Local synthetic account and desktop only."
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "desktop",
+      "test": "rasterises the sheet, including an uploaded image, to a high-resolution PNG",
+      "status": "passed",
+      "durationMs": 882,
+      "skipReason": null
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "tablet",
+      "test": "rasterises the sheet, including an uploaded image, to a high-resolution PNG",
+      "status": "skipped",
+      "durationMs": 106,
+      "skipReason": "The exported file is independent of viewport size."
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "mobile",
+      "test": "rasterises the sheet, including an uploaded image, to a high-resolution PNG",
+      "status": "skipped",
+      "durationMs": 79,
+      "skipReason": "The exported file is independent of viewport size."
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "desktop",
+      "test": "exports a single page for every specified physical sheet size and orientation",
+      "status": "passed",
+      "durationMs": 1276,
+      "skipReason": null
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "tablet",
+      "test": "exports a single page for every specified physical sheet size and orientation",
+      "status": "skipped",
+      "durationMs": 88,
+      "skipReason": "The print document is independent of the screen viewport."
+    },
+    {
+      "file": "presentation-sheets.spec.ts",
+      "project": "mobile",
+      "test": "exports a single page for every specified physical sheet size and orientation",
+      "status": "skipped",
+      "durationMs": 84,
+      "skipReason": "The print document is independent of the screen viewport."
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "signed-out visitors to /app/projects are sent to sign in",
+      "status": "passed",
+      "durationMs": 454,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "signed-out visitors to /app/projects are sent to sign in",
+      "status": "passed",
+      "durationMs": 362,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "signed-out visitors to /app/projects are sent to sign in",
+      "status": "passed",
+      "durationMs": 365,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "signed-out visitors to /app/measure/scale-convert are sent to sign in",
+      "status": "passed",
+      "durationMs": 482,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "signed-out visitors to /app/measure/scale-convert are sent to sign in",
+      "status": "passed",
+      "durationMs": 354,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "signed-out visitors to /app/measure/scale-convert are sent to sign in",
+      "status": "passed",
+      "durationMs": 348,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "signed-out visitors to /app/vision are sent to sign in",
+      "status": "passed",
+      "durationMs": 438,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "signed-out visitors to /app/vision are sent to sign in",
+      "status": "passed",
+      "durationMs": 338,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "signed-out visitors to /app/vision are sent to sign in",
+      "status": "passed",
+      "durationMs": 332,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "signed-out visitors to /app/settings are sent to sign in",
+      "status": "passed",
+      "durationMs": 448,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "signed-out visitors to /app/settings are sent to sign in",
+      "status": "passed",
+      "durationMs": 336,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "signed-out visitors to /app/settings are sent to sign in",
+      "status": "passed",
+      "durationMs": 326,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "there is no public sign-up path",
+      "status": "passed",
+      "durationMs": 413,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "there is no public sign-up path",
+      "status": "passed",
+      "durationMs": 294,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "there is no public sign-up path",
+      "status": "passed",
+      "durationMs": 313,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "sign-in form validates and does not reveal whether an account exists",
+      "status": "passed",
+      "durationMs": 614,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "sign-in form validates and does not reveal whether an account exists",
+      "status": "passed",
+      "durationMs": 459,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "sign-in form validates and does not reveal whether an account exists",
+      "status": "passed",
+      "durationMs": 402,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "password reset request gives a neutral confirmation",
+      "status": "passed",
+      "durationMs": 638,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "password reset request gives a neutral confirmation",
+      "status": "passed",
+      "durationMs": 531,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "password reset request gives a neutral confirmation",
+      "status": "passed",
+      "durationMs": 480,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "vision API rejects unauthenticated calls",
+      "status": "passed",
+      "durationMs": 400,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "vision API rejects unauthenticated calls",
+      "status": "passed",
+      "durationMs": 82,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "vision API rejects unauthenticated calls",
+      "status": "passed",
+      "durationMs": 74,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "desktop",
+      "test": "security headers are present",
+      "status": "passed",
+      "durationMs": 55,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "tablet",
+      "test": "security headers are present",
+      "status": "passed",
+      "durationMs": 29,
+      "skipReason": null
+    },
+    {
+      "file": "public.spec.ts",
+      "project": "mobile",
+      "test": "security headers are present",
+      "status": "passed",
+      "durationMs": 26,
+      "skipReason": null
+    },
+    {
+      "file": "studio.spec.ts",
+      "project": "desktop",
+      "test": "creates a project, attaches a calculation and exports a protected rendering package",
+      "status": "passed",
+      "durationMs": 14603,
+      "skipReason": null
+    },
+    {
+      "file": "studio.spec.ts",
+      "project": "tablet",
+      "test": "creates a project, attaches a calculation and exports a protected rendering package",
+      "status": "passed",
+      "durationMs": 10230,
+      "skipReason": null
+    },
+    {
+      "file": "studio.spec.ts",
+      "project": "mobile",
+      "test": "creates a project, attaches a calculation and exports a protected rendering package",
+      "status": "passed",
+      "durationMs": 8891,
+      "skipReason": null
+    },
+    {
+      "file": "studio.spec.ts",
+      "project": "desktop",
+      "test": "analyses an elevation and generates a correction for a removed window",
+      "status": "skipped",
+      "durationMs": 127,
+      "skipReason": "Set E2E_GEMINI=1 to run the live Gemini journey."
+    },
+    {
+      "file": "studio.spec.ts",
+      "project": "tablet",
+      "test": "analyses an elevation and generates a correction for a removed window",
+      "status": "skipped",
+      "durationMs": 95,
+      "skipReason": "Set E2E_GEMINI=1 to run the live Gemini journey."
+    },
+    {
+      "file": "studio.spec.ts",
+      "project": "mobile",
+      "test": "analyses an elevation and generates a correction for a removed window",
+      "status": "skipped",
+      "durationMs": 87,
+      "skipReason": "Set E2E_GEMINI=1 to run the live Gemini journey."
+    }
+  ]
+}

@@ -84,6 +84,7 @@ export function FullScreenArtifactViewer({
       finally { probe.phases.push({ name, start: Math.round(start), ms: Math.round(performance.now() - start) }); }
     }
     const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    const softwareGpu = detectSoftwareGpu();
     const quality = renderQuality({
       width: window.innerWidth,
       devicePixelRatio: window.devicePixelRatio || 1,
@@ -91,7 +92,7 @@ export function FullScreenArtifactViewer({
       memoryGb: nav.deviceMemory,
       coarsePointer: window.matchMedia("(pointer: coarse)").matches,
       saveData: nav.connection?.saveData,
-      softwareGpu: detectSoftwareGpu(),
+      softwareGpu,
     });
 
     let renderer: THREE.WebGLRenderer;
@@ -199,6 +200,7 @@ export function FullScreenArtifactViewer({
       scene,
       presentation,
       ready,
+      environment: !softwareGpu && quality.tier !== "low",
       onUpdated: () => {
         if (disposed) return;
         renderer.shadowMap.needsUpdate = quality.shadows;

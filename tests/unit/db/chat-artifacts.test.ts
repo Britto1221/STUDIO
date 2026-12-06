@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -55,6 +56,39 @@ beforeAll(async () => {
 });
 
 describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
+  it("commits the model revision, saved card, and conversation pointer together", async () => {
+    const project = (await as(A, () => q("insert into public.projects (name) values ('Chat architecture') returning id"))).rows[0].id;
+    const conversation = (await as(A, () => q("insert into public.conversations (project_id) values ($1) returning id", [project]))).rows[0].id;
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const save = (uid: string, id: string, parentId?: string) => as(uid, () => q(
+      "select public.save_chat_artifact_reply($1, $2::jsonb, $3::jsonb) as reply",
+      [conversation, JSON.stringify({ content: "Created", blocks: [{ type: "artifact_3d", artifactId: id }], tool_calls: [] }),
+        JSON.stringify({ id, kind: "3d_model", title: "Library", summary: "Model", parent_id: parentId, payload: { geometry: {} } })],
+    ));
+
+    expect((await save(B, firstId)).rows[0].reply).toBeNull();
+    expect((await save(A, firstId)).rows[0].reply).toMatchObject({ role: "assistant" });
+    expect((await save(A, secondId, firstId)).rows[0].reply).toMatchObject({
+      blocks: [{ type: "artifact_3d", artifactId: secondId }],
+    });
+    expect((await as(A, () => q(`select a.version, a.parent_id, a.project_id,
+      m.blocks -> 0 ->> 'artifactId' as card_id, c.model_id
+      from public.artifacts a join public.chat_messages m on m.id = a.message_id
+      join public.conversations c on c.id = a.conversation_id where a.id = $1`, [secondId]))).rows[0])
+      .toMatchObject({ version: 2, parent_id: firstId, project_id: project, card_id: secondId, model_id: secondId });
+  });
+
+  it("rolls back the assistant reply if the artifact violates a constraint", async () => {
+    const conversation = (await as(A, () => q("insert into public.conversations default values returning id"))).rows[0].id;
+    await expect(as(A, () => q("select public.save_chat_artifact_reply($1, $2::jsonb, $3::jsonb)", [
+      conversation, JSON.stringify({ content: "Created", blocks: [], tool_calls: [] }),
+      JSON.stringify({ id: randomUUID(), kind: "3d_model", title: "", summary: "", payload: {} }),
+    ]))).rejects.toThrow(/artifacts_title_check/);
+    expect((await as(A, () => q("select id from public.chat_messages where conversation_id = $1", [conversation]))).rows).toHaveLength(0);
+    expect((await as(A, () => q("select model_id from public.conversations where id = $1", [conversation]))).rows[0].model_id).toBeNull();
+  });
+
   it("reserves chat provider calls only for a consenting conversation owner and shares the daily ledger", async () => {
     const conversation = (await as(C, () => q("insert into public.conversations (title) values ('Quota') returning id"))).rows[0].id;
     const token = "00000000-0000-4000-8000-000000000001";

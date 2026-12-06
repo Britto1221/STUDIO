@@ -18,16 +18,18 @@ export async function listConversations(supabase: SupabaseClient, limit = 30): P
   return data as ConversationRow[];
 }
 
+export async function getConversation(supabase: SupabaseClient, conversationId: string): Promise<ConversationRow | null> {
+  const { data, error } = await supabase.from("conversations").select(CONVERSATION_COLS).eq("id", conversationId).maybeSingle();
+  if (error) throw new Error("Could not load the conversation.");
+  return data as ConversationRow | null;
+}
+
 export async function getConversationWithMessages(
   supabase: SupabaseClient,
   conversationId: string,
 ): Promise<{ conversation: ConversationRow | null; messages: ChatMessageRow[] }> {
-  const { data: conversation, error: convErr } = await supabase
-    .from("conversations")
-    .select(CONVERSATION_COLS)
-    .eq("id", conversationId)
-    .maybeSingle();
-  if (convErr || !conversation) return { conversation: null, messages: [] };
+  const conversation = await getConversation(supabase, conversationId).catch(() => null);
+  if (!conversation) return { conversation: null, messages: [] };
 
   const { data: messages, error: msgErr } = await supabase
     .from("chat_messages")
@@ -113,35 +115,35 @@ export async function appendChatMessage(
 
 export async function listArtifacts(
   supabase: SupabaseClient,
-  options: { kind?: ArtifactKind; projectId?: string; conversationId?: string; limit?: number } = {},
+  options: { kind?: ArtifactKind; projectId?: string; conversationId?: string; parentId?: string; limit?: number } = {},
 ): Promise<ArtifactRow[]> {
   let query = supabase.from("artifacts").select(ARTIFACT_COLS).order("updated_at", { ascending: false });
   if (options.kind) query = query.eq("kind", options.kind);
   if (options.projectId) query = query.eq("project_id", options.projectId);
   if (options.conversationId) query = query.eq("conversation_id", options.conversationId);
+  if (options.parentId) query = query.eq("parent_id", options.parentId);
   const { data, error } = await query.limit(options.limit ?? 60);
   if (error || !data) return [];
   return data as ArtifactRow[];
 }
 
-export async function saveArtifact(
-  supabase: SupabaseClient,
-  input: {
-    id?: string;
-    conversationId?: string | null;
-    messageId?: string | null;
-    projectId?: string | null;
-    kind: ArtifactKind;
-    title: string;
-    summary?: string;
-    version?: number;
-    parentId?: string | null;
-    payload: Record<string, unknown>;
-    thumbnailUrl?: string | null;
-    cameraState?: Record<string, unknown> | null;
-  },
-): Promise<ArtifactRow | null> {
-  const row = {
+export type ArtifactWrite = {
+  id?: string;
+  conversationId?: string | null;
+  messageId?: string | null;
+  projectId?: string | null;
+  kind: ArtifactKind;
+  title: string;
+  summary?: string;
+  version?: number;
+  parentId?: string | null;
+  payload: Record<string, unknown>;
+  thumbnailUrl?: string | null;
+  cameraState?: Record<string, unknown> | null;
+};
+
+function artifactRow(input: ArtifactWrite) {
+  return {
     ...(input.id ? { id: input.id } : {}),
     conversation_id: input.conversationId ?? null,
     message_id: input.messageId ?? null,
@@ -155,13 +157,35 @@ export async function saveArtifact(
     thumbnail_url: input.thumbnailUrl ?? null,
     camera_state: input.cameraState ?? null,
   };
+}
+
+export async function saveArtifact(supabase: SupabaseClient, input: ArtifactWrite): Promise<ArtifactRow | null> {
   const { data, error } = await supabase
     .from("artifacts")
-    .upsert(row, { onConflict: "id" })
+    .upsert(artifactRow(input), { onConflict: "id" })
     .select(ARTIFACT_COLS)
     .single();
   if (error || !data) return null;
   return data as ArtifactRow;
+}
+
+export async function saveChatArtifactReply(
+  supabase: SupabaseClient,
+  input: {
+    conversationId: string;
+    content: string;
+    blocks: unknown[];
+    toolCalls: unknown[];
+    errorCode: string | null;
+    artifact: ArtifactWrite & { id: string };
+  },
+): Promise<ChatMessageRow | null> {
+  const { data, error } = await supabase.rpc("save_chat_artifact_reply", {
+    p_conversation_id: input.conversationId,
+    p_reply: { content: input.content.slice(0, 40000), blocks: input.blocks, tool_calls: input.toolCalls, error_code: input.errorCode },
+    p_artifact: artifactRow(input.artifact),
+  });
+  return error ? null : data as ChatMessageRow | null;
 }
 
 export async function getArtifact(supabase: SupabaseClient, artifactId: string): Promise<ArtifactRow | null> {

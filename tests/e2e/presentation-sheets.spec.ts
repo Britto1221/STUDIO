@@ -9,9 +9,53 @@ import ts from "typescript";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
+import { createClient } from "@supabase/supabase-js";
+import { compileConstruction } from "../../src/lib/vision/construction";
+import { benchmarks } from "../fixtures/architecture/benchmarks";
 
 const paperDimensions = { A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297] } as const;
 const samplePlan = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="M20 20H160V100H20ZM90 20V100M20 60H56M122 60H160" fill="none" stroke="#252827" stroke-width="2"/></svg>')}`;
+
+test("saves an editable model-linked jury sheet and inherits its draft for a new revision", async ({ page }) => {
+  test.skip(process.env.E2E_LIVE === "1", "Uses the isolated database and an authored editable model.");
+  test.setTimeout(120_000);
+  const credentials = { email: process.env.E2E_TEST_EMAIL!, password: process.env.E2E_TEST_PASSWORD! };
+  const database = createClient(`http://127.0.0.1:${process.env.E2E_MOCK_PORT}`, "mock-publishable-key-for-local-tests",
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await database.auth.signInWithPassword(credentials)).error).toBeNull();
+  const fixture = benchmarks[0];
+  const { geometry } = compileConstruction(fixture.plan, fixture.sources);
+  expect(geometry).toBeTruthy();
+  const first = randomUUID(), next = randomUUID();
+  expect((await database.from("artifacts").insert([
+    { id: first, kind: "3d_model", title: "Courtyard gallery", payload: { geometry } },
+    { id: next, parent_id: first, version: 2, kind: "3d_model", title: "Courtyard gallery", payload: { geometry } },
+  ])).error).toBeNull();
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(credentials.email);
+  await page.getByLabel("Password", { exact: true }).fill(credentials.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  await page.goto(`/app/creations/${first}/sheet`);
+  await expect(page.getByLabel("Sheet type")).toHaveValue("competition_sheet");
+  await page.getByLabel("Project title", { exact: true }).fill("Courtyard gallery jury");
+  await page.getByLabel("Edit section").selectOption("concept");
+  await page.getByLabel("Concept statement", { exact: true }).fill("A gallery opens around the central court.");
+  await page.getByRole("button", { name: "Save sheet draft" }).click();
+  await expect(page.getByText("Sheet draft saved.")).toBeVisible();
+  await page.reload();
+  await page.getByLabel("Edit section").selectOption("concept");
+  await expect(page.getByLabel("Concept statement", { exact: true })).toHaveValue("A gallery opens around the central court.");
+  await page.goto(`/app/creations/${next}/sheet`);
+  await expect(page.getByText("Model revision 2")).toBeVisible();
+  await expect(page.getByLabel("Project title", { exact: true })).toHaveValue("Courtyard gallery jury");
+  await expect(page.getByRole("img", { name: "Section through the centre of the current model" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Save sheet draft" }).click();
+  await expect(page.getByText("Sheet draft saved.")).toBeVisible();
+  const { data, error } = await database.from("artifacts").select("parent_id").eq("kind", "sheet").in("parent_id", [first, next]);
+  expect(error).toBeNull();
+  expect(data?.map(({ parent_id }) => parent_id).sort()).toEqual([first, next].sort());
+});
 
 test("creates a sheet in Vision and downloads its PNG and PDF", async ({ page }, testInfo) => {
   test.skip(process.env.E2E_LIVE === "1" || testInfo.project.name !== "desktop", "Local synthetic account and desktop only.");

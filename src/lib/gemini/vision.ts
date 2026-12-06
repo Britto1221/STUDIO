@@ -8,6 +8,7 @@ import { sniffMime } from "@/lib/security/file-signature";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { checkPromptConstraints, compileCorrection, compilePrompt } from "@/lib/vision/compiler";
 import { DELIVERABLES, PROJECT_GEOMETRY_KEY, deliveryDirections, intendedDeliverables, unseenGeometryNote } from "@/lib/vision/deliverables";
+import { loadConfirmedDesignFacts } from "@/features/projects/specs";
 import {
   AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
   type AnalysisImage, type VisionResponse,
@@ -100,21 +101,12 @@ async function loadContext(sb: DbClient, userId: string, sessionId: string) {
   if (!session.data) throw badRequest();
   const context = { instruction: String(session.data.instruction ?? ""), depth: Depth.catch("guided").parse(session.data.depth) };
   if (!session.data.project_id) return { ...context, facts: [] as SpecFact[], hasModel: false };
-  const [{ data, error }, model] = await Promise.all([
-    sb.from("project_specs")
-      .select("key,label,category,value,unit,source")
-      .eq("project_id", session.data.project_id).eq("user_id", userId).eq("provenance", "confirmed")
-      .neq("key", PROJECT_GEOMETRY_KEY)
-      .order("protected", { ascending: false }).order("key").limit(80),
+  const [facts, model] = await Promise.all([
+    loadConfirmedDesignFacts(sb, session.data.project_id, userId).catch(() => { throw dbError(); }),
     sb.from("project_specs").select("key").eq("project_id", session.data.project_id).eq("user_id", userId)
       .eq("key", PROJECT_GEOMETRY_KEY).maybeSingle(),
   ]);
-  if (error || model.error) throw dbError();
-  const facts = (data ?? []).flatMap((row): SpecFact[] => {
-    const value = typeof row.value === "string" ? row.value : JSON.stringify(row.value);
-    const parsed = SpecFact.safeParse({ ...row, value, source: row.source?.slice(0, 200) || "Confirmed project specification", provenance: "confirmed" });
-    return parsed.success ? [parsed.data] : [];
-  });
+  if (model.error) throw dbError();
   return { ...context, facts, hasModel: model.data !== null };
 }
 

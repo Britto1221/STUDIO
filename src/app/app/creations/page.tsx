@@ -64,6 +64,10 @@ export default async function CreationsPage() {
                 </div>
                 <h2 className="truncate font-display text-[17px] font-medium text-ink">{art.title}</h2>
                 {art.summary ? <p className="mt-0.5 line-clamp-2 text-[12px] text-ink-muted">{art.summary}</p> : null}
+                {((art.kind === "3d_model" && !art.payload.sourceMonument) || (art.kind === "sheet" && art.parent_id)) ? (
+                  <Link href={`/app/creations/${art.kind === "sheet" ? art.parent_id : art.id}/sheet`}
+                    className="mt-3 block text-[12px] font-medium text-accent hover:underline">Open jury sheet</Link>
+                ) : null}
                 {art.conversation_id ? (
                   <Link
                     href={`/app?c=${art.conversation_id}`}

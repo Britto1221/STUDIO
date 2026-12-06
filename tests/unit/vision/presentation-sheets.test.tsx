@@ -4,12 +4,21 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it } from "vitest";
 import { SheetStudio } from "@/features/vision/sheets/sheet-studio";
 import { SheetDraft, type SpecFact } from "@/lib/vision/schemas";
-import { modelSheetContent } from "@/features/vision/sheets/model";
+import { automaticSheetKind, modelSheetContent } from "@/features/vision/sheets/model";
 import { compileConstruction } from "@/lib/vision/construction";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 import { SheetBoard } from "@/features/vision/sheets/board";
 
 afterEach(cleanup);
+
+it("selects a site analysis template only when a site fact is confirmed and no model is available", () => {
+  const site = { key: "setting", label: "Site Location", value: "Reading court", unit: null, category: "Site", source: "Owner" };
+  expect(automaticSheetKind(null, [{ ...site, provenance: "confirmed" }])).toBe("site_analysis_sheet");
+  expect(automaticSheetKind(null, [{ ...site, provenance: "inferred" }])).toBe("concept_sheet");
+  const { geometry } = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
+  expect(geometry).toBeTruthy();
+  expect(automaticSheetKind(geometry, [{ ...site, provenance: "confirmed" }])).toBe("competition_sheet");
+});
 
 it("labels an automatically captured overhead view without presenting it as a measured plan", () => {
   render(<SheetBoard title="Study" kind="competition_sheet" size="A4" orientation="landscape" sections={[{ id: "plans", image: { src: "/model.png", label: "Overhead model view with roof hidden" } }]} />);

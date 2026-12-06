@@ -39,14 +39,21 @@ async function sendWithOverloadRetry<T>(send: () => Promise<T>, signal: AbortSig
   try {
     return await send();
   } catch (error: unknown) {
-    // 503 UNAVAILABLE ("high demand") is refused before the model reads anything, so no tokens are used.
-    // One later attempt inside the same budgeted call; every other failure goes straight to the caller.
     if ((error as { status?: unknown })?.status !== UNAVAILABLE) throw error;
+    signal.throwIfAborted();
     console.warn(`[gemini] 503, retrying in ${OVERLOAD_RETRY_MS / 1000} s`);
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, OVERLOAD_RETRY_MS);
-      signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, OVERLOAD_RETRY_MS);
+      function onAbort() {
+        clearTimeout(timer);
+        reject(signal.reason);
+      }
+      signal.addEventListener("abort", onAbort, { once: true });
     });
+    signal.throwIfAborted();
     return send();
   }
 }
@@ -134,7 +141,7 @@ export async function generateWithTools(input: {
   parts: Part[];
   declarations: FunctionDeclaration[];
   onToolCall: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>;
-  /** Reserve and record one provider request before invoking send; called once for every turn. */
+  /** Reserve and record each HTTP attempt, including an overload retry for the same turn. */
   runProviderCall: (turn: number, send: () => Promise<GenerateContentResponse>) => Promise<GenerateContentResponse>;
   maxTurns?: number;
   maxOutputTokens: number;
@@ -165,7 +172,7 @@ export async function generateWithTools(input: {
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
       input.signal.throwIfAborted();
-      const response = await input.runProviderCall(turn, () => sendWithOverloadRetry(() => client.models.generateContent({
+      const send = () => client.models.generateContent({
         model: input.model,
         contents,
         config: {
@@ -174,7 +181,9 @@ export async function generateWithTools(input: {
           tools: [{ functionDeclarations: input.declarations }],
           maxOutputTokens: input.maxOutputTokens,
         },
-      }), input.signal));
+      });
+      const response = await sendWithOverloadRetry(() => input.runProviderCall(turn, send), input.signal);
+      input.signal.throwIfAborted();
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
       totalThinking += response.usageMetadata?.thoughtsTokenCount ?? 0;
@@ -195,6 +204,7 @@ export async function generateWithTools(input: {
       const responseParts: Part[] = [];
       const extraImageParts: Part[] = [];
       for (const call of calls) {
+        input.signal.throwIfAborted();
         const name = call.name ?? "unknown";
         const args = (call.args && typeof call.args === "object" ? call.args : {}) as Record<string, unknown>;
         const rawOutput = await input.onToolCall(name, args);
@@ -219,6 +229,7 @@ export async function generateWithTools(input: {
       }
       contents.push({ role: "user", parts: [...responseParts, ...extraImageParts] });
     }
+    input.signal.throwIfAborted();
   } catch (error) {
     if (error instanceof AiError) throw error;
     const result = classifyProviderError(error, input.signal.aborted);

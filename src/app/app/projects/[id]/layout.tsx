@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { getProject } from "@/features/projects/queries";
 import { StatusBadge } from "@/features/projects/ui/bits";
 import { ProjectTabs } from "@/features/projects/ui/tabs";
+import { Button } from "@/components/ui/button";
 
 export async function generateMetadata({ params }: LayoutProps<"/app/projects/[id]">) {
   const project = await getProject((await params).id);
@@ -20,6 +21,7 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
       <div className="flex flex-wrap items-center gap-3 pb-4">
         <h1 className="min-w-0 break-words font-display text-[28px] leading-tight tracking-[-0.01em] text-ink">{project.name}</h1>
         <StatusBadge status={project.status} />
+        <Button asChild variant="secondary" size="sm" className="ms-auto"><Link href={`/app?project=${project.id}`}>Start project chat</Link></Button>
       </div>
       <ProjectTabs projectId={project.id} />
       <div className="pt-6">{children}</div>

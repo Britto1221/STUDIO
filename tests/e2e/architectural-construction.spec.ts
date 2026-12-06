@@ -67,6 +67,9 @@ test("composes a jury sheet from the authored multiplex cinema model", async ({ 
   await expect(page.getByRole("img", { name: "Exterior view generated from the current model" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("img", { name: "Front elevation generated from the current model" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Overhead model view with roof hidden" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Section through the centre of the current model" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Axonometric model view with roof hidden" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Eye-level interior generated from the current model" })).toBeVisible();
   for (const format of ["PNG", "PDF"] as const) {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();

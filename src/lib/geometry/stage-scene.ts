@@ -123,8 +123,8 @@ export function stageArchitectureScene(params: {
 }
 
 /**
- * Defers synchronous PMREM + bundled HDRI decode until after initial frame paint so opening a 3D model
- * never stalls the main thread before rendering the first interactive frame.
+ * Upgrade the viewport once after its first frame. CPU rasterizers keep the direct
+ * lighting and shadows rather than compiling environment shaders on the main thread.
  */
 export function scheduleDeferredEnvironment(params: {
   renderer: THREE.WebGLRenderer;
@@ -132,58 +132,43 @@ export function scheduleDeferredEnvironment(params: {
   presentation: ModelPresentation;
   ready: () => Promise<void>;
   onUpdated: () => void;
+  environment?: boolean;
 }) {
-  const { renderer, scene, presentation, ready, onUpdated } = params;
+  const { renderer, scene, presentation, ready, onUpdated, environment = true } = params;
   const controller = new AbortController();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  let roomTexture: THREE.Texture | null = null;
-  let hdriTexture: THREE.Texture | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
-
-  const upgradeRoom = () => {
-    if (controller.signal.aborted) return;
-    const roomScene = new RoomEnvironment();
-    roomTexture = pmrem.fromScene(roomScene, 0.04).texture;
-    roomScene.dispose();
-    if (!hdriTexture) {
-      scene.environment = roomTexture;
-      onUpdated();
-    }
-  };
-
-  if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => {
-      if (!controller.signal.aborted) timer = setTimeout(upgradeRoom, 0);
-    });
-  } else {
-    timer = setTimeout(upgradeRoom, 0);
-  }
+  let target: THREE.WebGLRenderTarget | undefined;
+  const firstPaint = new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
   void Promise.all([
-    loadBundledEnvironment(presentation === "realistic" ? "outdoor" : "studio", controller.signal),
+    environment ? loadBundledEnvironment(presentation === "realistic" ? "outdoor" : "studio", controller.signal) : null,
     ready(),
+    firstPaint,
   ]).then(([equirect]) => {
-    if (controller.signal.aborted) {
+    try {
+      if (controller.signal.aborted) return;
+      if (environment) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const room = equirect ? null : new RoomEnvironment();
+        try {
+          target = equirect ? pmrem.fromEquirectangular(equirect) : pmrem.fromScene(room!, 0.04);
+          scene.environment = target.texture;
+          scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
+        } finally {
+          room?.dispose();
+          pmrem.dispose();
+        }
+      }
+    } finally {
       equirect?.dispose();
-      return;
+      if (!controller.signal.aborted) onUpdated();
     }
-    if (equirect) {
-      hdriTexture = pmrem.fromEquirectangular(equirect).texture;
-      equirect.dispose();
-      scene.environment = hdriTexture;
-    }
-    onUpdated();
-  });
+  }).catch(() => { /* Direct lighting remains usable if the environment cannot be prepared. */ });
 
   return {
     dispose() {
       controller.abort();
-      if (timer !== undefined) clearTimeout(timer);
-      roomTexture?.dispose();
-      hdriTexture?.dispose();
-      pmrem.dispose();
+      if (target && scene.environment === target.texture) scene.environment = null;
+      target?.dispose();
     },
   };
 }

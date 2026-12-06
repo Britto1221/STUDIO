@@ -11,7 +11,7 @@ import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
 import { sheetPdf } from "./pdf-export";
 import {
-  modelSheetContent, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
+  automaticSheetKind, modelSheetContent, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
   type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
 } from "./model";
 
@@ -26,12 +26,28 @@ type SheetStudioProps = {
   geometry?: Geometry | null;
   initialDraft?: SheetDraft;
   onDraftChange?: (draft: SheetDraft) => void;
+  onSaveDraft?: (draft: SheetDraft) => Promise<boolean>;
   onUploadImage?: (file: File) => Promise<{ id: string }>;
 };
 
 const emptySheetDraft: SheetDraft = {};
+const modelViewLabels = {
+  exterior: "Exterior view generated from the current model",
+  elevation: "Front elevation generated from the current model",
+  section: "Section through the centre of the current model",
+  overhead: "Overhead model view with roof hidden",
+  cutaway: "Axonometric model view with roof hidden",
+  interior: "Eye-level interior generated from the current model",
+} as const;
+type ModelView = keyof typeof modelViewLabels;
+const viewCaptions: Partial<Record<ModelView, string>> = {
+  elevation: "Front elevation", section: "Central section", overhead: "Overhead", cutaway: "Roof-off axonometric",
+};
+const imageViews: Partial<Record<SheetSectionId, [ModelView, ModelView?]>> = {
+  exterior: ["exterior"], plans: ["overhead", "cutaway"], sections_elevations: ["elevation", "section"], interior: ["interior"],
+};
 
-export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [], geometry, initialDraft, onDraftChange, onUploadImage }: SheetStudioProps) {
+export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [], geometry, initialDraft, onDraftChange, onSaveDraft, onUploadImage }: SheetStudioProps) {
   const [localDraft, setLocalDraft] = useState<SheetDraft>(initialDraft ?? {});
   const draftState = onDraftChange ? initialDraft ?? emptySheetDraft : localDraft;
   const draftRef = useRef(draftState);
@@ -40,11 +56,11 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [localImages, setLocalImages] = useState<Partial<Record<SheetSectionId, SheetImage>>>({});
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [modelView, setModelView] = useState<{ geometry: Geometry; exterior: SheetImage; elevation: SheetImage; overhead: SheetImage }>();
-  const [modelViewError, setModelViewError] = useState("");
+  const [modelView, setModelView] = useState<{ geometry: Geometry; images: Partial<Record<ModelView, SheetImage>>; error?: string }>();
   const preview = useRef<HTMLDivElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
   const uploads = useRef(new Map<SheetSectionId, string>());
@@ -63,25 +79,29 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
 
   useEffect(() => {
     if (!geometry) return;
-    let disposed = false;
+    const controller = new AbortController();
     const urls: string[] = [];
-    void import("./model-view").then(({ presentationModelViews }) => presentationModelViews(geometry)).then((images) => {
-      if (disposed) return;
-      const exterior = URL.createObjectURL(images.exterior);
-      urls.push(exterior);
-      const elevation = URL.createObjectURL(images.elevation);
-      urls.push(elevation);
-      const overhead = URL.createObjectURL(images.overhead);
-      urls.push(overhead);
-      setModelView({ geometry, exterior: { src: exterior, label: "Exterior view generated from the current model" },
-        elevation: { src: elevation, label: "Front elevation generated from the current model" },
-        overhead: { src: overhead, label: "Overhead model view with roof hidden" } });
-      setModelViewError("");
-    }).catch(() => { if (!disposed) setModelViewError("The model view could not be generated. You can choose an image for the sheet."); });
-    return () => { disposed = true; urls.forEach((url) => URL.revokeObjectURL(url)); };
+    void import("./model-view").then(({ presentationModelViews }) => {
+      controller.signal.throwIfAborted();
+      return presentationModelViews(geometry, controller.signal);
+    }).then((captures) => {
+      if (controller.signal.aborted) return;
+      const images: Partial<Record<ModelView, SheetImage>> = {};
+      for (const view of Object.keys(modelViewLabels) as ModelView[]) {
+        const blob = captures[view];
+        if (!blob) continue;
+        const src = URL.createObjectURL(blob);
+        urls.push(src);
+        images[view] = { src, label: modelViewLabels[view], caption: viewCaptions[view] };
+      }
+      setModelView({ geometry, images });
+    }).catch(() => {
+      if (!controller.signal.aborted) setModelView({ geometry, images: {}, error: "The model views could not be generated. Add images to the sheet manually." });
+    });
+    return () => { controller.abort(); urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [geometry]);
 
-  const activeFormat = draftState.kind ?? kind ?? (geometry ? "competition_sheet" : "concept_sheet");
+  const activeFormat = draftState.kind ?? kind ?? automaticSheetKind(geometry, confirmedFacts);
   const size = draftState.size ?? initialSize ?? "A3";
   const orientation = draftState.orientation ?? initialOrientation ?? "landscape";
   const dpi = draftState.dpi ?? 150;
@@ -96,11 +116,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     const proposed = recipe.sections.some((preferred) => preferred === id) || (id === "colours" && recipe.sections.some((preferred) => preferred === "materials")) || spec?.sheetContent?.sections[id]?.trim();
     return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? modelContent[id] ?? "" : "");
   };
-  const getImage = (id: SheetSectionId) => localImages[id] ?? assets.find((asset) => asset.id === draftState.sections?.[id]?.assetId)
-    ?? (recipe.sections.some((section) => section === id) && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry
-      ? id === "exterior" ? modelView.exterior : id === "sections_elevations" ? modelView.elevation : id === "plans" ? modelView.overhead : undefined : undefined);
-  const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id) }))
+  const automaticImages = (id: SheetSectionId) => recipe.sections.some((section) => section === id) && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId") && modelView?.geometry === geometry
+    ? imageViews[id]?.map((view) => view && modelView?.images[view]) : undefined;
+  const getImage = (id: SheetSectionId) => localImages[id] ?? assets.find((asset) => asset.id === draftState.sections?.[id]?.assetId) ?? automaticImages(id)?.[0];
+  const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id), supportingImage: automaticImages(id)?.[1] || undefined }))
     .filter(({ text, image }) => text || image);
+  const viewsPending = Boolean(geometry && modelView?.geometry !== geometry && recipe.sections.some((id) => imageViews[id] && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId")));
+  const exportDisabled = printing || Boolean(exporting) || uploading || viewsPending || !title.trim();
   const { width, height } = sheetDimensions(size, orientation);
 
   function updateDraft(patch: Partial<SheetDraft>) {
@@ -112,6 +134,21 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
 
   function edit(id: SheetSectionId, patch: { text?: string; assetId?: string | null }) {
     updateDraft({ sections: { ...draftRef.current.sections, [id]: { ...draftRef.current.sections?.[id], ...patch } } });
+  }
+
+  async function saveDraft() {
+    if (!onSaveDraft || saving) return;
+    setSaving(true);
+    setStatus("");
+    setError("");
+    try {
+      if (!await onSaveDraft({ ...draftRef.current, title })) throw new Error();
+      if (live.current) setStatus("Sheet draft saved.");
+    } catch {
+      if (live.current) setError("Could not save the sheet draft. Please retry.");
+    } finally {
+      if (live.current) setSaving(false);
+    }
   }
 
   function setImage(id: SheetSectionId, assetId?: string, upload?: SheetImage) {
@@ -227,20 +264,24 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             <option value="landscape">Landscape</option>
           </Select>}</Field>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={printing || Boolean(exporting) || uploading || !title.trim()} onClick={() => void exportFile("png")}>
+            {onSaveDraft ? <Button disabled={saving || uploading || !title.trim()} onClick={() => void saveDraft()}>
+              {saving ? "Saving…" : "Save sheet draft"}
+            </Button> : null}
+            <Button disabled={exportDisabled} onClick={() => void exportFile("png")}>
               <Download aria-hidden />{exporting === "png" ? "Preparing image…" : "Download PNG"}
             </Button>
-            <Button disabled={printing || Boolean(exporting) || uploading || !title.trim()} onClick={() => void exportFile("pdf")}>
+            <Button disabled={exportDisabled} onClick={() => void exportFile("pdf")}>
               <Download aria-hidden />{exporting === "pdf" ? "Preparing PDF…" : "Download PDF"}
             </Button>
-            <Button variant="primary" disabled={printing || Boolean(exporting) || uploading || !title.trim()} onClick={() => void exportPdf()}>
+            <Button variant="primary" disabled={exportDisabled} onClick={() => void exportPdf()}>
               <Printer aria-hidden />{printing ? "Preparing PDF…" : "Print / Save as PDF"}
             </Button>
           </div>
         </div>
         {status ? <p className="text-sm text-ink-muted" role="status">{status}</p> : null}
         {Object.values(localImages).some(Boolean) ? <p className="text-sm text-ink-muted">Uploaded sheet images stay in this browser view; add them again after reopening the session.</p> : null}
-        {modelViewError ? <p className="text-sm text-ink-muted" role="status">{modelViewError}</p> : null}
+        {viewsPending ? <p className="text-sm text-ink-muted" role="status">Generating model views…</p> : null}
+        {modelView?.geometry === geometry && modelView?.error ? <p className="text-sm text-ink-muted" role="status">{modelView.error}</p> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
           <div className="grid min-w-0 content-start gap-3">

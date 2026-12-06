@@ -1,7 +1,25 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/supabase/server";
+import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
+import { SpecFact } from "@/lib/vision/schemas";
 import { parseSpecValue } from "./helpers";
 import { proposedFact } from "./schemas";
+
+/** Read the bounded project memory shared by the Vision and chat model compilers. */
+export async function loadConfirmedDesignFacts(supabase: SupabaseClient, projectId: string, userId: string): Promise<SpecFact[]> {
+  const { data, error } = await supabase.from("project_specs")
+    .select("key,label,category,value,unit,source")
+    .eq("project_id", projectId).eq("user_id", userId).eq("provenance", "confirmed")
+    .neq("key", PROJECT_GEOMETRY_KEY)
+    .order("protected", { ascending: false }).order("key").limit(80);
+  if (error) throw new Error("Could not load the confirmed project specifications.");
+  return (data ?? []).flatMap((row): SpecFact[] => {
+    const value = typeof row.value === "string" ? row.value : JSON.stringify(row.value);
+    const parsed = SpecFact.safeParse({ ...row, value, source: row.source?.slice(0, 200) || "Confirmed project specification", provenance: "confirmed" });
+    return parsed.success ? [parsed.data] : [];
+  });
+}
 
 /** Confirmed specifications only (the authoritative design memory), RLS-scoped to the signed-in user. */
 export async function getConfirmedSpecs(projectId: string): Promise<{ key: string; label: string; category: string; value: unknown; unit: string | null }[]> {

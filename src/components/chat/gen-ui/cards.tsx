@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Box, Check, Copy, Maximize2, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Artifact3dBlock, ArtifactMonumentBlock, CalculatorBlock, ChecklistBlock, ComparisonBlock, DocumentBlock, ErrorRecoveryBlock, GenUiBlock, GeometryProtectionBlock, MaterialBoardBlock, PaletteBlock, TableBlock, ArtifactSheetBlock } from "@/lib/chat/schema";
 import { runCalculatorBlock } from "@/lib/chat/calc-runner";
@@ -374,6 +375,9 @@ export function ModelArtifactCard({
           </div>
         </div>
       </button>
+      {block.artifactId ? (
+        <Link href={`/app/creations/${encodeURIComponent(block.artifactId)}/sheet`} className="inline-flex min-h-10 items-center px-4 text-sm font-medium text-accent hover:underline">Open jury sheet</Link>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Artifact3dBlock, ArtifactMonumentBlock, ChatAttachment, ChatMessageView, ChatTurnResponse } from "@/lib/chat/schema";
 import type { Geometry } from "@/lib/vision/schemas";
@@ -20,6 +21,7 @@ export function ChatWorkspace({
   initialActiveGeometry = null,
   initialActiveTitle,
   initialActiveArtifactId,
+  project,
   userName,
   userId,
 }: {
@@ -28,6 +30,7 @@ export function ChatWorkspace({
   initialActiveGeometry?: Geometry | null;
   initialActiveTitle?: string;
   initialActiveArtifactId?: string;
+  project?: { id: string; name: string };
   userName?: string | null;
   userId: string;
 }) {
@@ -45,7 +48,7 @@ export function ChatWorkspace({
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const draftKeyRef = useRef(`studio:chat-draft:${userId}:${initialConversationId ?? "new"}`);
+  const draftKeyRef = useRef(`studio:chat-draft:${userId}:${initialConversationId ?? (project ? `project:${project.id}` : "new")}`);
   const inputRef = useRef("");
 
   useEffect(() => {
@@ -103,6 +106,7 @@ export function ChatWorkspace({
         signal: controller.signal,
         body: JSON.stringify({
           conversationId,
+          projectId: project?.id,
           message: trimmed,
           attachments: outgoingAttachments,
           activeGeometry: activeGeometry ?? undefined,
@@ -130,6 +134,7 @@ export function ChatWorkspace({
         && new URL(window.location.href).searchParams.get("c") === (conversationId ?? null)) {
         const url = new URL(window.location.href);
         url.searchParams.set("c", data.conversationId);
+        url.searchParams.delete("project");
         window.history.replaceState(null, "", url);
       }
       setMessages((cur) => [...cur, data.assistantMessage]);
@@ -207,6 +212,11 @@ export function ChatWorkspace({
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-[100dvh]">
+      {project ? (
+        <div className="mx-auto w-full max-w-3xl px-4 pt-3 text-sm text-ink-muted">
+          Project <Link href={`/app/projects/${project.id}`} className="inline-flex min-h-10 items-center text-accent hover:underline">{project.name}</Link>
+        </div>
+      ) : null}
       <div className="flex-1">
         {messages.length === 0 ? (
           <WelcomeScreen

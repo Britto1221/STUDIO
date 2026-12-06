@@ -1,0 +1,32 @@
+[
+  {
+    "profile": "desktop",
+    "renderMs": 409,
+    "firstTaskMs": 1482,
+    "longestTaskMs": 1482.0,
+    "drawCalls": 370,
+    "triangles": 7654,
+    "cameraDrawCalls": 250,
+    "cameraTriangles": 5164
+  },
+  {
+    "profile": "tablet",
+    "renderMs": 576,
+    "firstTaskMs": 1730,
+    "longestTaskMs": 1730.0,
+    "drawCalls": 370,
+    "triangles": 7654,
+    "cameraDrawCalls": 250,
+    "cameraTriangles": 5164
+  },
+  {
+    "profile": "mobile",
+    "renderMs": 323,
+    "firstTaskMs": 1207,
+    "longestTaskMs": 1207.0,
+    "drawCalls": 370,
+    "triangles": 7654,
+    "cameraDrawCalls": 250,
+    "cameraTriangles": 5164
+  }
+]

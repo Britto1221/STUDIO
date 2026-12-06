@@ -251,7 +251,7 @@ export type ChatMessageView = z.infer<typeof ChatMessageView>;
 
 export const ChatTurnRequest = z.object({
   conversationId: z.string().optional(),
-  projectId: z.string().nullable().optional(),
+  projectId: z.uuid().nullable().optional(),
   message: z.string().trim().min(1).max(8000),
   attachments: z.array(ChatAttachment).max(6).default([]),
   activeArtifactId: z.string().optional(),

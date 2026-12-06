@@ -46,7 +46,7 @@ export const sheetRecipes = {
   },
   competition_sheet: {
     label: "Competition sheet", main: "exterior",
-    sections: ["concept", "exterior", "plans", "sections_elevations", "spatial_intent", "site_context", "materials", "annotations"],
+    sections: ["exterior", "concept", "plans", "sections_elevations", "interior", "spatial_intent", "site_context", "materials", "annotations"],
   },
   material_study_sheet: {
     label: "Material study sheet", main: "materials",
@@ -62,6 +62,13 @@ export type SheetKind = SheetDeliverable;
 export const sheetSectionIds = Object.keys(sheetSections) as SheetSectionId[];
 export const sheetTitleLimit = 120;
 export const sheetTextLimit = 700;
+
+export function automaticSheetKind(geometry?: Geometry | null, facts: readonly SpecFact[] = []): SheetKind {
+  if (geometry) return "competition_sheet";
+  const confirmed = facts.filter(({ provenance }) => provenance === "confirmed");
+  return confirmed.some(({ key, label }) => sheetSections.site_context.facts.test(`${key.replace(/[._-]/g, " ")} ${label}`.toLowerCase()))
+    ? "site_analysis_sheet" : "concept_sheet";
+}
 
 /** Model-labelled design intent, display colours and material assignments, not certified project specifications. */
 export function modelSheetContent(model?: Geometry | null): Partial<Record<SheetSectionId, string>> {

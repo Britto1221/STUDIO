@@ -342,6 +342,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       groundMode: "shadow-only",
     });
     const deferredEnv = scheduleDeferredEnvironment({
+      environment: quality.tier !== "low" && (qualityChoice !== "auto" || !detectSoftwareGpu()),
       renderer,
       scene,
       presentation,

@@ -1,0 +1,8 @@
+{
+  "backend": "WebGPU",
+  "fallback": false,
+  "vendor": "intel",
+  "architecture": "gen-12lp",
+  "device": "",
+  "description": ""
+}
