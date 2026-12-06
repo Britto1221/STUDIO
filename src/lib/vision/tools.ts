@@ -11,6 +11,7 @@ import { canonicalTajAssembly } from "@/lib/architecture/taj-dome-canonical";
 import { canonicalTajMinaret } from "@/lib/architecture/taj-minaret-canonical";
 import { canonicalRakurakuHandrail, rakurakuHandrailParameters } from "@/lib/architecture/rakuraku-handrail";
 import { canonicalRakurakuWindow, rakurakuWindowParameters } from "@/lib/architecture/rakuraku-window";
+import { canonicalRakurakuRoof, rakurakuRoofParameters } from "@/lib/architecture/rakuraku-roof";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -153,6 +154,7 @@ const TOOLS: AnyToolSpec[] = [
             ...[
               { id: "rakuraku-handrail", tool: "place_rakuraku_handrail", schema: rakurakuHandrailParameters, terms: /\b(?:handrails?|guardrails?|railings?|balustrades?)\b/i },
               { id: "rakuraku-window", tool: "place_rakuraku_window", schema: rakurakuWindowParameters, terms: /\b(?:windows?|glazing|sashes?)\b/i },
+              { id: "rakuraku-folded-roof", tool: "place_rakuraku_folded_roof", schema: rakurakuRoofParameters, terms: /\b(?:folded|corrugated|ribbed)\s+(?:(?:metal|steel)\s+)?roof(?:ing)?\b/i },
             ].filter(({ terms }) => terms.test([args.query, ...(args.missing ?? [])].join(" "))).map(({ id, tool, schema }) => ({
               id, tool, parameters: toGeminiSchema(schema), provenance: "Pinned rakuraku-IFC member builder (MIT)",
             })),
@@ -444,6 +446,16 @@ const TOOLS: AnyToolSpec[] = [
       if (ctx.model?.units !== "m") return { ok: false, error: "Construct a model in metres before placing the source window." };
       try { return placeSourceAssembly(ctx, canonicalRakurakuWindow(args)); }
       catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the window." }; }
+    },
+  }),
+  defineTool({
+    name: "place_rakuraku_folded_roof",
+    description: "Place a pinned rakuraku-IFC folded metal roofing panel of one to three ribs on a newly compiled metre model. Place successive panels to cover a roof.",
+    schema: rakurakuRoofParameters,
+    run: (args, ctx) => {
+      if (ctx.model?.units !== "m") return { ok: false, error: "Construct a model in metres before placing the roofing panel." };
+      try { return placeSourceAssembly(ctx, canonicalRakurakuRoof(args)); }
+      catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the roofing panel." }; }
     },
   }),
   defineTool({

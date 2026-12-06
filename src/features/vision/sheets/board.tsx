@@ -91,6 +91,12 @@ export const boardCss = `
   border-bottom: 0.15cqw solid var(--sheet-rule);
 }
 .vision-sheet[data-orientation="landscape"] .vision-sheet-content { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.8cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"] .vision-sheet-content {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"] .vision-sheet-section[data-main="true"] {
+  grid-column: span 3;
+}
 .vision-sheet-section { min-width: 0; border-top: 0.15cqw solid var(--sheet-rule); padding-top: 0.8cqw; break-inside: avoid; }
 .vision-sheet-section[data-main="true"] { grid-column: span 2; }
 .vision-sheet-section p { margin-top: 0.65cqw; white-space: pre-wrap; }

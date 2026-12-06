@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import sharp from "sharp";
 import type { Geometry } from "../../src/lib/vision/schemas";
 import { architecturalFixtures, fixtureAnalysis } from "../fixtures/architecture/scenes";
+import { stressBenchmarks } from "../fixtures/architecture/stress";
 import { expect, test } from "./local-test";
 
 const local = process.env.E2E_LOCAL_LAYOUT === "1";
@@ -51,6 +52,30 @@ async function openConstruction(page: Page, fixture: (typeof architecturalFixtur
   await expect(viewer.locator("canvas")).toBeVisible({ timeout: 60_000 });
   return { section, viewer };
 }
+
+test("composes a jury sheet from the authored multiplex cinema model", async ({ page }, info) => {
+  test.skip(!local || info.project.name !== "desktop", "Uses the local authored cinema fixture.");
+  test.setTimeout(180_000);
+  const cinema = stressBenchmarks.find(({ id }) => id === "multiplex-cinema")!;
+  const { section } = await openConstruction(page, { ...architecturalFixtures[0], inputs: [], plan: cinema.plan });
+  const modelDownload = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Download editable model data" }).click();
+  const model = JSON.parse(await readFile((await (await modelDownload).path())!, "utf8")) as Geometry;
+  expect(model.forms?.filter((form) => form.kind === "component" && form.component.type === "seating")).toHaveLength(3);
+  expect(model.stairs?.length).toBeGreaterThan(0);
+  await page.locator("summary").filter({ hasText: "Presentation sheet" }).click();
+  await expect(page.getByRole("img", { name: "Exterior view generated from the current model" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("img", { name: "Front elevation generated from the current model" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Overhead model view with roof hidden" })).toBeVisible();
+  for (const format of ["PNG", "PDF"] as const) {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();
+    const bytes = await readFile((await (await download).path())!);
+    if (format === "PNG") expect((await sharp(bytes).metadata()).format).toBe("png");
+    else expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    await writeFile(info.outputPath(`multiplex-jury.${format.toLowerCase()}`), bytes);
+  }
+});
 
 for (const fixture of architecturalFixtures) test(`constructs and exports the ${fixture.id} reference fixture`, async ({ page }, info) => {
   test.skip(!local || info.project.name === "tablet" || (info.project.name === "mobile" && fixture.id !== "freeform"),

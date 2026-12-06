@@ -176,7 +176,7 @@ export async function POST(request: Request) {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 45_000))]),
         runProviderCall: (_turn, send) => budgetChatCall(sb, ai, conversationId, send),
         onToolCall: (name, args) => {
-          const blocked = Boolean(activeGeometry || activeSourceMonument) && (name === "execute_construction_program" || name === "apply_targeted_correction" || name === "place_taj_dome_shell" || name === "place_taj_dome_assembly" || name === "place_taj_minaret_assembly" || name === "place_rakuraku_handrail" || name === "place_rakuraku_window");
+          const blocked = Boolean(activeGeometry || activeSourceMonument) && (name === "execute_construction_program" || name === "apply_targeted_correction" || name === "place_taj_dome_shell" || name === "place_taj_dome_assembly" || name === "place_taj_minaret_assembly" || name === "place_rakuraku_handrail" || name === "place_rakuraku_window" || name === "place_rakuraku_folded_roof");
           const outcome = blocked
             ? { ok: false as const, error: "Existing models require the model editor and confirmation for changes." }
             : executeArchitecturalTool(name, args, toolContext);

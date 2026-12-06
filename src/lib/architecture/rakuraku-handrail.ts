@@ -21,6 +21,6 @@ export function canonicalRakurakuHandrail(raw: RakurakuHandrailParameters) {
   const input = rakurakuHandrailParameters.parse(raw);
   const members = generateHandrail(input);
   return canonicalRakurakuSolids(members, input, "Handrail", "rakuraku-IFC/generateHandrail@7493d246",
-    (_member, index) => index === 0 ? "top-rail" : index <= input.midRails ? `middle-rail-${index}`
+    (_member, index) => index === 0 ? "top-rail" : index <= input.midRails ? (input.midRails === 1 ? "middle-rail-1" : `mid-rail-${index}`)
       : index === members[0].solids.length - 1 && input.toeboard ? "toeboard" : `post-${index - input.midRails}`);
 }

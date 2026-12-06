@@ -5,3 +5,5 @@ The files `members/handrail.js`, `geometry.js`, `contours.js` and `preview-shape
 `rakuraku-handrail.ts` validates metre-based inputs, executes the original `generateHandrail` function, and converts its solid profiles into Studio's bounded canonical mesh forms. Each rail, post and toeboard receives a stable selectable assembly ID. Parameter changes regenerate the source assembly; the individual mesh forms support scoped selection and removal but do not expose source-specific dimension handles in the existing editor.
 
 `members/window.js` comes from the same pinned revision. Its declaration file is Studio-authored. Studio executes `generateWindow` and uses the shared solid adapter to preserve jambs, sashes and glazing. Placement assumes an existing wall opening.
+
+`members/foldedroof.js` and `members/folded-profile.js` also come from that revision. Studio executes the original generator for panels of up to three ribs, within the existing solid profile budget. The declaration is Studio-authored.
