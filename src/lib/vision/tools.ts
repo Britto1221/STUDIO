@@ -8,6 +8,7 @@ import { describePrecedents, precedentsForText } from "@/lib/architecture/preced
 import { describeMonuments, retrieveMonuments } from "@/lib/architecture/monuments";
 import { buildTajDome } from "@/lib/architecture/taj-dome";
 import { canonicalTajAssembly } from "@/lib/architecture/taj-dome-canonical";
+import { canonicalTajMinaret } from "@/lib/architecture/taj-minaret-canonical";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -57,6 +58,23 @@ function defineTool<TArgs>(spec: {
 }
 
 const emptySchema = z.object({});
+
+function placeSourceAssembly(ctx: ArchitecturalToolContext, source: ReturnType<typeof canonicalTajAssembly>): ToolCallResult {
+  if (!ctx.model) return { ok: false, error: "Construct a model before placing a source assembly." };
+  const old = ctx.model;
+  const candidate = { ...old, assemblies: [...(old.assemblies ?? []), ...source.assemblies], elementMaterials: [...(old.elementMaterials ?? []), ...source.materials] };
+  const parsed = Geometry.safeParse(candidate);
+  if (!parsed.success) return { ok: false, error: "The source assembly exceeds model limits." };
+  const operations: ModelOperation[] = source.forms.map((form) => ({ kind: "add_form", form }));
+  const result = applyOperations(parsed.data, operations);
+  if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
+  const sourceIds = new Set(source.forms.map(({ id }) => id));
+  ctx.model = { ...result.model, forms: result.model.forms?.map((form) => sourceIds.has(form.id) ? { ...form, provenance: "derived" as const } : form) };
+  if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...operations];
+  return { ok: true, data: { source: "Monuments of India, Taj Mahal", assemblies: source.assemblies.length, forms: source.forms.length } };
+}
+
+const tajMinaretParameters = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,38}$/), height: z.number().positive().max(1000), center: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]), base: z.number().min(0).max(100000), rotation: z.number().min(-360).max(360) });
 
 const TOOLS: AnyToolSpec[] = [
   defineTool({
@@ -115,6 +133,8 @@ const TOOLS: AnyToolSpec[] = [
       const ref = retrieveReferenceIntelligence(args.query, { limit: 2, maxChars: 1400 });
       const monuments = retrieveMonuments(args.query);
       const payload = {
+          sourceAssemblies: monuments.some(({ id }) => id === "taj-mahal") && /\bminarets?\b/i.test(args.query)
+            ? [{ id: "taj-mahal-minaret", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters), provenance: "Pinned Monuments of India Taj Mahal minaret builder" }] : [],
           builders: builders.map((item) => {
             const fields = [...new Set([...(item.parameters ?? []), ...(item.geometry?.kind === "component" ? Object.keys(item.geometry.preset) : [])])]
               .filter((key): key is keyof typeof ComponentWire.shape => key in ComponentWire.shape);
@@ -359,17 +379,18 @@ const TOOLS: AnyToolSpec[] = [
       let source: ReturnType<typeof canonicalTajAssembly>;
       try { source = canonicalTajAssembly(args); }
       catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the source assembly." }; }
-      const old = ctx.model;
-      const candidate = { ...old, assemblies: [...(old.assemblies ?? []), ...source.assemblies], elementMaterials: [...(old.elementMaterials ?? []), ...source.materials] };
-      const parsed = Geometry.safeParse(candidate);
-      if (!parsed.success) return { ok: false, error: "The source assembly exceeds model limits." };
-      const operations: ModelOperation[] = source.forms.map((form) => ({ kind: "add_form", form }));
-      const result = applyOperations(parsed.data, operations);
-      if (!result.ok) return { ok: false, error: result.refusals.map((item) => item.message).join(" | ") };
-      const sourceIds = new Set(source.forms.map(({ id }) => id));
-      ctx.model = { ...result.model, forms: result.model.forms?.map((form) => sourceIds.has(form.id) ? { ...form, provenance: "derived" as const } : form) };
-      if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...operations];
-      return { ok: true, data: { source: "Monuments of India, Taj Mahal", assemblies: source.assemblies.length, forms: source.forms.length } };
+      return placeSourceAssembly(ctx, source);
+    },
+  }),
+  defineTool({
+    name: "place_taj_minaret_assembly",
+    description: "Place the pinned Taj Mahal source minaret, including its balconies and chhatri, on a newly compiled model. Height and orientation are adapted in metres.",
+    schema: tajMinaretParameters,
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "Construct a model before placing the Taj minaret." };
+      if (ctx.model.units !== "m") return { ok: false, error: "The source assembly currently requires model units in metres." };
+      try { return placeSourceAssembly(ctx, canonicalTajMinaret(args)); }
+      catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the source assembly." }; }
     },
   }),
   defineTool({

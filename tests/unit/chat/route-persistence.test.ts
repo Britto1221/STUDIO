@@ -76,6 +76,7 @@ describe("chat persistence failures", () => {
       expect(input.onToolCall("execute_construction_program", {})).toMatchObject({ ok: false });
       expect(input.onToolCall("place_taj_dome_shell", {})).toMatchObject({ ok: false });
       expect(input.onToolCall("place_taj_dome_assembly", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("place_taj_minaret_assembly", {})).toMatchObject({ ok: false });
       return { summary: "Use the editor." };
     });
     mocks.orchestrate.mockImplementation(async (input) => {
@@ -179,6 +180,7 @@ describe("chat persistence failures", () => {
       expect(input.onToolCall("apply_targeted_correction", {})).toMatchObject({ ok: false });
       expect(input.onToolCall("place_taj_dome_shell", {})).toMatchObject({ ok: false });
       expect(input.onToolCall("place_taj_dome_assembly", {})).toMatchObject({ ok: false });
+      expect(input.onToolCall("place_taj_minaret_assembly", {})).toMatchObject({ ok: false });
       return { summary: "Use the editor." };
     });
     mocks.orchestrate.mockImplementation(async (input) => {

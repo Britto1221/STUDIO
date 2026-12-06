@@ -17,6 +17,7 @@ Licence details for what ships are in [LICENSES.md](LICENSES.md).
 
 | Resource | Version | Licence | Class | What Studio uses |
 |---|---|---|---|---|
+| Sketchfab architectural references | Search results inspected 2026-12-06; source pages inaccessible in this environment | Per-asset terms and AI permissions **unverified** | not integrated | No models are imported. Search snippets for the [terms](https://sketchfab.com/terms) and [Download API guidelines](https://sketchfab.com/developers/download-api/guidelines) indicate asset-specific licences, attribution and NoAI restrictions; inspect the full current terms and each asset before use. |
 | Getty Art & Architecture Thesaurus | SPARQL endpoint, retrieved 2026-12-05 | ODC-By 1.0 | curated data | `src/lib/architecture/data/aat.json`: 87 concepts with AAT id, preferred label, up to six English alternate labels and broader term, each keyed to a Studio concept. Made by `scripts/curate-aat.mjs` (dev-only); a concept without an exact match is left out (see below). |
 | ArchLogicRAG | e35bc92127d6 | GPL-3.0 (code); prebuilt index CC BY-SA | independent implementation | The idea of storing precedents as design-logic tuples (strategy → goal) and retrieving them by attributes. No code or index is copied; `precedents.ts` is Studio's own. |
 | WikiArch (`data/wikiarch.json` in ArchLogicRAG) | e35bc92127d6 | CC0 | curated data | Names and Wikidata links of modern buildings, used to pick precedents; entries chosen from it carry `wikiarch: true`. It has no text or images; every strategy is Studio's own wording. |
