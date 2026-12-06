@@ -66,6 +66,16 @@ function defineTool<TArgs>(spec: {
 
 const emptySchema = z.object({});
 
+function inspectionFeedback(report: ReturnType<typeof inspectModel>) {
+  return {
+    dimensions: report.dimensions,
+    inspectionOk: report.ok,
+    counts: report.counts,
+    findings: report.findings.slice(0, 12).map(({ category, severity, message, elementIds, basis }) =>
+      ({ category, severity, message, elementIds, basis })),
+  };
+}
+
 function withPendingDefinitions(plan: ConstructionPlan, pending: ArchitecturalToolContext["pendingDefinitions"]) {
   if (!pending?.length) return ConstructionPlan.safeParse(plan);
   return ConstructionPlan.safeParse({ ...plan, programs: {
@@ -314,12 +324,16 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "inspect_component_relationships",
-    description: "Inspect parametric components, seating capacities, GPU instancing counts, custom mesh limitations, and component extents.",
-    schema: emptySchema,
-    run: (_args, ctx) => {
+    description: "Inspect component extents, instance counts and support relationships. Supply element or assembly IDs to get the editable component parameters for a targeted correction.",
+    schema: z.object({ selection: z.array(z.string().min(1).max(60)).min(1).max(12).optional() }),
+    run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
-      const forms = (ctx.model.forms ?? []).map((form) => ({
+      const scope = args.selection ? selectionScope(ctx.model, args.selection) : null;
+      const matches = (ctx.model.forms ?? []).filter((form) => !scope || scope.has(form.id));
+      if (scope && !matches.length) return { ok: false, error: "No parametric or mesh forms match those IDs." };
+      const forms = (scope ? matches.slice(0, 12) : matches).map((form) => ({
         id: form.id,
+        label: form.label,
         kind: form.kind,
         role: form.role,
         base: form.base,
@@ -329,12 +343,13 @@ const TOOLS: AnyToolSpec[] = [
         semanticEditable: form.kind !== "mesh",
         ...(form.kind === "component" ? {
           componentType: form.component.type,
+          ...(scope ? { parameters: form.component } : {}),
           extent: componentExtent(form.component),
           ...(form.component.type === "seating" ? { seats: seatingCapacity(form.component) } : {}),
         } : {}),
         ...(form.kind === "mesh" ? { sourceProgram: form.sourceProgram ?? null } : {}),
       }));
-      return { ok: true, data: { formCount: forms.length, forms } };
+      return { ok: true, data: { formCount: matches.length, forms, truncated: matches.length > forms.length } };
     },
   }),
   defineTool({
@@ -529,10 +544,7 @@ const TOOLS: AnyToolSpec[] = [
         ok: true,
         data: {
           warnings: compiled.issues,
-          dimensions: report.dimensions,
-          inspectionOk: report.ok,
-          counts: report.counts,
-          findings: report.findings.slice(0, 12).map((f) => ({ category: f.category, severity: f.severity, message: f.message, elementIds: f.elementIds })),
+          ...inspectionFeedback(report),
         },
       };
     },
@@ -549,7 +561,7 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "capture_model_viewpoints",
-    description: "Compute canonical inspection camera viewpoints (perspective, elevations, axonometric, interior station) for the current model.",
+    description: "Return camera metadata for perspective, elevations, axonometric and interior views of the current model. This tool does not render or return images.",
     schema: emptySchema,
     run: (_args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
@@ -603,14 +615,17 @@ const TOOLS: AnyToolSpec[] = [
       if (!applied.ok) {
         return { ok: false, error: applied.refusals.map((r) => r.message).join(" | ") };
       }
-      const dimensions = inspectModel(applied.model, { reference: ctx.reference, aspect: ctx.aspect }).dimensions;
+      const review = { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram };
+      const before = inspectModel(ctx.model, review);
+      const after = inspectModel(applied.model, review);
       ctx.model = applied.model;
       if (ctx.compiledPlan) ctx.editsSinceCompilation = [...(ctx.editsSinceCompilation ?? []), ...structuredClone(ops)];
       return {
         ok: true,
         data: {
           applied: applied.applied,
-          dimensions,
+          beforeCounts: before.counts,
+          ...inspectionFeedback(after),
         },
       };
     },

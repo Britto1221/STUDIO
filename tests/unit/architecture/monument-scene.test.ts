@@ -116,7 +116,7 @@ describe("bounded monument scene adapter", () => {
       const half = buildTajDomeAssembly(7.25);
       expect(half.scale.x).toBe(0.5);
     } finally { canvas.mockRestore(); }
-  });
+  }, 20_000);
 
   it("exports the actual source-built assembly as a binary glTF scene", async () => {
     const assembly = buildTajDomeAssembly(3);

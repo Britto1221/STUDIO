@@ -62,12 +62,18 @@ it("composes a folded roof panel and mezzanine guard with the authored multiplex
   expect(saved.stairs?.length).toBeGreaterThan(0);
   expect(saved.openings.length).toBeGreaterThan(0);
   expect(saved.forms?.filter(({ kind }) => kind === "component").length).toBeGreaterThanOrEqual(3);
-  const panel = saved.forms?.find(({ id }) => id.startsWith("marquee-cladding"))!;
+  const seating = saved.forms!.find((form) => form.kind === "component" && form.component.type === "seating")!;
+  expect(run("inspect_component_relationships", { selection: [seating.id] })).toMatchObject({
+    formCount: 1, forms: [{ id: seating.id, parameters: { type: "seating", rows: 9 } }],
+  });
+  const panel = saved.forms?.find(({ id }) => id.startsWith("marquee-cladding"));
+  if (!panel) throw new Error("The saved cinema is missing its folded roof panel.");
   const scope = selectionScope(saved, [panel.assemblyId!]);
   expect(panel.role).toBe("roof");
   expect(scope.has(panel.id)).toBe(true);
   expect([...scope].some((id) => id.startsWith("mezzanine-guard"))).toBe(false);
-  const coping = saved.forms?.find(({ assemblyId }) => assemblyId === "roof-edge-coping")!;
+  const coping = saved.forms?.find(({ assemblyId }) => assemblyId === "roof-edge-coping");
+  if (!coping) throw new Error("The saved cinema is missing its parapet coping.");
   expect(saved.elementMaterials?.find(({ elementId }) => elementId === coping.id)?.material).toBe("metal");
   expect([...selectionScope(saved, ["roof-edge-coping"])]).not.toContain(
     saved.forms?.find(({ assemblyId }) => assemblyId === "roof-edge-upstand")?.id,

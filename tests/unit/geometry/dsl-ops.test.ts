@@ -180,8 +180,8 @@ describe("general architectural DSL geometry operations", () => {
     // Build scene and verify GPU InstancedMesh + instanceIds + GLB EXT_mesh_gpu_instancing export!
     const scene = buildReferenceScene(model, { textures: false });
     const instanced = scene.object.getObjectsByProperty("isInstancedMesh", true) as InstancedMesh[];
-    // 16 fins + 12 skylights + 4 radial seating blocks = 6 InstancedMeshes!
-    expect(instanced.length).toBe(6);
+    // 16 fins + 12 skylights + 4 radial seating blocks (seat shell + articulated frame at detail 4) = 10 InstancedMeshes!
+    expect(instanced.length).toBe(10);
     const finMesh = instanced.find((m) => m.userData.id === "prog.fins.blade")!;
     expect(finMesh.count).toBe(16);
     expect(finMesh.userData.instanceIds).toHaveLength(16);

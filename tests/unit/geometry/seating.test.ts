@@ -32,9 +32,13 @@ describe("procedural seating blocks", () => {
   it("instantiates real seats, leaves edge clearance and changes only the edited block", () => {
     const model = build([seats, { ...seats, label: "Other block", at: [10, 0] }]);
     const scene = buildReferenceScene(model, { textures: false });
-    const chairs = scene.object.getObjectsByProperty("isInstancedMesh", true) as InstancedMesh[];
+    const allInstanced = scene.object.getObjectsByProperty("isInstancedMesh", true) as InstancedMesh[];
+    const chairs = allInstanced.filter((m) => m.userData.slot === "accent");
+    const frames = allInstanced.filter((m) => m.userData.slot === "metal");
     expect(chairs).toHaveLength(2);
+    expect(frames).toHaveLength(2);
     expect(chairs[0].geometry).toBe(chairs[1].geometry);
+    expect(frames[0].geometry).toBe(frames[1].geometry);
     expect(chairs[0].count).toBe(60);
     const matrix = new Matrix4();
     chairs[0].getMatrixAt(0, matrix);
@@ -55,11 +59,16 @@ describe("procedural seating blocks", () => {
       sweep: 18, ring: 67, rows: 32, aisleWidth: 1.2 };
     const model = build([radial, { ...radial, label: "Upper tier", ring: 100, rows: 20, offset: 12 }]);
     const scene = buildReferenceScene(model, { textures: false });
-    const instances = scene.object.getObjectsByProperty("isInstancedMesh", true) as InstancedMesh[];
+    const allInstanced = scene.object.getObjectsByProperty("isInstancedMesh", true) as InstancedMesh[];
+    const instances = allInstanced.filter((m) => m.userData.slot === "accent");
+    const frames = allInstanced.filter((m) => m.userData.slot === "metal");
     expect(instances).toHaveLength(32);
+    expect(frames).toHaveLength(32);
     expect(new Set(instances.map((instance) => instance.userData.id)).size).toBe(32);
     expect(new Set(instances.map((instance) => instance.geometry)).size).toBe(1);
+    expect(new Set(frames.map((instance) => instance.geometry)).size).toBe(1);
     expect(instances.reduce((count, instance) => count + instance.count, 0)).toBe(39648);
+    expect(frames.reduce((count, instance) => count + instance.count, 0)).toBe(39648);
     const sample = instances[0];
     const matrix = new Matrix4();
     sample.getMatrixAt(0, matrix);
@@ -85,8 +94,8 @@ describe("procedural seating blocks", () => {
         const data = node.extensions?.EXT_mesh_gpu_instancing;
         return data ? [data.attributes.TRANSLATION] : [];
       });
-      expect(translations).toHaveLength(32);
-      expect(translations.reduce((total: number, index: number) => total + json.accessors[index].count, 0)).toBe(39648);
+      expect(translations).toHaveLength(64);
+      expect(translations.reduce((total: number, index: number) => total + json.accessors[index].count, 0)).toBe(39648 * 2);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { generateJson, generateWithTools } from "@/lib/gemini/provider";
 import { AiError } from "@/lib/gemini/policy";
-import { ARCHITECTURAL_TOOL_DECLARATIONS } from "@/lib/vision/tools";
+import { ARCHITECTURAL_TOOL_DECLARATIONS, executeArchitecturalTool, type ArchitecturalToolContext } from "@/lib/vision/tools";
+import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
 const schema = z.object({ summary: z.string().max(150) });
 const input = {
@@ -14,6 +15,34 @@ const input = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Gemini SDK adapter", () => {
+  it("returns real compile and correction inspection feedback to the next accounted provider turn", async () => {
+    const plan = benchmarks[0].plan;
+    const reply = (...parts: object[]) => Response.json({
+      candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }],
+    });
+    const tool = (name: string, args: object) => ({ functionCall: { name, args } });
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(reply(tool("create_architectural_program", { plan }), tool("execute_construction_program", {})))
+      .mockResolvedValueOnce(reply(tool("apply_targeted_correction", {
+        operations: [{ kind: "set_surface_material", surface: "roof", material: "copper" }],
+      })))
+      .mockResolvedValueOnce(reply({ text: "Review complete." }));
+    vi.stubGlobal("fetch", fetch);
+    const context: ArchitecturalToolContext = { sourceCount: benchmarks[0].sources };
+    const accounted: number[] = [];
+    const result = await generateWithTools({
+      ...input, declarations: ARCHITECTURAL_TOOL_DECLARATIONS, maxTurns: 3,
+      onToolCall: (name, args) => executeArchitecturalTool(name, args, context),
+      runProviderCall: (turn, send) => { accounted.push(turn); return send(); },
+    });
+    const compileResponse = JSON.parse(String(fetch.mock.calls[1][1]?.body)).contents.at(-1).parts[1].functionResponse.response;
+    const revisionResponse = JSON.parse(String(fetch.mock.calls[2][1]?.body)).contents.at(-1).parts[0].functionResponse.response;
+    expect(compileResponse).toMatchObject({ ok: true, data: { findings: expect.any(Array), counts: expect.any(Object) } });
+    expect(revisionResponse).toMatchObject({ ok: true, data: { beforeCounts: compileResponse.data.counts, findings: expect.any(Array) } });
+    expect(context.editsSinceCompilation).toMatchObject([{ kind: "set_surface_material", surface: "roof", material: "copper" }]);
+    expect(accounted).toEqual([0, 1, 2]);
+    expect(result.summary).toBe("Review complete.");
+  });
   it("sends the actual construction-plan fields in its tool declaration", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       candidates: [{ content: { role: "model", parts: [{ text: "Ready." }] }, finishReason: "STOP" }],
