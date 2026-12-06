@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial } from "three";
+import { Box3, BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { indexMonumentScene, loadMonumentScene, monumentPartAtHit, monumentPartBounds } from "@/lib/architecture/monument-scene";
 import { buildRedFort } from "@/lib/architecture/vendor/monuments/monuments/red-fort.js";
 import { detail } from "@/lib/architecture/vendor/monuments/detail.js";
@@ -49,6 +49,17 @@ describe("bounded monument scene adapter", () => {
   it("rejects unknown builder identifiers", async () => {
     await expect(loadMonumentScene("../../untrusted")).rejects.toThrow("not available");
   });
+
+  it("uses the source subject box for Qutub Minar rather than its larger site", async () => {
+    const ctx = new Proxy({}, { get: (_, key) => key === "measureText" ? () => ({ width: 100 }) : () => {} });
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as CanvasRenderingContext2D);
+    try {
+      const scene = await loadMonumentScene("qutub-minar", "low");
+      expect(scene.subjectBounds?.min.toArray()).toEqual([-9, 0, -9]);
+      expect(scene.subjectBounds?.max.toArray()).toEqual([9, 73.6, 9]);
+      expect(new Box3().setFromObject(scene.root).getSize(new Vector3()).x).toBeGreaterThan(18);
+    } finally { canvas.mockRestore(); }
+  }, 30_000);
 
   it("indexes the real upstream Red Fort low-detail builder without dropping meshes", () => {
     const ctx = new Proxy({}, { get: (_, key) => key === "measureText" ? () => ({ width: 100 }) : () => {} });

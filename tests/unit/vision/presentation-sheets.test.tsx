@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { SheetStudio } from "@/features/vision/sheets/sheet-studio";
-import type { SpecFact } from "@/lib/vision/schemas";
+import { SheetDraft, type SpecFact } from "@/lib/vision/schemas";
 
 afterEach(cleanup);
 
@@ -39,4 +39,16 @@ it("uses confirmed facts and lets users edit their title, copy, and image select
   fireEvent.change(screen.getByLabelText("Edit section"), { target: { value: "site_context" } });
   fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
   expect(board.queryByRole("img")).toBeNull();
+});
+
+it("restores saved sheet settings, section text and session image references", () => {
+  const saved = SheetDraft.parse(JSON.parse(JSON.stringify({ kind: "competition_sheet", size: "A1", orientation: "portrait", title: "Library jury",
+    sections: { concept: { text: "A courtyard reading room" }, plans: { assetId: "plan-1" } } })));
+  render(<SheetStudio projectTitle="Original" initialDraft={saved} assets={[{ id: "plan-1", label: "Plan", src: "/plan.png" }]} />);
+  expect(screen.getByLabelText("Project title")).toHaveProperty("value", "Library jury");
+  expect(screen.getByLabelText("Paper size")).toHaveProperty("value", "A1");
+  const board = within(screen.getByRole("article", { name: "Sheet preview" }));
+  expect(board.getByText("A courtyard reading room")).toBeTruthy();
+  expect(board.getByRole("img", { name: "Plan" }).getAttribute("src")).toBe("/plan.png");
+  expect(SheetDraft.safeParse({ size: "A9" }).success).toBe(false);
 });

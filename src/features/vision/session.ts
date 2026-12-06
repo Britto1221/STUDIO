@@ -15,7 +15,7 @@ export type VisionInput = z.infer<typeof visionInput>;
 
 export const visionMime = z.enum(["image/png", "image/jpeg", "image/webp"]);
 export const assetInput = z.object({
-  role: z.enum(["source", "render"]),
+  role: z.enum(["source", "render", "reference"]),
   path: z.string().max(240),
   name: z.string().min(1).max(200),
   mime: visionMime,

@@ -42,7 +42,7 @@ export async function inspectVisionImage(file: File) {
   return { mime: mime.data, width, height };
 }
 
-export async function saveVisionImage(ownerId: string, id: string, file: File, role: "source" | "render", checked?: Awaited<ReturnType<typeof inspectVisionImage>>) {
+export async function saveVisionImage(ownerId: string, id: string, file: File, role: "source" | "render" | "reference", checked?: Awaited<ReturnType<typeof inspectVisionImage>>) {
   const { mime, width, height } = checked ?? await inspectVisionImage(file);
   const supabase = supabaseBrowser();
   const path = storagePaths.visionAsset(ownerId, id, role, mime);

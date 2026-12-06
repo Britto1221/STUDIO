@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DELIVERABLES, SHEET_SECTIONS } from "./deliverables";
+import { DELIVERABLES, SHEET_DELIVERABLES, SHEET_SECTIONS } from "./deliverables";
 import { PlanLayout } from "./layout-schema";
 import { Form } from "@/lib/geometry/form-schema";
 import { FacadeSpec } from "@/lib/geometry/facade-schema";
@@ -11,6 +11,16 @@ export const SheetContent = z.object({
   sections: z.object(sheetFields),
 });
 export type SheetContent = z.infer<typeof SheetContent>;
+
+/** Editable sheet choices saved with a Vision session; local blob URLs are never persisted. */
+export const SheetDraft = z.object({
+  kind: z.enum(SHEET_DELIVERABLES).optional(),
+  size: z.enum(["A0", "A1", "A2", "A3", "A4"]).optional(),
+  orientation: z.enum(["portrait", "landscape"]).optional(),
+  title: z.string().max(120).optional(),
+  sections: z.partialRecord(z.enum(SHEET_SECTIONS), z.object({ text: z.string().max(700).optional(), assetId: z.string().max(200).nullable().optional() })).optional(),
+});
+export type SheetDraft = z.infer<typeof SheetDraft>;
 
 /**
  * Shared Vision contracts. Every document that crosses a boundary (Gemini -> server,
@@ -723,5 +733,6 @@ export const SessionState = z.object({
   target: PromptTarget.optional(),
   deliverableOverride: z.enum(DELIVERABLES).optional(),
   sketchModel: SketchModel.optional(),
+  sheetDraft: SheetDraft.optional(),
 });
 export type SessionState = z.infer<typeof SessionState>;

@@ -745,7 +745,13 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             {sheet ? <StudioDetails title="Presentation sheet">
               <SheetStudio key={sheet} projectTitle={project?.name ?? draft.title} kind={sheet} spec={spec} geometry={canonical}
                 initialSize={sheetPaper?.size} initialOrientation={sheetPaper?.orientation}
-                confirmedFacts={[...projectFacts, ...(analysis ? factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts) : [])]} assets={sources.flatMap((asset) => {
+                initialDraft={state.sheetDraft} onDraftChange={(sheetDraft) => updateState({ sheetDraft })}
+                onUploadImage={async (file) => {
+                  const saved = await saveVisionImage(ownerId, id, file, "reference");
+                  setAssets((current) => [...current, saved]);
+                  return saved;
+                }}
+                confirmedFacts={[...projectFacts, ...(analysis ? factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts) : [])]} assets={assets.filter((asset) => asset.role === "source" || asset.role === "reference").flatMap((asset) => {
                   const src = reference?.id === asset.id ? reference.url : asset.url;
                   return src ? [{ id: asset.id, label: asset.name, src }] : [];
                 })} />

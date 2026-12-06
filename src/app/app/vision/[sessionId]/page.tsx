@@ -18,7 +18,7 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
   const [session, assets, projects, profile, versions, reports] = await Promise.all([
     supabase.from("vision_sessions").select("*").eq("id", sessionId).eq("user_id", user.id).maybeSingle(),
     supabase.from("vision_assets").select("id,role,storage_path,name,mime,size_bytes,width,height")
-      .eq("session_id", sessionId).in("role", ["source", "render"]).order("created_at"),
+      .eq("session_id", sessionId).in("role", ["source", "render", "reference"]).order("created_at"),
     supabase.from("projects").select("id,name").order("name"),
     supabase.from("profiles").select("ai_enabled,ai_consent_at").eq("id", user.id).maybeSingle(),
     supabase.from("vision_prompt_versions").select("id,target,label,concise,detailed,constraints_text,negative,edited,created_at")

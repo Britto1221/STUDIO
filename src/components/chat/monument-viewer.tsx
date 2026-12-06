@@ -45,7 +45,8 @@ export function MonumentViewer({ id, title, onClose }: { id: string; title: stri
         scene.add(sun);
         const bounds = new THREE.Box3().setFromObject(monument.root);
         if (bounds.isEmpty()) throw new Error("The source builder returned no visible geometry.");
-        let setup = createReferenceCamera(bounds, "perspective", defaultOrientation("perspective", { axis: "x", position: 50, flipped: false }));
+        const subject = monument.subjectBounds ?? bounds;
+        let setup = createReferenceCamera(subject, "perspective", defaultOrientation("perspective", { axis: "x", position: 50, flipped: false }));
         let camera = setup.camera;
         sizeReferenceCamera(camera, Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1), setup.halfFrame, setup.extent);
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -60,7 +61,7 @@ export function MonumentViewer({ id, title, onClose }: { id: string; title: stri
         const draw = () => { frame = 0; if (disposed) return; controls.update(); renderer.render(scene, camera); };
         const requestDraw = () => { if (!disposed && !frame) frame = requestAnimationFrame(draw); };
         controls.addEventListener("change", requestDraw);
-        cameraRef.current = (view, focus = bounds) => {
+        cameraRef.current = (view, focus = subject) => {
           setup = createReferenceCamera(focus, view, defaultOrientation(view, { axis: "x", position: 50, flipped: false }));
           camera = setup.camera;
           sizeReferenceCamera(camera, Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1), setup.halfFrame, setup.extent);
@@ -125,7 +126,8 @@ export function MonumentViewer({ id, title, onClose }: { id: string; title: stri
     {!ready && !error ? <p role="status" className="p-3">Building source model…</p> : null}
     <div ref={host} className="min-h-0 flex-1" style={{ touchAction: "none" }} />
     <nav aria-label="Model views" className="flex gap-2 overflow-x-auto border-t border-line px-3 py-2">
-      <button type="button" disabled={!ready} onClick={() => { cameraRef.current?.("perspective"); setView("perspective"); }} className="min-h-11 shrink-0 rounded border border-line px-3">Fit all</button>
+      <button type="button" disabled={!ready} onClick={() => { if (sceneRef.current) cameraRef.current?.("perspective", new THREE.Box3().setFromObject(sceneRef.current.root)); setView("perspective"); }} className="min-h-11 shrink-0 rounded border border-line px-3">Fit site</button>
+      <button type="button" disabled={!ready} onClick={() => { cameraRef.current?.("perspective"); setView("perspective"); }} className="min-h-11 shrink-0 rounded border border-line px-3">Fit monument</button>
       <button type="button" disabled={!ready || !canFitSelected} onClick={() => { if (selectedBounds.current) { cameraRef.current?.("perspective", selectedBounds.current); setView("perspective"); } }} className="min-h-11 shrink-0 rounded border border-line px-3">Fit selected</button>
       {([['perspective', '3D'], ['front', 'Front'], ['rear', 'Rear'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['isometric', 'Isometric'], ['aerial', 'Aerial']] as const).map(([preset, label]) =>
         <button key={preset} type="button" disabled={!ready} aria-pressed={view === preset} onClick={() => { cameraRef.current?.(preset); setView(preset); }} className="min-h-11 shrink-0 rounded border border-line px-3 aria-pressed:bg-raised">{label}</button>)}

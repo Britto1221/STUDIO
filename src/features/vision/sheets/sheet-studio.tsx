@@ -5,7 +5,7 @@ import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice, Panel, PanelHeader } from "@/components/ui/misc";
-import type { DesignSpec, Geometry, SpecFact } from "@/lib/vision/schemas";
+import type { DesignSpec, Geometry, SheetDraft, SpecFact } from "@/lib/vision/schemas";
 import { boardCss, SheetBoard, type SheetImage } from "./board";
 import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
@@ -24,17 +24,20 @@ type SheetStudioProps = {
   confirmedFacts?: readonly SpecFact[];
   assets?: readonly (SheetImage & { id: string })[];
   geometry?: Geometry | null;
+  initialDraft?: SheetDraft;
+  onDraftChange?: (draft: SheetDraft) => void;
+  onUploadImage?: (file: File) => Promise<{ id: string }>;
 };
 
-type SectionEdit = { text?: string; assetId?: string; upload?: SheetImage };
+const emptySheetDraft: SheetDraft = {};
 
-export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [], geometry }: SheetStudioProps) {
-  const [format, setFormat] = useState<SheetKind>();
-  const [selectedSize, setSize] = useState<SheetSize>();
-  const [selectedOrientation, setOrientation] = useState<SheetOrientation>();
-  const [editedTitle, setEditedTitle] = useState<string>();
+export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [], geometry, initialDraft, onDraftChange, onUploadImage }: SheetStudioProps) {
+  const [localDraft, setLocalDraft] = useState<SheetDraft>(initialDraft ?? {});
+  const draftState = onDraftChange ? initialDraft ?? emptySheetDraft : localDraft;
+  const draftRef = useRef(draftState);
+  useEffect(() => { draftRef.current = draftState; }, [draftState]);
   const [selected, setSelected] = useState<SheetSectionId>();
-  const [edits, setEdits] = useState<Partial<Record<SheetSectionId, SectionEdit>>>({});
+  const [localImages, setLocalImages] = useState<Partial<Record<SheetSectionId, SheetImage>>>({});
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
@@ -75,28 +78,35 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     return () => { disposed = true; urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [geometry]);
 
-  const activeFormat = format ?? kind ?? "concept_sheet";
-  const size = selectedSize ?? initialSize ?? "A3";
-  const orientation = selectedOrientation ?? initialOrientation ?? "landscape";
+  const activeFormat = draftState.kind ?? kind ?? "concept_sheet";
+  const size = draftState.size ?? initialSize ?? "A3";
+  const orientation = draftState.orientation ?? initialOrientation ?? "landscape";
   const recipe = sheetRecipes[activeFormat];
   const sectionId = selected ?? recipe.sections[0];
   const section = sheetSections[sectionId];
   const remainingSections = sheetSectionIds.filter((id) => !recipe.sections.some((preferred) => preferred === id));
   const draft = useMemo(() => sheetDraft(spec, confirmedFacts), [spec, confirmedFacts]);
-  const title = editedTitle ?? (projectTitle || "Untitled project").slice(0, sheetTitleLimit);
+  const title = draftState.title ?? (projectTitle || "Untitled project").slice(0, sheetTitleLimit);
   const getText = (id: SheetSectionId) => {
     const proposed = recipe.sections.some((preferred) => preferred === id) || spec?.sheetContent?.sections[id]?.trim();
-    return edits[id]?.text ?? (proposed ? draft[id] ?? "" : "");
+    return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? "" : "");
   };
-  const getImage = (id: SheetSectionId) => edits[id]?.upload ?? assets.find((asset) => asset.id === edits[id]?.assetId)
-    ?? (recipe.sections.some((section) => section === id) && !Object.hasOwn(edits[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry
+  const getImage = (id: SheetSectionId) => localImages[id] ?? assets.find((asset) => asset.id === draftState.sections?.[id]?.assetId)
+    ?? (recipe.sections.some((section) => section === id) && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry
       ? id === "exterior" ? modelView.exterior : id === "sections_elevations" ? modelView.elevation : undefined : undefined);
   const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id) }))
     .filter(({ text, image }) => text || image);
   const { width, height } = sheetDimensions(size, orientation);
 
-  function edit(id: SheetSectionId, patch: SectionEdit) {
-    setEdits((previous) => ({ ...previous, [id]: { ...previous[id], ...patch } }));
+  function updateDraft(patch: Partial<SheetDraft>) {
+    const next = { ...draftRef.current, ...patch };
+    draftRef.current = next;
+    if (onDraftChange) onDraftChange(next);
+    else setLocalDraft(next);
+  }
+
+  function edit(id: SheetSectionId, patch: { text?: string; assetId?: string | null }) {
+    updateDraft({ sections: { ...draftRef.current.sections, [id]: { ...draftRef.current.sections?.[id], ...patch } } });
   }
 
   function setImage(id: SheetSectionId, assetId?: string, upload?: SheetImage) {
@@ -104,7 +114,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     if (previous) URL.revokeObjectURL(previous);
     if (upload) uploads.current.set(id, upload.src);
     else uploads.current.delete(id);
-    edit(id, { assetId, upload });
+    setLocalImages((previous) => ({ ...previous, [id]: upload }));
+    edit(id, { assetId: assetId ?? null });
   }
 
   async function uploadImage(id: SheetSectionId, file: File) {
@@ -123,10 +134,14 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
         URL.revokeObjectURL(src);
         return;
       }
-      setImage(id, undefined, { src, label: file.name });
+      if (onUploadImage) {
+        const saved = await onUploadImage(file);
+        URL.revokeObjectURL(src);
+        if (live.current) setImage(id, saved.id);
+      } else setImage(id, undefined, { src, label: file.name });
     } catch {
       URL.revokeObjectURL(src);
-      if (live.current) setError("This image could not be opened. Choose another file.");
+      if (live.current) setError("This image could not be saved or opened. Check the file and connection, then try again.");
     } finally {
       if (live.current) setUploading(false);
     }
@@ -186,15 +201,15 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
       <div className="grid gap-4 p-4">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <Field label="Sheet type">{(id) => <Select id={id} value={activeFormat} onChange={(event) => {
-            setFormat(event.target.value as SheetKind);
+            updateDraft({ kind: event.target.value as SheetKind });
             setSelected(undefined);
           }}>
             {Object.entries(sheetRecipes).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
           </Select>}</Field>
-          <Field label="Paper size">{(id) => <Select id={id} value={size} onChange={(event) => setSize(event.target.value as SheetSize)}>
+          <Field label="Paper size">{(id) => <Select id={id} value={size} onChange={(event) => updateDraft({ size: event.target.value as SheetSize })}>
             {Object.keys(sheetSizes).map((paper) => <option key={paper}>{paper}</option>)}
           </Select>}</Field>
-          <Field label="Orientation">{(id) => <Select id={id} value={orientation} onChange={(event) => setOrientation(event.target.value === "portrait" ? "portrait" : "landscape")}>
+          <Field label="Orientation">{(id) => <Select id={id} value={orientation} onChange={(event) => updateDraft({ orientation: event.target.value === "portrait" ? "portrait" : "landscape" })}>
             <option value="portrait">Portrait</option>
             <option value="landscape">Landscape</option>
           </Select>}</Field>
@@ -211,12 +226,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
           </div>
         </div>
         {status ? <p className="text-sm text-ink-muted" role="status">{status}</p> : null}
+        {Object.values(localImages).some(Boolean) ? <p className="text-sm text-ink-muted">Uploaded sheet images stay in this browser view; add them again after reopening the session.</p> : null}
         {modelViewError ? <p className="text-sm text-ink-muted" role="status">{modelViewError}</p> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
           <div className="grid min-w-0 content-start gap-3">
             <Field label="Project title">{(id) => <Input id={id} value={title} maxLength={sheetTitleLimit}
-              onChange={(event) => setEditedTitle(event.target.value)} />}</Field>
+              onChange={(event) => updateDraft({ title: event.target.value })} />}</Field>
             <Field label="Edit section">{(id) => <Select id={id} value={sectionId} onChange={(event) => setSelected(event.target.value as SheetSectionId)}>
               <optgroup label="Suggested for this sheet">
                 {recipe.sections.map((id) => <option key={id} value={id}>{sheetSections[id].label}</option>)}
@@ -231,7 +247,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             </Field>
             {"image" in section ? (
               <div className="grid min-w-0 gap-2">
-                {assets.length ? <Field label="Use a session image">{(id) => <Select id={id} value={edits[sectionId]?.assetId ?? ""} disabled={uploading}
+                {assets.length ? <Field label="Use a session image">{(id) => <Select id={id} value={draftState.sections?.[sectionId]?.assetId ?? ""} disabled={uploading}
                   onChange={(event) => setImage(sectionId, event.target.value || undefined)}>
                   <option value="">Choose a session image</option>
                   {assets.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}

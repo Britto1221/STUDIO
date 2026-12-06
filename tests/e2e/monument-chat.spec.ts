@@ -21,7 +21,7 @@ test(`builds and reopens the actual ${name} source artifact without a provider c
   await expect(viewer.getByRole("button", { name: "Capture PNG" })).toBeEnabled({ timeout: 60_000 });
   await expect(viewer.locator("canvas")).toBeVisible();
   await expect(viewer.getByRole("button", { name: "Fit selected" })).toBeDisabled();
-  await viewer.getByRole("button", { name: "Fit all" }).click();
+  await viewer.getByRole("button", { name: "Fit monument" }).click();
   const pngEvent = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Capture PNG" }).click();
   const png = await readFile((await (await pngEvent).path())!);
@@ -30,6 +30,12 @@ test(`builds and reopens the actual ${name} source artifact without a provider c
   expect(png.subarray(0, 8)).toEqual(Buffer.from("89504e470d0a1a0a", "hex"));
   expect((await sharp(png).stats()).channels[0].stdev).toBeGreaterThan(5);
   if (name === "Qutub Minar") {
+    await viewer.getByRole("button", { name: "Fit site" }).click();
+    const siteEvent = page.waitForEvent("download");
+    await viewer.getByRole("button", { name: "Capture PNG" }).click();
+    const site = await readFile((await (await siteEvent).path())!);
+    expect(site.equals(png)).toBe(false);
+    await viewer.getByRole("button", { name: "Fit monument" }).click();
     const canvas = viewer.locator("canvas");
     const size = await canvas.boundingBox();
     if (!size) throw new Error("The source canvas has no size.");
@@ -41,7 +47,7 @@ test(`builds and reopens the actual ${name} source artifact without a provider c
     const detail = await readFile((await (await detailEvent).path())!);
     await writeFile(info.outputPath("source-selected.png"), detail);
     expect(detail.equals(png)).toBe(false);
-    await viewer.getByRole("button", { name: "Fit all" }).click();
+    await viewer.getByRole("button", { name: "Fit monument" }).click();
   }
   if (name === "Red Fort") {
     for (const preset of ["Top", "Rear", "Left", "Right", "Isometric", "Aerial", "3D"]) {

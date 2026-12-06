@@ -7,6 +7,8 @@ export const MONUMENT_BUDGET: MonumentBudget = { meshes: 4000, triangles: 1_000_
 
 export type MonumentScene = {
   root: THREE.Object3D;
+  /** Source builder's architectural subject, separate from the complete site. */
+  subjectBounds?: THREE.Box3;
   components: Map<string, THREE.Object3D[]>;
   /** Source part numbers let a viewer resolve per-vertex tags in merged meshes. */
   partNumbers?: Map<number, string>;
@@ -99,7 +101,7 @@ export async function loadMonumentScene(id: string, level: "low" | "high" = "low
     import("./vendor/monuments/anatomy.js"),
     import("./vendor/monuments/data.js"),
   ]);
-  const entries = catalogue.MONUMENTS as unknown as { id: string; fn: string; load: () => Promise<Record<string, () => { group: THREE.Object3D }>> }[];
+  const entries = catalogue.MONUMENTS as unknown as { id: string; fn: string; load: () => Promise<Record<string, () => { group: THREE.Object3D; focus?: THREE.Object3D; subject?: number[] }>> }[];
   const entry = entries.find((candidate) => candidate.id === id);
   if (!entry) throw new Error("This monument builder is not available.");
   const sourceModule = await entry.load();
@@ -108,9 +110,20 @@ export async function loadMonumentScene(id: string, level: "low" | "high" = "low
   // The upstream builder reads this shared setting synchronously during construction.
   detail.level = level;
   resetParts();
-  const scene = indexMonumentScene(build().group, level === "low"
+  const built = build();
+  const scene = indexMonumentScene(built.group, level === "low"
     ? { meshes: 4000, triangles: 300_000, bytes: 128 * 1024 * 1024 }
     : MONUMENT_BUDGET);
+  built.group.updateMatrixWorld(true);
+  const values = built.subject;
+  if (Array.isArray(values) && values.length === 6 && values.every(Number.isFinite)) {
+    const box = new THREE.Box3(new THREE.Vector3(...values.slice(0, 3) as [number, number, number]), new THREE.Vector3(...values.slice(3, 6) as [number, number, number]));
+    if (!box.isEmpty()) scene.subjectBounds = box.applyMatrix4(built.group.matrixWorld);
+  }
+  if (!scene.subjectBounds && built.focus && built.focus instanceof THREE.Object3D) {
+    const box = new THREE.Box3().setFromObject(built.focus);
+    if (!box.isEmpty()) scene.subjectBounds = box;
+  }
   scene.partNumbers = new Map();
   for (const key of scene.components.keys()) {
     const number = partId(key);
