@@ -58,6 +58,8 @@ export function FullScreenArtifactViewer({
   const [webglError, setWebglError] = useState<string>("");
   const [resetTick, setResetTick] = useState(0);
   const captureFnRef = useRef<(() => string | null) | null>(null);
+  const cameraViewRef = useRef<ReferenceView>("perspective");
+  const setCameraRef = useRef<((view: ReferenceView) => void) | null>(null);
   const validGeometry = validateGeometry(geometry).ok;
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export function FullScreenArtifactViewer({
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;";
     container.replaceChildren(renderer.domElement);
 
-    const { object, materials, textures } = buildReferenceScene(geometry, {
+    const { object, materials, textures, ready } = buildReferenceScene(geometry, {
       textures: presentation === "realistic",
       relief: presentation === "realistic",
       library: presentation === "realistic" ? "/materials" : undefined,
@@ -122,8 +124,9 @@ export function FullScreenArtifactViewer({
     const lighting = buildLighting(geometry, bounds, quality);
     scene.add(lighting.group);
 
-    const orientation = defaultOrientation(view, { axis: "x", position: 50, flipped: false });
-    const camSetup = createReferenceCamera(bounds, view, orientation, null);
+    const initialView = cameraViewRef.current;
+    const orientation = defaultOrientation(initialView, { axis: "x", position: 50, flipped: false });
+    let camSetup = createReferenceCamera(bounds, initialView, orientation, null);
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
     sizeReferenceCamera(camSetup.camera, width / height, camSetup.halfFrame, camSetup.extent);
@@ -139,16 +142,30 @@ export function FullScreenArtifactViewer({
       TWO: THREE.TOUCH.DOLLY_PAN,
     };
     controls.update();
+    setCameraRef.current = (nextView) => {
+      const nextOrientation = defaultOrientation(nextView, { axis: "x", position: 50, flipped: false });
+      camSetup = createReferenceCamera(bounds, nextView, nextOrientation, null);
+      sizeReferenceCamera(camSetup.camera, Math.max(container.clientWidth, 300) / Math.max(container.clientHeight, 300), camSetup.halfFrame, camSetup.extent);
+      controls.object = camSetup.camera;
+      controls.target.copy(camSetup.target);
+      controls.update();
+      requestRender();
+    };
 
     let raf = 0;
     let disposed = false;
+    const requestRender = () => {
+      if (!disposed && !raf) raf = requestAnimationFrame(renderFrame);
+    };
     const renderFrame = () => {
+      raf = 0;
       if (disposed) return;
-      raf = requestAnimationFrame(renderFrame);
       controls.update();
       renderer.render(scene, camSetup.camera);
     };
-    renderFrame();
+    controls.addEventListener("change", requestRender);
+    void ready().then(requestRender);
+    requestRender();
 
     captureFnRef.current = () => {
       renderer.render(scene, camSetup.camera);
@@ -165,6 +182,7 @@ export function FullScreenArtifactViewer({
       const h = Math.max(container.clientHeight, 300);
       sizeReferenceCamera(camSetup.camera, w / h, camSetup.halfFrame, camSetup.extent);
       renderer.setSize(w, h, false);
+      requestRender();
     };
     window.addEventListener("resize", handleResize);
 
@@ -180,6 +198,8 @@ export function FullScreenArtifactViewer({
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("webglcontextlost", handleContextLost);
       captureFnRef.current = null;
+      setCameraRef.current = null;
+      controls.removeEventListener("change", requestRender);
       controls.dispose();
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
@@ -189,7 +209,12 @@ export function FullScreenArtifactViewer({
       pmrem.dispose();
       renderer.dispose();
     };
-  }, [geometry, validGeometry, view, displayMode, resetTick]);
+  }, [geometry, validGeometry, displayMode, resetTick]);
+
+  useEffect(() => {
+    cameraViewRef.current = view;
+    setCameraRef.current?.(view);
+  }, [view]);
 
   function handleSnapshot(attach: boolean) {
     const dataUrl = captureFnRef.current?.();
