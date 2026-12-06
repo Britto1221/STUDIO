@@ -201,6 +201,13 @@ export function FullScreenArtifactViewer({
       setCameraRef.current = null;
       controls.removeEventListener("change", requestRender);
       controls.dispose();
+      const geometries = new Set<THREE.BufferGeometry>();
+      object.traverse((node) => {
+        if (!(node instanceof THREE.Mesh)) return;
+        if (node instanceof THREE.InstancedMesh) node.dispose();
+        geometries.add(node.geometry);
+      });
+      geometries.forEach((geometry) => geometry.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
       applied.materials.forEach((m) => m.dispose());
@@ -208,6 +215,8 @@ export function FullScreenArtifactViewer({
       env.dispose();
       pmrem.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
     };
   }, [geometry, validGeometry, displayMode, resetTick]);
 

@@ -91,6 +91,11 @@ test.describe("Conversational Studio UI & Full-Screen 3D Viewer", () => {
     await dialog.getByRole("button", { name: "Clay" }).click();
     await dialog.getByRole("button", { name: "Close 3D viewer" }).click();
     await expect(dialog).toBeHidden();
+    // Reopening must create a usable viewer after the previous scene and context are released.
+    await openBtn.click();
+    await expect(dialog.locator("canvas")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close 3D viewer" }).click();
+    await expect(dialog).toBeHidden();
 
     // Check dark mode clean rendering & zero page errors
     await page.evaluate(() => document.documentElement.classList.add("dark"));
