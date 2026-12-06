@@ -31,5 +31,8 @@ it("streams an owner-scoped JSON export beyond the fixed response limit", async 
   expect(bytes.length).toBeGreaterThan(4_500_000);
   const data = JSON.parse(new TextDecoder().decode(bytes));
   expect(data.vision_sessions.map(({ id }: { id: number }) => id)).toEqual(history.map(({ id }) => id));
+  expect(data.conversations).toEqual([]);
+  expect(data.chat_messages).toEqual([]);
+  expect(data.artifacts).toEqual([]);
   expect(data.storageObjects).toEqual(["owner/vision/source.png"]);
 });

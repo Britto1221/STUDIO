@@ -198,7 +198,13 @@ export async function POST(request: Request) {
         parts: [{ text: JSON.stringify({ history, message, activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary, referenceKnowledge: knowledgeDigest }) }, ...imageParts],
         declarations: ARCHITECTURAL_TOOL_DECLARATIONS, maxTurns: 6, maxOutputTokens: 8192,
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 55_000))]),
-        runProviderCall: (_turn, send) => budgetChatCall(sb, ai, conversationId, send),
+        runProviderCall: (turn, send) => budgetChatCall(
+          sb,
+          ai,
+          conversationId,
+          send,
+          `${conversationId}\n${turn}\n${req.message}\n${req.attachments.map((a) => `${a.name}:${a.sizeBytes ?? 0}`).join(",")}`,
+        ),
         onToolCall: (name, args) => {
           const isPlacement = name === "place_taj_dome_shell" || name === "place_taj_dome_assembly" || name === "place_taj_minaret_assembly" || name === "place_rakuraku_handrail" || name === "place_rakuraku_window" || name === "place_rakuraku_folded_roof" || name === "place_rakuraku_parapet";
           const isMutation = name === "execute_construction_program" || name === "apply_targeted_correction" || name === "configure_render_settings" || isPlacement;

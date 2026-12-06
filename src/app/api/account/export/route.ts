@@ -19,6 +19,9 @@ const TABLES: [table: string, order: string[]][] = [
   ["vision_assets", ["created_at", "id"]],
   ["vision_prompt_versions", ["created_at", "id"]],
   ["vision_verifications", ["created_at", "id"]],
+  ["conversations", ["created_at", "id"]],
+  ["chat_messages", ["created_at", "id"]],
+  ["artifacts", ["created_at", "id"]],
   ["ai_requests", ["created_at", "id"]],
 ];
 const PAGE = 1000;

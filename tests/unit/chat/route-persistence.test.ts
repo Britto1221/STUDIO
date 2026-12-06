@@ -243,4 +243,24 @@ describe("chat persistence failures", () => {
     await POST(request());
     expect(mocks.orchestrate.mock.calls[0][0].savedDefinitions).toEqual([savedDef]);
   });
+
+  it("scopes saved reusable assembly discovery to projectId when set and forwards per-turn dedup key", async () => {
+    mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", dailyLimit: 4, sessionLimit: 2, timeoutMs: 10000 });
+    mocks.budget.mockImplementation(async (_sb, _config, _id, send) => send());
+    mocks.generate.mockImplementation(async (input) => {
+      await input.runProviderCall(0, async () => ({ usageMetadata: {} }));
+      return { summary: "Done" };
+    });
+    mocks.orchestrate.mockImplementation(async (input) => {
+      const result = await input.geminiSynthesis({ message: "Build", knowledgeDigest: "", contextSummary: "", toolContext: { sourceCount: 0 } });
+      return { replyText: result.replyText, blocks: [], toolCalls: result.usedTools };
+    });
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Build", conversationId: "conversation", projectId: "11111111-1111-4111-8111-111111111111" }),
+    });
+    expect((await POST(req)).status).toBe(200);
+    expect(mocks.list.mock.calls.some((call) => call[1]?.projectId === "11111111-1111-4111-8111-111111111111")).toBe(true);
+    expect(typeof mocks.budget.mock.calls[0][4]).toBe("string");
+  });
 });

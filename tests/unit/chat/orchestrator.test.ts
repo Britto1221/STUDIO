@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runChatOrchestrator } from "@/lib/chat/orchestrator";
+import { AiError } from "@/lib/gemini/policy";
 import { compileConstruction } from "@/lib/vision/construction";
 import { executeArchitecturalTool, type ArchitecturalToolContext } from "@/lib/vision/tools";
 import { convertGeometry } from "@/lib/geometry/units";
@@ -284,5 +285,17 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
         return { replyText: "Reused shading fin.", usedTools: [] };
       },
     });
+  });
+
+  it("preserves AiError codes and emits an error_recovery block when provider calls hit limits", async () => {
+    const res = await runChatOrchestrator({
+      message: "Design a contemporary school campus",
+      geminiSynthesis: async () => {
+        throw new AiError("budget_daily", "You've used today's Studio AI allowance.", 3600);
+      },
+    });
+    expect(res.errorCode).toBe("budget_daily");
+    expect(res.createdGeometry).toBeUndefined();
+    expect(res.blocks[0]).toMatchObject({ type: "error_recovery", code: "budget_daily", title: "AI allowance reached" });
   });
 });

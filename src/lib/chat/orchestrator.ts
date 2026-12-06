@@ -1,4 +1,5 @@
 import { inspectModel, type InspectionReport } from "@/lib/architecture/inspect";
+import { AiError } from "@/lib/gemini/policy";
 import { retrieveContextualKnowledge, retrieveKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { precedentsForText } from "@/lib/architecture/precedents";
@@ -578,9 +579,31 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
         };
       }
     } catch (err) {
-      const code = err instanceof Error ? err.message : "gemini_unavailable";
-      toolCalls.push({ name: "gemini_tool_loop", status: "error", summary: code });
-      return { replyText: `I couldn't complete that request: ${code}`, blocks: [], toolCalls, errorCode: "gemini_unavailable" };
+      const errorCode = err instanceof AiError ? err.code : "gemini_unavailable";
+      const messageText = err instanceof Error ? err.message : "Could not complete that request.";
+      toolCalls.push({ name: "gemini_tool_loop", status: "error", summary: `${errorCode}: ${messageText}` });
+      const recovery: ErrorRecoveryBlock = {
+        type: "error_recovery",
+        id: `err-${Date.now().toString(36)}`,
+        title: errorCode === "budget_daily" || errorCode === "budget_session"
+          ? "AI allowance reached"
+          : errorCode === "rate_limited"
+            ? "Request already in progress"
+            : errorCode === "ai_disabled" || errorCode === "consent_required"
+              ? "AI setting required"
+              : "AI request interrupted",
+        code: errorCode,
+        message: messageText,
+        suggestions: errorCode === "budget_daily" || errorCode === "budget_session" || errorCode === "ai_disabled" || errorCode === "consent_required"
+          ? []
+          : [{ label: "Try again", prompt: message }],
+      };
+      return {
+        replyText: `I couldn't complete that request: ${messageText}`,
+        blocks: textOnly ? [] : [recovery],
+        toolCalls,
+        errorCode,
+      };
     }
   }
 

@@ -34,6 +34,23 @@ const UNAVAILABLE = 503;
 /** Wait before the one retry of an overloaded request. Long enough for a demand spike to pass, short enough for the route timeout. */
 export const OVERLOAD_RETRY_MS = 5000;
 
+async function sendWithOverloadRetry<T>(send: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted();
+  try {
+    return await send();
+  } catch (error: unknown) {
+    // 503 UNAVAILABLE ("high demand") is refused before the model reads anything, so no tokens are used.
+    // One later attempt inside the same budgeted call; every other failure goes straight to the caller.
+    if ((error as { status?: unknown })?.status !== UNAVAILABLE) throw error;
+    console.warn(`[gemini] 503, retrying in ${OVERLOAD_RETRY_MS / 1000} s`);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, OVERLOAD_RETRY_MS);
+      signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+    });
+    return send();
+  }
+}
+
 export async function generateJson<T>(input: {
   apiKey: string;
   model: string;
@@ -69,18 +86,7 @@ export async function generateJson<T>(input: {
     },
   });
   try {
-    input.signal.throwIfAborted();
-    response = await send().catch(async (error: unknown) => {
-      // 503 UNAVAILABLE ("high demand") is refused before the model reads anything, so no tokens are used.
-      // One later attempt inside the same budgeted call; every other failure goes straight to the caller.
-      if ((error as { status?: unknown })?.status !== UNAVAILABLE) throw error;
-      console.warn(`[gemini] 503, retrying in ${OVERLOAD_RETRY_MS / 1000} s`);
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, OVERLOAD_RETRY_MS);
-        input.signal.addEventListener("abort", () => { clearTimeout(timer); reject(input.signal.reason); }, { once: true });
-      });
-      return send();
-    });
+    response = await sendWithOverloadRetry(send, input.signal);
   } catch (error) {
     const result = classifyProviderError(error, input.signal.aborted);
     // The status and the provider's own message (never the request or the key) are needed to tell a quota limit
@@ -159,7 +165,7 @@ export async function generateWithTools(input: {
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
       input.signal.throwIfAborted();
-      const response = await input.runProviderCall(turn, () => client.models.generateContent({
+      const response = await input.runProviderCall(turn, () => sendWithOverloadRetry(() => client.models.generateContent({
         model: input.model,
         contents,
         config: {
@@ -168,7 +174,7 @@ export async function generateWithTools(input: {
           tools: [{ functionDeclarations: input.declarations }],
           maxOutputTokens: input.maxOutputTokens,
         },
-      }));
+      }), input.signal));
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
       totalThinking += response.usageMetadata?.thoughtsTokenCount ?? 0;

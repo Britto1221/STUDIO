@@ -188,4 +188,27 @@ describe("Gemini SDK adapter", () => {
     await expect(generateJson({ ...input, signal: AbortSignal.abort() })).rejects.toMatchObject({ code: "timeout", retryable: false });
     expect(fetch).toHaveBeenCalledOnce();
   });
+
+  it("retries an overloaded (503) generateWithTools turn once inside the same budgeted call", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn<typeof globalThis.fetch>()
+        .mockResolvedValueOnce(Response.json({ error: { message: "high demand", status: "UNAVAILABLE", code: 503 } }, { status: 503 }))
+        .mockResolvedValueOnce(Response.json({ candidates: [{ content: { role: "model", parts: [{ text: "Recovered." }] }, finishReason: "STOP" }] }));
+      vi.stubGlobal("fetch", fetch);
+      let budgetCalls = 0;
+      const promise = generateWithTools({
+        apiKey: input.apiKey, model: input.model, system: input.system, parts: input.parts,
+        declarations: [], onToolCall: vi.fn(), maxOutputTokens: 200, signal: input.signal,
+        runProviderCall: (_turn, send) => { budgetCalls += 1; return send(); },
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      const res = await promise;
+      expect(budgetCalls).toBe(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(res.summary).toBe("Recovered.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -158,4 +158,45 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
       q("insert into public.ai_requests (user_id, kind, request_hash, status) values ($1, 'chat', $2, 'pending') returning id", [A, "b".repeat(64)]),
     ).resolves.toBeDefined();
   });
+
+  it("suppresses concurrent duplicate pending chat requests, enforces USD cost limits, and deletes chat/artifact data on delete_my_data", async () => {
+    const conv = (await as(A, () => q("insert into public.conversations (title) values ('Dedup & Spend') returning id"))).rows[0].id as string;
+    const msg = (await as(A, () => q("insert into public.chat_messages (conversation_id, role, content) values ($1, 'user', 'Design a pavilion') returning id", [conv]))).rows[0].id as string;
+    await as(A, () => q("insert into public.artifacts (conversation_id, message_id, kind, title, payload) values ($1, $2, '3d_model', 'Pavilion', '{}')", [conv, msg]));
+    await q("update public.profiles set ai_enabled = true, ai_consent_at = now() where id = $1", [A]);
+
+    const tok = "00000000-0000-4000-8000-000000000099";
+    const first = (await as(A, () => q(
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', 20, 10, encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, 0.50, 0.20) as claim`,
+      [conv, "e".repeat(64), tok],
+    ))).rows[0].claim as { action: string; requestId: string };
+    expect(first.action).toBe("call");
+
+    // Duplicate concurrent in-flight request with same hash is rate_limited.
+    const dup = (await as(A, () => q(
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', 20, 10, encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, 0.50, 0.20) as claim`,
+      [conv, "e".repeat(64), tok],
+    ))).rows[0].claim as { action: string; retryAfter?: number };
+    expect(dup.action).toBe("rate_limited");
+    expect(dup.retryAfter).toBeGreaterThan(0);
+
+    // Completing request records cost_usd and subsequent request hits session cost ceiling (0.20).
+    const done = (await as(A, () => q(
+      `select public.finish_vision_request($1, $2, '{}'::jsonb, null, 1000, 500, 200, 0.25) as ok`,
+      [first.requestId, tok],
+    ))).rows[0].ok;
+    expect(done).toBe(true);
+    const blockedBySpend = (await as(A, () => q(
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', 20, 10, encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, 0.50, 0.20) as claim`,
+      [conv, "f".repeat(64), tok],
+    ))).rows[0].claim as { action: string };
+    expect(blockedBySpend.action).toBe("budget_session");
+
+    // delete_my_data removes user conversations, chat_messages, artifacts, and ai_requests.
+    await as(A, () => q("select public.delete_my_data()"));
+    expect((await as(A, () => q("select id from public.conversations"))).rows).toHaveLength(0);
+    expect((await as(A, () => q("select id from public.chat_messages"))).rows).toHaveLength(0);
+    expect((await as(A, () => q("select id from public.artifacts"))).rows).toHaveLength(0);
+    expect((await q("select id from public.ai_requests where user_id = $1", [A])).rows).toHaveLength(0);
+  });
 });
