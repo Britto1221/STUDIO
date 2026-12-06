@@ -13,7 +13,8 @@ import { canonicalRakurakuHandrail, rakurakuHandrailParameters } from "@/lib/arc
 import { canonicalRakurakuWindow, rakurakuWindowParameters } from "@/lib/architecture/rakuraku-window";
 import { canonicalRakurakuRoof, rakurakuRoofParameters } from "@/lib/architecture/rakuraku-roof";
 import { canonicalRakurakuParapet, rakurakuParapetParameters } from "@/lib/architecture/rakuraku-parapet";
-import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
+import { interiorStation, referenceViews, type ReferenceView } from "@/lib/geometry/camera-views";
+import { renderModelViews } from "@/lib/geometry/software-render";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
@@ -647,18 +648,30 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "capture_model_viewpoints",
-    description: "Return camera metadata for perspective, elevations, axonometric and interior views of the current model. This tool does not render or return images.",
-    schema: emptySchema,
-    run: (_args, ctx) => {
+    description: "Render actual visual captures (PNG images) and return camera metadata for perspective, elevations, axonometric, aerial, or interior views of the current model so you can visually inspect your architecture.",
+    schema: z.object({
+      views: z.array(z.enum(["perspective", "front", "rear", "left", "right", "top", "axonometric", "isometric", "aerial", "interior", "human-eye", "sectional-perspective"])).min(1).max(4).optional(),
+      renderImages: z.boolean().optional(),
+    }),
+    run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
       const station = interiorStation(ctx.model);
+      const requestedViews: ReferenceView[] = args.views?.length
+        ? args.views
+        : station ? ["perspective", "front", "interior"] : ["perspective", "front", "top"];
+      const renderImages = args.renderImages !== false;
+      const rendered = renderImages ? renderModelViews(ctx.model, requestedViews) : [];
       return {
         ok: true,
         data: {
+          capturedViews: rendered.map((r) => ({ view: r.view, label: r.label, width: r.width, height: r.height })),
           views: Object.entries(referenceViews).map(([id, spec]) => ({ id, ...spec })),
           interiorStation: station,
         },
-      };
+        ...(rendered.length ? {
+          _images: rendered.map((r) => ({ name: `${r.label} (${r.view})`, mimeType: "image/png" as const, data: r.pngBase64 })),
+        } : {}),
+      } as unknown as ToolCallResult;
     },
   }),
   defineTool({
