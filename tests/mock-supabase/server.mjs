@@ -90,6 +90,7 @@ function splitTop(text) {
 const unquote = (v) => (v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v);
 
 // ---------------------------------------------------------------- server
+/** @param {{ port?: number, host?: string, log?: boolean }} [options] */
 export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABASE_PORT ?? 54329), host, log = true } = {}) {
   const db = new PGlite();
   await db.exec(STUBS);

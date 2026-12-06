@@ -7,7 +7,7 @@ import { boardCss } from "../../src/features/vision/sheets/board";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { createClient } from "@supabase/supabase-js";
 import { compileConstruction } from "../../src/lib/vision/construction";
@@ -15,6 +15,44 @@ import { benchmarks } from "../fixtures/architecture/benchmarks";
 
 const paperDimensions = { A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297] } as const;
 const samplePlan = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120"><path d="M20 20H160V100H20ZM90 20V100M20 60H56M122 60H160" fill="none" stroke="#252827" stroke-width="2"/></svg>')}`;
+
+test("exports a jury sheet from a live evaluation model", async ({ page }, info) => {
+  const artifactPath = process.env.E2E_EVAL_MODEL_PATH;
+  test.skip(!artifactPath || process.env.E2E_LIVE === "1" || info.project.name !== "desktop",
+    "Requires a saved live evaluation payload and the isolated desktop browser.");
+  test.setTimeout(120_000);
+  const payload = JSON.parse(await readFile(artifactPath!, "utf8"));
+  const title = payload.source?.constructionPlan?.title;
+  expect(title).toBeTruthy();
+  const credentials = { email: process.env.E2E_TEST_EMAIL!, password: process.env.E2E_TEST_PASSWORD! };
+  const database = createClient(`http://127.0.0.1:${process.env.E2E_MOCK_PORT}`, "mock-publishable-key-for-local-tests",
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  expect((await database.auth.signInWithPassword(credentials)).error).toBeNull();
+  const id = randomUUID();
+  expect((await database.from("artifacts").insert({ id, kind: "3d_model", title, payload })).error).toBeNull();
+
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(credentials.email);
+  await page.getByLabel("Password", { exact: true }).fill(credentials.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  await page.goto(`/app/creations/${id}/sheet`);
+  await expect(page.getByLabel("Sheet type")).toHaveValue("competition_sheet");
+  await expect(page.getByRole("img", { name: "Exterior view generated from the current model" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("img", { name: "Section through the centre of the current model" })).toBeVisible();
+  for (const format of ["PNG", "PDF"] as const) {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();
+    const bytes = await readFile((await (await download).path())!);
+    if (format === "PNG") expect((await sharp(bytes).metadata()).format).toBe("png");
+    else {
+      const pdf = bytes.toString("latin1");
+      expect(pdf).toMatch(/^%PDF-/);
+      expect(pdf).toMatch(/\/Count\s*1\b/);
+    }
+    await writeFile(info.outputPath(`live-model-jury.${format.toLowerCase()}`), bytes);
+  }
+});
 
 test("saves an editable model-linked jury sheet and inherits its draft for a new revision", async ({ page }) => {
   test.skip(process.env.E2E_LIVE === "1", "Uses the isolated database and an authored editable model.");

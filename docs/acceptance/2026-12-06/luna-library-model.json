@@ -1,0 +1,893 @@
+{
+  "source": {
+    "inspection": {
+      "ok": true,
+      "counts": {
+        "note": 2,
+        "error": 0,
+        "issue": 0
+      },
+      "findings": [
+        {
+          "basis": "inferred",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "category": "missing-detail",
+          "severity": "note",
+          "elementIds": [
+            "level-1-slab"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Room-level fulfilment remains unverified for 9 planned space(s) without a matching named room on the planned storey: Entrance and welcome, Public route / browsing spine, Open collections and browsing, Children's library and activity area, Quiet reading room 1, Quiet reading room 2.",
+          "category": "spatial-proportion",
+          "severity": "note",
+          "elementIds": []
+        }
+      ],
+      "dimensions": {
+        "depth": 14,
+        "width": 18,
+        "height": 3.4,
+        "storeys": 1,
+        "formCount": 0,
+        "wallCount": 12,
+        "openingCount": 1
+      }
+    },
+    "spatialProgram": {
+      "intent": "Editable single-storey library on an inferred L-shaped infill footprint, with lively children's space buffered from two quiet rooms and a community meeting room, linked by one legible public route.",
+      "spaces": [
+        {
+          "id": "entry",
+          "name": "Entrance and welcome",
+          "zone": "public",
+          "entry": true,
+          "level": 0,
+          "category": "arrival",
+          "daylight": "high",
+          "acoustics": "open",
+          "adjacentTo": [
+            "route",
+            "collections"
+          ],
+          "minHeightM": 3.2,
+          "provenance": "proposed",
+          "targetAreaM2": 24
+        },
+        {
+          "id": "route",
+          "name": "Public route / browsing spine",
+          "zone": "public",
+          "level": 0,
+          "category": "circulation",
+          "daylight": "filtered",
+          "acoustics": "open",
+          "adjacentTo": [
+            "entry",
+            "collections",
+            "children",
+            "quiet1",
+            "quiet2",
+            "meeting"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 42
+        },
+        {
+          "id": "collections",
+          "name": "Open collections and browsing",
+          "zone": "public",
+          "level": 0,
+          "category": "program",
+          "daylight": "filtered",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "entry",
+            "route",
+            "children",
+            "quiet1",
+            "quiet2"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 62
+        },
+        {
+          "id": "children",
+          "name": "Children's library and activity area",
+          "zone": "public",
+          "level": 0,
+          "category": "program",
+          "daylight": "high",
+          "acoustics": "open",
+          "adjacentTo": [
+            "route",
+            "collections"
+          ],
+          "minHeightM": 3.2,
+          "provenance": "proposed",
+          "targetAreaM2": 48
+        },
+        {
+          "id": "quiet1",
+          "name": "Quiet reading room 1",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "program",
+          "daylight": "high",
+          "acoustics": "isolated",
+          "adjacentTo": [
+            "route",
+            "collections"
+          ],
+          "minHeightM": 2.8,
+          "provenance": "proposed",
+          "targetAreaM2": 24
+        },
+        {
+          "id": "quiet2",
+          "name": "Quiet reading room 2",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "program",
+          "daylight": "high",
+          "acoustics": "isolated",
+          "adjacentTo": [
+            "route",
+            "collections"
+          ],
+          "minHeightM": 2.8,
+          "provenance": "proposed",
+          "targetAreaM2": 24
+        },
+        {
+          "id": "meeting",
+          "name": "Community meeting room",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "assembly",
+          "daylight": "high",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "route",
+            "entry"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 40
+        },
+        {
+          "id": "staff",
+          "name": "Staff workroom and service point",
+          "zone": "restricted",
+          "level": 0,
+          "category": "service",
+          "daylight": "controlled",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "collections",
+            "route"
+          ],
+          "minHeightM": 2.7,
+          "provenance": "proposed",
+          "targetAreaM2": 18
+        },
+        {
+          "id": "support",
+          "name": "Accessible toilets and storage",
+          "zone": "service",
+          "level": 0,
+          "category": "service",
+          "daylight": "minimal",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "route",
+            "staff"
+          ],
+          "minHeightM": 2.6,
+          "provenance": "proposed",
+          "targetAreaM2": 20
+        }
+      ],
+      "typology": "Neighbourhood public library",
+      "hierarchy": {
+        "level1Site": "Fit a compact single-storey L-shaped library to the infill site with a daylight court/notch.",
+        "level2Massing": "One low connected L-shaped public building; active children's area at one end and quiet rooms in a calmer wing.",
+        "level4Envelope": "Durable perimeter, controlled daylight to reading spaces and a prominent entrance.",
+        "level3Structure": "Simple bearing-wall and short-span roof logic; engineering remains unverified.",
+        "level5Detailing": "Clear signage, acoustic separation, accessible circulation clearances, shelving and children's-scale seating."
+      },
+      "circulation": {
+        "entrances": [
+          "South-facing main entrance"
+        ],
+        "primarySpine": "From the south entrance, a clear northbound route through welcome and collections branches to every room; children's activity stays out of quiet-room paths.",
+        "verticalCores": []
+      },
+      "siteContext": "L-shaped site; dimensions and orientation unknown. Provisional footprint 18 m by 14 m with a 6 m square northeast notch; assumed south street frontage."
+    },
+    "imageReferences": [],
+    "referenceDigest": "Public library [public-library, typology]: A building that supports reading, access to collections, staff work and community activity. Build: Stage entry, reading, collections, staff and service areas as spaces with circulation links; place furniture and equipment in the model without blocking doors or routes. Check: Trace the public route from entrance to reading areas and check staff and collection access separately. Limit: The required spaces, storage, environmental controls and accessible clearances depend on the brief and applicable local requirements.\nAcoustic separation [acoustic-separation, principle]: Spatial and construction separation between noise sources and spaces that need quieter conditions. Build: Place a buffer or vestibule between incompatible spaces, enclose rooms with walls and openings, and avoid routing noisy circulation through quiet rooms. Check: Inspect adjacency, intervening partitions and openings between the noisy and quiet spaces. Limit: Geometry alone does not establish sound isolation, reverberation performance or regulatory compliance.\n\nBIM RULE (IfcSite -> IfcBuilding -> IfcBuildingStorey -> IfcSpace): Every occupied interior space must sit on a valid storey datum with explicit floor plate, enclosing walls/voids, and arrival paths.\nBIM RULE (IfcRelSpaceBoundary): Separate dark/high-noise volumes (auditoria, plant rooms, clinical diagnostics) from daylit public foyers using partition walls, airlock vestibules, and acoustic buffers.\nBIM RULE (IfcRoof -> IfcBeam/IfcMember -> IfcColumn/IfcWall -> IfcSlab): Long-span roofs, canopies, shells, and skybridges must transfer loads down through piers, masts, cores, or bearing walls to ground datums rather than hovering disconnected.\nBIM RULE (IfcDoor -> Lobby/Concourse -> VerticalCore -> DestinationSpace): Connect exterior plaza/drop-off through sheltered entrance canopies and glazed portals into primary concourses, aisles, vomitories, and upper-level stairs/bridges.\nREFERENCE BLUEPRINT [Historical Palace, Library & Monumental Complex | IfcBuilding (Heritage / Civic)]:\n  Zones: Raised ceremonial plinth & Axial entrance pishtaq/portico (public, daylight high, ~20%); Vaulted/domed sanctuary, reading rotunda or durbar hall (public, daylight filtered, ~48%); Arcaded cloister / courtyard ambulatory & mezzanine (semi-public, daylight filtered, ~25%)\n  Circulation: Axial ceremonial stair onto raised plinth -> monumental portal / portico -> arcaded court or rotunda -> symmetrical upper galleries & corner towers/chhatris.\n  Structure: Load-bearing arcade bays and corner piers/buttresses carrying vaulted aisles, drum transitions, and crowning dome/lantern.\n  Multi-scale layers: Site=Stepped stone plinth terrace with axial water channel/pool garden. | Mass=Hierarchical primary domed/vaulted mass flanked by symmetrical arcaded cloister wings and corner towers/chhatris. | Frame=Colonnades, pointed/semicircular arcades, flying buttresses or iwan portals seating domes cleanly on drums. | Envelope=Deep recessed arcade niches, carved jaali/tracery screens, rusticated masonry plinth, string courses, and chhajja/classical cornice. | Detail=Finials, entrance steps, parapet battlements/railings, reading tables/pews, and fluted column capitals.",
+    "constructionPlan": {
+      "roof": {
+        "kind": "gable",
+        "pitchDeg": 18,
+        "slopeAxis": "y"
+      },
+      "title": "L-site Neighbourhood Library",
+      "design": {
+        "sides": {
+          "left": "plain",
+          "rear": "plain",
+          "right": "plain"
+        },
+        "facade": {
+          "plinth": 0.3,
+          "cornice": "band",
+          "glazing": "plain",
+          "doorHead": "flat",
+          "surround": "frame"
+        },
+        "intent": "Welcoming neighbourhood library balancing children's activity, quiet reading and community use.",
+        "styles": [
+          "contemporary",
+          "sustainable"
+        ],
+        "missing": [
+          "Surveyed site dimensions and orientation",
+          "Final room layout and furniture",
+          "Local requirements"
+        ],
+        "confirmed": [],
+        "principles": [
+          "hierarchy",
+          "spatial-continuity",
+          "solid-and-void",
+          "linear-organisation"
+        ],
+        "roofStrategy": "Low-pitch gable roof over connected L-shaped wings.",
+        "materialStrategy": "Durable light masonry/render, timber accents and controlled glazing."
+      },
+      "levels": [
+        {
+          "name": "Ground floor",
+          "height": 3.4,
+          "perimeter": [
+            {
+              "at": [
+                0,
+                0
+              ],
+              "openings": [
+                {
+                  "kind": "door",
+                  "sill": 0,
+                  "width": 1.8,
+                  "height": 2.4,
+                  "offset": 7.5,
+                  "assembly": "open"
+                }
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                18,
+                0
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                18,
+                8
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                12,
+                8
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                12,
+                14
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                0,
+                14
+              ],
+              "thickness": 0.3
+            }
+          ],
+          "partitions": [
+            {
+              "a": [
+                0,
+                4
+              ],
+              "b": [
+                18,
+                4
+              ],
+              "thickness": 0.15
+            },
+            {
+              "a": [
+                8,
+                0
+              ],
+              "b": [
+                8,
+                14
+              ],
+              "thickness": 0.15
+            },
+            {
+              "a": [
+                0,
+                9
+              ],
+              "b": [
+                12,
+                9
+              ],
+              "thickness": 0.15
+            },
+            {
+              "a": [
+                4,
+                4
+              ],
+              "b": [
+                4,
+                14
+              ],
+              "thickness": 0.15
+            },
+            {
+              "a": [
+                8,
+                6.5
+              ],
+              "b": [
+                18,
+                6.5
+              ],
+              "thickness": 0.15
+            },
+            {
+              "a": [
+                14,
+                0
+              ],
+              "b": [
+                14,
+                8
+              ],
+              "thickness": 0.15
+            }
+          ],
+          "slabThickness": 0.25
+        }
+      ],
+      "strategy": {
+        "primary": "Library mass",
+        "typology": "Single-storey infill public library",
+        "assemblies": [
+          {
+            "name": "Library mass",
+            "role": "primary-mass",
+            "method": "perimeter-walls"
+          },
+          {
+            "name": "Roof",
+            "role": "roof-system",
+            "method": "extrude"
+          },
+          {
+            "name": "Interior partitions",
+            "role": "envelope",
+            "method": "perimeter-walls"
+          }
+        ],
+        "composition": "linear"
+      },
+      "materials": {
+        "roof": "#6c7773",
+        "floor": "#c9c3b7",
+        "walls": "#e8e3d8",
+        "ceiling": "#f6f4ef"
+      },
+      "references": [],
+      "assumptions": [
+        "Provisional L footprint 18 m x 14 m; northeast 6 m x 6 m removed; not surveyed.",
+        "South is assumed street frontage; entrance centered.",
+        "Partitions and spaces are indicative; refinements needed for final room fit.",
+        "Not certified for structural, fire, accessibility, acoustic or other regulatory compliance."
+      ]
+    },
+    "subsequentOperations": []
+  },
+  "geometry": {
+    "roof": {
+      "kind": "gable",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          18,
+          8
+        ],
+        [
+          12,
+          8
+        ],
+        [
+          12,
+          14
+        ],
+        [
+          0,
+          14
+        ]
+      ],
+      "pitchDeg": 18,
+      "slopeAxis": "y",
+      "provenance": "proposed"
+    },
+    "basis": {
+      "kind": "proportional",
+      "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+    },
+    "floor": [
+      [
+        0,
+        0
+      ],
+      [
+        18,
+        0
+      ],
+      [
+        18,
+        8
+      ],
+      [
+        12,
+        8
+      ],
+      [
+        12,
+        14
+      ],
+      [
+        0,
+        14
+      ]
+    ],
+    "forms": [],
+    "slabs": [
+      {
+        "id": "level-1-slab",
+        "base": 0,
+        "label": "Ground floor floor plate",
+        "levelId": "level-1",
+        "outline": [
+          [
+            0,
+            0
+          ],
+          [
+            18,
+            0
+          ],
+          [
+            18,
+            8
+          ],
+          [
+            12,
+            8
+          ],
+          [
+            12,
+            14
+          ],
+          [
+            0,
+            14
+          ]
+        ],
+        "spaceId": "level-1-slab",
+        "thickness": 0.25,
+        "provenance": "proposed"
+      }
+    ],
+    "units": "m",
+    "walls": [
+      {
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          18,
+          0
+        ],
+        "id": "level-1-wall-1",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          18,
+          0
+        ],
+        "b": [
+          18,
+          8
+        ],
+        "id": "level-1-wall-2",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          18,
+          8
+        ],
+        "b": [
+          12,
+          8
+        ],
+        "id": "level-1-wall-3",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          12,
+          8
+        ],
+        "b": [
+          12,
+          14
+        ],
+        "id": "level-1-wall-4",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          12,
+          14
+        ],
+        "b": [
+          0,
+          14
+        ],
+        "id": "level-1-wall-5",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          0,
+          14
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "id": "level-1-wall-6",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          0,
+          4
+        ],
+        "b": [
+          18,
+          4
+        ],
+        "id": "level-1-wall-7",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.15,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          8,
+          0
+        ],
+        "b": [
+          8,
+          14
+        ],
+        "id": "level-1-wall-8",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.15,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          0,
+          9
+        ],
+        "b": [
+          12,
+          9
+        ],
+        "id": "level-1-wall-9",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.15,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          4,
+          4
+        ],
+        "b": [
+          4,
+          14
+        ],
+        "id": "level-1-wall-10",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.15,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          8,
+          6.5
+        ],
+        "b": [
+          18,
+          6.5
+        ],
+        "id": "level-1-wall-11",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.15,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          14,
+          0
+        ],
+        "b": [
+          14,
+          8
+        ],
+        "id": "level-1-wall-12",
+        "base": 0,
+        "height": 3.4,
+        "levelId": "level-1",
+        "thickness": 0.15,
+        "provenance": "proposed"
+      }
+    ],
+    "design": {
+      "sides": {
+        "left": "plain",
+        "rear": "plain",
+        "right": "plain"
+      },
+      "intent": "Welcoming neighbourhood library balancing children's activity, quiet reading and community use.",
+      "styles": [
+        "contemporary",
+        "sustainable"
+      ],
+      "primary": "Library mass",
+      "typology": "Single-storey infill public library",
+      "precedents": [
+        {
+          "id": "shanghai-tower",
+          "name": "Shanghai Tower",
+          "wikidata": "Q18547"
+        },
+        {
+          "id": "liege-guillemins",
+          "name": "Liège-Guillemins Railway Station",
+          "wikidata": "Q643292"
+        },
+        {
+          "id": "lotus-temple",
+          "name": "Lotus Temple",
+          "wikidata": "Q940843"
+        }
+      ],
+      "principles": [
+        "hierarchy",
+        "spatial-continuity",
+        "solid-and-void",
+        "linear-organisation"
+      ],
+      "composition": "linear"
+    },
+    "facade": {
+      "plinth": 0.3,
+      "cornice": "band",
+      "glazing": "plain",
+      "doorHead": "flat",
+      "surround": "frame",
+      "provenance": "inferred"
+    },
+    "levels": [
+      {
+        "id": "level-1",
+        "base": 0,
+        "name": "Ground floor",
+        "height": 3.4
+      }
+    ],
+    "stairs": [],
+    "ceiling": false,
+    "columns": [],
+    "facades": [],
+    "openings": [
+      {
+        "id": "level-1-wall-1-opening-1",
+        "kind": "door",
+        "sill": 0,
+        "width": 1.8,
+        "height": 2.4,
+        "offset": 7.5,
+        "wallId": "level-1-wall-1",
+        "levelId": "level-1",
+        "assembly": "open",
+        "provenance": "proposed"
+      }
+    ],
+    "pergolas": [],
+    "furniture": [],
+    "materials": {
+      "roof": "#6c7773",
+      "floor": "#c9c3b7",
+      "walls": "#e8e3d8",
+      "ceiling": "#f6f4ef"
+    },
+    "assemblies": [
+      {
+        "id": "assembly-1",
+        "role": "primary-mass",
+        "label": "Library mass"
+      },
+      {
+        "id": "assembly-2",
+        "role": "roof-system",
+        "label": "Roof"
+      },
+      {
+        "id": "assembly-3",
+        "role": "envelope",
+        "label": "Interior partitions"
+      }
+    ],
+    "sourceLinks": [],
+    "uncertainty": [
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-1-opening-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-2"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-3"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-4"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-5"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-6"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-7"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-8"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-9"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-10"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-11"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-12"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-slab"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "roof"
+      }
+    ],
+    "elementMaterials": []
+  }
+}

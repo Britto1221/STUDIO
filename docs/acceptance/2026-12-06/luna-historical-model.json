@@ -1,0 +1,1172 @@
+{
+  "source": {
+    "inspection": {
+      "ok": true,
+      "counts": {
+        "note": 2,
+        "error": 0,
+        "issue": 3
+      },
+      "findings": [
+        {
+          "basis": "inferred",
+          "message": "Dome drum starts 3.80 m above the nearest support. Seat it on the element below it.",
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "elementIds": [
+            "component-3"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Central ribbed dome starts 4.30 m above the nearest support. Seat it on the element below it.",
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "elementIds": [
+            "component-4"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Multi-storey building has 2 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "elementIds": [
+            "level-1",
+            "level-2"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "category": "missing-detail",
+          "severity": "note",
+          "elementIds": [
+            "level-1-slab",
+            "level-2-slab"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Room-level fulfilment remains unverified for 2 planned space(s) without a matching named room on the planned storey: Domed central chamber, Shaded perimeter arcade.",
+          "category": "spatial-proportion",
+          "severity": "note",
+          "elementIds": []
+        }
+      ],
+      "dimensions": {
+        "depth": 17.87,
+        "width": 14.14,
+        "height": 16.6,
+        "storeys": 2,
+        "formCount": 5,
+        "wallCount": 12,
+        "openingCount": 2
+      }
+    },
+    "spatialProgram": {
+      "intent": "An original, human-scaled garden pavilion with a raised stone plinth, shaded perimeter arcade, domed central chamber, and clear entrances on two opposite sides.",
+      "spaces": [
+        {
+          "id": "central",
+          "name": "Domed central chamber",
+          "zone": "public",
+          "entry": true,
+          "level": 0,
+          "category": "assembly",
+          "daylight": "filtered",
+          "acoustics": "open",
+          "adjacentTo": [
+            "arcade"
+          ],
+          "minHeightM": 5.5,
+          "provenance": "proposed",
+          "targetAreaM2": 25
+        },
+        {
+          "id": "arcade",
+          "name": "Shaded perimeter arcade",
+          "zone": "public",
+          "entry": true,
+          "level": 0,
+          "category": "circulation",
+          "daylight": "high",
+          "acoustics": "open",
+          "adjacentTo": [
+            "central",
+            "garden"
+          ],
+          "minHeightM": 4,
+          "provenance": "proposed",
+          "targetAreaM2": 35
+        },
+        {
+          "id": "garden",
+          "name": "Garden approaches",
+          "zone": "outdoor",
+          "entry": true,
+          "level": 0,
+          "category": "outdoor",
+          "daylight": "high",
+          "acoustics": "open",
+          "adjacentTo": [
+            "arcade"
+          ],
+          "provenance": "proposed",
+          "targetAreaM2": 80
+        }
+      ],
+      "typology": "Historical garden pavilion",
+      "hierarchy": {
+        "level1Site": "Freestanding pavilion set within garden paths; exact site orientation is undetermined.",
+        "level2Massing": "Low square plinth, open square arcade surrounding central chamber, dominant central dome.",
+        "level4Envelope": "Predominantly open arcade with solid central chamber and shaded threshold openings on two opposite sides.",
+        "level3Structure": "Masonry piers and arches on the plinth carry the arcade roof; central drum supports dome.",
+        "level5Detailing": "Restrained historical stonework, moulded plinth and cornice, rhythmic semicircular arches, and a modest dome crown."
+      },
+      "circulation": {
+        "entrances": [
+          "Front entrance",
+          "Rear entrance"
+        ],
+        "primarySpine": "Opposed front and rear garden paths pass through the arcade into the central chamber.",
+        "verticalCores": []
+      },
+      "siteContext": "Freestanding garden setting; orientation and climate are unspecified. Geometry uses a simple rectangular footprint and an unobstructed approach from front and rear."
+    },
+    "imageReferences": [],
+    "referenceDigest": "BUILD pavilion: recipe; parameters: see component parameters.\nBUILD plinth: plinth; parameters: width, depth, steps, step height, inset (typical: shape=rectangle, count=2, stepHeight=0.5, inset=0.6).\nBUILD arcade: arcade; parameters: length, bays, arch shape, springing, pier width, columns (typical: count=7, arch=semicircular, depth=0.7, height=6).\nPavilion [pavilion, massing]: A light, freestanding or projecting building element, often open-sided, set in a garden or marking a corner of a larger composition. Build: concept recipe, size = overall width (≈6 m): platform = plinth; columns = colonnade on platform; roof = dome on columns\nPlinth [plinth, massing]: A raised base, stepped or solid, that lifts a building or monument above the ground and gives it a firm visual footing. Build: component plinth (shape rectangle, count 2, stepHeight 0.5, inset 0.6) Relations: supports Colonnade/Chhatri/Minaret.\nArcade [arcade, massing]: A series of arches carried on piers or columns, open or blind, along a façade or around a courtyard. Build: component arcade (count 7, arch semicircular, depth 0.7, height 6, springing 3.2, pierWidth 0.8) Relations: restsOn Plinth; supports Barrel vault.\n\nBIM RULE (IfcSite -> IfcBuilding -> IfcBuildingStorey -> IfcSpace): Every occupied interior space must sit on a valid storey datum with explicit floor plate, enclosing walls/voids, and arrival paths.\nBIM RULE (IfcRelSpaceBoundary): Separate dark/high-noise volumes (auditoria, plant rooms, clinical diagnostics) from daylit public foyers using partition walls, airlock vestibules, and acoustic buffers.\nBIM RULE (IfcRoof -> IfcBeam/IfcMember -> IfcColumn/IfcWall -> IfcSlab): Long-span roofs, canopies, shells, and skybridges must transfer loads down through piers, masts, cores, or bearing walls to ground datums rather than hovering disconnected.\nBIM RULE (IfcDoor -> Lobby/Concourse -> VerticalCore -> DestinationSpace): Connect exterior plaza/drop-off through sheltered entrance canopies and glazed portals into primary concourses, aisles, vomitories, and upper-level stairs/bridges.\nREFERENCE BLUEPRINT [Organic Museum & Cultural Centre | IfcBuilding (Cultural)]:\n  Zones: Sculpted arrival lobby & orientation court (public, daylight high, ~25%); Top-lit & controlled exhibition galleries / habitats (semi-public, daylight controlled, ~55%); Sculpture plaza & outdoor amphitheatre deck (outdoor, daylight high, ~15%)\n  Circulation: Sweeping plaza steps lead beneath deep folded cantilever folds into central atrium, ascending along sculptural ramp/galleries.\n  Structure: Double-curved shell or interlocking vaulted plates clipped over recessed curtain-wall glazing and stepped floor plates.\n  Multi-scale layers: Site=Terraced stone cultural plaza with reflecting basins and sculpted approach stairs. | Mass=Fluid folded or interlocking curved roof/wall envelopes enclosing multi-level gallery boxes. | Frame=Expressed space-frame ribs / double-curved shell thickness supporting cantilevered canopy lips. | Envelope=Smooth sculptural GFRC/stone skins folded cleanly back at deep recessed glass entrance canyons. | Detail=Interior sculpture fins/plinths, meandering gallery ramps, light scoops, and reflecting pool borders.\nREFERENCE BLUEPRINT [Historical Palace, Library & Monumental Complex | IfcBuilding (Heritage / Civic)]:",
+    "constructionPlan": {
+      "roof": {
+        "kind": "flat",
+        "pitchDeg": 0
+      },
+      "title": "Garden Pavilion",
+      "design": {
+        "sides": {
+          "left": "mirror",
+          "rear": "mirror",
+          "right": "mirror"
+        },
+        "facade": {
+          "plinth": 0.9,
+          "cornice": "classical",
+          "doorHead": "pointed",
+          "doorSurround": "archivolt",
+          "stringCourse": true
+        },
+        "intent": "Symmetrical sandstone garden pavilion with raised plinth, shaded arcade, domed chamber and opposed entrances.",
+        "styles": [
+          "indo-islamic",
+          "mughal"
+        ],
+        "missing": [
+          "Site orientation and specific historical tradition unspecified."
+        ],
+        "confirmed": [],
+        "principles": [
+          "axis",
+          "rhythm",
+          "hierarchy",
+          "symmetry"
+        ],
+        "roofStrategy": "Central hemispherical dome on drum; flat arcade roof.",
+        "materialStrategy": "Warm sandstone plinth and pale limestone walls and dome."
+      },
+      "levels": [
+        {
+          "name": "Pavilion",
+          "height": 5.2,
+          "perimeter": [
+            {
+              "at": [
+                -4,
+                -4
+              ],
+              "finish": {
+                "color": "#c9ad82",
+                "material": "sandstone"
+              },
+              "thickness": 0.4
+            },
+            {
+              "at": [
+                4,
+                -4
+              ],
+              "finish": {
+                "color": "#c9ad82",
+                "material": "sandstone"
+              },
+              "thickness": 0.4
+            },
+            {
+              "at": [
+                4,
+                4
+              ],
+              "finish": {
+                "color": "#c9ad82",
+                "material": "sandstone"
+              },
+              "thickness": 0.4
+            },
+            {
+              "at": [
+                -4,
+                4
+              ],
+              "finish": {
+                "color": "#c9ad82",
+                "material": "sandstone"
+              },
+              "thickness": 0.4
+            }
+          ],
+          "partitions": [
+            {
+              "a": [
+                -2.6,
+                -2.6
+              ],
+              "b": [
+                2.6,
+                -2.6
+              ],
+              "finish": {
+                "material": "limestone"
+              },
+              "openings": [
+                {
+                  "kind": "passage",
+                  "sill": 0,
+                  "width": 1.8,
+                  "height": 3.4,
+                  "offset": 1.8,
+                  "assembly": "open"
+                }
+              ],
+              "thickness": 0.35
+            },
+            {
+              "a": [
+                2.6,
+                -2.6
+              ],
+              "b": [
+                2.6,
+                2.6
+              ],
+              "finish": {
+                "material": "limestone"
+              },
+              "thickness": 0.35
+            },
+            {
+              "a": [
+                2.6,
+                2.6
+              ],
+              "b": [
+                -2.6,
+                2.6
+              ],
+              "finish": {
+                "material": "limestone"
+              },
+              "openings": [
+                {
+                  "kind": "passage",
+                  "sill": 0,
+                  "width": 1.8,
+                  "height": 3.4,
+                  "offset": 1.8,
+                  "assembly": "open"
+                }
+              ],
+              "thickness": 0.35
+            },
+            {
+              "a": [
+                -2.6,
+                2.6
+              ],
+              "b": [
+                -2.6,
+                -2.6
+              ],
+              "finish": {
+                "material": "limestone"
+              },
+              "thickness": 0.35
+            }
+          ],
+          "slabThickness": 0.3
+        },
+        {
+          "name": "Dome Rise",
+          "height": 3.4,
+          "perimeter": [
+            {
+              "at": [
+                -2.6,
+                -2.6
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                2.6,
+                -2.6
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                2.6,
+                2.6
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                -2.6,
+                2.6
+              ],
+              "thickness": 0.3
+            }
+          ],
+          "slabThickness": 0.2
+        }
+      ],
+      "strategy": {
+        "primary": "Pavilion mass",
+        "typology": "Historical garden pavilion",
+        "assemblies": [
+          {
+            "name": "Pavilion mass",
+            "role": "primary-mass",
+            "method": "perimeter-walls"
+          },
+          {
+            "name": "Arcade and plinth",
+            "role": "envelope",
+            "method": "component",
+            "parent": "Pavilion mass"
+          },
+          {
+            "name": "Dome",
+            "role": "roof-system",
+            "method": "component",
+            "parent": "Pavilion mass"
+          }
+        ],
+        "composition": "axial-symmetric"
+      },
+      "materials": {
+        "roof": "#9b7b50",
+        "floor": "#82715c",
+        "walls": "#d6c3a2",
+        "ceiling": "#eee4d2"
+      },
+      "components": [
+        {
+          "at": [
+            0,
+            0
+          ],
+          "type": "plinth",
+          "count": 3,
+          "inset": 0.45,
+          "label": "Raised sandstone plinth",
+          "shape": "rectangle",
+          "width": 10,
+          "finish": {
+            "color": "#c9ad82",
+            "material": "sandstone"
+          },
+          "height": 0.9,
+          "length": 10,
+          "stepHeight": 0.3
+        },
+        {
+          "at": [
+            0,
+            0
+          ],
+          "ring": 3.3,
+          "type": "colonnade",
+          "count": 12,
+          "label": "Arcade columns",
+          "shape": "plain",
+          "finish": {
+            "color": "#e2d3b8",
+            "material": "limestone"
+          },
+          "height": 4.4,
+          "offset": 0.9,
+          "radius": 0.24,
+          "entablature": 0.45
+        },
+        {
+          "at": [
+            0,
+            0
+          ],
+          "type": "drum",
+          "bands": 2,
+          "label": "Dome drum",
+          "shape": "circle",
+          "finish": {
+            "color": "#e2d3b8",
+            "material": "limestone"
+          },
+          "height": 1.1,
+          "offset": 4.7,
+          "radius": 2.45
+        },
+        {
+          "at": [
+            0,
+            0
+          ],
+          "ribs": 8,
+          "rise": 2.8,
+          "type": "dome",
+          "label": "Central ribbed dome",
+          "shape": "hemispherical",
+          "sides": 16,
+          "finish": {
+            "color": "#e2d3b8",
+            "material": "limestone"
+          },
+          "offset": 5.2,
+          "radius": 3.3
+        },
+        {
+          "at": [
+            0,
+            -9
+          ],
+          "type": "landscape",
+          "label": "Axial garden approach",
+          "shape": "paved-plaza",
+          "width": 3,
+          "finish": {
+            "color": "#82715c",
+            "material": "stone"
+          },
+          "height": 0.08,
+          "length": 16
+        }
+      ],
+      "references": [],
+      "assumptions": [
+        "Proposed 10 m square pavilion with two opposed entrances; orientation and precedent unspecified.",
+        "Dimensions require professional review; no compliance or structural certification claimed."
+      ]
+    },
+    "subsequentOperations": []
+  },
+  "geometry": {
+    "roof": {
+      "kind": "flat",
+      "outline": [
+        [
+          -2.6,
+          -2.6
+        ],
+        [
+          2.6,
+          -2.6
+        ],
+        [
+          2.6,
+          2.6
+        ],
+        [
+          -2.6,
+          2.6
+        ]
+      ],
+      "pitchDeg": 0,
+      "provenance": "proposed"
+    },
+    "basis": {
+      "kind": "proportional",
+      "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+    },
+    "floor": [
+      [
+        -4,
+        -4
+      ],
+      [
+        4,
+        -4
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        -4,
+        4
+      ]
+    ],
+    "forms": [
+      {
+        "id": "component-1",
+        "base": 8.6,
+        "kind": "component",
+        "role": "plinth",
+        "label": "Raised sandstone plinth",
+        "center": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "component": {
+          "plan": "rectangle",
+          "type": "plinth",
+          "depth": 10,
+          "inset": 0.45,
+          "steps": 3,
+          "width": 10,
+          "stepHeight": 0.3
+        },
+        "provenance": "proposed"
+      },
+      {
+        "id": "component-2",
+        "base": 9.5,
+        "kind": "component",
+        "role": "colonnade",
+        "label": "Arcade columns",
+        "center": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "component": {
+          "ring": 3.3,
+          "type": "colonnade",
+          "count": 12,
+          "order": "plain",
+          "height": 4.4,
+          "length": 0,
+          "radius": 0.24,
+          "entablature": 0.45
+        },
+        "provenance": "proposed"
+      },
+      {
+        "id": "component-3",
+        "base": 13.3,
+        "kind": "component",
+        "role": "dome",
+        "label": "Dome drum",
+        "center": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "component": {
+          "type": "drum",
+          "height": 1.1,
+          "radius": 2.45,
+          "openings": 0
+        },
+        "provenance": "proposed"
+      },
+      {
+        "id": "component-4",
+        "base": 13.8,
+        "kind": "component",
+        "role": "dome",
+        "label": "Central ribbed dome",
+        "center": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "component": {
+          "ribs": 8,
+          "rise": 2.8,
+          "type": "dome",
+          "radius": 3.3,
+          "profile": "hemispherical"
+        },
+        "provenance": "proposed"
+      },
+      {
+        "id": "component-5",
+        "base": 8.6,
+        "kind": "component",
+        "role": "landscape",
+        "label": "Axial garden approach",
+        "center": [
+          0,
+          -9
+        ],
+        "rotation": 0,
+        "component": {
+          "type": "landscape",
+          "count": 1,
+          "shape": "paved-plaza",
+          "width": 3,
+          "height": 0.08
+        },
+        "provenance": "proposed"
+      }
+    ],
+    "slabs": [
+      {
+        "id": "level-1-slab",
+        "base": 0,
+        "label": "Pavilion floor plate",
+        "levelId": "level-1",
+        "outline": [
+          [
+            -4,
+            -4
+          ],
+          [
+            4,
+            -4
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            -4,
+            4
+          ]
+        ],
+        "spaceId": "level-1-slab",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "id": "level-2-slab",
+        "base": 5.2,
+        "label": "Dome Rise floor plate and terrace",
+        "levelId": "level-2",
+        "outline": [
+          [
+            -4,
+            -4
+          ],
+          [
+            4,
+            -4
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            -4,
+            4
+          ]
+        ],
+        "spaceId": "level-2-slab",
+        "thickness": 0.2,
+        "provenance": "proposed"
+      }
+    ],
+    "units": "m",
+    "walls": [
+      {
+        "a": [
+          -4,
+          -4
+        ],
+        "b": [
+          4,
+          -4
+        ],
+        "id": "level-1-wall-1",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.4,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          4,
+          -4
+        ],
+        "b": [
+          4,
+          4
+        ],
+        "id": "level-1-wall-2",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.4,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          4,
+          4
+        ],
+        "b": [
+          -4,
+          4
+        ],
+        "id": "level-1-wall-3",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.4,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          -4,
+          4
+        ],
+        "b": [
+          -4,
+          -4
+        ],
+        "id": "level-1-wall-4",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.4,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          -2.6,
+          -2.6
+        ],
+        "b": [
+          2.6,
+          -2.6
+        ],
+        "id": "level-1-wall-5",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.35,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          2.6,
+          -2.6
+        ],
+        "b": [
+          2.6,
+          2.6
+        ],
+        "id": "level-1-wall-6",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.35,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          2.6,
+          2.6
+        ],
+        "b": [
+          -2.6,
+          2.6
+        ],
+        "id": "level-1-wall-7",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.35,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          -2.6,
+          2.6
+        ],
+        "b": [
+          -2.6,
+          -2.6
+        ],
+        "id": "level-1-wall-8",
+        "base": 0,
+        "height": 5.2,
+        "levelId": "level-1",
+        "thickness": 0.35,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          -2.6,
+          -2.6
+        ],
+        "b": [
+          2.6,
+          -2.6
+        ],
+        "id": "level-2-wall-1",
+        "base": 5.2,
+        "height": 3.4,
+        "levelId": "level-2",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          2.6,
+          -2.6
+        ],
+        "b": [
+          2.6,
+          2.6
+        ],
+        "id": "level-2-wall-2",
+        "base": 5.2,
+        "height": 3.4,
+        "levelId": "level-2",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          2.6,
+          2.6
+        ],
+        "b": [
+          -2.6,
+          2.6
+        ],
+        "id": "level-2-wall-3",
+        "base": 5.2,
+        "height": 3.4,
+        "levelId": "level-2",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          -2.6,
+          2.6
+        ],
+        "b": [
+          -2.6,
+          -2.6
+        ],
+        "id": "level-2-wall-4",
+        "base": 5.2,
+        "height": 3.4,
+        "levelId": "level-2",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      }
+    ],
+    "design": {
+      "sides": {
+        "left": "mirror",
+        "rear": "mirror",
+        "right": "mirror"
+      },
+      "intent": "Symmetrical sandstone garden pavilion with raised plinth, shaded arcade, domed chamber and opposed entrances.",
+      "styles": [
+        "indo-islamic",
+        "mughal"
+      ],
+      "primary": "Pavilion mass",
+      "typology": "Historical garden pavilion",
+      "precedents": [
+        {
+          "id": "taj-mahal",
+          "name": "Taj Mahal",
+          "wikidata": "Q9141"
+        },
+        {
+          "id": "jama-masjid-delhi",
+          "name": "Jama Masjid, Delhi",
+          "wikidata": "Q233678"
+        },
+        {
+          "id": "humayuns-tomb",
+          "name": "Humayun's Tomb",
+          "wikidata": "Q189648"
+        }
+      ],
+      "principles": [
+        "axis",
+        "rhythm",
+        "hierarchy",
+        "symmetry"
+      ],
+      "composition": "axial-symmetric"
+    },
+    "facade": {
+      "plinth": 0.9,
+      "cornice": "classical",
+      "doorHead": "pointed",
+      "provenance": "inferred",
+      "doorSurround": "archivolt",
+      "stringCourse": true
+    },
+    "levels": [
+      {
+        "id": "level-1",
+        "base": 0,
+        "name": "Pavilion",
+        "height": 5.2
+      },
+      {
+        "id": "level-2",
+        "base": 5.2,
+        "name": "Dome Rise",
+        "height": 3.4
+      }
+    ],
+    "stairs": [],
+    "ceiling": false,
+    "columns": [],
+    "facades": [],
+    "openings": [
+      {
+        "id": "level-1-wall-5-opening-1",
+        "kind": "passage",
+        "sill": 0,
+        "width": 1.8,
+        "height": 3.4,
+        "offset": 1.8,
+        "wallId": "level-1-wall-5",
+        "levelId": "level-1",
+        "assembly": "open",
+        "provenance": "proposed"
+      },
+      {
+        "id": "level-1-wall-7-opening-1",
+        "kind": "passage",
+        "sill": 0,
+        "width": 1.8,
+        "height": 3.4,
+        "offset": 1.8,
+        "wallId": "level-1-wall-7",
+        "levelId": "level-1",
+        "assembly": "open",
+        "provenance": "proposed"
+      }
+    ],
+    "pergolas": [],
+    "furniture": [],
+    "materials": {
+      "roof": "#9b7b50",
+      "floor": "#82715c",
+      "walls": "#d6c3a2",
+      "ceiling": "#eee4d2"
+    },
+    "assemblies": [
+      {
+        "id": "assembly-1",
+        "role": "primary-mass",
+        "label": "Pavilion mass"
+      },
+      {
+        "id": "assembly-2",
+        "role": "envelope",
+        "label": "Arcade and plinth",
+        "parentId": "assembly-1"
+      },
+      {
+        "id": "assembly-3",
+        "role": "roof-system",
+        "label": "Dome",
+        "parentId": "assembly-1"
+      }
+    ],
+    "sourceLinks": [],
+    "uncertainty": [
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-2"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-3"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-4"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-5"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-5-opening-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-6"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-7"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-7-opening-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-8"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-slab"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-2-wall-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-2-wall-2"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-2-wall-3"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-2-wall-4"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-2-slab"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "component-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "component-2"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "component-3"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "component-4"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "component-5"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "roof"
+      }
+    ],
+    "elementMaterials": [
+      {
+        "color": "#c9ad82",
+        "material": "sandstone",
+        "elementId": "level-1-wall-1"
+      },
+      {
+        "color": "#c9ad82",
+        "material": "sandstone",
+        "elementId": "level-1-wall-2"
+      },
+      {
+        "color": "#c9ad82",
+        "material": "sandstone",
+        "elementId": "level-1-wall-3"
+      },
+      {
+        "color": "#c9ad82",
+        "material": "sandstone",
+        "elementId": "level-1-wall-4"
+      },
+      {
+        "color": "#ddd4c0",
+        "material": "limestone",
+        "elementId": "level-1-wall-5"
+      },
+      {
+        "color": "#ddd4c0",
+        "material": "limestone",
+        "elementId": "level-1-wall-6"
+      },
+      {
+        "color": "#ddd4c0",
+        "material": "limestone",
+        "elementId": "level-1-wall-7"
+      },
+      {
+        "color": "#ddd4c0",
+        "material": "limestone",
+        "elementId": "level-1-wall-8"
+      },
+      {
+        "color": "#c9ad82",
+        "material": "sandstone",
+        "elementId": "component-1"
+      },
+      {
+        "color": "#e2d3b8",
+        "material": "limestone",
+        "elementId": "component-2"
+      },
+      {
+        "color": "#e2d3b8",
+        "material": "limestone",
+        "elementId": "component-3"
+      },
+      {
+        "color": "#e2d3b8",
+        "material": "limestone",
+        "elementId": "component-4"
+      },
+      {
+        "color": "#82715c",
+        "material": "stone",
+        "elementId": "component-5"
+      }
+    ]
+  }
+}

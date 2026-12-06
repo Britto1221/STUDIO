@@ -166,15 +166,16 @@ function schemaForFields(fields: (keyof typeof ComponentWire.shape)[]) {
 const TOOLS: AnyToolSpec[] = [
   defineTool({
     name: "list_available_components",
-    description: "Discover available parametric architectural component families, source builders, and saved/staged custom DSL assemblies along with their parameter schemas.",
-    schema: z.object({ category: z.enum(COMPONENT_CATEGORIES).optional() }),
+    description: "Discover available component families, source builders and saved custom assemblies. Choose a category for detailed parameter schemas, or set includeParameters to true for all detailed schemas.",
+    schema: z.object({ category: z.enum(COMPONENT_CATEGORIES).optional(), includeParameters: z.boolean().optional() }),
     run: (args, ctx) => {
       const cat = args.category ?? "all";
+      const includeParameters = args.includeParameters ?? cat !== "all";
       const components = COMPONENT_CATALOG.filter((item) => cat === "all" || item.category === cat).map((item) => ({
         type: item.type,
         category: item.category,
         summary: item.summary,
-        parameters: schemaForFields(item.fields),
+        ...(includeParameters ? { parameters: schemaForFields(item.fields) } : { fields: item.fields }),
       }));
       const sourceBuilders = [
         { id: "rakuraku-handrail", category: "circulation", tool: "place_rakuraku_handrail", parameters: toGeminiSchema(rakurakuHandrailParameters) },
@@ -183,7 +184,8 @@ const TOOLS: AnyToolSpec[] = [
         { id: "rakuraku-parapet", category: "facade", tool: "place_rakuraku_parapet", parameters: toGeminiSchema(rakurakuParapetParameters) },
         { id: "taj-mahal-dome", category: "historical", tool: "place_taj_dome_assembly", parameters: toGeminiSchema(z.object({ id: z.string(), radius: z.number(), center: z.tuple([z.number(), z.number()]), base: z.number() })) },
         { id: "taj-mahal-minaret", category: "historical", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters) },
-      ].filter((item) => cat === "all" || item.category === cat);
+      ].filter((item) => cat === "all" || item.category === cat)
+        .map(({ parameters, ...item }) => includeParameters ? { ...item, parameters } : item);
       const customAssembliesMap = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
       for (const d of [
         ...(ctx.savedDefinitions ?? []),
@@ -478,7 +480,7 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "create_architectural_program",
-    description: "Validate and stage a structured ConstructionPlan architectural program (levels, masses, forms, programs, components, design intent).",
+    description: "Validate and stage a ConstructionPlan. Include title, references, levels, roof, materials and assumptions. Optional strategy.primary must match an assembly name exactly.",
     schema: z.object({ plan: ConstructionPlan }),
     run: (args, ctx) => {
       const parsed = ConstructionPlan.safeParse(args.plan);
@@ -827,7 +829,10 @@ export function executeArchitecturalTool(name: string, rawArgs: unknown, ctx: Ar
   if (!tool) return { ok: false, error: `Unknown architectural tool "${name}".` };
   const parsed = tool.schema.safeParse(rawArgs ?? {});
   if (!parsed.success) {
-    return { ok: false, error: `${name}: ${parsed.error.issues[0]?.message ?? "invalid arguments"}` };
+    const issues = parsed.error.issues.slice(0, 4).map(({ path, message }) =>
+      path.length ? `${path.join(".")}: ${message}` : message,
+    );
+    return { ok: false, error: `${name}: ${issues.join(" | ")}` };
   }
   const out = tool.run(parsed.data, ctx);
   return "ok" in out && typeof out.ok === "boolean" ? out as ToolCallResult : { ok: true, data: out };

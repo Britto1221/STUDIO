@@ -1,0 +1,384 @@
+{
+  "provider": "OpenAI Responses API",
+  "model": "gpt-6-luna",
+  "scope": "Live provider calls through the Studio chat route using an isolated local database and a test-only provider adapter.",
+  "independentBriefs": 15,
+  "briefsWithSavedGeometry": 3,
+  "usage": {
+    "generationAttempts": 157,
+    "meteredResponses": 154,
+    "inputTokens": 2870688,
+    "outputTokens": 102764,
+    "reasoningTokens": 2928,
+    "maxInputTokens": 28099,
+    "estimatedStandardUsdBeforeCacheAdjustments": 0.3384508,
+    "conservativeUsageAndReservationsUsd": 0.484214144,
+    "enforcedCeilingUsd": 0.49
+  },
+  "cases": [
+    {
+      "id": "school",
+      "closedAttempts": 3,
+      "artifacts": [],
+      "assistantErrors": [
+        "rate_limited"
+      ],
+      "stoppedByBudget": true,
+      "successfulTools": [
+        "list_available_components",
+        "retrieve_architectural_knowledge",
+        "retrieve_reference_intelligence",
+        "retrieve_precedents",
+        "create_spatial_program",
+        "create_reusable_assembly",
+        "create_architectural_program"
+      ],
+      "toolErrors": [
+        "retrieve_reference_intelligence: Too big: expected number to be <=4",
+        "No reference analysis or sketch model is attached to this session.",
+        "create_spatial_program: Too big: expected string to have <=240 characters",
+        "create_spatial_program: Invalid option: expected one of \"public\"|\"semi-public\"|\"restricted\"|\"service\"|\"outdoor\"",
+        "create_reusable_assembly: Invalid string: must match pattern /^[a-z][a-z0-9]{0,8}$/",
+        "create_architectural_program at plan.strategy.primary: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.design.principles.1: Invalid option: expected one of \"axis\"|\"datum\"|\"rhythm\"|\"repetition\"|\"hierarchy\"|\"balance\"|\"proportion\"|\"scale\"|\"unity\"|\"harmony\"|\"contrast\"|\"emphasis\"|\"symmetry\"|\"asymmetry\"|\"solid-and-void\"|\"spatial-continuity\"|\"additive-transformation\"|\"subtractive-transformation\"|\"dimensional-transformation\"|\"modular-organisation\"|\"centralised-organisation\"|\"linear-organisation\"|\"radial-organisation\"|\"clustered-organisation\"|\"grid-organisation\"|\"courtyard-organisation\"",
+        "create_architectural_program at plan.design.principles.2: Invalid option: expected one of \"axis\"|\"datum\"|\"rhythm\"|\"repetition\"|\"hierarchy\"|\"balance\"|\"proportion\"|\"scale\"|\"unity\"|\"harmony\"|\"contrast\"|\"emphasis\"|\"symmetry\"|\"asymmetry\"|\"solid-and-void\"|\"spatial-continuity\"|\"additive-transformation\"|\"subtractive-transformation\"|\"dimensional-transformation\"|\"modular-organisation\"|\"centralised-organisation\"|\"linear-organisation\"|\"radial-organisation\"|\"clustered-organisation\"|\"grid-organisation\"|\"courtyard-organisation\"",
+        "No compiled 3D geometry exists yet. Execute a construction program first.",
+        "create_spatial_program at program.spaces.9.minHeightM: Too small: expected number to be >0",
+        "create_architectural_program at plan.design.principles.3: Invalid option: expected one of \"axis\"|\"datum\"|\"rhythm\"|\"repetition\"|\"hierarchy\"|\"balance\"|\"proportion\"|\"scale\"|\"unity\"|\"harmony\"|\"contrast\"|\"emphasis\"|\"symmetry\"|\"asymmetry\"|\"solid-and-void\"|\"spatial-continuity\"|\"additive-transformation\"|\"subtractive-transformation\"|\"dimensional-transformation\"|\"modular-organisation\"|\"centralised-organisation\"|\"linear-organisation\"|\"radial-organisation\"|\"clustered-organisation\"|\"grid-organisation\"|\"courtyard-organisation\"",
+        "create_architectural_program at plan.assumptions: Invalid input: expected array, received undefined",
+        "The primary assembly Learning courtyard is not in the hierarchy.",
+        "create_spatial_program at program.circulation.entrances.0: Too big: expected string to have <=60 characters"
+      ]
+    },
+    {
+      "id": "residential",
+      "closedAttempts": 2,
+      "artifacts": [],
+      "assistantErrors": [
+        "timeout",
+        "rate_limited"
+      ],
+      "stoppedByBudget": true,
+      "successfulTools": [],
+      "toolErrors": []
+    },
+    {
+      "id": "stadium",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program"
+      ],
+      "toolErrors": [
+        "create_spatial_program at program.spaces.0.minHeightM: Too small: expected number to be >0",
+        "create_spatial_program at program.circulation.verticalCores.0: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.strategy.primary: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.levels.0.perimeter.0.at: Too big: expected array to have <=2 items"
+      ]
+    },
+    {
+      "id": "cinema",
+      "closedAttempts": 3,
+      "artifacts": [
+        "7600831c-39bf-417d-b853-252e7ffd83d6"
+      ],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program",
+        "retrieve_architectural_knowledge",
+        "execute_construction_program"
+      ],
+      "toolErrors": [
+        "create_spatial_program at program.intent: Too big: expected string to have <=300 characters",
+        "create_architectural_program at plan.strategy.primary: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.levels.0.perimeter: Invalid input: expected array, received object",
+        "create_architectural_program at plan.levels.0.perimeter.0.at: Too big: expected array to have <=2 items",
+        "create_architectural_program at plan.assumptions: Invalid input: expected array, received undefined",
+        "The primary assembly Glazed front lobby and twin enclosed auditorium volumes is not in the hierarchy.",
+        "No compiled 3D geometry exists yet.",
+        "create_architectural_program at plan.components.1: Invalid input: expected object, received string",
+        "create_architectural_program: plan.assumptions: Invalid input: expected array, received undefined"
+      ]
+    },
+    {
+      "id": "hospital",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program"
+      ],
+      "toolErrors": [
+        "create_spatial_program at program.circulation.entrances.0: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.strategy.primary: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.design.principles.1: Invalid option: expected one of \"axis\"|\"datum\"|\"rhythm\"|\"repetition\"|\"hierarchy\"|\"balance\"|\"proportion\"|\"scale\"|\"unity\"|\"harmony\"|\"contrast\"|\"emphasis\"|\"symmetry\"|\"asymmetry\"|\"solid-and-void\"|\"spatial-continuity\"|\"additive-transformation\"|\"subtractive-transformation\"|\"dimensional-transformation\"|\"modular-organisation\"|\"centralised-organisation\"|\"linear-organisation\"|\"radial-organisation\"|\"clustered-organisation\"|\"grid-organisation\"|\"courtyard-organisation\""
+      ]
+    },
+    {
+      "id": "airport",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program"
+      ],
+      "toolErrors": [
+        "create_architectural_program at plan.strategy.primary: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.strategy.assemblies: Too small: expected array to have >=1 items",
+        "create_architectural_program at plan.roof: Invalid input: expected object, received undefined",
+        "create_architectural_program at plan.materials: Invalid input: expected object, received undefined"
+      ]
+    },
+    {
+      "id": "skyscraper",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program"
+      ],
+      "toolErrors": [
+        "create_architectural_program at plan.strategy.primary: Too big: expected string to have <=60 characters",
+        "create_architectural_program at plan.levels.0.perimeter.0.at: Too big: expected array to have <=2 items",
+        "create_architectural_program at plan.levels.0.perimeter.0.at.0: Invalid input: expected number, received array",
+        "create_architectural_program at plan.materials.floor: Invalid string: must match pattern /^#[0-9a-f]{6}$/i"
+      ]
+    },
+    {
+      "id": "custom-component",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program",
+        "list_available_components",
+        "create_reusable_assembly"
+      ],
+      "toolErrors": [
+        "level-1-slab claims geometry from unavailable or appearance-only reference 1.",
+        "No saved reusable assembly definitions are available yet.",
+        "create_reusable_assembly: definition.components.0.component: Unrecognized key: \"columns\""
+      ]
+    },
+    {
+      "id": "organic",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program",
+        "list_available_components"
+      ],
+      "toolErrors": [
+        "create_architectural_program: plan.design.roofStrategy: Too big: expected string to have <=160 characters | plan.design.materialStrategy: Too big: expected string to have <=160 characters",
+        "Continuous irregular canopy sweep stands on Main cultural centre, which the plan does not contain. | Continuous irregular canopy sweep refers to an unavailable storey or support.",
+        "No compiled 3D geometry exists yet."
+      ]
+    },
+    {
+      "id": "museum",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program"
+      ],
+      "toolErrors": [
+        "create_architectural_program: plan.design.principles.3: Invalid option: expected one of \"axis\"|\"datum\"|\"rhythm\"|\"repetition\"|\"hierarchy\"|\"balance\"|\"proportion\"|\"scale\"|\"unity\"|\"harmony\"|\"contrast\"|\"emphasis\"|\"symmetry\"|\"asymmetry\"|\"solid-and-void\"|\"spatial-continuity\"|\"additive-transformation\"|\"subtractive-transformation\"|\"dimensional-transformation\"|\"modular-organisation\"|\"centralised-organisation\"|\"linear-organisation\"|\"radial-organisation\"|\"clustered-organisation\"|\"grid-organisation\"|\"courtyard-organisation\"",
+        "roof claims geometry from unavailable or appearance-only reference 1.",
+        "floor: Floor outline crosses itself. | roof.outline: Roof outline must be a simple ring with area. | walls[8].b: Wall has zero length. | slabs[0].outline: Slab outline crosses itself. | slabs[0].holes[0]: Slab void must lie inside the slab outline."
+      ]
+    },
+    {
+      "id": "library",
+      "closedAttempts": 1,
+      "artifacts": [
+        "86211bda-90f7-44f5-8239-127b0b016c1b"
+      ],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program",
+        "execute_construction_program"
+      ],
+      "toolErrors": [
+        "create_spatial_program: program.circulation.primarySpine: Too big: expected string to have <=200 characters",
+        "floor: Floor outline crosses itself. | roof.outline: Roof outline must be a simple ring with area. | walls[6].b: Wall has zero length. | slabs[0].outline: Slab outline crosses itself. | slabs[0].holes[0]: Slab void must lie inside the slab outline."
+      ]
+    },
+    {
+      "id": "historical",
+      "closedAttempts": 1,
+      "artifacts": [
+        "42f22ba3-1550-4e3c-9590-b304b2f09882"
+      ],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "retrieve_architectural_knowledge",
+        "create_spatial_program",
+        "create_architectural_program",
+        "execute_construction_program"
+      ],
+      "toolErrors": [
+        "level-2-wall-1 claims geometry from unavailable or appearance-only reference 1. | level-2-wall-2 claims geometry from unavailable or appearance-only reference 1. | level-2-wall-3 claims geometry from unavailable or appearance-only reference 1. | level-2-wall-4 claims geometry from unavailable or appearance-only reference 1. | level-2-slab claims geometry from unavailable or appearance-only reference 1."
+      ]
+    },
+    {
+      "id": "mosque",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program"
+      ],
+      "toolErrors": [
+        "create_architectural_program: plan.design.intent: Too big: expected string to have <=240 characters | plan.roof: Invalid input: expected object, received undefined | plan.materials: Invalid input: expected object, received undefined | plan.assumptions: Invalid input: expected array, received undefined",
+        "Adapted abstract entry marker: gateway: span Invalid input: expected number, received undefined",
+        "Adapted abstract entry marker: gateway: springing Invalid input: expected number, received undefined"
+      ]
+    },
+    {
+      "id": "mixed-use",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program"
+      ],
+      "toolErrors": [
+        "create_spatial_program: program.circulation.verticalCores.0: Too big: expected string to have <=60 characters",
+        "create_architectural_program: plan.assumptions: Invalid input: expected array, received undefined",
+        "Stair Residential stair needs an opening in the upper slab at its arrival.",
+        "No compiled 3D geometry exists yet. Execute a construction program first."
+      ]
+    },
+    {
+      "id": "hybrid",
+      "closedAttempts": 1,
+      "artifacts": [],
+      "assistantErrors": [],
+      "stoppedByBudget": false,
+      "successfulTools": [
+        "create_spatial_program",
+        "create_architectural_program"
+      ],
+      "toolErrors": [
+        "Mass Quiet library + entry wing needs a simple footprint of at least 4 m²."
+      ]
+    }
+  ],
+  "correction": {
+    "id": "cinema-correction",
+    "closedAttempts": 1,
+    "artifacts": [
+      "a62fe82a-e700-4b58-a937-42c6ca8f8207"
+    ],
+    "assistantErrors": [],
+    "stoppedByBudget": false,
+    "successfulTools": [
+      "inspect_geometry",
+      "inspect_spatial_relationships",
+      "inspect_model_dimensions",
+      "apply_targeted_correction",
+      "capture_model_viewpoints"
+    ],
+    "toolErrors": []
+  },
+  "published": [
+    {
+      "file": "luna-cinema-corrected-model.json",
+      "title": "Narrow Site Neighborhood Cinema",
+      "dimensions": {
+        "depth": 48,
+        "width": 18,
+        "height": 5.8,
+        "storeys": 1,
+        "formCount": 0,
+        "wallCount": 4,
+        "openingCount": 1
+      },
+      "findingCounts": {
+        "note": 2,
+        "error": 0,
+        "issue": 2
+      },
+      "namedRooms": 0
+    },
+    {
+      "file": "luna-cinema-model.json",
+      "title": "Narrow Site Neighborhood Cinema",
+      "dimensions": {
+        "depth": 48,
+        "width": 18,
+        "height": 5.8,
+        "storeys": 1,
+        "formCount": 0,
+        "wallCount": 4,
+        "openingCount": 0
+      },
+      "findingCounts": {
+        "note": 2,
+        "error": 0,
+        "issue": 3
+      },
+      "namedRooms": 0
+    },
+    {
+      "file": "luna-historical-model.json",
+      "title": "Garden Pavilion",
+      "dimensions": {
+        "depth": 17.87,
+        "width": 14.14,
+        "height": 16.6,
+        "storeys": 2,
+        "formCount": 5,
+        "wallCount": 12,
+        "openingCount": 2
+      },
+      "findingCounts": {
+        "note": 2,
+        "error": 0,
+        "issue": 3
+      },
+      "namedRooms": 0
+    },
+    {
+      "file": "luna-library-model.json",
+      "title": "L-site Neighbourhood Library",
+      "dimensions": {
+        "depth": 14,
+        "width": 18,
+        "height": 3.4,
+        "storeys": 1,
+        "formCount": 0,
+        "wallCount": 12,
+        "openingCount": 1
+      },
+      "findingCounts": {
+        "note": 2,
+        "error": 0,
+        "issue": 0
+      },
+      "namedRooms": 0
+    }
+  ]
+}

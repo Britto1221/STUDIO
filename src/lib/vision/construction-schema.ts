@@ -158,7 +158,7 @@ export const ConstructionPlan = z.object({
   strategy: z.object({
     typology: z.string().trim().min(1).max(80),
     composition: z.enum(COMPOSITIONS),
-    primary: label,
+    primary: label.describe("The exact name of one entry in assemblies. Use a short label such as Main block."),
     assemblies: z.array(z.object({
       name: label, parent: label.optional(), role: z.enum(ASSEMBLY), method: z.enum(CONSTRUCTION_METHODS),
       rationale: z.string().trim().max(160).optional(),
@@ -268,6 +268,6 @@ export const ConstructionPlan = z.object({
     changes: z.array(z.object({ label, arch: z.string().max(24).nullable().optional(), shape: z.string().max(24).nullable().optional(),
       scale: z.number().min(0.5).max(2).optional(), omit: z.boolean().optional() })).max(12),
   })).max(3).optional(),
-  assumptions: z.array(z.string().trim().min(1).max(200)).max(12),
+  assumptions: z.array(z.string().trim().min(1).max(200)).max(12).describe("Required. Use an empty array when there are no assumptions to record."),
 });
 export type ConstructionPlan = z.infer<typeof ConstructionPlan>;

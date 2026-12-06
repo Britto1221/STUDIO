@@ -1,0 +1,549 @@
+{
+  "source": {
+    "inspection": {
+      "ok": true,
+      "counts": {
+        "note": 2,
+        "error": 0,
+        "issue": 2
+      },
+      "findings": [
+        {
+          "fix": [
+            {
+              "kind": "set_facade",
+              "value": 0.2,
+              "facadeField": "reveal"
+            },
+            {
+              "kind": "set_facade",
+              "option": "slab",
+              "facadeField": "sill"
+            },
+            {
+              "kind": "set_facade",
+              "option": "band",
+              "facadeField": "cornice"
+            }
+          ],
+          "basis": "inferred",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "category": "missing-detail",
+          "severity": "issue",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-3",
+            "level-1-wall-4"
+          ]
+        },
+        {
+          "fix": [
+            {
+              "kind": "set_facade",
+              "value": 0.2,
+              "facadeField": "reveal"
+            },
+            {
+              "kind": "set_facade",
+              "option": "slab",
+              "facadeField": "sill"
+            },
+            {
+              "kind": "set_facade",
+              "option": "band",
+              "facadeField": "cornice"
+            }
+          ],
+          "basis": "inferred",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "category": "missing-detail",
+          "severity": "issue",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-3",
+            "level-1-wall-4"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "category": "missing-detail",
+          "severity": "note",
+          "elementIds": [
+            "level-1-slab"
+          ]
+        },
+        {
+          "basis": "inferred",
+          "message": "Room-level fulfilment remains unverified for 9 planned space(s) without a matching named room on the planned storey: Covered arrival and entrance, Lobby and ticketing, Concessions, Public toilets, Auditorium A acoustic vestibule, Auditorium B acoustic vestibule.",
+          "category": "spatial-proportion",
+          "severity": "note",
+          "elementIds": []
+        }
+      ],
+      "dimensions": {
+        "depth": 48,
+        "width": 18,
+        "height": 5.8,
+        "storeys": 1,
+        "formCount": 0,
+        "wallCount": 4,
+        "openingCount": 1
+      }
+    },
+    "spatialProgram": {
+      "intent": "Compact, editable single-storey cinema on a long narrow urban site, with two intimate auditoriums, a welcoming lobby and a discreet staff/service route.",
+      "spaces": [
+        {
+          "id": "entry",
+          "name": "Covered arrival and entrance",
+          "zone": "public",
+          "entry": true,
+          "level": 0,
+          "category": "arrival",
+          "daylight": "high",
+          "acoustics": "open",
+          "adjacentTo": [
+            "lobby"
+          ],
+          "minHeightM": 3.5,
+          "provenance": "proposed",
+          "targetAreaM2": 35
+        },
+        {
+          "id": "lobby",
+          "name": "Lobby and ticketing",
+          "zone": "public",
+          "entry": true,
+          "level": 0,
+          "category": "assembly",
+          "daylight": "high",
+          "acoustics": "open",
+          "adjacentTo": [
+            "entry",
+            "concessions",
+            "toilets",
+            "auditorium-a-vestibule",
+            "auditorium-b-vestibule"
+          ],
+          "minHeightM": 4.5,
+          "provenance": "proposed",
+          "targetAreaM2": 115
+        },
+        {
+          "id": "concessions",
+          "name": "Concessions",
+          "zone": "public",
+          "level": 0,
+          "category": "program",
+          "daylight": "filtered",
+          "acoustics": "open",
+          "adjacentTo": [
+            "lobby",
+            "staff-route"
+          ],
+          "minHeightM": 3.2,
+          "provenance": "proposed",
+          "targetAreaM2": 32
+        },
+        {
+          "id": "toilets",
+          "name": "Public toilets",
+          "zone": "public",
+          "level": 0,
+          "category": "service",
+          "daylight": "controlled",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "lobby"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 42
+        },
+        {
+          "id": "auditorium-a-vestibule",
+          "name": "Auditorium A acoustic vestibule",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "circulation",
+          "daylight": "minimal",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "lobby",
+            "auditorium-a"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 14
+        },
+        {
+          "id": "auditorium-b-vestibule",
+          "name": "Auditorium B acoustic vestibule",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "circulation",
+          "daylight": "minimal",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "lobby",
+            "auditorium-b"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 14
+        },
+        {
+          "id": "auditorium-a",
+          "name": "Auditorium A",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "assembly",
+          "daylight": "minimal",
+          "acoustics": "isolated",
+          "adjacentTo": [
+            "auditorium-a-vestibule",
+            "staff-route"
+          ],
+          "minHeightM": 5.5,
+          "provenance": "proposed",
+          "targetAreaM2": 105
+        },
+        {
+          "id": "auditorium-b",
+          "name": "Auditorium B",
+          "zone": "semi-public",
+          "level": 0,
+          "category": "assembly",
+          "daylight": "minimal",
+          "acoustics": "isolated",
+          "adjacentTo": [
+            "auditorium-b-vestibule",
+            "staff-route"
+          ],
+          "minHeightM": 5.5,
+          "provenance": "proposed",
+          "targetAreaM2": 105
+        },
+        {
+          "id": "staff-route",
+          "name": "Staff and service route",
+          "zone": "service",
+          "level": 0,
+          "category": "circulation",
+          "daylight": "minimal",
+          "acoustics": "buffered",
+          "adjacentTo": [
+            "concessions",
+            "auditorium-a",
+            "auditorium-b"
+          ],
+          "minHeightM": 3,
+          "provenance": "proposed",
+          "targetAreaM2": 45
+        }
+      ],
+      "typology": "Neighbourhood cinema",
+      "hierarchy": {
+        "level1Site": "Long, narrow 18 x 48 m assumed urban plot; public arrival at south street and service access at rear.",
+        "level2Massing": "Transparent street-facing lobby wing with two compact acoustically isolated auditorium boxes behind, arranged side-by-side where width permits.",
+        "level4Envelope": "Glazed public frontage and more opaque acoustic auditorium envelope with controlled openings.",
+        "level3Structure": "Long-span roof over auditoriums; bearing perimeter walls and lobby frame transfer to ground slab; structure remains conceptual.",
+        "level5Detailing": "Concession counter, toilet rooms, acoustic vestibules, discrete staff circulation, and clear public/service separation."
+      },
+      "circulation": {
+        "entrances": [
+          "South street entrance to lobby",
+          "Discreet service door from north/rear lane"
+        ],
+        "primarySpine": "Public front lobby connects to two separate acoustic vestibules and auditorium entries; a parallel rear/side staff route serves concessions and auditorium support without crossing the public queue.",
+        "verticalCores": []
+      },
+      "siteContext": "Proposed narrow rectangular site approximately 18 m wide by 48 m deep; street and public entry at the south/front. Dimensions and orientation are assumptions, not confirmed."
+    },
+    "imageReferences": [],
+    "referenceDigest": "BIM RULE (IfcSite -> IfcBuilding -> IfcBuildingStorey -> IfcSpace): Every occupied interior space must sit on a valid storey datum with explicit floor plate, enclosing walls/voids, and arrival paths.\nBIM RULE (IfcRelSpaceBoundary): Separate dark/high-noise volumes (auditoria, plant rooms, clinical diagnostics) from daylit public foyers using partition walls, airlock vestibules, and acoustic buffers.\nBIM RULE (IfcRoof -> IfcBeam/IfcMember -> IfcColumn/IfcWall -> IfcSlab): Long-span roofs, canopies, shells, and skybridges must transfer loads down through piers, masts, cores, or bearing walls to ground datums rather than hovering disconnected.\nBIM RULE (IfcDoor -> Lobby/Concourse -> VerticalCore -> DestinationSpace): Connect exterior plaza/drop-off through sheltered entrance canopies and glazed portals into primary concourses, aisles, vomitories, and upper-level stairs/bridges.\nREFERENCE BLUEPRINT [Multiplex Cinema & Theatre | IfcBuilding (Assembly / Cultural)]:\n  Zones: Double-height ticket lobby & concession concourse (public, daylight high, ~22%); Raked acoustic auditorium chambers (semi-public, daylight minimal, ~50%); Projection & service corridor spine (service, daylight minimal, ~10%)\n  Circulation: Sheltered street marquee -> glazed lobby with ticketing counter & monumental foyer stair -> acoustic vestibule corridors -> stepped auditorium aisles facing stage/screen.\n  Structure: Exposed glazed steel-framed double-height lobby volume contrasting against acoustically heavy, stepped auditorium fly-loft boxes.\n  Multi-scale layers: Site=Street-facing drop-off plaza under deep illuminated entrance marquee/canopy with sculptural pylons/signage blades. | Mass=Stepped upper auditorium fly volumes projecting above a transparent glazed public foyer wing rather than a single flat black box. | Frame=Long-span roof trusses over clear-span auditorium bays; lobby colonnade supporting mezzanine gallery. | Envelope=Glazed mullioned public frontage with deep canopy overhang and ribbed acoustic metal/terracotta rainscreen panels on auditoria. | Detail=Raked seating tiers, aisle steps, projection screens/stage proscenium, ticketing island, mezzanine stair railings, and acoustic ceiling baffles.",
+    "constructionPlan": {
+      "roof": {
+        "kind": "flat",
+        "pitchDeg": 0
+      },
+      "title": "Narrow Site Neighborhood Cinema",
+      "levels": [
+        {
+          "name": "Ground",
+          "height": 5.8,
+          "perimeter": [
+            {
+              "at": [
+                0,
+                0
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                18,
+                0
+              ],
+              "glazed": true,
+              "thickness": 0.25
+            },
+            {
+              "at": [
+                18,
+                48
+              ],
+              "thickness": 0.3
+            },
+            {
+              "at": [
+                0,
+                48
+              ],
+              "thickness": 0.3
+            }
+          ],
+          "slabThickness": 0.25
+        }
+      ],
+      "materials": {
+        "roof": "#777b7c",
+        "floor": "#b8b3a7",
+        "walls": "#c4beb1",
+        "ceiling": "#e0ddd4"
+      },
+      "references": [],
+      "assumptions": [
+        "Provisional 18 m by 48 m single-storey site; street at y=0. Dimensions and plan remain unconfirmed."
+      ]
+    },
+    "subsequentOperations": [
+      {
+        "kind": "add_opening",
+        "sill": 0,
+        "width": 1.5,
+        "height": 2.4,
+        "offset": 8.25,
+        "recess": 0.08,
+        "wallId": "level-1-wall-1",
+        "assembly": "glazed",
+        "openingKind": "door"
+      }
+    ]
+  },
+  "geometry": {
+    "roof": {
+      "kind": "flat",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          18,
+          48
+        ],
+        [
+          0,
+          48
+        ]
+      ],
+      "pitchDeg": 0,
+      "provenance": "proposed"
+    },
+    "basis": {
+      "kind": "proportional",
+      "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+    },
+    "floor": [
+      [
+        0,
+        0
+      ],
+      [
+        18,
+        0
+      ],
+      [
+        18,
+        48
+      ],
+      [
+        0,
+        48
+      ]
+    ],
+    "forms": [],
+    "slabs": [
+      {
+        "id": "level-1-slab",
+        "base": 0,
+        "label": "Ground floor plate",
+        "levelId": "level-1",
+        "outline": [
+          [
+            0,
+            0
+          ],
+          [
+            18,
+            0
+          ],
+          [
+            18,
+            48
+          ],
+          [
+            0,
+            48
+          ]
+        ],
+        "spaceId": "level-1-slab",
+        "thickness": 0.25,
+        "provenance": "proposed"
+      }
+    ],
+    "units": "m",
+    "walls": [
+      {
+        "a": [
+          0,
+          0
+        ],
+        "b": [
+          18,
+          0
+        ],
+        "id": "level-1-wall-1",
+        "base": 0,
+        "height": 5.8,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          18,
+          0
+        ],
+        "b": [
+          18,
+          48
+        ],
+        "id": "level-1-wall-2",
+        "base": 0,
+        "glazed": true,
+        "height": 5.8,
+        "levelId": "level-1",
+        "thickness": 0.25,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          18,
+          48
+        ],
+        "b": [
+          0,
+          48
+        ],
+        "id": "level-1-wall-3",
+        "base": 0,
+        "height": 5.8,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      },
+      {
+        "a": [
+          0,
+          48
+        ],
+        "b": [
+          0,
+          0
+        ],
+        "id": "level-1-wall-4",
+        "base": 0,
+        "height": 5.8,
+        "levelId": "level-1",
+        "thickness": 0.3,
+        "provenance": "proposed"
+      }
+    ],
+    "levels": [
+      {
+        "id": "level-1",
+        "base": 0,
+        "name": "Ground",
+        "height": 5.8
+      }
+    ],
+    "stairs": [],
+    "ceiling": false,
+    "columns": [],
+    "facades": [],
+    "openings": [
+      {
+        "id": "opening-1",
+        "kind": "door",
+        "sill": 0,
+        "width": 1.5,
+        "height": 2.4,
+        "offset": 8.25,
+        "recess": 0.08,
+        "wallId": "level-1-wall-1",
+        "levelId": "level-1",
+        "assembly": "glazed"
+      }
+    ],
+    "pergolas": [],
+    "revision": 1,
+    "furniture": [],
+    "materials": {
+      "roof": "#777b7c",
+      "floor": "#b8b3a7",
+      "walls": "#c4beb1",
+      "ceiling": "#e0ddd4"
+    },
+    "sourceLinks": [],
+    "uncertainty": [
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-1"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-2"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-3"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-wall-4"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "level-1-slab"
+      },
+      {
+        "level": "high",
+        "reason": "Proposed from the architectural context; no direct reference was identified.",
+        "elementId": "roof"
+      }
+    ],
+    "elementMaterials": []
+  }
+}
