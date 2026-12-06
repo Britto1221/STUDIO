@@ -97,6 +97,10 @@ export function FullScreenArtifactViewer({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = quality.shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // The viewer rebuilds this scene when geometry or presentation changes.
+    // Camera motion changes neither the casters nor the fixed directional light.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = quality.shadows;
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;";
     container.replaceChildren(renderer.domElement);
 
@@ -170,11 +174,16 @@ export function FullScreenArtifactViewer({
       raf = 0;
       if (disposed) return;
       controls.update();
+      const shadowUpdate = renderer.shadowMap.needsUpdate;
       measure("viewer.render", () => renderer.render(scene, camSetup.camera));
-      probe?.phases.push({ name: "viewer.workload", ...renderer.info.render });
+      probe?.phases.push({ name: "viewer.workload", shadowUpdate, ...renderer.info.render });
     };
     controls.addEventListener("change", requestRender);
-    void ready().then(requestRender);
+    void ready().then(() => {
+      if (disposed) return;
+      renderer.shadowMap.needsUpdate = quality.shadows;
+      requestRender();
+    });
     requestRender();
 
     captureFnRef.current = () => {

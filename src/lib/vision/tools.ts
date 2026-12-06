@@ -12,6 +12,7 @@ import { canonicalTajMinaret } from "@/lib/architecture/taj-minaret-canonical";
 import { canonicalRakurakuHandrail, rakurakuHandrailParameters } from "@/lib/architecture/rakuraku-handrail";
 import { canonicalRakurakuWindow, rakurakuWindowParameters } from "@/lib/architecture/rakuraku-window";
 import { canonicalRakurakuRoof, rakurakuRoofParameters } from "@/lib/architecture/rakuraku-roof";
+import { canonicalRakurakuParapet, rakurakuParapetParameters } from "@/lib/architecture/rakuraku-parapet";
 import { interiorStation, referenceViews } from "@/lib/geometry/camera-views";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -155,6 +156,7 @@ const TOOLS: AnyToolSpec[] = [
               { id: "rakuraku-handrail", tool: "place_rakuraku_handrail", schema: rakurakuHandrailParameters, terms: /\b(?:handrails?|guardrails?|railings?|balustrades?)\b/i },
               { id: "rakuraku-window", tool: "place_rakuraku_window", schema: rakurakuWindowParameters, terms: /\b(?:windows?|glazing|sashes?)\b/i },
               { id: "rakuraku-folded-roof", tool: "place_rakuraku_folded_roof", schema: rakurakuRoofParameters, terms: /\b(?:folded|corrugated|ribbed)\s+(?:(?:metal|steel)\s+)?roof(?:ing)?\b/i },
+              { id: "rakuraku-parapet", tool: "place_rakuraku_parapet", schema: rakurakuParapetParameters, terms: /\b(?:parapets?|copings?)\b/i },
             ].filter(({ terms }) => terms.test([args.query, ...(args.missing ?? [])].join(" "))).map(({ id, tool, schema }) => ({
               id, tool, parameters: toGeminiSchema(schema), provenance: "Pinned rakuraku-IFC member builder (MIT)",
             })),
@@ -456,6 +458,16 @@ const TOOLS: AnyToolSpec[] = [
       if (ctx.model?.units !== "m") return { ok: false, error: "Construct a model in metres before placing the roofing panel." };
       try { return placeSourceAssembly(ctx, canonicalRakurakuRoof(args)); }
       catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the roofing panel." }; }
+    },
+  }),
+  defineTool({
+    name: "place_rakuraku_parapet",
+    description: "Place the pinned rakuraku-IFC parapet upstand and coping as selectable parts on a newly compiled metre model.",
+    schema: rakurakuParapetParameters,
+    run: (args, ctx) => {
+      if (ctx.model?.units !== "m") return { ok: false, error: "Construct a model in metres before placing the parapet." };
+      try { return placeSourceAssembly(ctx, canonicalRakurakuParapet(args)); }
+      catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Could not build the parapet." }; }
     },
   }),
   defineTool({

@@ -104,6 +104,24 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
     });
   }
 
+  // Floor-plate coverage cannot establish that the required rooms were provided.
+  const normalize = (label: string) => label.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const indexedLevels = [...(model.levels ?? [])].sort((a, b) => a.base - b.base);
+  const roomKeys = new Set((model.rooms ?? []).map((room) =>
+    `${indexedLevels.findIndex((level) => level.id === room.levelId)}:${normalize(room.label)}`));
+  const unmapped = program.spaces.filter((space) => space.zone !== "outdoor" && space.category !== "outdoor" &&
+    !roomKeys.has(`${space.level}:${normalize(space.name)}`));
+  if (unmapped.length) {
+    const names = unmapped.slice(0, 6).map(({ name }) => name).join(", ");
+    findings.push({
+      category: "spatial-proportion",
+      severity: "note",
+      message: `Room-level fulfilment remains unverified for ${unmapped.length} planned space(s) without a matching named room on the planned storey: ${names}.`,
+      elementIds: [],
+      basis: "inferred",
+    });
+  }
+
   const levelsInProgram = new Set(program.spaces.map((s) => s.level));
   const modelStoreys = model.levels?.length ?? 1;
   if (levelsInProgram.size > 1 && modelStoreys < levelsInProgram.size) {

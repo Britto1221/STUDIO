@@ -64,5 +64,13 @@ describe("spatial fulfilment", () => {
     const boundary = evaluateSpatialFulfillment({ ...program, spaces: [{ ...program.spaces[0], targetAreaM2: 104 }] }, model);
     expect(boundary.coverageRatio).toBe(0.35);
     expect(boundary.findings.some((finding) => finding.category === "spatial-proportion")).toBe(true);
+    const sufficientPlate = { ...program, spaces: [{ ...program.spaces[0], targetAreaM2: 30 }] };
+    expect(evaluateSpatialFulfillment(sufficientPlate, model).findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ message: expect.stringContaining("without a matching named room") }),
+    ]));
+    const withRoom = { ...model, rooms: [{ id: "gallery-room", label: " Gallery ", levelId: model.levels![0].id,
+      slabId: model.slabs[0].id, wallIds: [], provenance: "proposed" as const }] };
+    expect(evaluateSpatialFulfillment(sufficientPlate, withRoom).findings.some(({ message }) =>
+      message.includes("without a matching named room"))).toBe(false);
   });
 });

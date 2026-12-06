@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { canonicalRakurakuRoof } from "@/lib/architecture/rakuraku-roof";
+import { canonicalRakurakuParapet } from "@/lib/architecture/rakuraku-parapet";
 import { selectionScope } from "@/lib/model/operations";
 import { Geometry } from "@/lib/vision/schemas";
 import { executeArchitecturalTool, type ArchitecturalToolContext } from "@/lib/vision/tools";
@@ -52,6 +53,11 @@ it("composes a folded roof panel and mezzanine guard with the authored multiplex
   expect(run("place_rakuraku_folded_roof", roof).source).toContain("generateFoldedroof");
   run("place_rakuraku_handrail", { id: "mezzanine-guard", center: [4, 7.5], base: 4.5, rotation: 0,
     length: 3, railHeight: 1.1, railDiameter: 0.04, postPitch: 1, midRails: 2, toeboard: false });
+  const parapet = { id: "roof-edge", center: [0, 24] as [number, number], base: 9.5, rotation: 0,
+    length: 12, upstandHeight: 0.6, wallThickness: 0.15, copingOverhang: 0.07 };
+  expect(canonicalRakurakuParapet({ ...parapet, upstandHeight: 0.9 }).forms)
+    .not.toEqual(canonicalRakurakuParapet(parapet).forms);
+  run("place_rakuraku_parapet", parapet);
   const saved = Geometry.parse(JSON.parse(JSON.stringify(context.model)));
   expect(saved.stairs?.length).toBeGreaterThan(0);
   expect(saved.openings.length).toBeGreaterThan(0);
@@ -61,5 +67,10 @@ it("composes a folded roof panel and mezzanine guard with the authored multiplex
   expect(panel.role).toBe("roof");
   expect(scope.has(panel.id)).toBe(true);
   expect([...scope].some((id) => id.startsWith("mezzanine-guard"))).toBe(false);
+  const coping = saved.forms?.find(({ assemblyId }) => assemblyId === "roof-edge-coping")!;
+  expect(saved.elementMaterials?.find(({ elementId }) => elementId === coping.id)?.material).toBe("metal");
+  expect([...selectionScope(saved, ["roof-edge-coping"])]).not.toContain(
+    saved.forms?.find(({ assemblyId }) => assemblyId === "roof-edge-upstand")?.id,
+  );
   expect(run("inspect_spatial_program", {})).toHaveProperty("coverageRatio");
 });

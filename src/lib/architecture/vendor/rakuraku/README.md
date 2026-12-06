@@ -7,3 +7,5 @@ The files `members/handrail.js`, `geometry.js`, `contours.js` and `preview-shape
 `members/window.js` comes from the same pinned revision. Its declaration file is Studio-authored. Studio executes `generateWindow` and uses the shared solid adapter to preserve jambs, sashes and glazing. Placement assumes an existing wall opening.
 
 `members/foldedroof.js` and `members/folded-profile.js` also come from that revision. Studio executes the original generator for panels of up to three ribs, within the existing solid profile budget. The declaration is Studio-authored.
+
+`members/parapet.js` comes from the same revision. Its wall upstand and aluminium coping stay independently selectable. The declaration is Studio-authored.
