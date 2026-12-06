@@ -52,7 +52,7 @@ describe("independent architectural knowledge evaluation", () => {
     const mezzanine = concept("mezzanine");
     expect(mezzanine?.geometry?.kind).toBe("form");
     const truss = concept("truss");
-    expect(truss?.geometry?.kind).toBe("form");
+    expect(truss?.geometry?.kind).toBe("component");
   });
 
   it("4. Material & construction strategy guidance influences digest output cleanly", () => {

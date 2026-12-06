@@ -9,6 +9,7 @@ import {
   sizeReferenceCamera,
   type ReferenceView,
 } from "./camera-views";
+import { lightingPresetSpec, sunDirection } from "./lighting";
 import { buildReferenceScene } from "./reference-scene";
 
 export type RenderedModelView = {
@@ -121,11 +122,19 @@ function edgeFn(ax: number, ay: number, bx: number, by: number, cx: number, cy: 
  */
 export function renderModelViews(
   geometry: Geometry,
-  views: ReferenceView[] = ["perspective", "front", "top"],
+  views?: ReferenceView[],
   options: { width?: number; height?: number } = {},
 ): RenderedModelView[] {
+  const preferred = geometry.sceneSettings?.preferredView;
+  const preferredView = preferred && preferred in referenceViews ? (preferred as ReferenceView) : undefined;
+  const effectiveViews: ReferenceView[] = views?.length
+    ? views
+    : preferredView
+      ? [...new Set<ReferenceView>([preferredView, "perspective", "front", "top"])]
+      : ["perspective", "front", "top"];
   const width = Math.max(160, Math.min(options.width ?? 420, 800));
   const height = Math.max(120, Math.min(options.height ?? 280, 600));
+  const lightSpec = lightingPresetSpec(geometry.sceneSettings);
   const built = buildReferenceScene(geometry, { textures: false, relief: false, detail: 3 });
   const object = built.object;
   object.updateMatrixWorld(true);
@@ -138,7 +147,7 @@ export function renderModelViews(
 
   // Add subtle ground pad so elevations and perspectives read grounded.
   const groundGeom = new THREE.PlaneGeometry(span * 3.2, span * 3.2).rotateX(-Math.PI / 2);
-  const groundMat = new THREE.MeshStandardMaterial({ color: "#dad4c8" });
+  const groundMat = new THREE.MeshStandardMaterial({ color: lightSpec.groundColor });
   const groundMesh = new THREE.Mesh(groundGeom, groundMat);
   groundMesh.position.set(center.x, bounds.min.y - 0.02, center.z);
   groundMesh.updateMatrixWorld(true);
@@ -171,13 +180,18 @@ export function renderModelViews(
   });
   ingest(groundMesh);
 
-  const sunDir = new THREE.Vector3(-0.55, 0.72, 0.42).normalize();
-  const fillDir = new THREE.Vector3(0.45, 0.35, -0.5).normalize();
+  const sunDir = sunDirection(lightSpec.azimuthDeg, lightSpec.elevationDeg);
+  const fillDir = sunDirection((lightSpec.azimuthDeg + 180) % 360, Math.max(20, lightSpec.elevationDeg * 0.65));
+  const sunTint = new THREE.Color(lightSpec.sunColor);
+  const skyTopColor = new THREE.Color(lightSpec.skyTop);
+  const skyHorizonColor = new THREE.Color(lightSpec.skyHorizon);
+  const sunScale = Math.min(1.15, lightSpec.sunIntensity / 2.9);
+  const hemiBase = lightSpec.preset === "twilight" ? 0.3 : lightSpec.preset === "overcast" ? 0.62 : 0.48;
   const station = interiorStation(geometry);
   const results: RenderedModelView[] = [];
 
   try {
-    for (const viewId of views.slice(0, 4)) {
+    for (const viewId of effectiveViews.slice(0, 4)) {
       const orientation = defaultOrientation(viewId, { axis: "x", position: 50, flipped: false });
       const { camera, halfFrame, extent } = createReferenceCamera(
         bounds,
@@ -194,12 +208,12 @@ export function renderModelViews(
       const zbuf = new Float32Array(width * height);
       zbuf.fill(Infinity);
 
-      // Soft sky gradient background
+      // Soft preset sky gradient background
       for (let y = 0; y < height; y++) {
         const t = y / Math.max(1, height - 1);
-        const r = Math.round(218 + t * 24);
-        const g = Math.round(227 + t * 18);
-        const b = Math.round(234 + t * 8);
+        const r = Math.round((skyTopColor.r + (skyHorizonColor.r - skyTopColor.r) * t) * 255);
+        const g = Math.round((skyTopColor.g + (skyHorizonColor.g - skyTopColor.g) * t) * 255);
+        const b = Math.round((skyTopColor.b + (skyHorizonColor.b - skyTopColor.b) * t) * 255);
         for (let x = 0; x < width; x++) {
           const idx = (y * width + x) * 4;
           rgba[idx] = r;
@@ -298,15 +312,15 @@ export function renderModelViews(
         e1.subVectors(tri.v1, tri.v0);
         e2.subVectors(tri.v2, tri.v0);
         normal.crossVectors(e1, e2).normalize();
-        const sun = Math.max(0, normal.dot(sunDir));
+        const sun = Math.max(0, normal.dot(sunDir)) * sunScale;
         const backSun = Math.max(0, -normal.dot(sunDir)) * 0.25;
         const fill = Math.max(0, Math.abs(normal.dot(fillDir))) * 0.28;
-        const hemi = 0.48 + 0.2 * Math.max(-1, Math.min(1, normal.y));
-        const light = Math.min(1.25, hemi + sun * 0.58 + backSun + fill);
+        const hemi = hemiBase + 0.2 * Math.max(-1, Math.min(1, normal.y));
+        const light = Math.min(1.3, (hemi + sun * 0.58 + backSun + fill) * lightSpec.exposure);
 
-        const sr = Math.min(255, Math.round(Math.pow(Math.min(1, tri.r * light), 1 / 2.2) * 255));
-        const sg = Math.min(255, Math.round(Math.pow(Math.min(1, tri.g * light), 1 / 2.2) * 255));
-        const sb = Math.min(255, Math.round(Math.pow(Math.min(1, tri.b * light), 1 / 2.2) * 255));
+        const sr = Math.min(255, Math.round(Math.pow(Math.min(1, tri.r * light * (0.75 + 0.25 * sunTint.r)), 1 / 2.2) * 255));
+        const sg = Math.min(255, Math.round(Math.pow(Math.min(1, tri.g * light * (0.75 + 0.25 * sunTint.g)), 1 / 2.2) * 255));
+        const sb = Math.min(255, Math.round(Math.pow(Math.min(1, tri.b * light * (0.75 + 0.25 * sunTint.b)), 1 / 2.2) * 255));
 
         for (let i = 1; i + 1 < clipped.length; i++) {
           drawClippedTri(clipped[0], clipped[i], clipped[i + 1], sr, sg, sb, tri.a, blend);

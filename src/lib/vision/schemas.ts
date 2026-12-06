@@ -420,6 +420,25 @@ export const GEOMETRY_PROVENANCE = ["confirmed", "observed", "derived", "inferre
 const geometryProvenance = z.enum(GEOMETRY_PROVENANCE);
 const geometryId = z.string().max(60);
 
+export const LightingPreset = z.enum([
+  "daylight",
+  "golden-hour",
+  "overcast",
+  "twilight",
+  "interior",
+  "studio",
+]);
+export type LightingPreset = z.infer<typeof LightingPreset>;
+
+export const SceneSettings = z.object({
+  lightingPreset: LightingPreset.optional(),
+  sunAzimuthDeg: z.number().min(-180).max(360).optional(),
+  sunElevationDeg: z.number().min(2).max(88).optional(),
+  exposure: z.number().min(0.4).max(1.8).optional(),
+  preferredView: z.string().max(40).optional(),
+});
+export type SceneSettings = z.infer<typeof SceneSettings>;
+
 export const Geometry = z.object({
   units: z.enum(["m", "mm", "ft"]),
   floor: z.array(pt).min(3).max(128),
@@ -582,6 +601,8 @@ export const Geometry = z.object({
     definitions: z.array(z.record(z.string(), z.unknown())).max(12),
     instances: z.array(z.record(z.string(), z.unknown())).max(12),
   }).optional(),
+  /** Persistent architectural lighting, sun orientation, exposure, and camera preferences. */
+  sceneSettings: SceneSettings.optional(),
   /** Increments on every saved revision of the canonical model. */
   revision: z.number().int().min(0).optional(),
 });

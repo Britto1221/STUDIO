@@ -5,8 +5,6 @@ import * as THREE from "three";
 import Image from "next/image";
 import { Download, Save } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { ENVIRONMENT_INTENSITY, loadBundledEnvironment } from "@/lib/geometry/hdr-environment";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
@@ -16,9 +14,10 @@ import {
   createReferenceCamera, createSectionPlane, defaultOrientation, interiorStation, referenceViews, sizeReferenceCamera,
   type Orientation, type ReferenceView, type SectionPlane,
 } from "@/lib/geometry/camera-views";
-import { buildLighting, renderQuality, type QualityTier, type RenderQuality } from "@/lib/geometry/lighting";
+import { renderQuality, type QualityTier, type RenderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
 import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
+import { detectSoftwareGpu, scheduleDeferredEnvironment, stageArchitectureScene } from "@/lib/geometry/stage-scene";
 import type { StillRenderLighting, StillRenderProgress, StillRenderSamples } from "@/lib/geometry/still-render";
 import { convertGeometry, METRES_PER } from "@/lib/geometry/units";
 import { validateGeometry } from "@/lib/geometry/validate";
@@ -55,22 +54,6 @@ type Viewport = Pick<ReturnType<typeof buildReferenceScene>, "object" | "ceiling
   quality: RenderQuality;
   draw?: () => void;
 };
-
-let softwareGpu: boolean | undefined;
-/** Whether WebGL is rasterised on the CPU; asked once, from a throwaway context. */
-function detectSoftwareGpu(): boolean {
-  if (softwareGpu !== undefined) return softwareGpu;
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    softwareGpu = /swiftshader|llvmpipe|softpipe|basic render driver/i.test(name);
-  } catch {
-    softwareGpu = false;
-  }
-  return softwareGpu;
-}
 
 /** The device's own quality, read once in the browser. A choice in the viewer overrides it. */
 function deviceQuality(choice: QualityTier | "auto"): RenderQuality {
@@ -323,10 +306,6 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       setActiveTier(quality.tier);
     });
     renderer.setPixelRatio(quality.pixelRatio);
-    renderer.setClearColor(MODEL_PRESENTATIONS[presentation].background, 1);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = quality.shadows;
     // PCFSoftShadowMap is removed in this three.js; PCF with the sun's shadow radius gives the soft edge.
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -347,44 +326,28 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     const display = applyPresentation(object, presentation);
     const scene = new THREE.Scene();
     scene.add(object);
-    // Image-based light from a neutral studio room, so glass and smooth surfaces have something to reflect.
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = environment;
-    scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
-    // The bundled HDRIs replace the room once decoded: the studio for clay and drawings, daylight for materials,
-    // the same light the still sheets use. Photographed maps arrive with them; the view redraws once all are in.
-    const loading = new AbortController();
-    let daylight: THREE.Texture | null = null;
-    void Promise.all([loadBundledEnvironment(presentation === "realistic" ? "outdoor" : "studio", loading.signal), ready()])
-      .then(([equirect]) => {
-        if (loading.signal.aborted) { equirect?.dispose(); return; }
-        if (equirect) {
-          daylight = pmrem.fromEquirectangular(equirect).texture;
-          equirect.dispose();
-          scene.environment = daylight;
-        }
-        viewport.current?.draw?.();
-      });
     const bounds = new THREE.Box3().setFromObject(object);
-    const size = bounds.getSize(new THREE.Vector3());
     const sectionSurface = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: "#564e45", side: THREE.DoubleSide }));
     sectionSurface.visible = false;
     object.add(sectionSurface);
     const target = bounds.getCenter(new THREE.Vector3());
     target.y = wallTop * 0.35;
-    const span = Math.max(size.x, size.y, size.z, 0.5);
-    const lighting = buildLighting(geometry, bounds, quality);
-    scene.add(lighting.group);
-    // A ground that only takes shadows, so the building sits on something without a drawn site.
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 6, span * 6), new THREE.ShadowMaterial({ opacity: 0.22 }));
-    ground.name = "render-ground";
-    ground.userData.kind = "render-ground";
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(target.x, bounds.min.y - 0.01, bounds.getCenter(new THREE.Vector3()).z);
-    ground.receiveShadow = true;
-    ground.visible = quality.shadows;
-    scene.add(ground);
+    const stage = stageArchitectureScene({
+      scene,
+      renderer,
+      geometry,
+      bounds,
+      quality,
+      presentation,
+      groundMode: "shadow-only",
+    });
+    const deferredEnv = scheduleDeferredEnvironment({
+      renderer,
+      scene,
+      presentation,
+      ready,
+      onUpdated: () => viewport.current?.draw?.(),
+    });
     viewport.current = { renderer, scene, bounds, object, ceiling, roof, sectionSurface, quality };
     return () => {
       viewport.current = null;
@@ -400,12 +363,8 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       display.lines.forEach((line) => line.geometry.dispose());
       surfaces.forEach((surface) => surface.dispose());
       textures.forEach((texture) => texture.dispose());
-      ground.geometry.dispose();
-      (ground.material as THREE.Material).dispose();
-      loading.abort();
-      environment.dispose();
-      (daylight as THREE.Texture | null)?.dispose();
-      pmrem.dispose();
+      stage.dispose();
+      deferredEnv.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

@@ -22,7 +22,7 @@ import { applyOperations, describeModel, normaliseOperation, selectionScope, Wir
 import { MATERIAL_NAMES, type MaterialName } from "@/lib/model/materials";
 import { compileConstruction } from "./construction";
 import { ConstructionPlan, Programs } from "./construction-schema";
-import { Geometry, type Analysis, type SketchModel, type SpecFact } from "./schemas";
+import { Geometry, LightingPreset, type Analysis, type SketchModel, type SpecFact } from "./schemas";
 import { evaluateSpatialFulfillment, SpatialProgram, validateSpatialProgram } from "./spatial-program";
 
 /** Shared mutable tool-execution state for one bounded architectural reasoning session. */
@@ -706,9 +706,13 @@ const TOOLS: AnyToolSpec[] = [
     run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
       const station = interiorStation(ctx.model);
+      const pref = ctx.model.sceneSettings?.preferredView;
+      const preferredView = pref && pref in referenceViews ? (pref as ReferenceView) : undefined;
       const requestedViews: ReferenceView[] = args.views?.length
         ? args.views
-        : station ? ["perspective", "front", "interior"] : ["perspective", "front", "top"];
+        : preferredView
+          ? [...new Set<ReferenceView>([preferredView, "perspective", "front", ...(station ? (["interior"] as const) : (["top"] as const))])]
+          : station ? ["perspective", "front", "interior"] : ["perspective", "front", "top"];
       const renderImages = args.renderImages !== false;
       const rendered = renderImages ? renderModelViews(ctx.model, requestedViews) : [];
       return {
@@ -775,6 +779,33 @@ const TOOLS: AnyToolSpec[] = [
           applied: applied.applied,
           beforeCounts: before.counts,
           ...inspectionFeedback(after),
+        },
+      };
+    },
+  }),
+  defineTool({
+    name: "configure_render_settings",
+    description: "Configure lighting preset, solar azimuth/elevation, exposure, and preferred camera viewpoint on the current architectural model.",
+    schema: z.object({
+      lightingPreset: LightingPreset.optional(),
+      sunAzimuthDeg: z.number().min(-180).max(360).optional(),
+      sunElevationDeg: z.number().min(2).max(88).optional(),
+      exposure: z.number().min(0.4).max(1.8).optional(),
+      preferredView: z.string().trim().min(1).max(40).optional(),
+    }),
+    run: (args, ctx) => {
+      if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+      const operation: ModelOperation = { kind: "set_render_settings", ...args };
+      const applied = applyOperations(ctx.model, [operation]);
+      if (!applied.ok) return { ok: false, error: applied.refusals.map((r) => r.message).join(" | ") };
+      ctx.model = applied.model;
+      recordAppliedOperations(ctx, [operation]);
+      return {
+        ok: true,
+        data: {
+          sceneSettings: applied.model.sceneSettings,
+          revision: applied.model.revision,
+          summary: applied.applied[0]?.summary,
         },
       };
     },

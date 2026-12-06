@@ -272,11 +272,12 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   const chairs = new Map<string, THREE.BufferGeometry>();
   for (const form of geometry.forms ?? []) {
     const custom = own.get(form.id);
-    const component = form.kind === "component";
-    const seating = component && form.component.type === "seating";
-    const compType = component ? form.component.type : null;
-    const isTree = compType === "landscape" && form.component.type === "landscape" && form.component.shape === "tree";
-    const isWater = compType === "landscape" && form.component.type === "landscape" && form.component.shape === "water-basin";
+    const comp = form.kind === "component" ? form.component : null;
+    const component = comp !== null;
+    const seating = comp?.type === "seating";
+    const compType = comp ? comp.type : null;
+    const isTree = comp?.type === "landscape" && comp.shape === "tree";
+    const isWater = comp?.type === "landscape" && comp.shape === "water-basin";
     const kind: SurfaceKind = custom ? surfaceKind(custom.material) : compType === "truss" || compType === "louver" ? "metal"
       : compType === "furniture" ? "timber"
       : compType === "fixture" ? "render"

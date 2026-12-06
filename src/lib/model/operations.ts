@@ -3,7 +3,7 @@ import { z } from "zod";
 import { validateGeometry, polygonArea } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
 import { METRES_PER } from "@/lib/geometry/units";
-import type { Geometry } from "@/lib/vision/schemas";
+import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/schemas";
 import { Programs } from "@/lib/vision/construction-schema";
 import { compileProgramsToForms } from "@/lib/vision/construction";
 import { compileMasses } from "@/lib/vision/massing";
@@ -63,7 +63,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_form"), form: FormSchema }),
-  z.object({ kind: z.literal("add_assembly"), id: Id, label: z.string().trim().min(1).max(60), role: z.string().trim().min(1).max(40), parentId: Id.optional() }),
+  z.object({ kind: z.literal("add_assembly"), id: Id, label: z.string().trim().min(1).max(60), role: z.enum(ASSEMBLY_ROLES), parentId: Id.optional() }),
   z.object({ kind: z.literal("remove_form"), formId: Id, acknowledge: z.boolean().optional() }),
   z.object({
     kind: z.literal("set_form_parameter"), formId: Id,
@@ -111,6 +111,14 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("set_program_variable"), instanceKey: Id.optional(), definitionKey: Id.optional(),
     variable: Id, value: z.number().finite(), acknowledge: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal("set_render_settings"),
+    lightingPreset: LightingPreset.optional(),
+    sunAzimuthDeg: z.number().min(-180).max(360).optional(),
+    sunElevationDeg: z.number().min(2).max(88).optional(),
+    exposure: z.number().min(0.4).max(1.8).optional(),
+    preferredView: z.string().trim().min(1).max(40).optional(),
   }),
 ]);
 export type ModelOperation = z.infer<typeof ModelOperation>;
@@ -201,6 +209,11 @@ export const WireOperation = z.object({
   radialRadius: z.number().nullable().optional(),
   radialStep: z.number().nullable().optional(),
   radialCount: z.number().int().nullable().optional(),
+  lightingPreset: LightingPreset.nullable().optional(),
+  sunAzimuthDeg: z.number().min(-180).max(360).nullable().optional(),
+  sunElevationDeg: z.number().min(2).max(88).nullable().optional(),
+  exposure: z.number().min(0.4).max(1.8).nullable().optional(),
+  preferredView: z.string().max(40).nullable().optional(),
   acknowledge: z.boolean().nullable().optional(),
 });
 export type WireOperation = z.infer<typeof WireOperation>;
@@ -889,6 +902,29 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       }
       const targets = [...new Set([...oldFormIds, ...oldAssemblySet, ...compiled.forms.map((f) => f.id), ...compiled.assemblies.map((a) => a.id), "programs"])];
       return { ok: true, model: next, targets, summary: `Set program variable ${op.variable} to ${op.value} on ${matchedKeys.join(", ")}.` };
+    }
+    case "set_render_settings": {
+      const nextSettings = {
+        ...(model.sceneSettings ?? {}),
+        ...(op.lightingPreset !== undefined ? { lightingPreset: op.lightingPreset } : {}),
+        ...(op.sunAzimuthDeg !== undefined ? { sunAzimuthDeg: op.sunAzimuthDeg } : {}),
+        ...(op.sunElevationDeg !== undefined ? { sunElevationDeg: op.sunElevationDeg } : {}),
+        ...(op.exposure !== undefined ? { exposure: op.exposure } : {}),
+        ...(op.preferredView !== undefined ? { preferredView: op.preferredView } : {}),
+      };
+      if (!Object.keys(nextSettings).length) {
+        return { ok: false, message: "Specify at least one render setting (lightingPreset, sunAzimuthDeg, sunElevationDeg, exposure, preferredView)." };
+      }
+      const next = structuredClone(model);
+      next.sceneSettings = nextSettings;
+      const summaryParts = [
+        op.lightingPreset ? `preset ${op.lightingPreset}` : null,
+        op.sunAzimuthDeg !== undefined ? `azimuth ${op.sunAzimuthDeg}°` : null,
+        op.sunElevationDeg !== undefined ? `elevation ${op.sunElevationDeg}°` : null,
+        op.exposure !== undefined ? `exposure ${op.exposure}` : null,
+        op.preferredView ? `view ${op.preferredView}` : null,
+      ].filter(Boolean);
+      return { ok: true, model: next, targets: ["sceneSettings"], summary: `Configured render settings (${summaryParts.join(", ")}).` };
     }
   }
 }

@@ -201,7 +201,7 @@ export async function POST(request: Request) {
         runProviderCall: (_turn, send) => budgetChatCall(sb, ai, conversationId, send),
         onToolCall: (name, args) => {
           const isPlacement = name === "place_taj_dome_shell" || name === "place_taj_dome_assembly" || name === "place_taj_minaret_assembly" || name === "place_rakuraku_handrail" || name === "place_rakuraku_window" || name === "place_rakuraku_folded_roof" || name === "place_rakuraku_parapet";
-          const isMutation = name === "execute_construction_program" || name === "apply_targeted_correction" || isPlacement;
+          const isMutation = name === "execute_construction_program" || name === "apply_targeted_correction" || name === "configure_render_settings" || isPlacement;
           const blockedMonument = activeSourceMonument && isMutation;
           const blockedReplace = Boolean(activeGeometry) && name === "execute_construction_program";
           const safeArgs = name === "apply_targeted_correction" && Array.isArray(args.operations)

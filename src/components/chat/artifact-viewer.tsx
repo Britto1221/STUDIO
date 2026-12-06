@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { Camera, Download, Maximize2, RotateCcw, X } from "lucide-react";
+import { Camera, Download, Maximize2, RotateCcw, Sun, X } from "lucide-react";
 import {
   createReferenceCamera,
   defaultOrientation,
@@ -12,12 +11,13 @@ import {
   sizeReferenceCamera,
   type ReferenceView,
 } from "@/lib/geometry/camera-views";
-import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
-import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
+import { renderQuality } from "@/lib/geometry/lighting";
+import { applyPresentation, type ModelPresentation } from "@/lib/geometry/presentation";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
+import { detectSoftwareGpu, scheduleDeferredEnvironment, stageArchitectureScene } from "@/lib/geometry/stage-scene";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { exportModelGlb } from "@/features/vision/export/model";
-import type { Geometry } from "@/lib/vision/schemas";
+import type { Geometry, LightingPreset } from "@/lib/vision/schemas";
 import { cn } from "@/lib/utils";
 
 type DisplayMode = ModelPresentation | "wireframe";
@@ -41,6 +41,14 @@ const DISPLAY_MODES: { id: DisplayMode; label: string }[] = [
   { id: "wireframe", label: "Wire" },
 ];
 
+const LIGHTING_PRESET_BUTTONS: { id: LightingPreset; label: string }[] = [
+  { id: "daylight", label: "Daylight" },
+  { id: "golden-hour", label: "Golden" },
+  { id: "overcast", label: "Overcast" },
+  { id: "twilight", label: "Twilight" },
+  { id: "studio", label: "Studio" },
+];
+
 export function FullScreenArtifactViewer({
   title,
   geometry,
@@ -53,12 +61,15 @@ export function FullScreenArtifactViewer({
   onAttachSnapshot?: (dataUrl: string) => boolean | void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<ReferenceView>("perspective");
+  const initialPref = geometry.sceneSettings?.preferredView;
+  const initialView: ReferenceView = initialPref && initialPref in referenceViews ? (initialPref as ReferenceView) : "perspective";
+  const [view, setView] = useState<ReferenceView>(initialView);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("realistic");
+  const [lightingPreset, setLightingPreset] = useState<LightingPreset>(geometry.sceneSettings?.lightingPreset ?? "daylight");
   const [webglError, setWebglError] = useState<string>("");
   const [resetTick, setResetTick] = useState(0);
   const captureFnRef = useRef<(() => string | null) | null>(null);
-  const cameraViewRef = useRef<ReferenceView>("perspective");
+  const cameraViewRef = useRef<ReferenceView>(initialView);
   const setCameraRef = useRef<((view: ReferenceView) => void) | null>(null);
   const validGeometry = validateGeometry(geometry).ok;
 
@@ -72,12 +83,15 @@ export function FullScreenArtifactViewer({
       try { return operation(); }
       finally { probe.phases.push({ name, start: Math.round(start), ms: Math.round(performance.now() - start) }); }
     }
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     const quality = renderQuality({
       width: window.innerWidth,
       devicePixelRatio: window.devicePixelRatio || 1,
       cores: navigator.hardwareConcurrency,
-      memoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+      memoryGb: nav.deviceMemory,
       coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+      saveData: nav.connection?.saveData,
+      softwareGpu: detectSoftwareGpu(),
     });
 
     let renderer: THREE.WebGLRenderer;
@@ -91,10 +105,6 @@ export function FullScreenArtifactViewer({
     queueMicrotask(() => setWebglError(""));
     const presentation: ModelPresentation = displayMode === "wireframe" ? "clay" : displayMode;
     renderer.setPixelRatio(quality.pixelRatio);
-    renderer.setClearColor(MODEL_PRESENTATIONS[presentation].background, 1);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = quality.shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     // The viewer rebuilds this scene when geometry or presentation changes.
@@ -128,14 +138,19 @@ export function FullScreenArtifactViewer({
 
     const scene = new THREE.Scene();
     scene.add(object);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const env = measure("viewer.environment", () => pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
-    scene.environment = env;
 
     const bounds = measure("viewer.bounds", () => new THREE.Box3().setFromObject(object));
     if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 3, 4));
-    const lighting = buildLighting(geometry, bounds, quality);
-    scene.add(lighting.group);
+    const stage = measure("viewer.stage", () => stageArchitectureScene({
+      scene,
+      renderer,
+      geometry,
+      bounds,
+      quality,
+      presentation,
+      lightingPreset,
+      groundMode: "apron",
+    }));
 
     const initialView = cameraViewRef.current;
     const orientation = defaultOrientation(initialView, { axis: "x", position: 50, flipped: false });
@@ -179,10 +194,16 @@ export function FullScreenArtifactViewer({
       probe?.phases.push({ name: "viewer.workload", shadowUpdate, ...renderer.info.render });
     };
     controls.addEventListener("change", requestRender);
-    void ready().then(() => {
-      if (disposed) return;
-      renderer.shadowMap.needsUpdate = quality.shadows;
-      requestRender();
+    const deferredEnv = scheduleDeferredEnvironment({
+      renderer,
+      scene,
+      presentation,
+      ready,
+      onUpdated: () => {
+        if (disposed) return;
+        renderer.shadowMap.needsUpdate = quality.shadows;
+        requestRender();
+      },
     });
     requestRender();
 
@@ -231,13 +252,13 @@ export function FullScreenArtifactViewer({
       textures.forEach((t) => t.dispose());
       applied.materials.forEach((m) => m.dispose());
       applied.lines.forEach((l) => l.geometry.dispose());
-      env.dispose();
-      pmrem.dispose();
+      stage.dispose();
+      deferredEnv.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [geometry, validGeometry, displayMode, resetTick]);
+  }, [geometry, validGeometry, displayMode, lightingPreset, resetTick]);
 
   useEffect(() => {
     cameraViewRef.current = view;
@@ -392,6 +413,29 @@ export function FullScreenArtifactViewer({
               {m.label}
             </button>
           ))}
+          {displayMode === "realistic" ? (
+            <>
+              <span className="ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
+                <Sun className="size-3" />
+                Light:
+              </span>
+              {LIGHTING_PRESET_BUTTONS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setLightingPreset(p.id)}
+                  className={cn(
+                    "h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition-colors",
+                    lightingPreset === p.id
+                      ? "border-accent bg-accent/15 text-ink"
+                      : "border-line bg-surface text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </>
+          ) : null}
         </div>
       </footer>
     </div>

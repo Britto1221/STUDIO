@@ -73,9 +73,13 @@ function random(seed: number) {
 }
 
 const SIZE = 128;
+const PATTERN_BYTES = new Map<SurfaceKind, Uint8Array>();
+const NORMAL_BYTES = new Map<SurfaceKind, Uint8Array | null>();
 
 /** Greyscale pattern for one surface kind, 0..255, mostly near white so the colour is kept. */
 export function surfacePattern(kind: SurfaceKind): Uint8Array {
+  const cached = PATTERN_BYTES.get(kind);
+  if (cached) return cached;
   const data = new Uint8Array(SIZE * SIZE * 4);
   const rand = random(kind.length * 7919 + kind.charCodeAt(0));
   const grain = Array.from({ length: SIZE * SIZE }, () => rand());
@@ -127,6 +131,7 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
       data[i + 3] = 255;
     }
   }
+  PATTERN_BYTES.set(kind, data);
   return data;
 }
 
@@ -134,8 +139,12 @@ const RELIEF: Partial<Record<SurfaceKind, number>> = { brick: 2.2, stone: 1.6, s
 
 /** Tangent-space normals from a pattern's brightness: joints and grain read as relief under grazing light. */
 export function surfaceNormals(kind: SurfaceKind): Uint8Array | null {
+  if (NORMAL_BYTES.has(kind)) return NORMAL_BYTES.get(kind) ?? null;
   const strength = RELIEF[kind];
-  if (!strength) return null;
+  if (!strength) {
+    NORMAL_BYTES.set(kind, null);
+    return null;
+  }
   const height = surfacePattern(kind);
   const at = (x: number, y: number) => height[(((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)) * 4] / 255;
   const data = new Uint8Array(SIZE * SIZE * 4);
@@ -148,6 +157,7 @@ export function surfaceNormals(kind: SurfaceKind): Uint8Array | null {
     data[i + 2] = Math.round((1 / length * 0.5 + 0.5) * 255);
     data[i + 3] = 255;
   }
+  NORMAL_BYTES.set(kind, data);
   return data;
 }
 

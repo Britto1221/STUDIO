@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Geometry } from "@/lib/vision/schemas";
+import type { Geometry, LightingPreset } from "@/lib/vision/schemas";
 import { convertGeometry } from "./units";
 import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
 
@@ -81,28 +81,192 @@ export function sunDirection(azimuthDeg = 315, elevationDeg = 50) {
   return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).normalize();
 }
 
-export type Lighting = { group: THREE.Group; sun: THREE.DirectionalLight; interior: THREE.PointLight[] };
+export type LightingPresetSpec = {
+  preset: LightingPreset;
+  label: string;
+  azimuthDeg: number;
+  elevationDeg: number;
+  sunColor: number;
+  sunIntensity: number;
+  fillColor: number;
+  fillIntensity: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemiIntensity: number;
+  interiorIntensity: number;
+  exposure: number;
+  background: number;
+  skyTop: number;
+  skyHorizon: number;
+  fogDensity: number;
+  groundColor: number;
+};
+
+export const LIGHTING_PRESETS: Record<LightingPreset, LightingPresetSpec> = {
+  daylight: {
+    preset: "daylight",
+    label: "Daylight",
+    azimuthDeg: 315,
+    elevationDeg: 50,
+    sunColor: 0xfff1dc,
+    sunIntensity: 2.9,
+    fillColor: 0xdbe6f2,
+    fillIntensity: 0.65,
+    hemiSky: 0xe6eff7,
+    hemiGround: 0x9b8f7e,
+    hemiIntensity: 0.65,
+    interiorIntensity: 6,
+    exposure: 1,
+    background: 0xe7edf1,
+    skyTop: 0xdbe4ea,
+    skyHorizon: 0xf0f4f7,
+    fogDensity: 0.0045,
+    groundColor: 0xd6d0c4,
+  },
+  "golden-hour": {
+    preset: "golden-hour",
+    label: "Golden Hour",
+    azimuthDeg: 285,
+    elevationDeg: 18,
+    sunColor: 0xffc88a,
+    sunIntensity: 3.1,
+    fillColor: 0xb7c9e6,
+    fillIntensity: 0.55,
+    hemiSky: 0xffdfc2,
+    hemiGround: 0x7b6a58,
+    hemiIntensity: 0.58,
+    interiorIntensity: 9,
+    exposure: 1.06,
+    background: 0xecdcc9,
+    skyTop: 0xd6c4b8,
+    skyHorizon: 0xf4dec5,
+    fogDensity: 0.0055,
+    groundColor: 0xc8bfb0,
+  },
+  overcast: {
+    preset: "overcast",
+    label: "Overcast",
+    azimuthDeg: 325,
+    elevationDeg: 64,
+    sunColor: 0xf3f5f8,
+    sunIntensity: 1.45,
+    fillColor: 0xd9e1ea,
+    fillIntensity: 0.95,
+    hemiSky: 0xeaf0f6,
+    hemiGround: 0xa4a09a,
+    hemiIntensity: 1.05,
+    interiorIntensity: 7.5,
+    exposure: 1.02,
+    background: 0xdce2e8,
+    skyTop: 0xd0d8df,
+    skyHorizon: 0xe4e9ee,
+    fogDensity: 0.006,
+    groundColor: 0xcdc8be,
+  },
+  twilight: {
+    preset: "twilight",
+    label: "Twilight",
+    azimuthDeg: 295,
+    elevationDeg: 9,
+    sunColor: 0xff9f68,
+    sunIntensity: 1.2,
+    fillColor: 0x6f8fc2,
+    fillIntensity: 0.72,
+    hemiSky: 0x5c7aa6,
+    hemiGround: 0x4b4744,
+    hemiIntensity: 0.52,
+    interiorIntensity: 15,
+    exposure: 1.15,
+    background: 0x263447,
+    skyTop: 0x1c2838,
+    skyHorizon: 0x455873,
+    fogDensity: 0.0065,
+    groundColor: 0x7d7a74,
+  },
+  interior: {
+    preset: "interior",
+    label: "Interior",
+    azimuthDeg: 315,
+    elevationDeg: 45,
+    sunColor: 0xfff5e4,
+    sunIntensity: 1.8,
+    fillColor: 0xe6edf4,
+    fillIntensity: 0.8,
+    hemiSky: 0xf1f4f8,
+    hemiGround: 0x9b8e7b,
+    hemiIntensity: 0.85,
+    interiorIntensity: 16,
+    exposure: 1.12,
+    background: 0xe9e6df,
+    skyTop: 0xdedad2,
+    skyHorizon: 0xeeebe5,
+    fogDensity: 0.003,
+    groundColor: 0xd9d3c7,
+  },
+  studio: {
+    preset: "studio",
+    label: "Studio",
+    azimuthDeg: 320,
+    elevationDeg: 52,
+    sunColor: 0xffffff,
+    sunIntensity: 2.6,
+    fillColor: 0xe5ebf2,
+    fillIntensity: 0.9,
+    hemiSky: 0xf5f7fa,
+    hemiGround: 0xa6a39e,
+    hemiIntensity: 0.85,
+    interiorIntensity: 4,
+    exposure: 1,
+    background: 0xf1f1ee,
+    skyTop: 0xe8e9eb,
+    skyHorizon: 0xf5f5f3,
+    fogDensity: 0.0025,
+    groundColor: 0xe2dfd8,
+  },
+};
+
+export function lightingPresetSpec(
+  sceneSettings?: Geometry["sceneSettings"],
+  overridePreset?: LightingPreset,
+): LightingPresetSpec {
+  const preset = overridePreset ?? sceneSettings?.lightingPreset ?? "daylight";
+  const base = LIGHTING_PRESETS[preset] ?? LIGHTING_PRESETS.daylight;
+  return {
+    ...base,
+    azimuthDeg: sceneSettings?.sunAzimuthDeg ?? base.azimuthDeg,
+    elevationDeg: sceneSettings?.sunElevationDeg ?? base.elevationDeg,
+    exposure: sceneSettings?.exposure ?? base.exposure,
+  };
+}
+
+export type Lighting = { group: THREE.Group; sun: THREE.DirectionalLight; interior: THREE.PointLight[]; spec: LightingPresetSpec };
 
 /**
  * Daylight (sky and ground bounce, a directional sun whose shadow camera fits the building) and warm interior
  * lights in the largest rooms. Everything is added to one group, so the viewer can remove and dispose it.
  */
-export function buildLighting(input: Geometry, bounds: THREE.Box3, quality: RenderQuality): Lighting {
+export function buildLighting(
+  input: Geometry,
+  bounds: THREE.Box3,
+  quality: RenderQuality,
+  options: { preset?: LightingPreset } = {},
+): Lighting {
   const geometry = convertGeometry(input, "m");
+  const spec = lightingPresetSpec(geometry.sceneSettings, options.preset);
   const group = new THREE.Group();
   group.name = "lighting";
-  group.add(new THREE.HemisphereLight(0xe6eff7, 0x9b8f7e, 0.65));
+  group.add(new THREE.HemisphereLight(spec.hemiSky, spec.hemiGround, spec.hemiIntensity));
 
   const centre = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
   const radius = Math.max(size.length() / 2, 1);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.9);
+  const sun = new THREE.DirectionalLight(spec.sunColor, spec.sunIntensity);
   sun.name = "sun";
-  sun.position.copy(centre).addScaledVector(sunDirection(), radius * 2.5);
+  sun.position.copy(centre).addScaledVector(sunDirection(spec.azimuthDeg, spec.elevationDeg), radius * 2.5);
   sun.target.position.copy(centre);
-  const skyFill = new THREE.DirectionalLight(0xdbe6f2, 0.65);
+  const skyFill = new THREE.DirectionalLight(spec.fillColor, spec.fillIntensity);
   skyFill.name = "sky-fill";
-  skyFill.position.copy(centre).addScaledVector(sunDirection(135, 32), radius * 2.5);
+  skyFill.position.copy(centre).addScaledVector(sunDirection((spec.azimuthDeg + 180) % 360, Math.max(20, spec.elevationDeg * 0.65)), radius * 2.5);
   skyFill.target.position.copy(centre);
   group.add(sun, sun.target, skyFill, skyFill.target);
   if (quality.shadows) {
@@ -130,11 +294,11 @@ export function buildLighting(input: Geometry, bounds: THREE.Box3, quality: Rend
     .slice(0, quality.interiorLights);
   const interior = rooms.map(({ slab, area }) => {
     const [cx, cy] = insidePoint(slab.outline, slab.holes);
-    const light = new THREE.PointLight(0xffd9a8, 6, Math.sqrt(area) * 2.2, 2);
+    const light = new THREE.PointLight(0xffd9a8, spec.interiorIntensity, Math.sqrt(area) * 2.4, 2);
     light.name = `interior:${slab.spaceId}`;
     light.position.set(cx, slab.base + levelHeight(slab.base) * 0.8, -cy);
     group.add(light);
     return light;
   });
-  return { group, sun, interior };
+  return { group, sun, interior, spec };
 }
