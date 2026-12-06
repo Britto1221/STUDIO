@@ -65,10 +65,24 @@ export function FullScreenArtifactViewer({
   useEffect(() => {
     const container = hostRef.current;
     if (!container || !validGeometry) return;
+    const probe = (window as unknown as { __studioPerformanceProbe?: { phases: unknown[] } }).__studioPerformanceProbe;
+    function measure<T>(name: string, operation: () => T): T {
+      if (!probe) return operation();
+      const start = performance.now();
+      try { return operation(); }
+      finally { probe.phases.push({ name, start: Math.round(start), ms: Math.round(performance.now() - start) }); }
+    }
+    const quality = renderQuality({
+      width: window.innerWidth,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      cores: navigator.hardwareConcurrency,
+      memoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+    });
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer = measure("viewer.renderer", () => new THREE.WebGLRenderer({ antialias: quality.antialias, preserveDrawingBuffer: true }));
     } catch {
       queueMicrotask(() => setWebglError("WebGL is unavailable on this browser or device."));
       return;
@@ -76,23 +90,23 @@ export function FullScreenArtifactViewer({
 
     queueMicrotask(() => setWebglError(""));
     const presentation: ModelPresentation = displayMode === "wireframe" ? "clay" : displayMode;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(quality.pixelRatio);
     renderer.setClearColor(MODEL_PRESENTATIONS[presentation].background, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = quality.shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;";
     container.replaceChildren(renderer.domElement);
 
-    const { object, materials, textures, ready } = buildReferenceScene(geometry, {
-      textures: presentation === "realistic",
-      relief: presentation === "realistic",
-      library: presentation === "realistic" ? "/materials" : undefined,
-      detail: 4,
-    });
-    const applied = applyPresentation(object, presentation);
+    const { object, materials, textures, ready } = measure("viewer.scene", () => buildReferenceScene(geometry, {
+      textures: quality.textures && presentation === "realistic",
+      relief: quality.relief && presentation === "realistic",
+      library: quality.textures && presentation === "realistic" ? "/materials" : undefined,
+      detail: quality.tier === "low" ? 3 : 4,
+    }));
+    const applied = measure("viewer.presentation", () => applyPresentation(object, presentation));
     if (displayMode === "wireframe") {
       object.traverse((node) => {
         if (node instanceof THREE.Mesh) {
@@ -111,16 +125,11 @@ export function FullScreenArtifactViewer({
     const scene = new THREE.Scene();
     scene.add(object);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const env = measure("viewer.environment", () => pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
     scene.environment = env;
 
-    const bounds = new THREE.Box3().setFromObject(object);
+    const bounds = measure("viewer.bounds", () => new THREE.Box3().setFromObject(object));
     if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 3, 4));
-    const quality = renderQuality({
-      width: window.innerWidth,
-      devicePixelRatio: window.devicePixelRatio || 1,
-      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
-    });
     const lighting = buildLighting(geometry, bounds, quality);
     scene.add(lighting.group);
 
@@ -161,7 +170,8 @@ export function FullScreenArtifactViewer({
       raf = 0;
       if (disposed) return;
       controls.update();
-      renderer.render(scene, camSetup.camera);
+      measure("viewer.render", () => renderer.render(scene, camSetup.camera));
+      probe?.phases.push({ name: "viewer.workload", ...renderer.info.render });
     };
     controls.addEventListener("change", requestRender);
     void ready().then(requestRender);

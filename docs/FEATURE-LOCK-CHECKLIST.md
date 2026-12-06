@@ -89,6 +89,8 @@ Two sandboxed synthetic builds failed with `EPERM` creating directories under `.
 
 The chat viewer now disposes scene geometries and its WebGL context on close. A separate synthetic open–close–reopen journey passed on desktop and mobile after that change; its probe still recorded maximum long tasks of 2,991 ms and 3,370 ms respectively. The change addresses a concrete cleanup omission, not a demonstrated cause of the earlier timeouts. The full 58-pass/38-skip run predates this viewer change.
 
+The subsequent opt-in Chromium CPU profile and phase instrumentation identify drawing as a major contributor, rather than identifying cleanup as the main cause. In one measured run the first desktop realistic frame submitted 540 calls and 7,650 triangles; the synchronous `renderer.render` call took 883 ms, while the enclosing long task lasted 5,095 ms. On emulated mobile the corresponding values were 540 calls, 7,650 triangles, 806 ms and 5,281 ms. Other rendering frames also coincided with multi-second long tasks. CPU profiles sampled WebGL texture uploads, but much time was attributed to browser/native work. These are instrumented Chromium fixture runs, not measurements on actual mobile hardware. The chat viewer now applies the existing device quality settings to pixel ratio, shadows, textures, relief and detail; desktop and mobile open–close–reopen tests passed, but these measurements do not establish that the stalls were fixed. CPU profiles are written to the Playwright output directory only when `E2E_CPU_PROFILE=1`.
+
 ## Immediate ordered work
 
 1. **Implemented and tested:** floor-plate union for overlapping plates, holes, levels and units in inspection and chat. Area is a gross floor-plate estimate, not proof of functional space.
