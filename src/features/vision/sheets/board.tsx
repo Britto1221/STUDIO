@@ -26,7 +26,7 @@ export function SheetBoard({ title, kind, size, orientation, sections }: {
             const swatches = id === "colours" ? [...new Set(text?.match(/#[0-9a-f]{6}\b/gi))].slice(0, 12) : [];
             return (
               <section className="vision-sheet-section" data-main={id === recipe.main} key={id}>
-                <h4>{sheetSections[id].label}</h4>
+                <h4>{id === "plans" && image?.label === "Overhead model view with roof hidden" ? "Overhead model view" : sheetSections[id].label}</h4>
                 {image ? (
                   <div className="vision-sheet-image">
                     {/* The original high-resolution local or private image is used for printing. */}

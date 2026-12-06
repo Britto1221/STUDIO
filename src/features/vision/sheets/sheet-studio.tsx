@@ -11,7 +11,7 @@ import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
 import { sheetPdf } from "./pdf-export";
 import {
-  sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
+  modelPalette, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
   type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
 } from "./model";
 
@@ -43,7 +43,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [modelView, setModelView] = useState<{ geometry: Geometry; exterior: SheetImage; elevation: SheetImage }>();
+  const [modelView, setModelView] = useState<{ geometry: Geometry; exterior: SheetImage; elevation: SheetImage; overhead: SheetImage }>();
   const [modelViewError, setModelViewError] = useState("");
   const preview = useRef<HTMLDivElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
@@ -71,8 +71,11 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
       urls.push(exterior);
       const elevation = URL.createObjectURL(images.elevation);
       urls.push(elevation);
+      const overhead = URL.createObjectURL(images.overhead);
+      urls.push(overhead);
       setModelView({ geometry, exterior: { src: exterior, label: "Exterior view generated from the current model" },
-        elevation: { src: elevation, label: "Front elevation generated from the current model" } });
+        elevation: { src: elevation, label: "Front elevation generated from the current model" },
+        overhead: { src: overhead, label: "Overhead model view with roof hidden" } });
       setModelViewError("");
     }).catch(() => { if (!disposed) setModelViewError("The model view could not be generated. You can choose an image for the sheet."); });
     return () => { disposed = true; urls.forEach((url) => URL.revokeObjectURL(url)); };
@@ -86,14 +89,15 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const section = sheetSections[sectionId];
   const remainingSections = sheetSectionIds.filter((id) => !recipe.sections.some((preferred) => preferred === id));
   const draft = useMemo(() => sheetDraft(spec, confirmedFacts), [spec, confirmedFacts]);
+  const palette = useMemo(() => modelPalette(geometry), [geometry]);
   const title = draftState.title ?? (projectTitle || "Untitled project").slice(0, sheetTitleLimit);
   const getText = (id: SheetSectionId) => {
-    const proposed = recipe.sections.some((preferred) => preferred === id) || spec?.sheetContent?.sections[id]?.trim();
-    return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? "" : "");
+    const proposed = recipe.sections.some((preferred) => preferred === id) || (id === "colours" && recipe.sections.some((preferred) => preferred === "materials")) || spec?.sheetContent?.sections[id]?.trim();
+    return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? palette[id] ?? "" : "");
   };
   const getImage = (id: SheetSectionId) => localImages[id] ?? assets.find((asset) => asset.id === draftState.sections?.[id]?.assetId)
     ?? (recipe.sections.some((section) => section === id) && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry
-      ? id === "exterior" ? modelView.exterior : id === "sections_elevations" ? modelView.elevation : undefined : undefined);
+      ? id === "exterior" ? modelView.exterior : id === "sections_elevations" ? modelView.elevation : id === "plans" ? modelView.overhead : undefined : undefined);
   const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id) }))
     .filter(({ text, image }) => text || image);
   const { width, height } = sheetDimensions(size, orientation);

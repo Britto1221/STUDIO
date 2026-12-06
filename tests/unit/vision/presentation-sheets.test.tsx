@@ -4,8 +4,27 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it } from "vitest";
 import { SheetStudio } from "@/features/vision/sheets/sheet-studio";
 import { SheetDraft, type SpecFact } from "@/lib/vision/schemas";
+import { modelPalette } from "@/features/vision/sheets/model";
+import { compileConstruction } from "@/lib/vision/construction";
+import { benchmarks } from "../../fixtures/architecture/benchmarks";
+import { SheetBoard } from "@/features/vision/sheets/board";
 
 afterEach(cleanup);
+
+it("labels an automatically captured overhead view without presenting it as a measured plan", () => {
+  render(<SheetBoard title="Study" kind="competition_sheet" size="A4" orientation="landscape" sections={[{ id: "plans", image: { src: "/model.png", label: "Overhead model view with roof hidden" } }]} />);
+  expect(screen.getByRole("heading", { name: "Overhead model view" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Architectural plans" })).toBeNull();
+});
+
+it("derives only actual model display colours and explicit material assignments", () => {
+  const built = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
+  if (!built.geometry) throw new Error("Fixture model did not compile");
+  const palette = modelPalette({ ...built.geometry, elementMaterials: [{ elementId: "wall-1", material: "brick", color: "#b5654a" }] });
+  expect(palette.materials).toBe("Model material assignments: brick");
+  expect(palette.colours).toContain(built.geometry.materials.walls.toLowerCase());
+  expect(modelPalette()).toEqual({});
+});
 
 it("uses confirmed facts and lets users edit their title, copy, and image selection", () => {
   const facts: SpecFact[] = [

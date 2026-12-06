@@ -4,7 +4,7 @@ import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import type { Geometry } from "@/lib/vision/schemas";
 
 /** Render bounded views from one model revision without changing the editor camera. */
-export async function presentationModelViews(geometry: Geometry): Promise<{ exterior: Blob; elevation: Blob }> {
+export async function presentationModelViews(geometry: Geometry): Promise<{ exterior: Blob; elevation: Blob; overhead: Blob }> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
   const geometries = new Set<THREE.BufferGeometry>();
@@ -24,7 +24,7 @@ export async function presentationModelViews(geometry: Geometry): Promise<{ exte
     const bounds = new THREE.Box3().setFromObject(built.object);
     if (bounds.isEmpty()) throw new Error("The model has no visible geometry to capture.");
     await built.ready();
-    const capture = async (view: "perspective" | "front") => {
+    const capture = async (view: "perspective" | "front" | "top") => {
       const camera = createReferenceCamera(bounds, view, defaultOrientation(view, { axis: "x", position: 50, flipped: false }));
       sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
       renderer.render(scene, camera.camera);
@@ -32,7 +32,10 @@ export async function presentationModelViews(geometry: Geometry): Promise<{ exte
     };
     const exterior = await capture("perspective");
     const elevation = await capture("front");
-    return { exterior, elevation };
+    built.roof.visible = false;
+    built.ceiling.visible = false;
+    const overhead = await capture("top");
+    return { exterior, elevation, overhead };
   } finally {
     geometries.forEach((item) => item.dispose());
     built?.materials.forEach((item) => item.dispose());

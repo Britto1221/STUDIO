@@ -108,6 +108,7 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
     await expect(elevation).toBeVisible();
     await elevation.evaluate((image: HTMLImageElement) => image.decode());
     expect(await elevation.getAttribute("src")).not.toEqual(await modelImage.getAttribute("src"));
+    await expect(page.getByRole("img", { name: "Overhead model view with roof hidden" })).toBeVisible();
     await page.getByLabel("Edit section").selectOption("exterior");
     await page.getByLabel("Exterior visualisation", { exact: true }).fill("Model-derived exterior view.");
     await expect(modelImage).toBeVisible();
