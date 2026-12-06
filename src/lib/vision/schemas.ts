@@ -553,13 +553,14 @@ export const Geometry = z.object({
   slabs: z.array(z.object({
     id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(400),
     holes: z.array(z.array(pt).min(3).max(400)).max(12).optional(),
-    role: z.literal("roof").optional(),
+    role: z.enum(["roof", "site"]).optional(),
     base: z.number().min(0), thickness: z.number().positive(), provenance: geometryProvenance,
     levelId: geometryId.optional(),
   })).max(160).optional(),
   /** Architectural rooms: one space on one storey, its floor slab and the walls around it. */
   rooms: z.array(z.object({
     id: geometryId, label: z.string().max(120), levelId: geometryId, slabId: geometryId.optional(),
+    programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/).optional(), outline: z.array(pt).min(3).max(32).optional(),
     wallIds: z.array(geometryId).max(1200), provenance: geometryProvenance,
   })).max(160).optional(),
   /** Flight of steps along a straight or curved path, rising from base to top. */

@@ -38,6 +38,7 @@ export type InspectionFinding = {
 
 export type InspectionReport = {
   ok: boolean;
+  spatial?: ReturnType<typeof evaluateSpatialFulfillment>;
   findings: InspectionFinding[];
   counts: { error: number; issue: number; note: number };
   dimensions: {
@@ -387,10 +388,8 @@ export function inspectModel(
     });
   }
 
-  if (options.spatialProgram) {
-    const spatial = evaluateSpatialFulfillment(options.spatialProgram, model);
-    for (const f of spatial.findings) push(f);
-  }
+  const spatial = options.spatialProgram ? evaluateSpatialFulfillment(options.spatialProgram, model) : undefined;
+  for (const finding of spatial?.findings ?? []) push(finding);
 
   // Compute bounding dimensions cleanly
   const allPts = [
@@ -417,6 +416,7 @@ export function inspectModel(
 
   return {
     ok: counts.error === 0,
+    ...(spatial ? { spatial } : {}),
     findings,
     counts,
     dimensions: {

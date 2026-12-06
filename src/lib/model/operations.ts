@@ -2,6 +2,7 @@ import { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
 import { validateGeometry, polygonArea } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
+import { roomBoundary, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { METRES_PER } from "@/lib/geometry/units";
 import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/schemas";
 import { Programs } from "@/lib/vision/construction-schema";
@@ -37,6 +38,10 @@ const COMPONENT_FIELDS = ["rotation", "radius", "topRadius", "height", "rise", "
   "slopeDeg", "tiltDeg", "railing"] as const;
 
 export const ModelOperation = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("add_room"), levelId: Id, name: z.string().trim().min(1).max(80),
+    programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(24) }),
+  z.object({ kind: z.literal("add_site_area"), name: z.string().trim().min(1).max(80),
+    programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(24) }),
   z.object({
     kind: z.literal("add_wall"), id: Id.optional(), a: Point, b: Point, thickness: z.number().positive().max(2),
     height: Length, base: z.number().min(0).max(200).optional(), levelId: Id.optional(), glazed: z.boolean().optional(),
@@ -45,7 +50,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set_wall_height"), wallId: Id, height: Length, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("move_wall_end"), wallId: Id, end: z.enum(["a", "b"]), to: Point, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_wall"), wallId: Id, acknowledge: z.boolean().optional() }),
-  z.object({ kind: z.literal("add_opening"), id: Id.optional(), wallId: Id, openingKind: z.enum(["door", "window"]), offset: z.number().min(0), width: Length, height: Length, sill: z.number().min(0),
+  z.object({ kind: z.literal("add_opening"), id: Id.optional(), wallId: Id, openingKind: z.enum(["door", "window", "passage"]), offset: z.number().min(0), width: Length, height: Length, sill: z.number().min(0),
     assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_opening"), openingId: Id }),
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
@@ -58,7 +63,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   // Rooms, curves, openings, pergolas and stairs
   z.object({ kind: z.literal("move_room_vertex"), roomId: Id, index: z.number().int().min(0).max(399), to: Point, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_glazing"), wallId: Id.optional(), curveId: Id.optional(), glazed: z.boolean(), acknowledge: z.boolean().optional() }),
-  z.object({ kind: z.literal("set_opening"), openingId: Id, openingKind: z.enum(["door", "window"]).optional(), offset: z.number().min(0).optional(), width: Length.optional(), height: Length.optional(), sill: z.number().min(0).optional(),
+  z.object({ kind: z.literal("set_opening"), openingId: Id, openingKind: z.enum(["door", "window", "passage"]).optional(), offset: z.number().min(0).optional(), width: Length.optional(), height: Length.optional(), sill: z.number().min(0).optional(),
     assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
@@ -142,7 +147,7 @@ export const WireOperation = z.object({
   wallId: z.string().nullable().optional(),
   openingId: z.string().nullable().optional(),
   elementId: z.string().nullable().optional(),
-  openingKind: z.enum(["door", "window"]).nullable().optional(),
+  openingKind: z.enum(["door", "window", "passage"]).nullable().optional(),
   assembly: OpeningAssembly.nullable().optional(),
   recess: z.number().nullable().optional(),
   offset: z.number().nullable().optional(),
@@ -165,7 +170,7 @@ export const WireOperation = z.object({
   stairId: z.string().nullable().optional(),
   fromLevelId: z.string().nullable().optional(),
   toLevelId: z.string().nullable().optional(),
-  formKind: z.enum(["sweep", "loft", "revolve", "component"]).nullable().optional(),
+  formKind: z.enum(["sweep", "loft", "revolve", "extrude", "component"]).nullable().optional(),
   component: ComponentWire.nullable().optional(),
   rotation: z.number().nullable().optional(),
   field: z.enum(COMPONENT_FIELDS).nullable().optional(),
@@ -194,6 +199,8 @@ export const WireOperation = z.object({
   depth: z.number().nullable().optional(),
   restsOn: z.string().nullable().optional(),
   outline: z.array(Point).min(3).max(24).nullable().optional(),
+  holes: z.array(z.array(Point).min(3).max(24)).max(8).nullable().optional(),
+  programSpaceId: z.string().nullable().optional(),
   setback: z.number().nullable().optional(),
   roof: z.enum(["flat", "barrel", "shell", "none"]).nullable().optional(),
   rise: z.number().nullable().optional(),
@@ -229,8 +236,9 @@ export type OperationPlan = z.infer<typeof OperationPlan>;
 export function normaliseOperation(wire: WireOperation): { ok: true; operation: ModelOperation } | { ok: false; message: string } {
   if (wire.kind === "add_form") {
     const common = {
-      id: wire.id, label: wire.name, role: wire.role, base: wire.base,
+      id: wire.id, label: wire.name, role: wire.role, base: wire.base ?? (wire.restsOn ? 0 : undefined),
       ...(wire.levelId ? { levelId: wire.levelId } : {}), provenance: "inferred",
+      ...(wire.restsOn ? { restsOn: wire.restsOn } : {}),
     };
     let candidate: unknown;
     if (wire.formKind === "sweep") candidate = {
@@ -240,13 +248,14 @@ export function normaliseOperation(wire: WireOperation): { ok: true; operation: 
     };
     else if (wire.formKind === "loft") candidate = { ...common, kind: "loft", profiles: wire.profiles, smooth: wire.smooth ?? undefined };
     else if (wire.formKind === "revolve") candidate = { ...common, kind: "revolve", center: wire.center, profile: wire.profile, angle: wire.angle };
+    else if (wire.formKind === "extrude") candidate = { ...common, kind: "extrude", outline: wire.outline, holes: wire.holes ?? undefined, height: wire.height };
     else if (wire.formKind === "component") {
       if (!wire.component) return { ok: false, message: "add_form: a component needs its parameters" };
       const component = componentFromWire(wire.component);
       if (!component.ok) return { ok: false, message: `add_form: ${component.message}` };
       candidate = { ...common, kind: "component", center: wire.center, rotation: wire.rotation ?? 0, component: component.spec, provenance: "proposed" };
     }
-    else return { ok: false, message: "add_form: formKind must be sweep, loft, revolve or component" };
+    else return { ok: false, message: "add_form: formKind must be sweep, loft, revolve, extrude or component" };
     const form = FormSchema.safeParse(candidate);
     if (!form.success) return { ok: false, message: `add_form: ${form.error.issues[0]?.message ?? "malformed form"}` };
     const parsed = ModelOperation.safeParse({ kind: "add_form", form: form.data });
@@ -317,14 +326,14 @@ function elementIds(model: Geometry): string[] {
 }
 
 function replaceForm(model: Geometry, formId: string, candidate: unknown, summary: string,
-  guard?: { origin: Geometry; acknowledge?: boolean }): Step {
+  guard: { origin: Geometry; acknowledge?: boolean; provenance: "confirmed" | "proposed" }): Step {
   const parsed = FormSchema.safeParse(candidate);
   if (!parsed.success) return { ok: false, message: `The form would be invalid: ${parsed.error.issues[0]?.message ?? "check its parameters"}.` };
-  const form: ParametricForm = { ...parsed.data, provenance: "confirmed" };
+  const form: ParametricForm = { ...parsed.data, provenance: guard.provenance };
   const next = structuredClone(model);
   const stacked = restack((next.forms ?? []).map((item) => item.id === formId ? form : item), [formId]);
   next.forms = stacked.forms;
-  const blocked = guard ? refuseAnyConfirmed(guard.origin, stacked.moved, guard.acknowledge) : null;
+  const blocked = refuseAnyConfirmed(guard.origin, stacked.moved, guard.acknowledge);
   if (blocked) return blocked;
   // Forms resting on this one move with it; they are part of the change, so the guard allows them.
   return { ok: true, model: next, targets: [formId, ...stacked.moved], summary: stacked.moved.length
@@ -351,8 +360,32 @@ function viaEdit(model: Geometry, edit: Parameters<typeof applyEdit>[1], targets
   return { ok: true, model: result.model, targets, summary };
 }
 
-function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
+function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provenance: "confirmed" | "proposed"): Step {
   switch (op.kind) {
+    case "add_site_area": {
+      if (model.rooms?.some((room) => room.programSpaceId === op.programSpaceId) || !siteAreaFits(model, op.programSpaceId, op.outline)) {
+        return { ok: false, message: "The site area needs an open-air outline that does not overlap occupied or already mapped areas." };
+      }
+      const id = nextId(elementIds(model), "site-area");
+      return { ok: true, targets: [id], summary: `Mapped open-air area ${op.name}.`, model: { ...model,
+        slabs: [...(model.slabs ?? []), { id, spaceId: op.programSpaceId, label: op.name, outline: op.outline,
+          role: "site", base: 0, thickness: 0.08 / METRES_PER[model.units], provenance }] } };
+    }
+    case "add_room": {
+      const boundary = roomBoundary(model, op.levelId, op.outline);
+      if (!boundary) return { ok: false, message: "The room needs a floor plate and a continuous wall boundary on its storey." };
+      const rooms = model.rooms ?? [];
+      const overlapTolerance = (0.1 / METRES_PER[model.units]) ** 2;
+      if (model.slabs?.some((slab) => slab.role === "site" && slab.spaceId === op.programSpaceId) || rooms.some((room) => room.programSpaceId === op.programSpaceId ||
+        (room.levelId === op.levelId && room.outline && roomOverlap(room.outline, op.outline) > overlapTolerance))) {
+        return { ok: false, message: "The room duplicates a program space or overlaps a previously mapped room." };
+      }
+      const id = nextId(rooms.map((room) => room.id), "room");
+      return { ok: true, targets: [id], summary: `Mapped enclosed room ${op.name}.`, model: { ...model, rooms: [...rooms, {
+        id, label: op.name, programSpaceId: op.programSpaceId, outline: op.outline, levelId: op.levelId,
+        wallIds: boundary.wallIds, slabId: boundary.slabId, provenance: "proposed",
+      }] } };
+    }
     case "add_wall": {
       const length = Math.hypot(op.b[0] - op.a[0], op.b[1] - op.a[1]);
       if (length * METRES_PER[model.units] < 0.05) return { ok: false, message: "A new wall must be longer than 5 cm." };
@@ -362,7 +395,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       if (elementIds(model).includes(id)) return { ok: false, message: `${id} is already used.` };
       const next = structuredClone(model);
       next.walls.push({ id, a: op.a, b: op.b, thickness: op.thickness, height: op.height, base: op.base ?? level?.base,
-        levelId: level?.id, curveOffset: op.curveOffset, glazed: op.glazed, provenance: "confirmed" });
+        levelId: level?.id, curveOffset: op.curveOffset, glazed: op.glazed, provenance });
       return { ok: true, model: next, targets: [id], summary: `Added wall ${id}.` };
     }
     case "set_wall_height": {
@@ -424,7 +457,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         next.slabs = next.slabs?.filter(({ id }) => !removed.has(id));
         next.elementMaterials = next.elementMaterials?.filter(({ elementId }) => !removed.has(elementId));
       }
-      next.roof = { ...model.roof, kind: op.roofKind, pitchDeg: op.pitchDeg, provenance: "confirmed" };
+      next.roof = { ...model.roof, kind: op.roofKind, pitchDeg: op.pitchDeg, provenance };
       return { ok: true, model: next, targets: [...new Set(["roof", ...ids])], summary: `Set the roof to ${op.roofKind}.` };
     }
     case "set_element_material": {
@@ -486,12 +519,13 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
           ...wall, id: copyId(wall.id), base, height: same(wall.height, from.height) ? height : wall.height, levelId: id,
           spaceId: wall.spaceId ? copyId(wall.spaceId, 40) : undefined, curveId: wall.curveId ? copyId(wall.curveId) : undefined, provenance: "assumed" as const,
         })));
-        const slabs = (model.slabs ?? []).filter((slab) => (slab.levelId ? slab.levelId === from.id : same(slab.base, from.base)));
+        const slabs = (model.slabs ?? []).filter((slab) => slab.role !== "site" && (slab.levelId ? slab.levelId === from.id : same(slab.base, from.base)));
         next.slabs = [...(next.slabs ?? []), ...slabs.map((slab) => ({ ...slab, id: copyId(slab.id), spaceId: copyId(slab.spaceId, 40), base, levelId: id, provenance: "assumed" as const }))];
         next.forms = [...(next.forms ?? []), ...forms.map((form) => ({ ...form, id: copyId(form.id), base, levelId: id, provenance: "assumed" as const }))];
         const rooms = (model.rooms ?? []).filter((room) => room.levelId === from.id);
         next.rooms = [...(next.rooms ?? []), ...rooms.map((room) => ({
-          ...room, id: copyId(room.id), levelId: id, slabId: room.slabId ? copyId(room.slabId) : undefined, wallIds: room.wallIds.map((wallId) => copyId(wallId)), provenance: "assumed" as const,
+          ...room, id: copyId(room.id), levelId: id, slabId: room.slabId ? copyId(room.slabId) : undefined, wallIds: room.wallIds.map((wallId) => copyId(wallId)),
+          programSpaceId: undefined, provenance: "assumed" as const,
         }))];
         const reason = `Copied from ${from.name}; the references do not show this storey.`.slice(0, 200);
         next.uncertainty = [...(next.uncertainty ?? []), ...[...walls.map((wall) => copyId(wall.id)), ...slabs.map((slab) => copyId(slab.id)), ...forms.map((form) => copyId(form.id))].map((elementId) => ({ elementId, level: "high" as const, reason }))].slice(0, 2400);
@@ -511,14 +545,15 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const room = model.rooms?.find((item) => item.id === op.roomId);
       const slab = room?.slabId ? model.slabs?.find((item) => item.id === room.slabId) : undefined;
       if (!room || !slab) return { ok: false, message: `No room ${op.roomId} with a floor outline.` };
-      const old = slab.outline[op.index];
+      const old = (room.outline ?? slab.outline)[op.index];
       if (!old) return { ok: false, message: `Room ${room.label} has no corner ${op.index + 1}.` };
       const level = model.levels?.find((item) => item.id === room.levelId) ?? { id: room.levelId, base: slab.base };
       // Neighbouring rooms share corners: the corner moves wherever it is, on this storey only.
       const walls = model.walls.filter((wall) => wallOn(wall, level) && (near(wall.a, old) || near(wall.b, old)));
       const slabs = (model.slabs ?? []).filter((item) => same(item.base, slab.base)
         && [item.outline, ...(item.holes ?? [])].some((ring) => ring.some((p) => near(p, old))));
-      const blocked = refuseAnyConfirmed(origin, [...walls.map((wall) => wall.id), ...slabs.map((item) => item.id)], op.acknowledge);
+      const mappedRooms = (model.rooms ?? []).filter((item) => item.levelId === level.id && item.outline?.some((p) => near(p, old)));
+      const blocked = refuseAnyConfirmed(origin, [...walls.map((wall) => wall.id), ...slabs.map((item) => item.id), ...mappedRooms.map(({ id }) => id)], op.acknowledge);
       if (blocked) return blocked;
       const next = structuredClone(model);
       const moved = new Set(walls.map((wall) => wall.id));
@@ -528,6 +563,8 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       next.slabs = next.slabs!.map((item) => (movedSlabs.has(item.id) ? {
         ...item, outline: moveRing(item.outline), ...(item.holes ? { holes: item.holes.map(moveRing) } : {}),
       } : item));
+      const movedRooms = new Set(mappedRooms.map(({ id }) => id));
+      next.rooms = next.rooms!.map((item) => movedRooms.has(item.id) && item.outline ? { ...item, outline: moveRing(item.outline) } : item);
       return changed(model, next, `Moved corner ${op.index + 1} of ${room.label}.`);
     }
     case "set_glazing": {
@@ -591,7 +628,11 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       if (elementIds(model).includes(op.form.id) || model.openings.some((opening) => opening.id === op.form.id)
         || (model.rooms ?? []).some((room) => room.id === op.form.id)) return { ok: false, message: `${op.form.id} is already used.` };
       const next = structuredClone(model);
-      next.forms = [...(next.forms ?? []), { ...op.form, provenance: "confirmed" }];
+      const support = op.form.restsOn ? model.forms?.find(({ id }) => id === op.form.restsOn) : undefined;
+      if (op.form.restsOn && !support) return { ok: false, message: `No support form ${op.form.restsOn}.` };
+      const base = support ? formTop(support) : op.form.base;
+      const levelId = support && !model.levels?.some((level) => level.id === op.form.levelId && same(level.base, base)) ? undefined : op.form.levelId;
+      next.forms = [...(next.forms ?? []), { ...op.form, base, levelId, provenance }];
       return { ok: true, model: next, targets: [op.form.id], summary: `Added ${op.form.role} form ${op.form.label}.` };
     }
     case "add_assembly": {
@@ -625,7 +666,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       else if (form.kind === "extrude" && ["height", "taper", "twist", "thickness"].includes(parameter)) candidate = { ...form, [parameter]: value };
       else if (form.kind === "revolve" && (parameter === "angle" || parameter === "thickness")) candidate = { ...form, [parameter]: value };
       else return { ok: false, message: `${parameter} cannot be set on a ${form.kind} form.` };
-      return replaceForm(model, form.id, candidate, `Changed ${parameter} on form ${form.id}.`, { origin, acknowledge: op.acknowledge });
+      return replaceForm(model, form.id, candidate, `Changed ${parameter} on form ${form.id}.`, { origin, acknowledge: op.acknowledge, provenance });
     }
     case "move_form_point": {
       const form = model.forms?.find((item) => item.id === op.formId);
@@ -657,7 +698,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         if (!form.profile[op.pointIndex]) return { ok: false, message: `Revolve ${form.id} has no profile point ${op.pointIndex + 1}.` };
         candidate = { ...form, profile: form.profile.map((point, i) => i === op.pointIndex ? op.to : point) };
       }
-      return replaceForm(model, form.id, candidate, `Moved a control point on form ${form.id}.`, { origin, acknowledge: op.acknowledge });
+      return replaceForm(model, form.id, candidate, `Moved a control point on form ${form.id}.`, { origin, acknowledge: op.acknowledge, provenance });
     }
     case "set_component": {
       const form = model.forms?.find((item) => item.id === op.formId);
@@ -669,7 +710,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       if (value === undefined) return { ok: false, message: `Give a value for ${op.field}.` };
       if (op.field === "rotation") {
         if (typeof value !== "number") return { ok: false, message: "Rotation is a number of degrees." };
-        return replaceForm(model, form.id, { ...form, rotation: value }, `Rotated ${form.label} to ${value} degrees.`, { origin, acknowledge: op.acknowledge });
+        return replaceForm(model, form.id, { ...form, rotation: value }, `Rotated ${form.label} to ${value} degrees.`, { origin, acknowledge: op.acknowledge, provenance });
       }
       const spec = { ...form.component, [op.field]: value } as Record<string, unknown>;
       const candidate = FormSchema.safeParse({ ...form, component: spec });
@@ -677,7 +718,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       if (candidate.data.kind !== "component" || !(op.field in candidate.data.component)) {
         return { ok: false, message: `A ${form.component.type} has no ${op.field}.` };
       }
-      return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge });
+      return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge, provenance });
     }
     case "set_facade": {
       const target = op.wallId ?? "facade";
@@ -696,8 +737,8 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const parsed = FacadeSpec.safeParse({ ...(wall ? wall.facade : model.facade), [op.facadeField]: value });
       if (!parsed.success) return { ok: false, message: `Façade ${op.facadeField}: ${parsed.error.issues[0]?.message ?? "invalid value"}.` };
       const next = structuredClone(model);
-      const facade = { ...parsed.data, provenance: "confirmed" as const };
-      if (wall) next.walls = next.walls.map((item) => item.id === wall.id ? { ...item, facade, provenance: "confirmed" } : item);
+      const facade = { ...parsed.data, provenance };
+      if (wall) next.walls = next.walls.map((item) => item.id === wall.id ? { ...item, facade, provenance } : item);
       else next.facade = facade;
       return { ok: true, model: next, targets: [target], summary: `Set the façade ${op.facadeField}${wall ? ` on wall ${wall.id}` : ""} to ${value}.` };
     }
@@ -728,7 +769,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
         const form = FormSchema.safeParse({
           id: ids[k], label: part.label, role: COMPONENT_ROLE[spec.spec.type], kind: "component",
           base: seat ? formTop(seat) : (level?.base ?? 0) + (op.base ?? 0), center: part.at,
-          rotation: (((part.rotation ?? 0) % 360) + 360) % 360, component: spec.spec, provenance: "confirmed",
+          rotation: (((part.rotation ?? 0) % 360) + 360) % 360, component: spec.spec, provenance,
           ...(seat ? { restsOn: seat.id } : level && !op.base ? { levelId: level.id } : {}), ...(assemblyId ? { assemblyId } : {}),
         });
         if (!form.success) return { ok: false, message: `${part.label}: ${form.error.issues[0]?.message ?? "invalid"}.` };
@@ -795,10 +836,10 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const allPlates = composed.plates(existingSlabs);
       const newSlabs = allPlates
         .filter((s) => !existingIds.has(s.id) && s.id.startsWith("mass-1-"))
-        .map((s) => ({ ...s, id: rekey(s.id), spaceId: rekey(s.spaceId), provenance: "confirmed" as const }));
-      const newWalls = composed.walls.map((w) => ({ ...w, id: rekey(w.id), provenance: "confirmed" as const }));
-      const newOpenings = composed.openings.map((o) => ({ ...o, id: rekey(o.id), wallId: rekey(o.wallId), provenance: "confirmed" as const }));
-      const newForms = composed.forms.map((f) => ({ ...f, id: rekey(f.id), provenance: "confirmed" as const }));
+        .map((s) => ({ ...s, id: rekey(s.id), spaceId: rekey(s.spaceId), provenance }));
+      const newWalls = composed.walls.map((w) => ({ ...w, id: rekey(w.id), provenance }));
+      const newOpenings = composed.openings.map((o) => ({ ...o, id: rekey(o.id), wallId: rekey(o.wallId), provenance }));
+      const newForms = composed.forms.map((f) => ({ ...f, id: rekey(f.id), provenance }));
       const newFootprints = composed.footprints.filter((fp) => fp.id.startsWith("mass-1-")).map((fp) => ({ ...fp, id: rekey(fp.id) }));
       const newMats = addedMaterials.map((m) => ({ ...m, elementId: rekey(m.elementId) }));
       const next = structuredClone(model);
@@ -845,7 +886,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry): Step {
       const updated = Programs.safeParse({ definitions: defs, instances: [...currentPrograms.data.instances, newInstance] });
       if (!updated.success) return { ok: false, message: `Invalid program placement: ${updated.error.issues[0]?.message ?? "malformed"}.` };
       const top = Math.max(...levels.map((l) => l.base + l.height));
-      const compiled = compileProgramsToForms({ definitions: updated.data.definitions, instances: [updated.data.instances.at(-1)!] }, levels, top, "confirmed");
+      const compiled = compileProgramsToForms({ definitions: updated.data.definitions, instances: [updated.data.instances.at(-1)!] }, levels, top, provenance);
       if (compiled.issues.length) return { ok: false, message: compiled.issues[0] };
       const taken = new Set([...elementIds(model), ...(model.assemblies ?? []).map((a) => a.id)]);
       if (compiled.forms.some((f) => taken.has(f.id)) || compiled.assemblies.some((a) => taken.has(a.id))) {
@@ -999,14 +1040,14 @@ export function changedTargets(before: Geometry, after: Geometry): string[] {
  * Applies operations in order. The plan is atomic: if any operation is refused, or the change would touch an
  * element outside that operation's targets, or the result is invalid, the model is returned unchanged.
  */
-export function applyOperations(model: Geometry, operations: ModelOperation[], options: { selection?: readonly string[] } = {}): OperationResult {
+export function applyOperations(model: Geometry, operations: ModelOperation[], options: { selection?: readonly string[]; provenance?: "confirmed" | "proposed" } = {}): OperationResult {
   let current = model;
   const scope = options.selection?.length ? selectionScope(model, options.selection) : null;
   const applied: AppliedOperation[] = [];
   const refusals: OperationRefusal[] = [];
 
   operations.forEach((op, index) => {
-    const step = applyOne(current, op, model);
+    const step = applyOne(current, op, model, options.provenance ?? "confirmed");
     if (!step.ok) {
       refusals.push({ index, message: step.message, needsConfirmation: step.needsConfirmation ?? false, elementIds: step.elementIds ?? [] });
       return;

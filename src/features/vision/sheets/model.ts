@@ -84,6 +84,7 @@ export function modelSheetContent(model?: Geometry | null): Partial<Record<Sheet
   const annotations = [
     levels ? `${levels} modelled level${levels === 1 ? "" : "s"}` : "",
     `${model.walls.length} walls`,
+    spaces.length ? `${spaces.length} named space${spaces.length === 1 ? "" : "s"}` : "",
     ...Object.entries(openings).map(([kind, count]) => `${count} ${kind}${count === 1 ? "" : "s"}`),
     model.stairs?.length ? `${model.stairs.length} stair${model.stairs.length === 1 ? "" : "s"}` : "",
     model.basis?.note ? `Scale basis: ${model.basis.note}` : "",

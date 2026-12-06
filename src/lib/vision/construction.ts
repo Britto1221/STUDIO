@@ -4,6 +4,7 @@ import { COMPONENT_ROLE, formTop } from "../geometry/form-stack";
 import { registerPlan, type BuildingResult } from "../geometry/building";
 import { pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
+import { roomBoundary, roomOverlap, siteAreaFits } from "../geometry/room-boundary";
 import { materialColour, MATERIAL_NAMES, type MaterialName } from "../model/materials";
 import { confirmedStoreyHeight } from "./answers";
 import { Geometry, type SpecFact } from "./schemas";
@@ -22,6 +23,12 @@ type Point = Geometry["floor"][number];
 /** Compile one proposed building in dependency order. No mutation or partial model escapes validation. */
 export function compileConstruction(input: ConstructionPlan, sourceCount: number, facts: SpecFact[] = []): Result {
   const issues: string[] = [];
+  const levelsWithoutRepeatedEndpoints = input.levels.map((level) => {
+    const last = level.perimeter.at(-1);
+    return last && level.perimeter.length > 3 && !last.openings?.length && segLength(level.perimeter[0].at, last.at) < 1e-9
+      ? { ...level, perimeter: level.perimeter.slice(0, -1) } : level;
+  });
+  input = { ...input, levels: levelsWithoutRepeatedEndpoints };
   // Named library elements become ordinary components, and the undrawn sides are developed from the front.
   const named = (input.concepts ?? []).flatMap((use) => {
     const expanded = expandConcept(use as Parameters<typeof expandConcept>[0]);
@@ -216,11 +223,34 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   };
   const finalSlabs = composed ? composed.plates(slabs, flatPlate || undefined) : slabs;
   if (composed?.issues.length) return fail(...composed.issues);
+  const rooms: NonNullable<Geometry["rooms"]> = [];
+  for (const [index, storey] of plan.levels.entries()) {
+    const levelId = levels[index].id;
+    for (const { spaceId, label, outline } of storey.rooms ?? []) {
+      const boundary = roomBoundary({ units: "m", walls, slabs: finalSlabs }, levelId, outline);
+      if (!boundary) return fail(`${label} requires a floor plate and a continuous wall boundary on ${levelId}.`);
+      if (rooms.some((room) => room.programSpaceId === spaceId ||
+        (room.levelId === levelId && roomOverlap(room.outline!, outline) > 0.01))) {
+        return fail(`${label} duplicates a space id or overlaps another room on ${levelId}.`);
+      }
+      rooms.push({ id: `room-${rooms.length + 1}`, programSpaceId: spaceId, label, levelId, outline,
+        slabId: boundary.slabId, wallIds: boundary.wallIds, provenance: "proposed" });
+    }
+  }
+  const siteAreas: NonNullable<Geometry["slabs"]> = [];
+  for (const { spaceId, label, outline } of plan.siteAreas ?? []) {
+    if (rooms.some((room) => room.programSpaceId === spaceId) || !siteAreaFits({ units: "m", slabs: [...finalSlabs, ...siteAreas] }, spaceId, outline)) {
+      return fail(`${label} needs a distinct open-air site boundary outside occupied or previously mapped ground-floor areas.`);
+    }
+    const id = `site-area-${siteAreas.length + 1}`;
+    siteAreas.push({ id, spaceId, label, outline, role: "site", base: 0, thickness: 0.08, provenance: "proposed" });
+  }
   const facades = plan.references.flatMap((reference) => reference.role === "geometry" && reference.side ? [{
     side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,
   }] : []);
   const parsed = Geometry.safeParse({
-    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs: finalSlabs, stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
+    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs: [...finalSlabs, ...siteAreas], stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
+    ...(rooms.length ? { rooms } : {}),
     ...(placed.assemblies.length ? { assemblies: placed.assemblies } : {}),
     ...(plan.strategy || plan.design ? { design: {
       typology: plan.strategy?.typology ?? "building", composition: plan.strategy?.composition ?? "freeform", primary: plan.strategy?.primary,

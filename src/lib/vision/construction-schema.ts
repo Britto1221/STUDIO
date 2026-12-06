@@ -9,6 +9,7 @@ const point = z.tuple([coordinate, coordinate]);
 const distance = z.number().positive().max(100);
 const label = z.string().trim().min(1).max(60);
 const source = z.number().int().min(0).max(3);
+const spaceId = z.string().regex(/^[a-z0-9_-]{1,40}$/).describe("Stable id from the staged spatial program.");
 const levelIndex = z.number().int().min(0).max(7);
 const side = z.enum(["front", "rear", "left", "right"]);
 const visibleIn = z.array(source).max(4).optional();
@@ -134,6 +135,12 @@ export const Programs = z.strictObject({
         radius: distance.optional(), height: distance.optional(), width: distance.optional(), length: distance.optional(),
         depth: distance.optional(), span: distance.optional(), rise: distance.optional(), thickness: distance.optional(),
         count: z.number().int().min(0).max(60).optional(), rows: z.number().int().min(1).max(64).optional(),
+        springing: distance.optional(), pierWidth: distance.optional(), size: distance.optional(),
+        rowSpacing: distance.optional(), stepHeight: z.number().min(0).max(10).optional(),
+        seatSpacing: distance.optional(), seatWidth: distance.optional(), seatDepth: distance.optional(), seatHeight: distance.optional(),
+        aisleWidth: z.number().min(0).max(20).optional(), cell: distance.optional(),
+        columns: z.boolean().optional(), railing: z.boolean().optional(), framed: z.boolean().optional(),
+        slopeDeg: z.number().min(-30).max(30).optional(), tiltDeg: z.number().min(-75).max(75).optional(),
         ring: distance.optional(), sweep: z.number().min(1).max(120).optional(),
       }),
     })).max(8).optional(),
@@ -189,10 +196,17 @@ export const ConstructionPlan = z.object({
     // Each perimeter entry starts the wall running to the next entry, including the closing wall.
     perimeter: z.array(wall.extend({ at: point })).min(3).max(32),
     partitions: z.array(partitionWall.extend({ a: point, b: point })).max(32).optional(),
+    rooms: z.array(z.object({
+      spaceId,
+      label: label,
+      outline: z.array(point).min(3).max(32).describe("Ordered wall-centreline corners on this storey; do not repeat the first point."),
+    })).max(60).optional(),
     voids: z.array(z.array(point).min(3).max(24)).max(8).optional(),
     slabThickness: z.number().min(0.08).max(1.5),
     visibleIn,
   })).min(1).max(8),
+  siteAreas: z.array(z.object({ spaceId, label, outline: z.array(point).min(3).max(32) }))
+    .max(16).optional().describe("Open-air areas at site grade. Give each a simple outline outside enclosed floor plates or within a courtyard void."),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
     slopeAxis: z.enum(["x", "y"]).optional(), visibleIn,
@@ -268,6 +282,6 @@ export const ConstructionPlan = z.object({
     changes: z.array(z.object({ label, arch: z.string().max(24).nullable().optional(), shape: z.string().max(24).nullable().optional(),
       scale: z.number().min(0.5).max(2).optional(), omit: z.boolean().optional() })).max(12),
   })).max(3).optional(),
-  assumptions: z.array(z.string().trim().min(1).max(200)).max(12).describe("Required. Use an empty array when there are no assumptions to record."),
+  assumptions: z.array(z.string().trim().min(1).max(200)).max(12).default([]).describe("Record assumptions that the proposed model depends on."),
 });
 export type ConstructionPlan = z.infer<typeof ConstructionPlan>;

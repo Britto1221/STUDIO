@@ -47,7 +47,8 @@ export default async function ModelSheetPage({ params }: { params: Promise<{ id:
       <h1 className="mt-2 font-display text-2xl">{model.title}</h1>
       <p className="text-sm text-ink-muted">Model revision {model.version}</p>
       <SheetStudio key={id} projectTitle={model.title} initialDraft={draft.success ? draft.data : undefined}
-        geometry={geometry.data} confirmedFacts={facts} onSaveDraft={saveDraft} />
+        geometry={geometry.data} confirmedFacts={facts} onSaveDraft={saveDraft}
+        incompleteDraft={model.payload.architecturalStatus === "incomplete_draft"} />
     </div>
   );
 }

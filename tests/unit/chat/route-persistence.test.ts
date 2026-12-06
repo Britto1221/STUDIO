@@ -9,7 +9,7 @@ vi.mock("@/lib/env", () => ({ isSupabaseConfigured: () => true, aiConfig: mocks.
 vi.mock("@/lib/supabase/server", () => ({ currentUser: async () => ({ id: "user" }), supabaseServer: async () => ({}) }));
 vi.mock("@/lib/gemini/provider", () => ({ generateWithTools: mocks.generate }));
 vi.mock("@/lib/gemini/chat-budget", () => ({ budgetChatCall: mocks.budget }));
-vi.mock("@/lib/vision/tools", () => ({ ARCHITECTURAL_TOOL_DECLARATIONS: [], executeArchitecturalTool: mocks.execute }));
+vi.mock(import("@/lib/vision/tools"), async (original) => ({ ...(await original()), executeArchitecturalTool: mocks.execute }));
 vi.mock("@/features/projects/specs", () => ({ loadConfirmedDesignFacts: mocks.facts }));
 vi.mock("@/features/chat/store", () => ({
   createConversation: mocks.create, appendChatMessage: mocks.append,
@@ -280,6 +280,26 @@ describe("chat persistence failures", () => {
     expect(mocks.facts).toHaveBeenCalledWith(expect.anything(), projectId, "user");
     expect(mocks.list).toHaveBeenCalledWith(expect.anything(), { kind: "3d_model", projectId, limit: 12 });
     expect(typeof mocks.budget.mock.calls[0][4]).toBe("string");
+  });
+
+  it("saves a standalone assembly draft atomically and makes it discoverable in a new chat in the same project", async () => {
+    const projectId = "11111111-1111-4111-8111-111111111111";
+    const definition = { key: "frame", label: "Weather frame", forms: [{ key: "leg", form: {
+      label: "End plate", kind: "extrude", role: "screen", height: 2, outline: [[0, 0], [0.5, 0], [0.5, 0.2], [0, 0.2]],
+    } }] };
+    const requestInProject = () => new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: "Work on the shelter", projectId }),
+    });
+    mocks.orchestrate.mockResolvedValueOnce({ replyText: "Staged frame", blocks: [], toolCalls: [], createdDraft: { definitions: [definition] } });
+    expect((await POST(requestInProject())).status).toBe(200);
+    expect(mocks.save.mock.calls[0][1].artifact).toMatchObject({ kind: "document", payload: { architecturalDraft: { definitions: [definition] } } });
+
+    mocks.list.mockImplementation(async (_client, filters) => filters.kind === "document" && filters.projectId === projectId ? [{
+      kind: "document", updated_at: "2026-12-06T00:00:00Z", payload: { architecturalDraft: { definitions: [definition] } },
+    }] : []);
+    expect((await POST(requestInProject())).status).toBe(200);
+    expect(mocks.orchestrate.mock.calls.at(-1)?.[0].savedDefinitions).toEqual([definition]);
+    expect(mocks.list).toHaveBeenCalledWith(expect.anything(), { kind: "document", projectId, limit: 12 });
   });
 
   it("rejects a project switch on an existing conversation before reading its facts or writing messages", async () => {

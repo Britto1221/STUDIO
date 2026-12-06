@@ -140,6 +140,7 @@ export async function generateWithTools(input: {
   system: string;
   parts: Part[];
   declarations: FunctionDeclaration[];
+  declarationsForTurn?: () => FunctionDeclaration[];
   onToolCall: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>;
   /** Reserve and record each HTTP attempt, including an overload retry for the same turn. */
   runProviderCall: (turn: number, send: () => Promise<GenerateContentResponse>) => Promise<GenerateContentResponse>;
@@ -168,6 +169,7 @@ export async function generateWithTools(input: {
   let totalThinking = 0;
   let lastText = "";
   let toolCallCount = 0;
+  let stop: "response" | "turn_limit" | "output_limit" = "turn_limit";
 
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
@@ -178,7 +180,7 @@ export async function generateWithTools(input: {
         config: {
           systemInstruction: input.system,
           abortSignal: input.signal,
-          tools: [{ functionDeclarations: input.declarations }],
+          tools: [{ functionDeclarations: input.declarationsForTurn?.() ?? input.declarations }],
           maxOutputTokens: input.maxOutputTokens,
         },
       });
@@ -190,10 +192,11 @@ export async function generateWithTools(input: {
       const calls = response.functionCalls ?? [];
       if (!calls.length) {
         lastText = response.text ?? "";
+        stop = response.candidates?.[0]?.finishReason === "MAX_TOKENS" ? "output_limit" : "response";
         break;
       }
       toolCallCount += calls.length;
-      if (toolCallCount > 32) throw new AiError("invalid_output", "The AI requested too many tool operations. No model was saved.");
+      if (toolCallCount > 32) throw new AiError("invalid_output", "The AI reached the maximum number of tool operations.");
 
       const modelContent = response.candidates?.[0]?.content;
       contents.push(modelContent ?? {
@@ -238,6 +241,7 @@ export async function generateWithTools(input: {
 
   return {
     summary: lastText,
+    stop,
     tokensIn: totalIn || null,
     tokensOut: totalOut || null,
     thinkingTokens: totalThinking || null,

@@ -66,6 +66,7 @@ export function convertGeometry(g: Geometry, to: Geometry["units"]): Geometry {
       ...(w.base !== undefined ? { base: w.base * k } : {}), ...(w.curveOffset !== undefined ? { curveOffset: w.curveOffset * k } : {}) })),
     levels: g.levels?.map((l) => ({ ...l, base: l.base * k, height: l.height * k })),
     slabs: g.slabs?.map((s) => ({ ...s, outline: s.outline.map(p), ...(s.holes ? { holes: s.holes.map((ring) => ring.map(p)) } : {}), base: s.base * k, thickness: s.thickness * k })),
+    ...(g.rooms ? { rooms: g.rooms.map((room) => room.outline ? { ...room, outline: room.outline.map(p) } : room) } : {}),
     stairs: g.stairs?.map((s) => ({ ...s, path: s.path.map(p), width: s.width * k, base: s.base * k, top: s.top * k })),
     pergolas: g.pergolas?.map((s) => ({ ...s, path: s.path.map(p), width: s.width * k, height: s.height * k, base: s.base * k })),
     columns: g.columns?.map((c) => ({ ...c, at: p(c.at), radius: c.radius * k, base: c.base * k, height: c.height * k })),

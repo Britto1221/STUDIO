@@ -3,6 +3,7 @@ import type { Geometry } from "@/lib/vision/schemas";
 import { insidePoint } from "./lighting";
 import { convertGeometry } from "./units";
 import { pointInPolygon, polygonArea } from "./validate";
+import { roomBoundary } from "./room-boundary";
 
 /** Where the interior view stands: a point in the scene (x, z, metres) and the direction it faces (yaw, radians). */
 export type InteriorStation = { at: [number, number]; yaw: number; base: number };
@@ -13,10 +14,14 @@ export type InteriorStation = { at: [number, number]; yaw: number; base: number 
  */
 export function interiorStation(input: Geometry): InteriorStation | null {
   const geometry = convertGeometry(input, "m");
-  const floors = (geometry.slabs ?? []).filter((slab) => slab.role !== "roof");
+  const floors = (geometry.slabs ?? []).filter((slab) => !slab.role);
   const lowest = Math.min(...floors.map((slab) => slab.base));
   const namedRoomSlabs = new Set(geometry.rooms?.map((room) => room.slabId));
-  const room = floors.filter((slab) => slab.base === lowest)
+  const namedOutlines = (geometry.rooms ?? []).flatMap((room) => {
+    const slab = floors.find(({ id, base }) => id === room.slabId && base === lowest);
+    return room.outline && slab && roomBoundary(geometry, room.levelId, room.outline) ? [{ ...slab, outline: room.outline, holes: undefined }] : [];
+  });
+  const room = (namedOutlines.length ? namedOutlines : floors.filter((slab) => slab.base === lowest))
     .sort((a, b) => Number(namedRoomSlabs.has(b.id)) - Number(namedRoomSlabs.has(a.id)) ||
       Math.abs(polygonArea(b.outline)) - Math.abs(polygonArea(a.outline)))[0];
   if (!room) return null;

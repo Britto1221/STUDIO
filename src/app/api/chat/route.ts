@@ -7,7 +7,8 @@ import { checkFileBytes } from "@/lib/security/file-signature";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { budgetChatCall } from "@/lib/gemini/chat-budget";
 import { generateWithTools } from "@/lib/gemini/provider";
-import { ARCHITECTURAL_TOOL_DECLARATIONS, executeArchitecturalTool } from "@/lib/vision/tools";
+import { ArchitecturalDraft, chatToolDeclarations, executeArchitecturalTool } from "@/lib/vision/tools";
+import { AiError } from "@/lib/gemini/policy";
 import { Geometry, type SpecFact } from "@/lib/vision/schemas";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
 import { ConstructionPlan, Programs } from "@/lib/vision/construction-schema";
@@ -26,9 +27,11 @@ const CHAT_AGENT_SYSTEM = [
   "Distinguish confirmed, observed, inferred and proposed facts. Never claim code compliance or structural certification.",
   "When the user has an open-ended or vague brief (for example needing ideas for a school or building), first brainstorm original architectural concepts, spatial ideas and key choices, and offer to develop or construct a starter spatial program and 3D model.",
   "Use the reference knowledge already supplied. Request a focused component category or extra precedent only when you need information that is missing. Inspect references only when available.",
-  "For a request to build, prioritise saving editable geometry within the tool-turn limit. Stage a coherent SpatialProgram, then stage a ConstructionPlan and execute it. If the model needs an unfamiliar component, try the existing registry first, then define a custom assembly using the validated DSL. Group independent tool calls. Once the plan is staged, execute it before requesting optional lookups. Inspect actual geometry, spatial fulfillment and visual captures, and apply targeted corrections without replacing the building.",
+  "For a request to build, stage a SpatialProgram with stable space ids. Then stage and execute the primary structure with levels, partitions, openings and enclosed room outlines tied to those ids. Continue on that same model with targeted operations for components, interiors and details. Use a focused component category for source placement. If the component is missing, request needsCustomDefinition from component discovery, author the assembly and instantiate it with add_program. Reinspect the spatial program and geometry after edits, then capture views.",
   "Build requested enclosed spaces with partitions and openings, and model essential circulation and fixtures. A spatial program or empty envelope does not implement those spaces. Use references and visibleIn only for actual attachments. With a text-only brief, use references: [] and omit visibleIn. Trace each perimeter once without repeating its first vertex.",
   "When an editable model is already active in the conversation, inspect it first and use apply_targeted_correction or component placement tools to modify, refine or furnish it incrementally. Never overwrite confirmed elements unless the user explicitly confirms; report if confirmation is needed. Pinned source monument models cannot be edited through these tools.",
+  "Use add_wall, add_opening and add_room in that order for additional enclosed spaces. Use add_site_area for outdoor programs. Room and site operations take a name, programSpaceId and outline. Supply levelId for rooms. Draft geometry stays incomplete when essential requirements remain unresolved.",
+  "If a multi-storey design is too large to stage at once, stage the ground storey first and append each remaining storey with stage_construction_storey. Compile only once the staged footprint covers the required storeys.",
   "Only claim an artifact exists or was updated when a tool succeeded. Explain unresolved issues, assumptions and uncertainty plainly.",
 ].join(" ");
 
@@ -182,18 +185,29 @@ export async function POST(request: Request) {
   const storedPlan = storedSource && typeof storedSource === "object" && !Array.isArray(storedSource)
     ? ConstructionPlan.safeParse((storedSource as { constructionPlan?: unknown }).constructionPlan) : null;
 
+  const recentDraftRows = sb && conversationId ? await listArtifacts(sb, { kind: "document", conversationId, limit: 12 }) : [];
+  const recentDraft = recentDraftRows.find((row) => row.payload.architecturalDraft && (!activeArtifact || row.updated_at >= activeArtifact.updated_at));
+  const parsedDraft = ArchitecturalDraft.safeParse(recentDraft?.payload.architecturalDraft ?? activeArtifact?.payload.architecturalDraft);
+  const activeDraft = parsedDraft.success ? {
+    ...parsedDraft.data,
+    plan: parsedDraft.data.plan?.references.length ? undefined : parsedDraft.data.plan,
+  } : undefined;
+
   const savedDefMap = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
   if (sb) {
-    const libraryRows = await listArtifacts(sb, {
-      kind: "3d_model",
-      ...(projectId ? { projectId } : {}),
-      limit: 12,
-    });
-    for (const row of [...libraryRows].reverse()) {
+    const scope = projectId ? { projectId } : { projectId: null };
+    const libraryRows = (await Promise.all([
+      listArtifacts(sb, { kind: "3d_model", ...scope, limit: 12 }),
+      listArtifacts(sb, { kind: "document", ...scope, limit: 12 }),
+    ])).flat().sort((a, b) => a.updated_at.localeCompare(b.updated_at));
+    for (const row of libraryRows) {
       const payload = row.payload as { source?: { constructionPlan?: { programs?: { definitions?: unknown[] } } }; geometry?: { programs?: { definitions?: unknown[] } } };
+      const libraryDraft = ArchitecturalDraft.safeParse(row.payload.architecturalDraft).data;
       const rawDefs = [
         ...(Array.isArray(payload?.geometry?.programs?.definitions) ? payload.geometry.programs.definitions : []),
         ...(Array.isArray(payload?.source?.constructionPlan?.programs?.definitions) ? payload.source.constructionPlan.programs.definitions : []),
+        ...(libraryDraft?.plan?.programs?.definitions ?? []),
+        ...(libraryDraft?.definitions ?? []),
       ];
       for (const candidate of rawDefs) {
         const valid = Programs.shape.definitions.element.safeParse(candidate);
@@ -210,51 +224,59 @@ export async function POST(request: Request) {
     activeArtifactTitle,
     activeSpatialProgram: storedSpatial?.success ? storedSpatial.data : undefined,
     activeConstructionPlan: storedPlan?.success ? storedPlan.data : undefined,
+    activeDraft,
     savedDefinitions,
     toolPreference: req.toolPreference,
     history: req.history,
     geminiSynthesis: ai.enabled && sb && conversationId ? async ({ message, knowledgeDigest, contextSummary, toolContext }) => {
       const usedTools: ToolCallSummary[] = [];
       toolContext.facts = projectFacts;
-      const history = req.history.filter((item) => item.role !== "system").slice(-12);
-      const generated = await generateWithTools({
-        apiKey: ai.apiKey, model: ai.model, system: CHAT_AGENT_SYSTEM,
-        parts: [{ text: JSON.stringify({ history, message, activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary, referenceKnowledge: knowledgeDigest,
-          confirmedProjectFacts: projectFacts.map(({ key, label, value, unit }) => ({ key, label, value, unit })),
-        }) }, ...imageParts],
-        declarations: ARCHITECTURAL_TOOL_DECLARATIONS, maxTurns: 6, maxOutputTokens: 8192,
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 55_000))]),
-        runProviderCall: (turn, send) => budgetChatCall(
-          sb,
-          ai,
-          conversationId,
-          send,
-          `${conversationId}\n${turn}\n${req.message}\n${req.attachments.map((a) => `${a.name}:${a.sizeBytes ?? 0}`).join(",")}`,
-        ),
-        onToolCall: (name, args) => {
-          const isPlacement = name === "place_taj_dome_shell" || name === "place_taj_dome_assembly" || name === "place_taj_minaret_assembly" || name === "place_rakuraku_handrail" || name === "place_rakuraku_window" || name === "place_rakuraku_folded_roof" || name === "place_rakuraku_parapet";
-          const isMutation = name === "execute_construction_program" || name === "apply_targeted_correction" || name === "configure_render_settings" || isPlacement;
-          const blockedMonument = activeSourceMonument && isMutation;
-          const blockedReplace = Boolean(activeGeometry) && name === "execute_construction_program";
-          const safeArgs = name === "apply_targeted_correction" && Array.isArray(args.operations)
-            ? {
-                ...args,
-                operations: args.operations.map((op) =>
-                  op && typeof op === "object" ? { ...(op as Record<string, unknown>), acknowledge: undefined } : op,
-                ),
-              }
-            : args;
-          const outcome = blockedMonument
-            ? { ok: false as const, error: "Source monument models cannot be modified through these tools." }
-            : blockedReplace
-              ? { ok: false as const, error: "An active model already exists in this conversation. Use apply_targeted_correction or component placement to modify it incrementally." }
-              : executeArchitecturalTool(name, safeArgs, toolContext);
-          usedTools.push({ name, status: outcome.ok ? "ok" : "error", summary: outcome.ok ? "completed" : outcome.error });
-          return outcome;
-        },
-      });
-      return { replyText: generated.summary || (toolContext.model && toolContext.model !== activeGeometry
-        ? "Created an editable concept model." : "I couldn't produce a complete response. Please try again."), usedTools };
+      const history = req.history.filter((item) => item.role !== "system").slice(-6).map(({ role, content }) => ({ role, content: content.slice(0, 1000) }));
+      try {
+        const generated = await generateWithTools({
+          apiKey: ai.apiKey, model: ai.model, system: CHAT_AGENT_SYSTEM,
+          parts: [{ text: JSON.stringify({ history, message, activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary, referenceKnowledge: knowledgeDigest,
+            confirmedProjectFacts: projectFacts.map(({ key, label, value, unit }) => ({ key, label, value, unit })),
+          }) }, ...imageParts],
+          declarations: chatToolDeclarations(toolContext, !activeSourceMonument),
+          declarationsForTurn: () => chatToolDeclarations(toolContext, !activeSourceMonument), maxTurns: 8, maxOutputTokens: 8192,
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 55_000))]),
+          runProviderCall: (turn, send) => budgetChatCall(
+            sb,
+            ai,
+            conversationId,
+            send,
+            `${conversationId}\n${turn}\n${req.message}\n${req.attachments.map((a) => `${a.name}:${a.sizeBytes ?? 0}`).join(",")}`,
+          ),
+          onToolCall: (name, args) => {
+            const isPlacement = name === "place_taj_dome_shell" || name === "place_taj_dome_assembly" || name === "place_taj_minaret_assembly" || name === "place_rakuraku_handrail" || name === "place_rakuraku_window" || name === "place_rakuraku_folded_roof" || name === "place_rakuraku_parapet";
+            const isMutation = name === "execute_construction_program" || name === "apply_targeted_correction" || name === "configure_render_settings" || isPlacement;
+            const blockedMonument = activeSourceMonument && isMutation;
+            const blockedReplace = Boolean(activeGeometry ?? toolContext.model) && name === "execute_construction_program";
+            const safeArgs = name === "apply_targeted_correction" && Array.isArray(args.operations)
+              ? {
+                  ...args,
+                  operations: args.operations.map((op) =>
+                    op && typeof op === "object" ? { ...(op as Record<string, unknown>), acknowledge: undefined } : op,
+                  ),
+                }
+              : args;
+            const outcome = blockedMonument
+              ? { ok: false as const, error: "Source monument models cannot be modified through these tools." }
+              : blockedReplace
+                ? { ok: false as const, error: "An active model already exists in this conversation. Use apply_targeted_correction or component placement to modify it incrementally." }
+                : executeArchitecturalTool(name, safeArgs, toolContext);
+            usedTools.push({ name, status: outcome.ok ? "ok" : "error", summary: outcome.ok ? "completed" : outcome.error });
+            return outcome;
+          },
+        });
+        const interruption = generated.stop === "turn_limit" || generated.stop === "output_limit"
+          ? new AiError("invalid_output", generated.stop === "turn_limit" ? "The AI reached the tool-turn limit." : "The AI reached the output limit.") : undefined;
+        return { replyText: generated.summary || "The model needs further development.", usedTools, interruption };
+      } catch (error) {
+        if (!(error instanceof AiError)) throw error;
+        return { replyText: error.message, usedTools, interruption: error };
+      }
     } : undefined,
   });
 
@@ -281,10 +303,14 @@ export async function POST(request: Request) {
         kind: "3d_model",
         parentId: activeArtifact?.id,
         title: result.createdTitle ?? "Studio 3D Concept",
-        summary: `${result.createdGeometry.walls.length} walls · ${result.createdGeometry.forms?.length ?? 0} parametric forms`,
-        payload: { geometry: result.createdGeometry, ...(source ? { source } : {}) },
+        summary: `${result.architecturalStatus === "incomplete_draft" ? "Incomplete draft · " : ""}${result.createdGeometry.walls.length} walls · ${result.createdGeometry.forms?.length ?? 0} parametric forms`,
+        payload: { geometry: result.createdGeometry, ...(source ? { source } : {}), ...(result.createdDraft ? { architecturalDraft: result.createdDraft } : {}),
+          ...(result.architecturalStatus ? { architecturalStatus: result.architecturalStatus } : {}) },
         thumbnailUrl: result.thumbnailUrl ?? null,
       };
+    } else if (result.createdDraft) {
+      artifact = { kind: "document", title: "Architectural draft", summary: "Staged architectural requirements and reusable definitions",
+        payload: { architecturalDraft: result.createdDraft } };
     } else {
       const primary = blocks.find((b) => b.type === "palette" || b.type === "material_board" || b.type === "artifact_sheet");
       if (primary) {

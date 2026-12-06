@@ -5,8 +5,9 @@ import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-inde
 import { precedentsForText } from "@/lib/architecture/precedents";
 import { describeMonuments, MONUMENT_SOURCE_REVISION, retrieveMonuments } from "@/lib/architecture/monuments";
 import { floorAreaSqm } from "@/lib/geometry/floor-area";
-import type { ArchitecturalToolContext } from "@/lib/vision/tools";
-import { applyOperations, describeModel, type ModelOperation } from "@/lib/model/operations";
+import type { ArchitecturalDraft, ArchitecturalToolContext } from "@/lib/vision/tools";
+import type { z } from "zod";
+import { applyOperations, type ModelOperation } from "@/lib/model/operations";
 import type { Geometry } from "@/lib/vision/schemas";
 import type { ConstructionPlan } from "@/lib/vision/construction-schema";
 import type { SpatialProgram } from "@/lib/vision/spatial-program";
@@ -30,6 +31,7 @@ export type ChatOrchestratorInput = {
   activeArtifactTitle?: string;
   activeSpatialProgram?: SpatialProgram;
   activeConstructionPlan?: ConstructionPlan;
+  activeDraft?: z.infer<typeof ArchitecturalDraft>;
   savedDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   toolPreference?: string;
   history?: { role: "user" | "assistant" | "system"; content: string }[];
@@ -39,7 +41,7 @@ export type ChatOrchestratorInput = {
     knowledgeDigest: string;
     contextSummary: string;
     toolContext: ArchitecturalToolContext;
-  }) => Promise<{ replyText: string; usedTools: ToolCallSummary[] } | null>;
+  }) => Promise<{ replyText: string; usedTools: ToolCallSummary[]; interruption?: AiError } | null>;
 };
 
 export type ChatOrchestratorOutput = {
@@ -61,6 +63,8 @@ export type ChatOrchestratorOutput = {
     inspection: InspectionReport;
   };
   errorCode?: string | null;
+  createdDraft?: z.infer<typeof ArchitecturalDraft>;
+  architecturalStatus?: "incomplete_draft" | "review_ready";
 };
 
 const TEXT_ONLY_RE = /\b(text alone|text only|plain text|just text|no cards|no widgets)\b/i;
@@ -503,24 +507,26 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
 
   // 1. Optional live Gemini tool loop if wired by server route.
   if (input.geminiSynthesis) {
+    const activeInspection = input.activeGeometry ? inspectModel(input.activeGeometry, {
+      spatialProgram: input.activeDraft?.spatialProgram ?? input.activeSpatialProgram,
+    }) : null;
     const refIntel = retrieveReferenceIntelligence(message, { limit: 4 });
     const contextual = retrieveContextualKnowledge({ query: message, typology: input.activeSpatialProgram?.typology,
       styles: input.activeGeometry?.design?.styles, requirements: input.activeSpatialProgram?.spaces.slice(0, 8).map(({ name }) => name),
-      findings: input.activeGeometry ? inspectModel(input.activeGeometry, { spatialProgram: input.activeSpatialProgram }).findings.slice(0, 6).map(({ message }) => message) : [] });
-    const activeInspection = input.activeGeometry
-      ? inspectModel(input.activeGeometry, { spatialProgram: input.activeSpatialProgram })
-      : null;
+      findings: activeInspection?.findings.slice(0, 6).map(({ message }) => message) });
     const knowledgeDigest = [contextual.digest, refIntel.digest, describeMonuments(retrieveMonuments(message))].filter(Boolean).join("\n\n");
     const ctx: ArchitecturalToolContext = {
       sourceCount: sourceImages,
       model: input.activeGeometry ?? undefined,
-      spatialProgram: input.activeSpatialProgram ? structuredClone(input.activeSpatialProgram) : undefined,
+      spatialProgram: structuredClone(input.activeDraft?.spatialProgram ?? input.activeSpatialProgram),
+      plan: !input.activeGeometry ? structuredClone(input.activeDraft?.plan) : undefined,
+      pendingDefinitions: structuredClone(input.activeDraft?.definitions),
       savedPlan: input.activeConstructionPlan ? structuredClone(input.activeConstructionPlan) : undefined,
       savedDefinitions: input.savedDefinitions ? structuredClone(input.savedDefinitions) : undefined,
     };
     const contextSummary = input.activeGeometry && activeInspection
-      ? `${describeModel(input.activeGeometry)}\n\nCurrent inspection (${activeInspection.counts.error} errors, ${activeInspection.counts.issue} issues, ${activeInspection.counts.note} notes):\n${activeInspection.findings.slice(0, 8).map((f) => `- [${f.severity}] ${f.category}: ${f.message}`).join("\n") || "No findings."}`
-      : "No active 3D model.";
+      ? `Saved model. ${input.activeGeometry.walls.length} walls, ${input.activeGeometry.openings.length} openings, ${input.activeGeometry.forms?.length ?? 0} forms. Use inspection tools for element IDs and dimensions. ${inspectionSummary(activeInspection)}.`
+      : `No active 3D model. ${ctx.spatialProgram ? `Staged program: ${ctx.spatialProgram.typology}, ${ctx.spatialProgram.spaces.length} spaces. Use inspect_spatial_program for the space ids.` : ""}${ctx.plan ? " A construction plan is ready to execute." : ""}`;
     try {
       const geminiResult = await input.geminiSynthesis({
         message,
@@ -530,8 +536,22 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       });
       if (geminiResult) {
         toolCalls.push(...geminiResult.usedTools);
+        const draft = { spatialProgram: ctx.spatialProgram, plan: ctx.compiledPlan ? undefined : ctx.plan,
+          definitions: ctx.pendingDefinitions };
+        const draftChanged = Boolean(draft.spatialProgram || draft.plan || draft.definitions?.length) &&
+          JSON.stringify(draft) !== JSON.stringify(input.activeDraft ?? { spatialProgram: input.activeSpatialProgram });
         if (ctx.model && ctx.model !== input.activeGeometry) {
-          const inspection = inspectModel(ctx.model, { spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram });
+          const spatial = ctx.compiledSpatialProgram ?? ctx.spatialProgram;
+          const inspection = inspectModel(ctx.model, { spatialProgram: spatial });
+          const gaps = inspection.spatial?.spaces.filter(({ missing }) => missing.length) ?? [];
+          const incomplete = inspection.spatial?.ok !== true || Boolean(inspection.counts.error || inspection.counts.issue || geminiResult.interruption);
+          const status = incomplete ? ["Saved an incomplete architectural draft.",
+            !spatial ? "A spatial program is needed to verify functional completion." : "",
+            ...gaps.slice(0, 6).map(({ name, missing }) => `- ${name} still needs ${missing.slice(0, 3).join(", ")}.`),
+            gaps.length > 6 ? `${gaps.length - 6} more spaces have unresolved requirements.` : "",
+            ...inspection.findings.filter(({ severity }) => severity !== "note").slice(0, 3).map(({ message }) => `- ${message}`),
+            geminiResult.interruption?.message ?? "",
+          ].filter(Boolean).join("\n") : "Saved an editable concept for architectural review. The modelled spatial requirements passed the automated checks.";
           const title = ctx.compiledPlan?.title ?? input.activeArtifactTitle ?? "Studio 3D Concept";
           const thumb = renderGeometryThumbnailSvg(ctx.model, title);
           if (!textOnly) {
@@ -539,7 +559,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
               type: "artifact_3d",
               id: `m3d-${Date.now().toString(36)}`,
               title,
-              subtitle: ctx.compiledPlan?.strategy?.typology ?? "AI-synthesised architectural model",
+              subtitle: incomplete ? "Incomplete architectural draft" : "Editable architectural concept",
               summary: `${ctx.model.walls.length} walls, ${ctx.model.forms?.length ?? 0} forms, ${ctx.model.openings.length} openings`,
               thumbnailUrl: thumb,
               provenance: "suggested",
@@ -554,13 +574,17 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
             });
           }
           return {
-            replyText: `${geminiResult.replyText}\n\nAutomated inspection: ${inspection.counts.error} errors, ${inspection.counts.issue} issues and ${inspection.counts.note} notes. Review the design; this is not a structural or building-code certification.`,
+            replyText: `${status}\n\nAutomated inspection: ${inspection.counts.error} errors, ${inspection.counts.issue} issues and ${inspection.counts.note} notes. Review the design; this is not a structural or building-code certification.`,
             blocks,
             toolCalls,
             createdGeometry: ctx.model,
             createdTitle: title,
             thumbnailUrl: thumb,
             createdInspection: inspection,
+            architecturalStatus: incomplete ? "incomplete_draft" : "review_ready",
+            ...(geminiResult.interruption ? { errorCode: geminiResult.interruption.code } : {}),
+            ...(draftChanged && !ctx.compiledPlan ? { createdDraft: draft } : {}),
+            ...(ctx.compiledPlan && draft.definitions?.length ? { createdDraft: { definitions: draft.definitions } } : {}),
             ...(!ctx.compiledPlan && ctx.appliedOperations?.length ? { createdOperations: ctx.appliedOperations } : {}),
             ...(ctx.compiledPlan ? { createdSource: {
               constructionPlan: ctx.compiledPlan,
@@ -572,10 +596,18 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
             } } : {}),
           };
         }
+        if (geminiResult.interruption && !draftChanged) throw geminiResult.interruption;
+        const triedToBuild = geminiResult.usedTools.some(({ name }) => name === "create_architectural_program" || name === "execute_construction_program");
         return {
-          replyText: geminiResult.replyText,
+          replyText: !input.activeGeometry && (draftChanged || triedToBuild) ? [
+            draftChanged ? "Saved the staged architectural draft. Editable geometry has not been built yet." : "No editable model was created in this turn.",
+            geminiResult.usedTools.filter(({ status }) => status === "error").at(-1)?.summary,
+            geminiResult.interruption?.message,
+          ].filter(Boolean).join(" ") : geminiResult.replyText,
           blocks: textOnly ? [] : blocks,
           toolCalls,
+          ...(draftChanged ? { createdDraft: draft } : {}),
+          ...(geminiResult.interruption ? { errorCode: geminiResult.interruption.code } : {}),
         };
       }
     } catch (err) {

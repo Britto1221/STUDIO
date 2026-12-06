@@ -115,11 +115,12 @@ export async function appendChatMessage(
 
 export async function listArtifacts(
   supabase: SupabaseClient,
-  options: { kind?: ArtifactKind; projectId?: string; conversationId?: string; parentId?: string; limit?: number } = {},
+  options: { kind?: ArtifactKind; projectId?: string | null; conversationId?: string; parentId?: string; limit?: number } = {},
 ): Promise<ArtifactRow[]> {
   let query = supabase.from("artifacts").select(ARTIFACT_COLS).order("updated_at", { ascending: false });
   if (options.kind) query = query.eq("kind", options.kind);
-  if (options.projectId) query = query.eq("project_id", options.projectId);
+  if (options.projectId === null) query = query.is("project_id", null);
+  else if (options.projectId) query = query.eq("project_id", options.projectId);
   if (options.conversationId) query = query.eq("conversation_id", options.conversationId);
   if (options.parentId) query = query.eq("parent_id", options.parentId);
   const { data, error } = await query.limit(options.limit ?? 60);

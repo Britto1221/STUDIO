@@ -198,6 +198,19 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     }
   });
 
+  it("keeps validated geometry from an interrupted turn and reports it as a draft", async () => {
+    const model = fixtureModel();
+    const result = await runChatOrchestrator({ message: "Develop an editable community hall", geminiSynthesis: async ({ toolContext }) => {
+      toolContext.model = model;
+      return { replyText: "The hall is finished.", usedTools: [{ name: "execute_construction_program", status: "ok", summary: "Compiled" }],
+        interruption: new AiError("timeout", "The generation deadline elapsed.") };
+    } });
+    expect(result).toMatchObject({ createdGeometry: model, architecturalStatus: "incomplete_draft", errorCode: "timeout" });
+    expect(result.replyText).toContain("Saved an incomplete architectural draft");
+    expect(result.replyText).not.toContain("The hall is finished.");
+    expect(result.toolCalls).toContainEqual({ name: "execute_construction_program", status: "ok", summary: "Compiled" });
+  });
+
   it("does not invent a model or unrelated comparison when generation is unavailable", async () => {
     const model = await runChatOrchestrator({ message: "Design a football stadium" });
     expect(model.createdGeometry).toBeUndefined();

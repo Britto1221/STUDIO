@@ -1,11 +1,85 @@
 import * as THREE from "three";
 import { createReferenceCamera, createSectionPlane, defaultOrientation, interiorStation, sizeReferenceCamera, type ReferenceView, type SectionPlane } from "@/lib/geometry/camera-views";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
+import { METRES_PER } from "@/lib/geometry/units";
+import { roomBoundary } from "@/lib/geometry/room-boundary";
+import { polygonArea } from "@/lib/geometry/validate";
+import { wallPath } from "@/lib/geometry/wall-path";
 import type { Geometry } from "@/lib/vision/schemas";
+
+async function groundFloorDrawing(model: Geometry): Promise<Blob | undefined> {
+  const ground = model.levels?.toSorted((a, b) => a.base - b.base)[0];
+  const rooms = model.rooms?.filter((room) => room.levelId === ground?.id && room.outline && roomBoundary(model, room.levelId, room.outline)) ?? [];
+  if (!rooms.length) return undefined;
+  const walls = model.walls.filter((wall) => wall.levelId === ground?.id);
+  if (!walls.length) return undefined;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1280;
+  canvas.height = 960;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return undefined;
+  const points = walls.flatMap((wall) => [wall.a, wall.b]);
+  const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const scale = Math.min(1100 / Math.max(maxX - minX, 1), 720 / Math.max(maxY - minY, 1));
+  const at = ([x, y]: [number, number]): [number, number] => [640 + (x - (minX + maxX) / 2) * scale, 450 - (y - (minY + maxY) / 2) * scale];
+  ctx.fillStyle = "#faf8f2";
+  ctx.fillRect(0, 0, 1280, 960);
+  const unitsToMetres = METRES_PER[model.units];
+  for (const { outline, label } of rooms) {
+    if (!outline) continue;
+    ctx.beginPath();
+    outline.forEach((point, i) => i ? ctx.lineTo(...at(point)) : ctx.moveTo(...at(point)));
+    ctx.closePath();
+    ctx.fillStyle = "#eae5db";
+    ctx.fill();
+    const mid = outline.reduce<[number, number]>(([x, y], p) => [x + p[0] / outline.length, y + p[1] / outline.length], [0, 0]);
+    const [x, y] = at(mid);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "#282b29";
+    ctx.textAlign = "center";
+    ctx.font = "600 26px sans-serif";
+    ctx.fillText(label, x, y);
+    ctx.font = "22px sans-serif";
+    ctx.fillText(`${(Math.abs(polygonArea(outline)) * unitsToMetres ** 2).toFixed(1)} m²`, x, y + 29);
+    ctx.restore();
+  }
+  for (const wall of walls) {
+    const path = wallPath(wall, model.units);
+    const openings = model.openings.filter(({ wallId }) => wallId === wall.id).sort((a, b) => a.offset - b.offset);
+    const stroke = (start: number, end: number, colour: string, width: number) => {
+      if (end <= start) return;
+      ctx.beginPath();
+      const steps = path.arc ? 24 : 1;
+      for (let step = 0; step <= steps; step++) {
+        const coords = at(path.frame((start + (end - start) * step / steps) / path.length).point);
+        if (step) ctx.lineTo(...coords); else ctx.moveTo(...coords);
+      }
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    };
+    let start = 0;
+    for (const opening of openings) {
+      stroke(start, opening.offset, "#343733", Math.max(3, wall.thickness * scale));
+      if (opening.kind === "window") stroke(opening.offset, opening.offset + opening.width, "#426a75", 3);
+      start = opening.offset + opening.width;
+    }
+    stroke(start, path.length, "#343733", Math.max(3, wall.thickness * scale));
+  }
+  const barMetres = [10, 5, 2, 1, 0.5].find((length) => length / unitsToMetres * scale <= 340) ?? 0.25;
+  const barWidth = barMetres / unitsToMetres * scale;
+  ctx.fillStyle = "#282b29";
+  ctx.fillRect(80, 871, barWidth, 5);
+  ctx.font = "24px sans-serif";
+  ctx.fillText(`${barMetres} m`, 80, 912);
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? undefined), "image/png"));
+}
 
 /** Render bounded views from one model revision without changing the editor camera. */
 export async function presentationModelViews(geometry: Geometry, signal?: AbortSignal): Promise<{
-  exterior: Blob; elevation: Blob; overhead: Blob; section: Blob; cutaway: Blob; interior?: Blob;
+  exterior: Blob; elevation: Blob; overhead: Blob; section: Blob; cutaway: Blob; interior?: Blob; hasGroundFloorPlan: boolean;
 }> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
@@ -52,9 +126,10 @@ export async function presentationModelViews(geometry: Geometry, signal?: AbortS
     scene.remove(cutSurface);
     built.roof.visible = false;
     built.ceiling.visible = false;
-    const overhead = await capture("top");
+    const plan = await groundFloorDrawing(geometry);
+    const overhead = plan ?? await capture("top");
     const cutaway = await capture("axonometric");
-    return { exterior, elevation, overhead, section, cutaway, interior };
+    return { exterior, elevation, overhead, section, cutaway, interior, hasGroundFloorPlan: Boolean(plan) };
   } finally {
     built?.object.traverse((node) => { if (node instanceof THREE.InstancedMesh) node.dispose(); });
     geometries.forEach((item) => item.dispose());

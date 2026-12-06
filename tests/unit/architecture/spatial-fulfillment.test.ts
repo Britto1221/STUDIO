@@ -3,6 +3,8 @@ import { convertGeometry } from "@/lib/geometry/units";
 import { floorAreaSqm } from "@/lib/geometry/floor-area";
 import { compileConstruction } from "@/lib/vision/construction";
 import { evaluateSpatialFulfillment, SpatialProgram } from "@/lib/vision/spatial-program";
+import { ConstructionPlan } from "@/lib/vision/construction-schema";
+import { applyOperations } from "@/lib/model/operations";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
 describe("spatial fulfilment", () => {
@@ -66,11 +68,39 @@ describe("spatial fulfilment", () => {
     expect(boundary.findings.some((finding) => finding.category === "spatial-proportion")).toBe(true);
     const sufficientPlate = { ...program, spaces: [{ ...program.spaces[0], targetAreaM2: 30 }] };
     expect(evaluateSpatialFulfillment(sufficientPlate, model).findings).toEqual(expect.arrayContaining([
-      expect.objectContaining({ message: expect.stringContaining("without a matching named room") }),
+      expect.objectContaining({ message: expect.stringContaining("without a matching enclosed room") }),
     ]));
     const withRoom = { ...model, rooms: [{ id: "gallery-room", label: " Gallery ", levelId: model.levels![0].id,
       slabId: model.slabs[0].id, wallIds: [], provenance: "proposed" as const }] };
-    expect(evaluateSpatialFulfillment(sufficientPlate, withRoom).findings.some(({ message }) =>
-      message.includes("without a matching named room"))).toBe(false);
+    expect(evaluateSpatialFulfillment(sufficientPlate, withRoom).spaces[0].missing).toContain("enclosed room on the planned storey");
+  });
+
+  it("checks separate rooms, their actual connecting door and furnishings on the canonical model", () => {
+    const rect = (x: number, end: number): [number, number][] => [[x, 0], [end, 0], [end, 6], [x, 6]];
+    const plan = ConstructionPlan.parse({ title: "Two-room studio", references: [], assumptions: [],
+      levels: [{ name: "Ground", height: 4, slabThickness: 0.2,
+        perimeter: rect(0, 12).map((at, i) => ({ at, thickness: 0.2,
+          ...(i === 0 ? { openings: [{ kind: "door", offset: 2, width: 1.2, height: 2.1, sill: 0 }] } : {}) })),
+        partitions: [{ a: [6, 0], b: [6, 6], thickness: 0.15 }],
+        rooms: [{ spaceId: "arrival", label: "Arrival", outline: rect(0, 6) }] }],
+      roof: { kind: "flat", pitchDeg: 0 }, materials: { roof: "#ffffff", floor: "#bbbbbb", walls: "#dddddd", ceiling: "#ffffff" } });
+    const { geometry } = compileConstruction(plan, 0);
+    if (!geometry) throw new Error("The structure did not compile");
+    const program = SpatialProgram.parse({ typology: "Workshop", intent: "Arrival and quiet studio", siteContext: "Infill",
+      spaces: ["arrival", "studio"].map((id) => ({ id, name: id, category: id === "arrival" ? "arrival" : "program",
+        zone: "public", level: 0, targetAreaM2: 30, minHeightM: 3, daylight: "filtered", acoustics: "buffered",
+        ...(id === "arrival" ? { adjacentTo: ["studio"] } : { interiorElements: ["Work bench"] }) })),
+      circulation: { primarySpine: "Arrival", verticalCores: [], entrances: ["Street"] },
+      hierarchy: { level1Site: "Infill", level2Massing: "Single storey", level3Structure: "Walls", level4Envelope: "Brick", level5Detailing: "Timber" } });
+    expect(evaluateSpatialFulfillment(program, geometry).ok).toBe(false);
+    const revised = applyOperations(geometry, [{ kind: "add_opening", wallId: "level-1-wall-5", openingKind: "door", width: 1.2, height: 2.1, offset: 2, sill: 0 },
+      { kind: "add_room", name: "Studio", programSpaceId: "studio", outline: rect(6, 12), levelId: "level-1" }]);
+    if (!revised.ok) throw new Error(JSON.stringify(revised.refusals));
+    expect(revised.model.walls).toEqual(geometry.walls);
+    expect(evaluateSpatialFulfillment(program, revised.model).spaces.map(({ missing }) => missing)).toEqual([[], ["interior element Work bench"]]);
+    const furnished = { ...revised.model, furniture: [{ id: "bench", label: "Work bench", x: 9, y: 3, w: 2, d: 0.7, h: 0.9, rotation: 0, color: "#bbbbbb" }] };
+    expect(evaluateSpatialFulfillment(program, convertGeometry(furnished, "mm"))).toMatchObject({ ok: true,
+      spaces: [{ roomId: "room-1", areaM2: 36, missing: [] }, { roomId: "room-2", areaM2: 36, missing: [] }] });
+    expect(evaluateSpatialFulfillment(program, { ...furnished, walls: furnished.walls.filter(({ id }) => id !== "level-1-wall-5") }).ok).toBe(false);
   });
 });

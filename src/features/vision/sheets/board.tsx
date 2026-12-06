@@ -4,12 +4,13 @@ import { sheetDimensions, sheetRecipes, sheetSections, type SheetKind, type Shee
 export type SheetImage = { label: string; src: string; caption?: string };
 export type SheetSection = { id: SheetSectionId; text?: string; image?: SheetImage; supportingImage?: SheetImage };
 
-export function SheetBoard({ title, kind, size, orientation, sections }: {
+export function SheetBoard({ title, kind, size, orientation, sections, incompleteDraft }: {
   title: string;
   kind: SheetKind;
   size: SheetSize;
   orientation: SheetOrientation;
   sections: SheetSection[];
+  incompleteDraft?: boolean;
 }) {
   const { width, height } = sheetDimensions(size, orientation);
   const recipe = sheetRecipes[kind];
@@ -17,7 +18,7 @@ export function SheetBoard({ title, kind, size, orientation, sections }: {
     <div className="vision-sheet-paper" style={{ "--sheet-height": `${100 * height / width}cqw` } as CSSProperties}>
       <article className="vision-sheet" data-kind={kind} data-orientation={orientation} aria-label="Sheet preview">
         <header className="vision-sheet-heading">
-          <p>{recipe.label}</p>
+          <p>{incompleteDraft ? "Incomplete design draft" : recipe.label}</p>
           <h3>{title}</h3>
         </header>
         <div className="vision-sheet-content">

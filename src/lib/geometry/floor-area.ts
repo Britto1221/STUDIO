@@ -9,7 +9,7 @@ export function floorAreaSqm(input: Geometry): number {
   if (!model.slabs?.length) return Math.abs(polygonArea(model.floor));
   const floors: { base: number; polygons: Polygon[] }[] = [];
   for (const slab of model.slabs) {
-    if (slab.role === "roof") continue;
+    if (slab.role) continue;
     let floor = floors.find((entry) => Math.abs(entry.base - slab.base) < 1e-6);
     if (!floor) { floor = { base: slab.base, polygons: [] }; floors.push(floor); }
     floor.polygons.push([slab.outline, ...(slab.holes ?? [])]);

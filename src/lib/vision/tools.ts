@@ -18,9 +18,9 @@ import { renderModelViews } from "@/lib/geometry/software-render";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
-import { applyOperations, describeModel, normaliseOperation, selectionScope, WireOperation, type ModelOperation } from "@/lib/model/operations";
+import { applyOperations, normaliseOperation, selectionScope, WireOperation, type ModelOperation } from "@/lib/model/operations";
 import { MATERIAL_NAMES, type MaterialName } from "@/lib/model/materials";
-import { compileConstruction } from "./construction";
+import { compileConstruction, compileProgramsToForms } from "./construction";
 import { ConstructionPlan, Programs } from "./construction-schema";
 import { Geometry, LightingPreset, type Analysis, type SketchModel, type SpecFact } from "./schemas";
 import { evaluateSpatialFulfillment, SpatialProgram, validateSpatialProgram } from "./spatial-program";
@@ -43,6 +43,8 @@ export type ArchitecturalToolContext = {
   savedDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   pendingDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   compiledSpatialProgram?: SpatialProgram;
+  needsAssemblyTools?: boolean;
+  requestedSourceTools?: string[];
   editsSinceCompilation?: ModelOperation[];
   appliedOperations?: ModelOperation[];
 };
@@ -50,6 +52,12 @@ export type ArchitecturalToolContext = {
 export type ToolCallResult =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; error: string };
+
+export const ArchitecturalDraft = z.object({
+  spatialProgram: SpatialProgram.optional(),
+  plan: ConstructionPlan.optional(),
+  definitions: Programs.shape.definitions.optional(),
+});
 
 type AnyToolSpec = {
   name: string;
@@ -75,8 +83,10 @@ function inspectionFeedback(report: ReturnType<typeof inspectModel>) {
   return {
     dimensions: report.dimensions,
     inspectionOk: report.ok,
+    ...(report.spatial ? { spatialOk: report.spatial.ok,
+      incompleteSpaces: report.spatial.spaces.filter(({ missing }) => missing.length).slice(0, 8).map(({ id, missing }) => ({ id, missing: missing.slice(0, 3) })) } : {}),
     counts: report.counts,
-    findings: report.findings.slice(0, 12).map(({ category, severity, message, elementIds, basis }) =>
+    findings: report.findings.filter(({ severity }) => severity !== "note").slice(0, 6).map(({ category, severity, message, elementIds, basis }) =>
       ({ category, severity, message, elementIds, basis })),
   };
 }
@@ -158,24 +168,33 @@ const COMPONENT_CATALOG: ComponentCatalogEntry[] = [
   { type: "landscape", category: "landscape", summary: "Site & courtyard landscape elements (tree, planter, water-basin, stepped-terrace, bollard-row, paved-plaza).", fields: ["type", "shape", "width", "depth", "height", "radius", "count"] },
 ];
 
-function schemaForFields(fields: (keyof typeof ComponentWire.shape)[]) {
+const requiredComponentFields: Partial<Record<string, readonly (keyof typeof ComponentWire.shape)[]>> = {
+  gateway: ["width", "height", "depth", "span", "springing"], arcade: ["length", "height", "depth", "count", "springing", "pierWidth"],
+  dome: ["radius"], drum: ["radius", "height"], tower: ["radius", "height"], vault: ["length", "span"],
+  colonnade: ["count", "radius", "height"], spire: ["radius", "height"], moulding: ["outline", "size"],
+  screen: ["width", "height", "cell"], buttress: ["width", "height", "depth"], plinth: ["width", "stepHeight"],
+};
+
+function schemaForFields(type: string, fields: (keyof typeof ComponentWire.shape)[]) {
   const shape = Object.fromEntries(fields.filter((f) => f in ComponentWire.shape).map((f) => [f, ComponentWire.shape[f]]));
-  return toGeminiSchema(z.object(shape));
+  const schema = toGeminiSchema(z.object({ ...shape, type: z.enum([type]) }));
+  return { ...schema, required: ["type", ...(requiredComponentFields[type] ?? [])] };
 }
 
 const TOOLS: AnyToolSpec[] = [
   defineTool({
     name: "list_available_components",
-    description: "Discover available component families, source builders and saved custom assemblies. Choose a category for detailed parameter schemas, or set includeParameters to true for all detailed schemas.",
-    schema: z.object({ category: z.enum(COMPONENT_CATEGORIES).optional(), includeParameters: z.boolean().optional() }),
+    description: "Discover component families and source builders. Choose a category for exact parameters. Set needsCustomDefinition when you need the custom assembly authoring tool.",
+    schema: z.object({ category: z.enum(COMPONENT_CATEGORIES).optional(), includeParameters: z.boolean().optional(), needsCustomDefinition: z.boolean().optional() }),
     run: (args, ctx) => {
       const cat = args.category ?? "all";
+      if (args.needsCustomDefinition) ctx.needsAssemblyTools = true;
       const includeParameters = args.includeParameters ?? cat !== "all";
       const components = COMPONENT_CATALOG.filter((item) => cat === "all" || item.category === cat).map((item) => ({
         type: item.type,
         category: item.category,
         summary: item.summary,
-        ...(includeParameters ? { parameters: schemaForFields(item.fields) } : { fields: item.fields }),
+        ...(includeParameters ? { parameters: schemaForFields(item.type, item.fields) } : { fields: item.fields }),
       }));
       const sourceBuilders = [
         { id: "rakuraku-handrail", category: "circulation", tool: "place_rakuraku_handrail", parameters: toGeminiSchema(rakurakuHandrailParameters) },
@@ -186,6 +205,7 @@ const TOOLS: AnyToolSpec[] = [
         { id: "taj-mahal-minaret", category: "historical", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters) },
       ].filter((item) => cat === "all" || item.category === cat)
         .map(({ parameters, ...item }) => includeParameters ? { ...item, parameters } : item);
+      if (cat !== "all") ctx.requestedSourceTools = [...new Set([...(ctx.requestedSourceTools ?? []), ...sourceBuilders.map(({ tool }) => tool)])];
       const customAssembliesMap = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
       for (const d of [
         ...(ctx.savedDefinitions ?? []),
@@ -205,6 +225,9 @@ const TOOLS: AnyToolSpec[] = [
           components,
           sourceBuilders,
           customAssemblies,
+          ...(cat === "all" || cat === "opening" ? { nativeOpenings: {
+            operation: "add_opening", types: ["door", "window", "passage"], host: "wallId", placement: "Offset along the wall from its start, with width, height and sill."
+          } } : {}),
           dslNote: "If no built-in component fits, define a custom parametric assembly via create_reusable_assembly (sweep/loft/revolve/extrude with pathArray/surfaceArray/linear/radial and math expr bindings).",
         },
       };
@@ -352,8 +375,10 @@ const TOOLS: AnyToolSpec[] = [
     run: (_args, ctx) => {
       const program = ctx.spatialProgram;
       if (!program) return { ok: false, error: "No spatial program has been staged yet." };
-      if (!ctx.model) return { ok: true, data: { staged: true, validation: validateSpatialProgram(program) } };
-      return { ok: true, data: evaluateSpatialFulfillment(program, ctx.model) };
+      if (!ctx.model) return { ok: true, data: { typology: program.typology,
+        spaces: program.spaces.map(({ id, name, level, targetAreaM2, adjacentTo }) => ({ id, name, level, targetAreaM2, adjacentTo })) } };
+      const result = evaluateSpatialFulfillment(program, ctx.model);
+      return { ok: true, data: { ok: result.ok, coverageRatio: result.coverageRatio, spaces: result.spaces, findings: result.findings.slice(0, 6) } };
     },
   }),
   defineTool({
@@ -386,25 +411,27 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "inspect_geometry",
-    description: "Inspect the current compiled 3D model inventory (levels, walls, openings, rooms, stairs, slabs, parametric forms, assemblies, and structural validity).",
-    schema: emptySchema,
-    run: (_args, ctx) => {
+    description: "Inspect the current model inventory. Supply wall ids for their exact endpoints and dimensions, or omit ids for an overview.",
+    schema: z.object({ wallIds: z.array(z.string().max(60)).max(12).optional() }),
+    run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet. Execute a construction program first." };
       const validation = validateGeometry(ctx.model);
       const m = ctx.model;
       return {
         ok: true,
         data: {
-          summary: describeModel(m),
+          summary: `${m.walls.length} walls, ${m.openings.length} openings, ${m.rooms?.length ?? 0} rooms and ${m.forms?.length ?? 0} forms in ${m.units}.`,
           elements: {
             levels: (m.levels ?? []).map((l) => ({ id: l.id, name: l.name, base: l.base, height: l.height })),
             wallIds: m.walls.slice(0, 40).map((w) => w.id),
+            walls: (args.wallIds?.length ? m.walls.filter(({ id }) => args.wallIds!.includes(id)) : m.walls.slice(0, 8))
+              .map(({ id, a, b, levelId, thickness, height }) => ({ id, a, b, levelId, thickness, height })),
             openingIds: m.openings.slice(0, 40).map((o) => ({ id: o.id, kind: o.kind, wallId: o.wallId })),
             roomIds: (m.rooms ?? []).slice(0, 30).map((r) => ({ id: r.id, label: r.label, levelId: r.levelId })),
             stairIds: (m.stairs ?? []).map((s) => ({ id: s.id, label: s.label })),
             formIds: (m.forms ?? []).slice(0, 40).map((f) => ({ id: f.id, label: f.label, kind: f.kind, role: f.role })),
           },
-          validation,
+          validation: { ...validation, errors: validation.errors.slice(0, 6), warnings: validation.warnings.slice(0, 6) },
         },
       };
     },
@@ -480,7 +507,7 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "create_architectural_program",
-    description: "Validate and stage a ConstructionPlan. Include title, references, levels, roof, materials and assumptions. Optional strategy.primary must match an assembly name exactly.",
+    description: "Stage the building structure. Model the perimeter, partitions, room outlines keyed by spatial program id, openings and levels before adding details. Include references, roof, materials and assumptions.",
     schema: z.object({ plan: ConstructionPlan }),
     run: (args, ctx) => {
       const parsed = ConstructionPlan.safeParse(args.plan);
@@ -506,10 +533,24 @@ const TOOLS: AnyToolSpec[] = [
     },
   }),
   defineTool({
+    name: "stage_construction_storey",
+    description: "Append the next storey to a staged primary construction plan, or revise one uncompiled storey. Use the zero-based index and reference the same spatial program ids.",
+    schema: z.object({ index: z.number().int().min(0).max(7), storey: ConstructionPlan.shape.levels.element }),
+    run: ({ index, storey }, ctx) => {
+      if (!ctx.plan || ctx.model) return { ok: false, error: "Stage a primary construction plan before editing uncompiled storeys." };
+      if (index > ctx.plan.levels.length) return { ok: false, error: "Storeys must be added in order without skipping an index." };
+      const levels = [...ctx.plan.levels];
+      levels[index] = storey;
+      ctx.plan = { ...ctx.plan, levels };
+      return { ok: true, data: { index, storeys: levels.length, rooms: storey.rooms?.map(({ spaceId }) => spaceId) ?? [] } };
+    },
+  }),
+  defineTool({
     name: "inspect_reusable_assemblies",
     description: "List reusable assembly definitions from the saved model or prior workspace models, or retrieve one by key. Set stage: true to stage a retrieved definition into the current construction program.",
     schema: z.object({ key: z.string().regex(/^[a-z][a-z0-9]{0,8}$/).optional(), stage: z.boolean().optional() }),
     run: (args, ctx) => {
+      ctx.needsAssemblyTools = true;
       const merged = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
       for (const d of [
         ...(ctx.savedDefinitions ?? []),
@@ -528,13 +569,16 @@ const TOOLS: AnyToolSpec[] = [
         if (args.stage) {
           if (ctx.plan) {
             const existing = ctx.plan.programs?.definitions ?? [];
+            const updated = [...existing.filter((d) => d.key !== copy.key), copy];
+            if (updated.length > 12) return { ok: false, error: "At most 12 reusable assembly definitions may be staged." };
             ctx.plan = {
               ...ctx.plan,
-              programs: { definitions: [...existing.filter((d) => d.key !== copy.key), copy], instances: ctx.plan.programs?.instances ?? [] },
+              programs: { definitions: updated, instances: ctx.plan.programs?.instances ?? [] },
             };
           } else {
             const nextPending = [...(ctx.pendingDefinitions ?? []).filter((d) => d.key !== copy.key), copy];
-            if (nextPending.length <= 12) ctx.pendingDefinitions = nextPending;
+            if (nextPending.length > 12) return { ok: false, error: "At most 12 reusable assembly definitions may be staged." };
+            ctx.pendingDefinitions = nextPending;
           }
         }
         return { ok: true, data: { definition: copy, staged: Boolean(args.stage) } };
@@ -551,6 +595,12 @@ const TOOLS: AnyToolSpec[] = [
       if (!parsed.success) {
         return { ok: false, error: parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
       }
+      const definitionsByKey = new Map([...(ctx.savedDefinitions ?? []), ...(ctx.plan?.programs?.definitions ?? []),
+        ...(ctx.pendingDefinitions ?? []), parsed.data].map((definition) => [definition.key, definition]));
+      const checked = compileProgramsToForms({ definitions: [...definitionsByKey.values()],
+        instances: [{ key: "preview", definition: parsed.data.key, at: [0, 0] }] }, ctx.model?.levels ?? [], 3.2, "proposed");
+      if (checked.issues.length || !checked.forms.length) return { ok: false,
+        error: checked.issues.slice(0, 4).join(" | ") || "A reusable assembly must compile to at least one component or form." };
       if (!ctx.plan) {
         const definitions = [...(ctx.pendingDefinitions ?? []).filter((item) => item.key !== parsed.data.key), parsed.data];
         if (definitions.length > 12) return { ok: false, error: "At most 12 reusable assembly definitions may be staged." };
@@ -562,6 +612,7 @@ const TOOLS: AnyToolSpec[] = [
       }
       const existing = ctx.plan.programs?.definitions ?? [];
       const definitions = [...existing.filter((d) => d.key !== parsed.data.key), parsed.data];
+      if (definitions.length > 12) return { ok: false, error: "At most 12 reusable assembly definitions may be staged." };
       ctx.plan = {
         ...ctx.plan,
         programs: { definitions, instances: ctx.plan.programs?.instances ?? [] },
@@ -668,12 +719,17 @@ const TOOLS: AnyToolSpec[] = [
         ctx.plan = plan;
       }
       if (!plan) return { ok: false, error: "No construction plan has been created yet." };
+      const checkedPlan = ConstructionPlan.safeParse(plan);
+      if (!checkedPlan.success) return { ok: false, error: checkedPlan.error.issues.slice(0, 4).map(({ path, message }) => `${path.join(".")}: ${message}`).join(" | ") };
+      plan = checkedPlan.data;
       const compiled = compileConstruction(plan, ctx.sourceCount, ctx.facts ?? []);
       if (!compiled.geometry) {
         return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
       }
-      const report = inspectModel(compiled.geometry, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
-      ctx.model = compiled.geometry;
+      ctx.model = { ...compiled.geometry, ...(ctx.spatialProgram && !compiled.geometry.design ? { design: {
+        typology: ctx.spatialProgram.typology, composition: "freeform", intent: ctx.spatialProgram.intent.slice(0, 240),
+      } } : {}) };
+      const report = inspectModel(ctx.model, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
       ctx.compiledPlan = structuredClone(plan);
       ctx.pendingDefinitions = [];
       ctx.compiledSpatialProgram = ctx.spatialProgram ? structuredClone(ctx.spatialProgram) : undefined;
@@ -764,15 +820,23 @@ const TOOLS: AnyToolSpec[] = [
       for (const wire of args.operations) {
         const checked = normaliseOperation(wire);
         if (!checked.ok) return { ok: false, error: checked.message };
-        ops.push(checked.operation);
+        const op = checked.operation;
+        if (op.kind === "add_program" && op.definitionKey && !ctx.model.programs?.definitions.some(({ key }) => key === op.definitionKey)) {
+          const definition = [...(ctx.pendingDefinitions ?? []), ...(ctx.plan?.programs?.definitions ?? []), ...(ctx.savedDefinitions ?? [])]
+            .find(({ key }) => key === op.definitionKey);
+          ops.push(definition ? { ...op, definition } : op);
+        } else ops.push(op);
       }
-      const applied = applyOperations(ctx.model, ops, { selection: args.selection });
+      const applied = applyOperations(ctx.model, ops, { selection: args.selection, provenance: "proposed" });
       if (!applied.ok) {
         return { ok: false, error: applied.refusals.map((r) => r.message).join(" | ") };
       }
       const review = { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram };
       const before = inspectModel(ctx.model, review);
       const after = inspectModel(applied.model, review);
+      const regressed = before.spatial?.spaces.filter(({ id, missing }) => missing.length === 0 &&
+        after.spatial?.spaces.some((space) => space.id === id && space.missing.length)) ?? [];
+      if (regressed.length) return { ok: false, error: `This correction would undo fulfilled requirements for ${regressed.slice(0, 4).map(({ name }) => name).join(", ")}. Keep their geometry and connections intact.` };
       ctx.model = applied.model;
       recordAppliedOperations(ctx, ops);
       return {
@@ -822,6 +886,38 @@ export const ARCHITECTURAL_TOOL_DECLARATIONS: FunctionDeclaration[] = TOOLS.map(
   description: tool.description,
   parametersJsonSchema: toGeminiSchema(tool.declarationSchema ?? tool.schema),
 }));
+
+const chatStructureSchema = toGeminiSchema(z.object({ plan: ConstructionPlan.pick({
+  title: true, references: true, levels: true, siteAreas: true, roof: true, materials: true, stairs: true, columns: true, assumptions: true,
+}).partial({ assumptions: true }) }));
+
+/** Chat exposes the operations needed for the current stage. Vision keeps the full DSL. */
+export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boolean) {
+  const names = new Set(["list_available_components", "retrieve_architectural_knowledge", "retrieve_reference_intelligence", "retrieve_precedents"]);
+  if (ctx.reference || ctx.analysis) names.add("inspect_reference");
+  if (ctx.model) {
+    for (const tool of ["inspect_geometry", "inspect_spatial_program", "inspect_spatial_relationships", "inspect_model_dimensions",
+      "inspect_component_relationships", "inspect_selections", "capture_model_viewpoints", "validate_geometry"]) names.add(tool);
+    if (canEdit) {
+      for (const tool of ["apply_targeted_correction", "configure_render_settings", "inspect_reusable_assemblies"]) names.add(tool);
+      if (!ctx.spatialProgram) names.add("create_spatial_program");
+    }
+  } else if (canEdit) {
+    names.add("create_spatial_program");
+    names.add("inspect_reusable_assemblies");
+    if (ctx.spatialProgram || ctx.plan) {
+      names.add("inspect_spatial_program");
+      if (!ctx.plan) names.add("create_architectural_program");
+      else for (const tool of ["execute_construction_program", "stage_construction_storey", "create_architectural_program"]) names.add(tool);
+    }
+  }
+  if (canEdit && ctx.needsAssemblyTools) {
+    names.add("create_reusable_assembly");
+  }
+  if (canEdit && ctx.model) for (const name of ctx.requestedSourceTools ?? []) names.add(name);
+  return ARCHITECTURAL_TOOL_DECLARATIONS.filter((tool) => names.has(tool.name ?? "")).map((tool) =>
+    tool.name === "create_architectural_program" && !ctx.sourceCount ? { ...tool, parametersJsonSchema: chatStructureSchema } : tool);
+}
 
 /** Deterministic dispatcher executing one architectural tool call with schema validation. */
 export function executeArchitecturalTool(name: string, rawArgs: unknown, ctx: ArchitecturalToolContext): ToolCallResult {

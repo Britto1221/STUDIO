@@ -22,6 +22,7 @@ type SheetStudioProps = {
   initialOrientation?: SheetOrientation;
   spec?: DesignSpec | null;
   confirmedFacts?: readonly SpecFact[];
+  incompleteDraft?: boolean;
   assets?: readonly (SheetImage & { id: string })[];
   geometry?: Geometry | null;
   initialDraft?: SheetDraft;
@@ -47,7 +48,7 @@ const imageViews: Partial<Record<SheetSectionId, [ModelView, ModelView?]>> = {
   exterior: ["exterior"], plans: ["overhead", "cutaway"], sections_elevations: ["elevation", "section"], interior: ["interior"],
 };
 
-export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, assets = [], geometry, initialDraft, onDraftChange, onSaveDraft, onUploadImage }: SheetStudioProps) {
+export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, incompleteDraft, assets = [], geometry, initialDraft, onDraftChange, onSaveDraft, onUploadImage }: SheetStudioProps) {
   const [localDraft, setLocalDraft] = useState<SheetDraft>(initialDraft ?? {});
   const draftState = onDraftChange ? initialDraft ?? emptySheetDraft : localDraft;
   const draftRef = useRef(draftState);
@@ -92,7 +93,9 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
         if (!blob) continue;
         const src = URL.createObjectURL(blob);
         urls.push(src);
-        images[view] = { src, label: modelViewLabels[view], caption: viewCaptions[view] };
+        images[view] = view === "overhead" && captures.hasGroundFloorPlan
+          ? { src, label: "Ground-floor plan with named spaces and a metre scale", caption: "Ground-floor plan" }
+          : { src, label: modelViewLabels[view], caption: viewCaptions[view] };
       }
       setModelView({ geometry, images });
     }).catch(() => {
@@ -324,7 +327,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             </div>
             <style>{boardCss}</style>
             <div ref={preview} className={`mx-auto w-full shadow-md ${orientation === "portrait" ? "max-w-lg" : ""}`}>
-              <SheetBoard title={title} kind={activeFormat} size={size} orientation={orientation} sections={sections} />
+              <SheetBoard title={title} kind={activeFormat} size={size} orientation={orientation} sections={sections} incompleteDraft={incompleteDraft} />
             </div>
           </div>
         </div>
