@@ -63,12 +63,13 @@ export const sheetSectionIds = Object.keys(sheetSections) as SheetSectionId[];
 export const sheetTitleLimit = 120;
 export const sheetTextLimit = 700;
 
-/** Display colours and explicitly named material overrides from the current model, not product specifications. */
-export function modelPalette(model?: Geometry | null): Partial<Record<SheetSectionId, string>> {
+/** Model-labelled design intent, display colours and material assignments, not certified project specifications. */
+export function modelSheetContent(model?: Geometry | null): Partial<Record<SheetSectionId, string>> {
   if (!model) return {};
   const colours = [...new Set(Object.values(model.materials).map((colour) => colour.toLowerCase()))];
   const names = [...new Set((model.elementMaterials ?? []).map(({ material }) => material))];
   return {
+    ...(model.design?.intent?.trim() ? { concept: `Model design intent (proposed): ${model.design.intent.trim()}` } : {}),
     ...(colours.length ? { colours: `Model display colours: ${colours.join(" · ")}` } : {}),
     ...(names.length ? { materials: `Model material assignments: ${names.join(", ")}`.slice(0, sheetTextLimit) } : {}),
   };

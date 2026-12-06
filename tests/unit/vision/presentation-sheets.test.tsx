@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it } from "vitest";
 import { SheetStudio } from "@/features/vision/sheets/sheet-studio";
 import { SheetDraft, type SpecFact } from "@/lib/vision/schemas";
-import { modelPalette } from "@/features/vision/sheets/model";
+import { modelSheetContent } from "@/features/vision/sheets/model";
 import { compileConstruction } from "@/lib/vision/construction";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 import { SheetBoard } from "@/features/vision/sheets/board";
@@ -20,10 +20,12 @@ it("labels an automatically captured overhead view without presenting it as a me
 it("derives only actual model display colours and explicit material assignments", () => {
   const built = compileConstruction(benchmarks[0].plan, benchmarks[0].sources);
   if (!built.geometry) throw new Error("Fixture model did not compile");
-  const palette = modelPalette({ ...built.geometry, elementMaterials: [{ elementId: "wall-1", material: "brick", color: "#b5654a" }] });
+  const palette = modelSheetContent({ ...built.geometry, elementMaterials: [{ elementId: "wall-1", material: "brick", color: "#b5654a" }] });
   expect(palette.materials).toBe("Model material assignments: brick");
   expect(palette.colours).toContain(built.geometry.materials.walls.toLowerCase());
-  expect(modelPalette()).toEqual({});
+  const withIntent = { ...built.geometry, design: { typology: "library", composition: "courtyard", intent: "A shaded reading court" } };
+  expect(modelSheetContent(withIntent).concept).toBe("Model design intent (proposed): A shaded reading court");
+  expect(modelSheetContent()).toEqual({});
 });
 
 it("uses confirmed facts and lets users edit their title, copy, and image selection", () => {

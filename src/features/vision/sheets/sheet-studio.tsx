@@ -11,7 +11,7 @@ import { printSheet, sheetPrintDocument } from "./print";
 import { sheetImage } from "./image-export";
 import { sheetPdf } from "./pdf-export";
 import {
-  modelPalette, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
+  modelSheetContent, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
   type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
 } from "./model";
 
@@ -89,11 +89,11 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const section = sheetSections[sectionId];
   const remainingSections = sheetSectionIds.filter((id) => !recipe.sections.some((preferred) => preferred === id));
   const draft = useMemo(() => sheetDraft(spec, confirmedFacts), [spec, confirmedFacts]);
-  const palette = useMemo(() => modelPalette(geometry), [geometry]);
+  const modelContent = useMemo(() => modelSheetContent(geometry), [geometry]);
   const title = draftState.title ?? (projectTitle || "Untitled project").slice(0, sheetTitleLimit);
   const getText = (id: SheetSectionId) => {
     const proposed = recipe.sections.some((preferred) => preferred === id) || (id === "colours" && recipe.sections.some((preferred) => preferred === "materials")) || spec?.sheetContent?.sections[id]?.trim();
-    return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? palette[id] ?? "" : "");
+    return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? modelContent[id] ?? "" : "");
   };
   const getImage = (id: SheetSectionId) => localImages[id] ?? assets.find((asset) => asset.id === draftState.sections?.[id]?.assetId)
     ?? (recipe.sections.some((section) => section === id) && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId") && modelView && modelView.geometry === geometry
