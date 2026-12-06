@@ -4,7 +4,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { createReferenceCamera, defaultOrientation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
+import { createReferenceCamera, defaultOrientation, interiorStation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { decodeHdrEnvironment, ENVIRONMENT_INTENSITY, ENVIRONMENTS, type EnvironmentName } from "@/lib/geometry/hdr-environment";
@@ -65,7 +65,7 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   // The 3D studio's own exposure and environment strength, so a sheet shows what the student sees.
   scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
   renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-  const { object, ready } = buildReferenceScene(model, { textures: true, relief: true, detail, library: presentation === "realistic" ? LIBRARY : undefined });
+  const { object, roof, ceiling, ready } = buildReferenceScene(model, { textures: true, relief: true, detail, library: presentation === "realistic" ? LIBRARY : undefined });
   await ready();
   if (presentation !== "realistic") scene.background = new THREE.Color(MODEL_PRESENTATIONS[presentation].background);
   else if (environments.get("outdoor")) { scene.background = environments.get("outdoor")!; scene.backgroundIntensity = 0.8; }
@@ -83,7 +83,7 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   ground.position.y = bounds.min.y - 0.01;
   ground.receiveShadow = true;
   scene.add(ground);
-  return { scene, bounds };
+  return { scene, bounds, roof, ceiling };
 }
 
 function shootScene(scene: THREE.Scene, camera: THREE.Camera, presentation: ModelPresentation, width: number, height: number) {
@@ -100,7 +100,8 @@ function shootScene(scene: THREE.Scene, camera: THREE.Camera, presentation: Mode
 async function view(model: Geometry, name: ReferenceView, width: number, height: number, presentation: ModelPresentation) {
   const { scene, bounds } = await stage(model, presentation);
   const section = { axis: "x" as const, position: 50, flipped: false };
-  const { camera, halfFrame, extent } = createReferenceCamera(bounds, name, defaultOrientation(name, section));
+  const { camera, halfFrame, extent } = createReferenceCamera(bounds, name, defaultOrientation(name, section), null,
+    name === "interior" ? interiorStation(model) : null);
   sizeReferenceCamera(camera, width / height, halfFrame, extent);
   if (camera instanceof THREE.OrthographicCamera && presentation === "realistic") {
     scene.background = new THREE.Color("#dbe3e8");
@@ -196,8 +197,9 @@ const close = (along: number, side: number, frame: number, lift = 0.45): Shot["c
   return camera;
 };
 /** A product reference camera; `zoom` below 1 walks a perspective camera towards its target so the building fills the frame. */
-const reference = (name: ReferenceView, zoom = 1): Shot["camera"] => (_model, bounds, aspect) => {
-  const { camera, halfFrame, extent, target } = createReferenceCamera(bounds, name, defaultOrientation(name, { axis: "x", position: 50, flipped: false }));
+const reference = (name: ReferenceView, zoom = 1): Shot["camera"] => (model, bounds, aspect) => {
+  const { camera, halfFrame, extent, target } = createReferenceCamera(bounds, name,
+    defaultOrientation(name, { axis: "x", position: 50, flipped: false }), null, name === "interior" ? interiorStation(model) : null);
   sizeReferenceCamera(camera, aspect, halfFrame, extent);
   if (zoom !== 1 && camera instanceof THREE.PerspectiveCamera) {
     camera.position.sub(target).multiplyScalar(zoom).add(target);
@@ -412,13 +414,15 @@ type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "
 async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500) {
   const { result } = compiled(id);
   const model = result.geometry!;
-  const { scene, bounds } = await stage(model, presentation, 4);
+  const { scene, bounds, roof, ceiling } = await stage(model, presentation, 4);
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z);
   const centre = bounds.getCenter(new THREE.Vector3());
   if (kind === "roof-off") {
+    roof.visible = false;
+    ceiling.visible = false;
     scene.traverse((obj) => {
-      if (["roof", "shell", "vault", "canopy", "truss"].includes(String(obj.userData?.kind ?? "")) || obj.userData?.kind === "roof-infill") {
+      if (obj.userData.role === "roof" || obj.userData.kind === "roof-infill") {
         obj.visible = false;
       }
     });

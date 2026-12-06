@@ -5,7 +5,7 @@ import { convertGeometry } from "./units";
 import { pointInPolygon, polygonArea } from "./validate";
 
 /** Where the interior view stands: a point in the scene (x, z, metres) and the direction it faces (yaw, radians). */
-export type InteriorStation = { at: [number, number]; yaw: number };
+export type InteriorStation = { at: [number, number]; yaw: number; base: number };
 
 /**
  * A place to stand inside the building: the largest room on the lowest storey, near one end of its long side,
@@ -13,22 +13,28 @@ export type InteriorStation = { at: [number, number]; yaw: number };
  */
 export function interiorStation(input: Geometry): InteriorStation | null {
   const geometry = convertGeometry(input, "m");
-  const lowest = Math.min(...(geometry.slabs ?? []).map((slab) => slab.base));
-  const room = (geometry.slabs ?? []).filter((slab) => slab.base === lowest)
-    .sort((a, b) => Math.abs(polygonArea(b.outline)) - Math.abs(polygonArea(a.outline)))[0];
+  const floors = (geometry.slabs ?? []).filter((slab) => slab.role !== "roof");
+  const lowest = Math.min(...floors.map((slab) => slab.base));
+  const namedRoomSlabs = new Set(geometry.rooms?.map((room) => room.slabId));
+  const room = floors.filter((slab) => slab.base === lowest)
+    .sort((a, b) => Number(namedRoomSlabs.has(b.id)) - Number(namedRoomSlabs.has(a.id)) ||
+      Math.abs(polygonArea(b.outline)) - Math.abs(polygonArea(a.outline)))[0];
   if (!room) return null;
   const [cx, cy] = insidePoint(room.outline, room.holes);
   const xs = room.outline.map((p) => p[0]), ys = room.outline.map((p) => p[1]);
   const alongX = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
   const span = alongX ? Math.max(...xs) - Math.min(...xs) : Math.max(...ys) - Math.min(...ys);
+  const crossSpan = alongX ? Math.max(...ys) - Math.min(...ys) : Math.max(...xs) - Math.min(...xs);
+  const crossOffset = Math.min(2, crossSpan * 0.12);
   // Step back from the inside point toward one end while staying inside the room, up to 40% of its length.
   let at: [number, number] = [cx, cy];
   for (let k = 0.4; k > 0; k -= 0.05) {
-    const p: [number, number] = alongX ? [cx - span * k, cy] : [cx, cy - span * k];
+    const p: [number, number] = alongX ? [cx - span * k, cy - crossOffset] : [cx - crossOffset, cy - span * k];
     if (pointInPolygon(p, room.outline) && !room.holes?.some((hole) => pointInPolygon(p, hole))) { at = p; break; }
   }
-  // Plan (x, y) is scene (x, -z); facing +x in plan is yaw 90°, facing +y is yaw 180°.
-  return { at: [at[0], -at[1]], yaw: alongX ? Math.PI / 2 : Math.PI };
+  // Look diagonally across the floor instead of aligning with a centreline of columns.
+  const yaw = at[0] === cx && at[1] === cy ? (alongX ? Math.PI / 2 : Math.PI) : Math.atan2(cx - at[0], at[1] - cy);
+  return { at: [at[0], -at[1]], yaw, base: room.base };
 }
 
 const isometricElevation = THREE.MathUtils.radToDeg(Math.atan(1 / Math.SQRT2));
@@ -77,7 +83,7 @@ export function defaultOrientation(view: ReferenceView, section: SectionPlane): 
 function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, halfFrame: number, station?: InteriorStation | null) {
   const centre = bounds.getCenter(new THREE.Vector3());
   const [x, z] = station?.at ?? [centre.x, centre.z];
-  const eye = bounds.min.y + eyeHeight;
+  const eye = (station?.base ?? bounds.min.y) + eyeHeight;
   const yaw = (station?.yaw ?? 0) + THREE.MathUtils.degToRad(azimuth);
   const camera = new THREE.PerspectiveCamera(perspectiveFov, 1, 0.05, halfFrame * 50);
   camera.position.set(x, eye, z);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { createReferenceCamera, defaultOrientation, referenceViews, type ReferenceView } from "@/lib/geometry/camera-views";
+import { createReferenceCamera, defaultOrientation, interiorStation, referenceViews, type ReferenceView } from "@/lib/geometry/camera-views";
+import { roomFromDimensions } from "@/lib/geometry/room";
 
 // Every view is cut from the same building bounds, so they describe one model from different positions.
 // Scene axes: x across, y up, z toward the viewer (plan y is -z).
@@ -69,6 +70,18 @@ describe("camera consistency", () => {
 });
 
 describe("interior view", () => {
+  it("uses a named occupied floor and keeps eye height above it when the scene extends below", () => {
+    const model = roomFromDimensions({ length: 6, width: 4, height: 3, units: "m" });
+    const outline: [number, number][] = [[0, 0], [6, 0], [6, 4], [0, 4]];
+    const floor = { id: "reading-floor", spaceId: "reading", label: "Reading room", outline,
+      base: 2, thickness: 0.2, provenance: "proposed" as const };
+    model.slabs = [{ ...floor, id: "lower-roof", role: "roof", base: 0 }, floor];
+    model.rooms = [{ id: "reading", label: "Reading room", levelId: "upper", slabId: floor.id, wallIds: [], provenance: "proposed" }];
+    const station = interiorStation(model);
+    expect(station?.base).toBe(2);
+    const { camera } = createReferenceCamera(bounds, "interior", { azimuth: 0, elevation: 0 }, null, station);
+    expect(camera.position.y).toBeCloseTo(3.6);
+  });
   it("places the camera inside the building at eye height", () => {
     const { camera } = cameraFor("interior");
     expect(camera).toBeInstanceOf(THREE.PerspectiveCamera);
