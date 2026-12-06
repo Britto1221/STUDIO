@@ -260,4 +260,29 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     expect(ctx.editsSinceCompilation?.some((op) => op.kind === "add_assembly")).toBe(true);
     expect(ctx.editsSinceCompilation?.some((op) => op.kind === "set_element_material")).toBe(true);
   });
+
+  it("discovers and stages reusable custom assemblies saved in prior models across sessions", async () => {
+    const savedDef = {
+      key: "shadefin",
+      label: "Shading Fin",
+      role: "envelope" as const,
+      variables: [{ name: "depth", initial: 0.8, min: 0.2, max: 3 }],
+      forms: [{
+        key: "blade",
+        form: { kind: "extrude" as const, role: "screen", label: "Fin Blade", outline: [[-0.1, 0], [0.1, 0], [0.1, 0.8], [-0.1, 0.8]] as [number, number][], height: 3 },
+      }],
+    };
+    await runChatOrchestrator({
+      message: "Design a new library reusing my shading fin assembly",
+      savedDefinitions: [savedDef],
+      geminiSynthesis: async ({ toolContext }) => {
+        const listed = executeArchitecturalTool("inspect_reusable_assemblies", {}, toolContext);
+        expect(listed).toMatchObject({ ok: true, data: { definitions: [{ key: "shadefin" }] } });
+        const staged = executeArchitecturalTool("inspect_reusable_assemblies", { key: "shadefin", stage: true }, toolContext);
+        expect(staged).toMatchObject({ ok: true, data: { staged: true, definition: { key: "shadefin" } } });
+        expect(toolContext.pendingDefinitions).toHaveLength(1);
+        return { replyText: "Reused shading fin.", usedTools: [] };
+      },
+    });
+  });
 });

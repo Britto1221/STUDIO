@@ -29,6 +29,7 @@ export type ChatOrchestratorInput = {
   activeArtifactTitle?: string;
   activeSpatialProgram?: SpatialProgram;
   activeConstructionPlan?: ConstructionPlan;
+  savedDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   toolPreference?: string;
   history?: { role: "user" | "assistant" | "system"; content: string }[];
   projectContext?: { name: string; tasks?: { title: string; status: string }[]; specsCount?: number } | null;
@@ -514,6 +515,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       model: input.activeGeometry ?? undefined,
       spatialProgram: input.activeSpatialProgram ? structuredClone(input.activeSpatialProgram) : undefined,
       savedPlan: input.activeConstructionPlan ? structuredClone(input.activeConstructionPlan) : undefined,
+      savedDefinitions: input.savedDefinitions ? structuredClone(input.savedDefinitions) : undefined,
     };
     const contextSummary = input.activeGeometry && activeInspection
       ? `${describeModel(input.activeGeometry)}\n\nCurrent inspection (${activeInspection.counts.error} errors, ${activeInspection.counts.issue} issues, ${activeInspection.counts.note} notes):\n${activeInspection.findings.slice(0, 8).map((f) => `- [${f.severity}] ${f.category}: ${f.message}`).join("\n") || "No findings."}`

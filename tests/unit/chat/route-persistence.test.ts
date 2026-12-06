@@ -230,4 +230,17 @@ describe("chat persistence failures", () => {
     expect((await POST(imageRequest("data:image/png;base64,SGVsbG8="))).status).toBe(400);
     expect(mocks.orchestrate).toHaveBeenCalledOnce();
   });
+
+  it("loads validated reusable assembly definitions from prior saved 3d_model artifacts", async () => {
+    const savedDef = {
+      key: "louver01", label: "Louver Module", role: "envelope",
+      forms: [{ key: "fin", form: { kind: "extrude", role: "screen", label: "Fin", outline: [[0, 0], [0.2, 0], [0.2, 0.5], [0, 0.5]], height: 2 } }],
+    };
+    mocks.list.mockResolvedValueOnce([{
+      id: "prior-model", kind: "3d_model", conversation_id: "other-conv",
+      payload: { geometry: { programs: { definitions: [savedDef, { key: "bad" }], instances: [] } } },
+    }]);
+    await POST(request());
+    expect(mocks.orchestrate.mock.calls[0][0].savedDefinitions).toEqual([savedDef]);
+  });
 });

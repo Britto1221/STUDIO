@@ -9,7 +9,7 @@ import { generateWithTools } from "@/lib/gemini/provider";
 import { ARCHITECTURAL_TOOL_DECLARATIONS, executeArchitecturalTool } from "@/lib/vision/tools";
 import { Geometry } from "@/lib/vision/schemas";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
-import { ConstructionPlan } from "@/lib/vision/construction-schema";
+import { ConstructionPlan, Programs } from "@/lib/vision/construction-schema";
 import type { ArtifactRow } from "@/types/db";
 import { appendChatMessage, createConversation, getArtifact, listArtifacts, saveArtifact, updateConversation } from "@/features/chat/store";
 import { ChatTurnRequest, type ChatTurnResponse, type ToolCallSummary } from "@/lib/chat/schema";
@@ -158,6 +158,28 @@ export async function POST(request: Request) {
     ? SpatialProgram.safeParse((storedSource as { spatialProgram?: unknown }).spatialProgram) : null;
   const storedPlan = storedSource && typeof storedSource === "object" && !Array.isArray(storedSource)
     ? ConstructionPlan.safeParse((storedSource as { constructionPlan?: unknown }).constructionPlan) : null;
+
+  const savedDefMap = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
+  if (sb) {
+    const libraryRows = await listArtifacts(sb, {
+      kind: "3d_model",
+      ...(req.projectId ? { projectId: req.projectId } : {}),
+      limit: 12,
+    });
+    for (const row of [...libraryRows].reverse()) {
+      const payload = row.payload as { source?: { constructionPlan?: { programs?: { definitions?: unknown[] } } }; geometry?: { programs?: { definitions?: unknown[] } } };
+      const rawDefs = [
+        ...(Array.isArray(payload?.geometry?.programs?.definitions) ? payload.geometry.programs.definitions : []),
+        ...(Array.isArray(payload?.source?.constructionPlan?.programs?.definitions) ? payload.source.constructionPlan.programs.definitions : []),
+      ];
+      for (const candidate of rawDefs) {
+        const valid = Programs.shape.definitions.element.safeParse(candidate);
+        if (valid.success) savedDefMap.set(valid.data.key, valid.data);
+      }
+    }
+  }
+  const savedDefinitions = [...savedDefMap.values()].slice(0, 24);
+
   const result = await runChatOrchestrator({
     message: req.message,
     attachments: req.attachments,
@@ -165,6 +187,7 @@ export async function POST(request: Request) {
     activeArtifactTitle,
     activeSpatialProgram: storedSpatial?.success ? storedSpatial.data : undefined,
     activeConstructionPlan: storedPlan?.success ? storedPlan.data : undefined,
+    savedDefinitions,
     toolPreference: req.toolPreference,
     history: req.history,
     geminiSynthesis: ai.enabled && sb && conversationId ? async ({ message, knowledgeDigest, contextSummary, toolContext }) => {

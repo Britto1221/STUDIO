@@ -39,6 +39,8 @@ export type ArchitecturalToolContext = {
   compiledPlan?: ConstructionPlan;
   /** Validated source of an existing saved model, available for inspection only. */
   savedPlan?: ConstructionPlan;
+  /** Validated reusable assembly definitions discovered across prior saved models in the project/workspace. */
+  savedDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   pendingDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   compiledSpatialProgram?: SpatialProgram;
   editsSinceCompilation?: ModelOperation[];
@@ -182,11 +184,18 @@ const TOOLS: AnyToolSpec[] = [
         { id: "taj-mahal-dome", category: "historical", tool: "place_taj_dome_assembly", parameters: toGeminiSchema(z.object({ id: z.string(), radius: z.number(), center: z.tuple([z.number(), z.number()]), base: z.number() })) },
         { id: "taj-mahal-minaret", category: "historical", tool: "place_taj_minaret_assembly", parameters: toGeminiSchema(tajMinaretParameters) },
       ].filter((item) => cat === "all" || item.category === cat);
-      const customAssemblies = [
-        ...(ctx.pendingDefinitions ?? []),
-        ...(ctx.plan?.programs?.definitions ?? []),
+      const customAssembliesMap = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
+      for (const d of [
+        ...(ctx.savedDefinitions ?? []),
         ...(ctx.savedPlan?.programs?.definitions ?? []),
-      ].map((d) => ({ key: d.key, label: d.label, role: d.role, variables: d.variables ?? [] }));
+        ...(ctx.plan?.programs?.definitions ?? []),
+        ...(ctx.pendingDefinitions ?? []),
+      ]) {
+        customAssembliesMap.set(d.key, d);
+      }
+      const customAssemblies = [...customAssembliesMap.values()].map((d) => ({
+        key: d.key, label: d.label, role: d.role, variables: d.variables ?? [],
+      }));
       return {
         ok: true,
         data: {
@@ -375,15 +384,24 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "inspect_geometry",
-    description: "Inspect the current compiled 3D model inventory (levels, walls, openings, slabs, parametric forms, assemblies, and structural validity).",
+    description: "Inspect the current compiled 3D model inventory (levels, walls, openings, rooms, stairs, slabs, parametric forms, assemblies, and structural validity).",
     schema: emptySchema,
     run: (_args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet. Execute a construction program first." };
       const validation = validateGeometry(ctx.model);
+      const m = ctx.model;
       return {
         ok: true,
         data: {
-          summary: describeModel(ctx.model),
+          summary: describeModel(m),
+          elements: {
+            levels: (m.levels ?? []).map((l) => ({ id: l.id, name: l.name, base: l.base, height: l.height })),
+            wallIds: m.walls.slice(0, 40).map((w) => w.id),
+            openingIds: m.openings.slice(0, 40).map((o) => ({ id: o.id, kind: o.kind, wallId: o.wallId })),
+            roomIds: (m.rooms ?? []).slice(0, 30).map((r) => ({ id: r.id, label: r.label, levelId: r.levelId })),
+            stairIds: (m.stairs ?? []).map((s) => ({ id: s.id, label: s.label })),
+            formIds: (m.forms ?? []).slice(0, 40).map((f) => ({ id: f.id, label: f.label, kind: f.kind, role: f.role })),
+          },
           validation,
         },
       };
@@ -487,17 +505,39 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "inspect_reusable_assemblies",
-    description: "List reusable definitions in the saved model's construction program, or retrieve one definition by key for reuse. The saved model remains unchanged.",
-    schema: z.object({ key: z.string().regex(/^[a-z][a-z0-9]{0,8}$/).optional() }),
+    description: "List reusable assembly definitions from the saved model or prior workspace models, or retrieve one by key. Set stage: true to stage a retrieved definition into the current construction program.",
+    schema: z.object({ key: z.string().regex(/^[a-z][a-z0-9]{0,8}$/).optional(), stage: z.boolean().optional() }),
     run: (args, ctx) => {
-      const definitions = ctx.savedPlan?.programs?.definitions;
-      if (!definitions) return { ok: false, error: "No saved reusable assembly definitions are available for this model." };
-      if (args.key) {
-        const definition = definitions.find((item) => item.key === args.key);
-        return definition ? { ok: true, data: { definition: structuredClone(definition) } }
-          : { ok: false, error: "No saved assembly has that key." };
+      const merged = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
+      for (const d of [
+        ...(ctx.savedDefinitions ?? []),
+        ...(ctx.savedPlan?.programs?.definitions ?? []),
+        ...(ctx.plan?.programs?.definitions ?? []),
+        ...(ctx.pendingDefinitions ?? []),
+      ]) {
+        merged.set(d.key, d);
       }
-      return { ok: true, data: { definitions: definitions.map(({ key, label, role }) => ({ key, label, role })) } };
+      const definitions = [...merged.values()];
+      if (!definitions.length) return { ok: false, error: "No saved reusable assembly definitions are available yet." };
+      if (args.key) {
+        const definition = merged.get(args.key);
+        if (!definition) return { ok: false, error: "No saved assembly has that key." };
+        const copy = structuredClone(definition);
+        if (args.stage) {
+          if (ctx.plan) {
+            const existing = ctx.plan.programs?.definitions ?? [];
+            ctx.plan = {
+              ...ctx.plan,
+              programs: { definitions: [...existing.filter((d) => d.key !== copy.key), copy], instances: ctx.plan.programs?.instances ?? [] },
+            };
+          } else {
+            const nextPending = [...(ctx.pendingDefinitions ?? []).filter((d) => d.key !== copy.key), copy];
+            if (nextPending.length <= 12) ctx.pendingDefinitions = nextPending;
+          }
+        }
+        return { ok: true, data: { definition: copy, staged: Boolean(args.stage) } };
+      }
+      return { ok: true, data: { definitions: definitions.map(({ key, label, role, variables }) => ({ key, label, role, variables: variables ?? [] })) } };
     },
   }),
   defineTool({
