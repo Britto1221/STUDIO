@@ -26,7 +26,7 @@ export function SheetBoard({ title, kind, size, orientation, sections, incomplet
             const stages = id === "form_evolution" && !image ? text?.split(/\n|→/).map((stage) => stage.trim()).filter(Boolean) ?? [] : [];
             const swatches = id === "colours" ? [...new Set(text?.match(/#[0-9a-f]{6}\b/gi))].slice(0, 12) : [];
             return (
-              <section className="vision-sheet-section" data-main={id === recipe.main} data-pair={Boolean(supportingImage)} key={id}>
+              <section className="vision-sheet-section" data-section={id} data-main={id === recipe.main} data-pair={Boolean(supportingImage)} key={id}>
                 <h4>{id === "plans" && image?.label === "Overhead model view with roof hidden" ? "Overhead model view" : sheetSections[id].label}</h4>
                 {image ? (
                   <div className="vision-sheet-image" data-pair={Boolean(supportingImage)}>
@@ -111,6 +111,13 @@ export const boardCss = `
 }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"] .vision-sheet-section[data-pair="true"] {
   grid-column: span 2;
+}
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-main="true"] { order: -3; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-section="interior"] { order: -2; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-pair="true"] { order: -1; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-section="annotations"] {
+  grid-column: 1 / -1;
+  order: 1;
 }
 .vision-sheet-section { min-width: 0; border-top: 0.15cqw solid var(--sheet-rule); padding-top: 0.8cqw; break-inside: avoid; }
 .vision-sheet-section[data-main="true"] { grid-column: span 2; }
