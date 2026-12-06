@@ -7,18 +7,18 @@ import { polygonArea } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
 import type { Geometry } from "@/lib/vision/schemas";
 
-async function groundFloorDrawing(model: Geometry): Promise<Blob | undefined> {
-  const ground = model.levels?.toSorted((a, b) => a.base - b.base)[0];
-  const rooms = model.rooms?.filter((room) => room.levelId === ground?.id && room.outline && roomBoundary(model, room.levelId, room.outline)) ?? [];
+async function floorDrawing(model: Geometry, levelId: string): Promise<Blob | undefined> {
+  const rooms = model.rooms?.filter((room) => room.levelId === levelId && room.outline && roomBoundary(model, room.levelId, room.outline)) ?? [];
   if (!rooms.length) return undefined;
-  const walls = model.walls.filter((wall) => wall.levelId === ground?.id);
+  const walls = model.walls.filter((wall) => wall.levelId === levelId);
   if (!walls.length) return undefined;
   const canvas = document.createElement("canvas");
   canvas.width = 1280;
   canvas.height = 960;
   const ctx = canvas.getContext("2d");
   if (!ctx) return undefined;
-  const points = walls.flatMap((wall) => [wall.a, wall.b]);
+  const terraces = model.slabs?.filter((slab) => slab.role === "site" && slab.levelId === levelId && slab.base > 0) ?? [];
+  const points = [...walls.flatMap((wall) => wallPath(wall, model.units).points()), ...terraces.flatMap(({ outline }) => outline)];
   const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const scale = Math.min(1100 / Math.max(maxX - minX, 1), 720 / Math.max(maxY - minY, 1));
@@ -26,12 +26,13 @@ async function groundFloorDrawing(model: Geometry): Promise<Blob | undefined> {
   ctx.fillStyle = "#faf8f2";
   ctx.fillRect(0, 0, 1280, 960);
   const unitsToMetres = METRES_PER[model.units];
-  for (const { outline, label } of rooms) {
+  const spaces = [...rooms.map((room) => ({ ...room, fill: "#eae5db" })), ...terraces.map((site) => ({ ...site, fill: "#dce6d8" }))];
+  for (const { outline, label, fill } of spaces) {
     if (!outline) continue;
     ctx.beginPath();
     outline.forEach((point, i) => i ? ctx.lineTo(...at(point)) : ctx.moveTo(...at(point)));
     ctx.closePath();
-    ctx.fillStyle = "#eae5db";
+    ctx.fillStyle = fill;
     ctx.fill();
     const mid = outline.reduce<[number, number]>(([x, y], p) => [x + p[0] / outline.length, y + p[1] / outline.length], [0, 0]);
     const [x, y] = at(mid);
@@ -68,6 +69,16 @@ async function groundFloorDrawing(model: Geometry): Promise<Blob | undefined> {
     }
     stroke(start, path.length, "#343733", Math.max(3, wall.thickness * scale));
   }
+  const groundId = model.levels?.toSorted((a, b) => a.base - b.base)[0]?.id;
+  ctx.fillStyle = "#a59b85";
+  for (const item of model.furniture) {
+    if (levelId !== groundId) break;
+    ctx.save();
+    ctx.translate(...at([item.x, item.y]));
+    ctx.rotate(-item.rotation * Math.PI / 180);
+    ctx.fillRect(-item.w * scale / 2, -item.d * scale / 2, item.w * scale, item.d * scale);
+    ctx.restore();
+  }
   const barMetres = [10, 5, 2, 1, 0.5].find((length) => length / unitsToMetres * scale <= 340) ?? 0.25;
   const barWidth = barMetres / unitsToMetres * scale;
   ctx.fillStyle = "#282b29";
@@ -80,6 +91,7 @@ async function groundFloorDrawing(model: Geometry): Promise<Blob | undefined> {
 /** Render bounded views from one model revision without changing the editor camera. */
 export async function presentationModelViews(geometry: Geometry, signal?: AbortSignal): Promise<{
   exterior: Blob; elevation: Blob; overhead: Blob; section: Blob; cutaway: Blob; interior?: Blob; hasGroundFloorPlan: boolean;
+  upperPlan?: { image: Blob; name: string };
 }> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
@@ -126,10 +138,13 @@ export async function presentationModelViews(geometry: Geometry, signal?: AbortS
     scene.remove(cutSurface);
     built.roof.visible = false;
     built.ceiling.visible = false;
-    const plan = await groundFloorDrawing(geometry);
+    const [ground, upper] = geometry.levels?.toSorted((a, b) => a.base - b.base) ?? [];
+    const plan = ground ? await floorDrawing(geometry, ground.id) : undefined;
+    const upperDrawing = upper ? await floorDrawing(geometry, upper.id) : undefined;
     const overhead = plan ?? await capture("top");
     const cutaway = await capture("axonometric");
-    return { exterior, elevation, overhead, section, cutaway, interior, hasGroundFloorPlan: Boolean(plan) };
+    return { exterior, elevation, overhead, section, cutaway, interior, hasGroundFloorPlan: Boolean(plan),
+      ...(upper && upperDrawing ? { upperPlan: { image: upperDrawing, name: upper.name } } : {}) };
   } finally {
     built?.object.traverse((node) => { if (node instanceof THREE.InstancedMesh) node.dispose(); });
     geometries.forEach((item) => item.dispose());

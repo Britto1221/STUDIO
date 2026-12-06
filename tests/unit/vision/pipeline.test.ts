@@ -100,7 +100,16 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     const upper = { ...ground, name: "Upper studio", rooms: [{ spaceId: "studio-1", label: "Upper studio", outline: ground.perimeter.map(({ at }) => at) }] };
     expect(executeArchitecturalTool("stage_construction_storey", { index: 2, storey: upper }, ctx).ok).toBe(false);
     expect(ctx.plan?.levels).toEqual([ground]);
+    const arrivalStairs = [{ name: "Main stair", path: [[1, 4], [4, 4]], width: 1.2 }];
+    expect(executeArchitecturalTool("stage_construction_storey", { index: 0, storey: ground, arrivalStairs }, ctx).ok).toBe(false);
+    const outdoorAreas = [{ spaceId: "reading-terrace", label: "Reading terrace", outline: [[8, 0], [12, 0], [12, 4], [8, 4]] }];
+    expect(executeArchitecturalTool("stage_construction_storey", { index: 1, storey: upper, arrivalStairs, outdoorAreas }, ctx).ok).toBe(true);
+    expect(ctx.plan?.stairs).toEqual([{ ...arrivalStairs[0], from: 0 }]);
+    expect(ctx.plan?.siteAreas).toEqual([{ ...outdoorAreas[0], level: 1 }]);
     expect(executeArchitecturalTool("stage_construction_storey", { index: 1, storey: upper }, ctx).ok).toBe(true);
+    expect(ctx.plan?.stairs).toHaveLength(1);
+    expect(ctx.plan?.siteAreas).toHaveLength(1);
+    expect(executeArchitecturalTool("stage_construction_storey", { index: 1, storey: upper, arrivalStairs: [], outdoorAreas: [] }, ctx).ok).toBe(true);
     expect(ctx.plan?.levels[0]).toEqual(ground);
     expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
     expect(ctx.model?.rooms).toEqual([expect.objectContaining({ programSpaceId: "studio-1", levelId: "level-2" })]);

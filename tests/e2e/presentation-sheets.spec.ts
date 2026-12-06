@@ -95,18 +95,20 @@ test("saves an editable model-linked jury sheet and inherits its draft for a new
   expect(data?.map(({ parent_id }) => parent_id).sort()).toEqual([first, next].sort());
 });
 
-test("exports a named ground-floor plan with the incomplete-design label", async ({ page }, info) => {
+test("exports two named floor plans and the roof-off view with the incomplete-design label", async ({ page }, info) => {
   test.skip(process.env.E2E_LIVE === "1" || info.project.name !== "desktop", "Uses an authored model in the isolated desktop browser.");
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const credentials = { email: process.env.E2E_TEST_EMAIL!, password: process.env.E2E_TEST_PASSWORD! };
   const database = createClient(`http://127.0.0.1:${process.env.E2E_MOCK_PORT}`, "mock-publishable-key-for-local-tests",
     { auth: { persistSession: false, autoRefreshToken: false } });
   expect((await database.auth.signInWithPassword(credentials)).error).toBeNull();
   const fixture = benchmarks[0];
-  const [ground, ...upper] = fixture.plan.levels;
-  const { geometry, issues } = compileConstruction({ ...fixture.plan, levels: [{ ...ground, rooms: [{
-    spaceId: "ground", label: "Ground-floor studio", outline: ground.perimeter.map(({ at }) => at),
-  }] }, ...upper] }, fixture.sources);
+  const levels = fixture.plan.levels.map((level, index) => ({
+    ...level, voids: [],
+    rooms: [{ spaceId: `studio-${index}`, label: index ? "Upper reading room" : "Ground-floor studio",
+      outline: level.perimeter.map(({ at }) => at) }],
+  }));
+  const { geometry, issues } = compileConstruction({ ...fixture.plan, levels, stairs: [] }, fixture.sources);
   expect(geometry, issues.join(" | ")).toBeTruthy();
   const id = randomUUID();
   expect((await database.from("artifacts").insert({ id, kind: "3d_model", title: "Studio drawing check",
@@ -120,13 +122,31 @@ test("exports a named ground-floor plan with the incomplete-design label", async
   const sheet = page.getByRole("article", { name: "Sheet preview" });
   await expect(sheet.getByText("Incomplete design draft", { exact: true })).toBeVisible();
   await expect(sheet.getByRole("img", { name: "Ground-floor plan with named spaces and a metre scale" })).toBeVisible({ timeout: 60_000 });
+  await expect(sheet.getByRole("img", { name: "Upper floor plan with named spaces and a metre scale" })).toBeVisible();
+  await expect(sheet.getByRole("img", { name: "Axonometric model view with roof hidden" })).toBeVisible();
+  for (const format of ["PNG", "JPEG", "PDF"] as const) {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();
+    const bytes = await readFile((await (await download).path())!);
+    if (format !== "PDF") expect(await sharp(bytes).metadata()).toMatchObject({ format: format.toLowerCase(), width: 2480, height: 1753 });
+    else expect(bytes.toString("latin1")).toMatch(/\/Count\s*1\b/);
+    await writeFile(info.outputPath(`named-plan-draft.${format.toLowerCase()}`), bytes);
+  }
+  await page.getByLabel("Paper size").selectOption("A1");
+  await sheet.screenshot({ path: info.outputPath("a1-board-preview.png") });
   for (const format of ["PNG", "PDF"] as const) {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: `Download ${format}`, exact: true }).click();
     const bytes = await readFile((await (await download).path())!);
-    if (format === "PNG") expect(await sharp(bytes).metadata()).toMatchObject({ format: "png", width: 2480, height: 1753 });
-    else expect(bytes.toString("latin1")).toMatch(/\/Count\s*1\b/);
-    await writeFile(info.outputPath(`named-plan-draft.${format.toLowerCase()}`), bytes);
+    if (format === "PNG") expect(await sharp(bytes).metadata()).toMatchObject({ format: "png", width: 4966, height: 3507 });
+    else {
+      const pdf = bytes.toString("latin1");
+      expect(pdf).toMatch(/\/Count\s*1\b/);
+      const size = pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+      expect(Number(size?.[1]) * 25.4 / 72).toBeCloseTo(841, 1);
+      expect(Number(size?.[2]) * 25.4 / 72).toBeCloseTo(594, 1);
+    }
+    await writeFile(info.outputPath(`named-plans-a1.${format.toLowerCase()}`), bytes);
   }
 });
 
@@ -198,8 +218,14 @@ test("rasterises the sheet, including an uploaded image, to a high-resolution PN
     const context = canvas.getContext("2d")!;
     context.drawImage(bitmap, 0, 0);
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let red = 0;
-    for (let index = 0; index < pixels.length; index += 4) if (pixels[index] > 200 && pixels[index + 1] < 50 && pixels[index + 2] < 50) red++;
+    let red = 0, left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index] <= 200 || pixels[index + 1] >= 50 || pixels[index + 2] >= 50) continue;
+      const x = index / 4 % canvas.width, y = Math.floor(index / 4 / canvas.width);
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+      red++;
+    }
     const dimensions = [];
     for (const dpi of [200, 300]) {
       const high = await createImageBitmap(await exportBoard(document.getElementById("board")!, "A4", "landscape", dpi));
@@ -207,10 +233,12 @@ test("rasterises the sheet, including an uploaded image, to a high-resolution PN
       high.close();
     }
     bitmap.close();
-    return { width: bitmap.width || canvas.width, height: bitmap.height || canvas.height, type: blob.type, red, dimensions };
+    return { width: bitmap.width || canvas.width, height: bitmap.height || canvas.height, type: blob.type, red, dimensions,
+      imageAspect: (right - left + 1) / (bottom - top + 1) };
   });
   expect(result).toMatchObject({ width: 1753, height: 1240, type: "image/png" });
   expect(result.red).toBeGreaterThan(1000);
+  expect(result.imageAspect).toBeCloseTo(180 / 120, 1);
   for (const [index, dpi] of [200, 300].entries()) {
     expect(Math.abs(result.dimensions[index][0] - 297 / 25.4 * dpi)).toBeLessThan(2);
     expect(Math.abs(result.dimensions[index][1] - 210 / 25.4 * dpi)).toBeLessThan(2);

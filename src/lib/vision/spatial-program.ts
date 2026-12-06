@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { convertGeometry } from "@/lib/geometry/units";
 import { floorAreaSqm } from "@/lib/geometry/floor-area";
-import { distanceToSegment, pointInPolygon, polygonArea } from "@/lib/geometry/validate";
+import { distanceToSegment, isSelfIntersecting, pointInPolygon, polygonArea, segmentsIntersect } from "@/lib/geometry/validate";
 import { roomBoundary, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { seatingCapacity } from "@/lib/geometry/component-schema";
 import { wallPath } from "@/lib/geometry/wall-path";
@@ -97,6 +97,7 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
   const findings: InspectionFinding[] = [];
   const model = convertGeometry(input, "m");
   const isOutdoor = (space: SpatialSpace) => space.zone === "outdoor" || space.category === "outdoor";
+  const isGradeEntry = (space: SpatialSpace) => space.level === 0 && (space.entry || space.category === "arrival");
   const requestedArea = program.spaces
     .filter((space) => !isOutdoor(space))
     .reduce((sum, s) => sum + s.targetAreaM2, 0);
@@ -122,11 +123,12 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
     return boundary && outline ? [{ ...room, outline, boundary }] : [];
   });
   const portals = model.openings.flatMap((opening) => {
-    if (opening.kind !== "door" && opening.kind !== "passage") return [];
+    if ((opening.kind !== "door" && opening.kind !== "passage") || opening.sill > 0.05) return [];
     const wall = model.walls.find(({ id }) => id === opening.wallId);
     if (!wall) return [];
     const path = wallPath(wall);
-    return [{ wallId: wall.id, levelId: wall.levelId, at: path.frame((opening.offset + opening.width / 2) / path.length).point }];
+    return [{ wallId: wall.id, levelId: wall.levelId, at: path.frame((opening.offset + opening.width / 2) / path.length).point,
+      start: path.frame(opening.offset / path.length).point, end: path.frame((opening.offset + opening.width) / path.length).point }];
   });
   const touchesBoundary = (outline: Geometry["floor"], portal: (typeof portals)[number]) =>
     outline.some((start, i) => distanceToSegment(portal.at, start, outline[(i + 1) % outline.length]) <= 0.05);
@@ -135,13 +137,56 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
   const claimed = new Set<string>();
   const assigned = program.spaces.map((space) => {
     const level = indexedLevels[space.level];
-    const room = !isOutdoor(space) && rooms.find((candidate) => !claimed.has(candidate.id) && candidate.levelId === level?.id &&
+    const room = isOutdoor(space) ? undefined : rooms.find((candidate) => !claimed.has(candidate.id) && candidate.levelId === level?.id &&
       (candidate.programSpaceId ? candidate.programSpaceId === space.id : normalize(candidate.label) === normalize(space.name)));
-    const site = isOutdoor(space) && space.level === 0 ? model.slabs?.find((slab) => slab.role === "site" && slab.spaceId === space.id &&
-      siteAreaFits({ ...model, slabs: model.slabs?.filter(({ id }) => id !== slab.id) }, space.id, slab.outline)) : undefined;
+    const site = isOutdoor(space) && level ? model.slabs?.find((slab) => slab.role === "site" && slab.spaceId === space.id &&
+      (space.level === 0 ? !slab.levelId || slab.levelId === level.id : slab.levelId === level.id) &&
+      (space.level === 0 ? siteAreaFits({ ...model, slabs: model.slabs?.filter(({ id }) => id !== slab.id) }, space.id, slab.outline)
+        : Math.abs(slab.base - level.base) < 0.01 && !isSelfIntersecting(slab.outline) && Math.abs(polygonArea(slab.outline)) > 0.01 &&
+          model.slabs?.some((plate) => !plate.role && plate.levelId === level.id &&
+          roomOverlap(slab.outline, plate.outline, plate.holes) >= Math.abs(polygonArea(slab.outline)) - 0.01) &&
+          !rooms.some((inside) => inside.levelId === level.id && roomOverlap(slab.outline, inside.outline) > 0.01))) : undefined;
     if (room) claimed.add(room.id);
     return { space, level, room, site };
   });
+  const edges = new Map<string, Set<string>>(assigned.map(({ space }) => [space.id, new Set()]));
+  const connect = (ids: string[]) => {
+    if (ids.length !== 2) return;
+    edges.get(ids[0])?.add(ids[1]);
+    edges.get(ids[1])?.add(ids[0]);
+  };
+  const atPortal = ({ room, site, level }: (typeof assigned)[number], portal: (typeof portals)[number]) =>
+    room ? onRoomBoundary(room, portal) : Boolean(site && portal.levelId === level?.id && touchesBoundary(site.outline, portal));
+  const entries = new Set<string>();
+  for (const portal of portals) {
+    const nearby = assigned.filter((item) => atPortal(item, portal));
+    const entry = nearby.find(({ room, space }) => room && isGradeEntry(space) &&
+      model.slabs?.some((slab) => slab.levelId === room.levelId && !slab.role && touchesBoundary(slab.outline, portal)) &&
+      !rooms.some((other) => room.id !== other.id && onRoomBoundary(other, portal)));
+    if (entry) entries.add(entry.space.id);
+    connect(nearby.map(({ space }) => space.id));
+  }
+  for (const stair of model.stairs ?? []) {
+    const start = stair.path[0], end = stair.path.at(-1), penultimate = stair.path.at(-2);
+    if (!start || !end || !penultimate || !stair.fromLevelId || !stair.toLevelId) continue;
+    const upperOpening = model.slabs?.some((slab) => slab.levelId === stair.toLevelId && !slab.role &&
+      slab.holes?.some((hole) => pointInPolygon(end, hole)));
+    if (!upperOpening) continue;
+    const atLanding = (levelId: string, point: Geometry["floor"][number]) => assigned.filter(({ room }) => room?.levelId === levelId &&
+      (pointInPolygon(point, room.outline) || room.outline.some((a, i) => distanceToSegment(point, a, room.outline[(i + 1) % room.outline.length]) <= 0.05)));
+    const run = Math.hypot(end[0] - penultimate[0], end[1] - penultimate[1]);
+    if (!run) continue;
+    const lower = atLanding(stair.fromLevelId, start);
+    const upper = atLanding(stair.toLevelId, end);
+    if (!upper.length) {
+      const landing: Geometry["floor"][number] = end.map((axis, i) => axis + (axis - penultimate[i]) * stair.width / run) as Geometry["floor"][number];
+      upper.push(...atLanding(stair.toLevelId, landing).filter(({ room }) => room &&
+        portals.some((portal) => onRoomBoundary(room, portal) && segmentsIntersect(end, landing, portal.start, portal.end))));
+    }
+    if (lower.length === 1 && upper.length === 1) connect([lower[0].space.id, upper[0].space.id]);
+  }
+  const reachable = new Set(entries);
+  for (const id of reachable) for (const next of edges.get(id) ?? []) reachable.add(next);
   const spaces = assigned.map(({ space, level, room, site }): SpaceFulfillment => {
     const missing: string[] = [];
     const outline = room ? room.outline : site?.outline;
@@ -151,22 +196,20 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
     const components = (model.forms ?? []).filter((item) => item.kind === "component" && isInside(item.center, item.levelId));
     const seats = space.minimumSeats !== undefined ? components.reduce((total, item) => total +
       (item.kind === "component" && item.component.type === "seating" ? seatingCapacity(item.component) : 0), 0) : undefined;
-    if (!outline) missing.push(isOutdoor(space) ? "verified outdoor area at grade" : "enclosed room on the planned storey");
+    if (!outline) missing.push(isOutdoor(space) ? "verified outdoor area on the planned storey" : "enclosed room on the planned storey");
     else {
       if ((areaM2 ?? 0) + 0.01 < space.targetAreaM2) missing.push(`target area ${space.targetAreaM2} m²`);
       if (room && space.minHeightM !== undefined && (level?.height ?? 0) + 0.01 < space.minHeightM) missing.push(`height of at least ${space.minHeightM} m`);
       if (room && rooms.some((other) => other.id !== room.id && other.levelId === room.levelId && roomOverlap(room.outline, other.outline) > 0.01)) {
         missing.push("non-overlapping room boundary");
       }
-      if (room && (space.entry || space.category === "arrival") && !portals.some((portal) => onRoomBoundary(room, portal) &&
-        model.slabs?.some((slab) => slab.levelId === room.levelId && !slab.role && touchesBoundary(slab.outline, portal)) &&
-        !rooms.some((other) => other.id !== room.id && onRoomBoundary(other, portal)))) missing.push("entrance from outside");
+      if (room && isGradeEntry(space) && !entries.has(space.id)) missing.push("entrance from outside");
+      if ((room || site) && entries.size && !reachable.has(space.id)) missing.push("connected route from a modelled entrance");
       for (const id of space.adjacentTo ?? []) {
         const other = assigned.find((item) => item.space.id === id);
-        const connected = portals.some((portal) => (room ? onRoomBoundary(room, portal) : site && portal.levelId === level?.id && touchesBoundary(site.outline, portal)) &&
-          (other?.room ? onRoomBoundary(other.room, portal) : other?.site && portal.levelId === other.level?.id && touchesBoundary(other.site.outline, portal)));
+        const connected = edges.get(space.id)?.has(id);
         if (!connected) {
-          missing.push(`direct door or passage to ${other?.space.name ?? id}`);
+          missing.push(`direct connection to ${other?.space.name ?? id}`);
         }
       }
       const interiorLabels = [
@@ -226,12 +269,12 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
   }
 
   // Entry portals connecting exterior site to interior spaces
-  const hasEntry = model.openings.some((o) => o.kind === "door" || o.kind === "passage");
-  if (!hasEntry && program.spaces.some((s) => s.category === "arrival" || s.entry)) {
+  if (entries.size === 0 && (program.spaces.some(isGradeEntry) ||
+    (program.circulation.entrances.length > 0 && assigned.some(({ room }) => room)))) {
     findings.push({
       category: "opening-host",
       severity: "issue",
-      message: "No entrance door or passage is represented in the model; verify the route from the site to the arrival foyer.",
+      message: "No door or passage connects the site to a mapped ground-floor entrance or arrival space.",
       elementIds: [],
       basis: "proposed",
     });

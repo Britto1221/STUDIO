@@ -3,7 +3,7 @@ import html2canvas from "html2canvas";
 import { sheetDimensions, type SheetOrientation, type SheetSize } from "./model";
 
 /** Rasterise the print board at the requested pixels per inch. */
-export async function sheetImage(board: HTMLElement, size: SheetSize, orientation: SheetOrientation, dpi: 150 | 200 | 300 = 150): Promise<Blob> {
+export async function sheetImage(board: HTMLElement, size: SheetSize, orientation: SheetOrientation, dpi: 150 | 200 | 300 = 150, format: "png" | "jpeg" = "png"): Promise<Blob> {
   const { width, height } = sheetDimensions(size, orientation);
   const cssWidth = width * 96 / 25.4;
   const cssHeight = height * 96 / 25.4;
@@ -50,8 +50,18 @@ export async function sheetImage(board: HTMLElement, size: SheetSize, orientatio
   container.style.left = "-100000px";
   document.body.append(container);
   try {
-    await Promise.all([...container.querySelectorAll("img")].map((image) => image.decode()));
+    await Promise.all(images.map((image) => image.decode()));
     await document.fonts.ready;
+    // The canvas renderer scales replaced content to its element box. Size each image to the visible contain rectangle.
+    for (const image of images) {
+      const { width, height } = image.getBoundingClientRect();
+      const aspect = image.naturalWidth / image.naturalHeight;
+      if (!width || !height || !Number.isFinite(aspect) || aspect <= 0) continue;
+      image.style.width = `${Math.min(width, height * aspect)}px`;
+      image.style.height = `${Math.min(height, width / aspect)}px`;
+      image.style.alignSelf = "center";
+      image.style.justifySelf = "center";
+    }
     const content = container.querySelector(".vision-sheet");
     if (!content || content.getBoundingClientRect().height > cssHeight + 0.05) {
       throw new Error("The sheet content exceeds one page. Shorten the text, remove an image, or rotate the sheet.");
@@ -60,7 +70,8 @@ export async function sheetImage(board: HTMLElement, size: SheetSize, orientatio
       width: cssWidth, height: cssHeight, scale: dpi / 96, backgroundColor: "#fbfaf6", logging: false,
     });
     try {
-      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The sheet image could not be created.")), "image/png"));
+      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The sheet image could not be created.")),
+        format === "jpeg" ? "image/jpeg" : "image/png", format === "jpeg" ? 0.94 : undefined));
     } finally {
       canvas.width = 0;
       canvas.height = 0;

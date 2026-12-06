@@ -534,14 +534,29 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "stage_construction_storey",
-    description: "Append the next storey to a staged primary construction plan, or revise one uncompiled storey. Use the zero-based index and reference the same spatial program ids.",
-    schema: z.object({ index: z.number().int().min(0).max(7), storey: ConstructionPlan.shape.levels.element }),
-    run: ({ index, storey }, ctx) => {
+    description: "Append or revise one uncompiled storey by zero-based index. Keep spatial program ids. Optionally replace its outdoor areas and stairs arriving from the storey below. Omit either list to retain the existing entries.",
+    schema: z.object({
+      index: z.number().int().min(0).max(7), storey: ConstructionPlan.shape.levels.element,
+      outdoorAreas: z.array(ConstructionPlan.shape.siteAreas.unwrap().element.omit({ level: true })).max(16).optional(),
+      arrivalStairs: z.array(ConstructionPlan.shape.stairs.unwrap().element.omit({ from: true })).max(24).optional(),
+    }),
+    run: ({ index, storey, outdoorAreas, arrivalStairs }, ctx) => {
       if (!ctx.plan || ctx.model) return { ok: false, error: "Stage a primary construction plan before editing uncompiled storeys." };
       if (index > ctx.plan.levels.length) return { ok: false, error: "Storeys must be added in order without skipping an index." };
+      if (index === 0 && arrivalStairs?.length) return { ok: false, error: "Stairs arriving from a lower storey require an upper storey index." };
       const levels = [...ctx.plan.levels];
       levels[index] = storey;
-      ctx.plan = { ...ctx.plan, levels };
+      const siteAreas = outdoorAreas ? [
+        ...(ctx.plan.siteAreas ?? []).filter(({ level }) => (level ?? 0) !== index),
+        ...outdoorAreas.map((area) => ({ ...area, level: index })),
+      ] : ctx.plan.siteAreas;
+      const stairs = arrivalStairs ? [
+        ...(ctx.plan.stairs ?? []).filter(({ from }) => from !== index - 1),
+        ...arrivalStairs.map((stair) => ({ ...stair, from: index - 1 })),
+      ] : ctx.plan.stairs;
+      const staged = ConstructionPlan.safeParse({ ...ctx.plan, levels, siteAreas, stairs });
+      if (!staged.success) return { ok: false, error: staged.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ") };
+      ctx.plan = staged.data;
       return { ok: true, data: { index, storeys: levels.length, rooms: storey.rooms?.map(({ spaceId }) => spaceId) ?? [] } };
     },
   }),

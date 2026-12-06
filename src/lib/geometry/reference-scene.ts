@@ -388,6 +388,8 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
   };
 
   for (const slab of geometry.slabs ?? []) {
+    // Upper outdoor areas describe the exposed part of an existing slab.
+    if (slab.role === "site" && slab.levelId && slab.base > 0) continue;
     const shape = new THREE.Shape(slab.outline.map(([x, y]) => new THREE.Vector2(x, y)));
     shape.holes = (slab.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
     const mesh = new THREE.Mesh(scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2), slabMaterial(slab));

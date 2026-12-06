@@ -98,9 +98,54 @@ describe("spatial fulfilment", () => {
     if (!revised.ok) throw new Error(JSON.stringify(revised.refusals));
     expect(revised.model.walls).toEqual(geometry.walls);
     expect(evaluateSpatialFulfillment(program, revised.model).spaces.map(({ missing }) => missing)).toEqual([[], ["interior element Work bench"]]);
+    expect(evaluateSpatialFulfillment(program, { ...revised.model, openings: geometry.openings }).spaces[1].missing)
+      .toContain("connected route from a modelled entrance");
     const furnished = { ...revised.model, furniture: [{ id: "bench", label: "Work bench", x: 9, y: 3, w: 2, d: 0.7, h: 0.9, rotation: 0, color: "#bbbbbb" }] };
     expect(evaluateSpatialFulfillment(program, convertGeometry(furnished, "mm"))).toMatchObject({ ok: true,
       spaces: [{ roomId: "room-1", areaM2: 36, missing: [] }, { roomId: "room-2", areaM2: 36, missing: [] }] });
     expect(evaluateSpatialFulfillment(program, { ...furnished, walls: furnished.walls.filter(({ id }) => id !== "level-1-wall-5") }).ok).toBe(false);
+  });
+
+  it("maps an open upper terrace to its planned storey without counting it as indoor floor area", () => {
+    const rectangle = (x1: number, y1: number, x2: number, y2: number): [number, number][] =>
+      [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+    const upper = rectangle(0.5, 0.5, 8, 7.5);
+    const door = { kind: "door", offset: 2, width: 1.2, height: 2.1, sill: 0 };
+    const stairVoid = rectangle(2.5, 2, 3.9, 4);
+    const plan = ConstructionPlan.parse({ title: "Library with outdoor reading", references: [], assumptions: [],
+      levels: [rectangle(0, 0, 12, 8), upper].map((outline, index) => ({
+        name: index ? "Reading level" : "Ground", height: 4, slabThickness: 0.2,
+        perimeter: outline.map((at, edge) => ({ at, thickness: 0.2,
+          ...(index === edge ? { openings: [door] } : {}) })),
+        ...(index ? {
+          voids: [stairVoid],
+          partitions: [{ a: [4, 0.5], b: [4, 7.5], thickness: 0.2, openings: [door] }],
+          rooms: [{ spaceId: "reading", label: "Reading room", outline: rectangle(4, 0.5, 8, 7.5) }],
+        } : { rooms: [{ spaceId: "arrival", label: "Arrival", outline }] }),
+      })),
+      stairs: [{ name: "Reading stair", from: 0, path: [[1.5, 6], [2, 3.1], [3.1, 3.1]], width: 1.25 }],
+      siteAreas: [{ spaceId: "terrace", label: "Reading terrace", level: 1, outline: rectangle(8, 1, 11, 7) }],
+      roof: { kind: "flat", pitchDeg: 0 }, materials: { roof: "#ffffff", floor: "#bbbbbb", walls: "#dddddd", ceiling: "#ffffff" } });
+    const { geometry, issues } = compileConstruction(plan, 0);
+    expect(geometry, issues.join(" ")).toBeDefined();
+    if (!geometry) throw new Error(issues.join(" "));
+    expect(floorAreaSqm(geometry)).toBeCloseTo(96 * 2 - 18 - 2.8);
+    const program = SpatialProgram.parse({ typology: "Library", intent: "Indoor and outdoor reading", siteContext: "Infill",
+      spaces: ["arrival", "reading", "terrace"].map((id, index) => ({ id, name: id, category: (["arrival", "program", "outdoor"] as const)[index],
+        zone: id === "terrace" ? "outdoor" : "public", level: index > 0 ? 1 : 0, targetAreaM2: 18, daylight: "filtered", acoustics: "buffered",
+        ...(id === "terrace" ? { adjacentTo: ["reading"] } : {}) })),
+      circulation: { primarySpine: "Reading room", verticalCores: ["Reading stair"], entrances: ["Arrival"] },
+      hierarchy: { level1Site: "Infill", level2Massing: "Setback", level3Structure: "Walls", level4Envelope: "Brick", level5Detailing: "Timber" } });
+    expect(evaluateSpatialFulfillment(program, convertGeometry(geometry, "mm"))).toMatchObject({
+      ok: true, spaces: [{ missing: [] }, { missing: [] }, { siteAreaId: "site-area-1", areaM2: 18, missing: [] }],
+    });
+    expect(evaluateSpatialFulfillment(program, { ...geometry, openings: [] }).spaces[2].missing).toContain("direct connection to reading");
+    const noLandingDoor = geometry.openings.filter(({ wallId }) => wallId !== "level-2-wall-5");
+    expect(evaluateSpatialFulfillment(program, { ...geometry, openings: noLandingDoor }).spaces[2].missing).toContain("connected route from a modelled entrance");
+    const raisedLandingDoor = geometry.openings.map((opening) => opening.wallId === "level-2-wall-5" ? { ...opening, sill: 0.6 } : opening);
+    expect(evaluateSpatialFulfillment(program, { ...geometry, openings: raisedLandingDoor }).spaces[2].missing).toContain("connected route from a modelled entrance");
+    for (const outside of [rectangle(7, 1, 11, 7), rectangle(8, 1, 13, 7)]) {
+      expect(compileConstruction({ ...plan, siteAreas: [{ ...plan.siteAreas![0], outline: outside }] }, 0).geometry).toBeNull();
+    }
   });
 });

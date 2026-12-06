@@ -14,6 +14,11 @@ export function floorAreaSqm(input: Geometry): number {
     if (!floor) { floor = { base: slab.base, polygons: [] }; floors.push(floor); }
     floor.polygons.push([slab.outline, ...(slab.holes ?? [])]);
   }
-  return floors.reduce((total, floor) => total + polygon.union(floor.polygons).reduce((sum, part) =>
-    sum + Math.abs(polygonArea(part[0])) - part.slice(1).reduce((holes, ring) => holes + Math.abs(polygonArea(ring)), 0), 0), 0);
+  return floors.reduce((total, floor) => {
+    const terrace = model.slabs?.filter((slab) => slab.role === "site" && slab.levelId && slab.base > 0 && Math.abs(slab.base - floor.base) < 1e-6) ?? [];
+    const union = polygon.union(floor.polygons);
+    const inside = terrace.length ? polygon.difference(union, ...terrace.map(({ outline }) => [outline])) : union;
+    return total + inside.reduce((sum, [outline, ...holes]) => sum + Math.abs(polygonArea(outline)) -
+      holes.reduce((size, ring) => size + Math.abs(polygonArea(ring)), 0), 0);
+  }, 0);
 }

@@ -40,12 +40,12 @@ const modelViewLabels = {
   cutaway: "Axonometric model view with roof hidden",
   interior: "Eye-level interior generated from the current model",
 } as const;
-type ModelView = keyof typeof modelViewLabels;
+type ModelView = keyof typeof modelViewLabels | "upperPlan";
 const viewCaptions: Partial<Record<ModelView, string>> = {
   elevation: "Front elevation", section: "Central section", overhead: "Overhead", cutaway: "Roof-off axonometric",
 };
-const imageViews: Partial<Record<SheetSectionId, [ModelView, ModelView?]>> = {
-  exterior: ["exterior"], plans: ["overhead", "cutaway"], sections_elevations: ["elevation", "section"], interior: ["interior"],
+const imageViews: Partial<Record<SheetSectionId, ModelView[]>> = {
+  exterior: ["exterior"], plans: ["overhead", "upperPlan", "cutaway"], sections_elevations: ["elevation", "section"], interior: ["interior"],
 };
 
 export function SheetStudio({ projectTitle, kind, initialSize, initialOrientation, spec, confirmedFacts, incompleteDraft, assets = [], geometry, initialDraft, onDraftChange, onSaveDraft, onUploadImage }: SheetStudioProps) {
@@ -58,7 +58,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
+  const [exporting, setExporting] = useState<"png" | "jpeg" | "pdf" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [modelView, setModelView] = useState<{ geometry: Geometry; images: Partial<Record<ModelView, SheetImage>>; error?: string }>();
@@ -88,7 +88,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }).then((captures) => {
       if (controller.signal.aborted) return;
       const images: Partial<Record<ModelView, SheetImage>> = {};
-      for (const view of Object.keys(modelViewLabels) as ModelView[]) {
+      for (const view of Object.keys(modelViewLabels) as (keyof typeof modelViewLabels)[]) {
         const blob = captures[view];
         if (!blob) continue;
         const src = URL.createObjectURL(blob);
@@ -96,6 +96,11 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
         images[view] = view === "overhead" && captures.hasGroundFloorPlan
           ? { src, label: "Ground-floor plan with named spaces and a metre scale", caption: "Ground-floor plan" }
           : { src, label: modelViewLabels[view], caption: viewCaptions[view] };
+      }
+      if (captures.upperPlan) {
+        const src = URL.createObjectURL(captures.upperPlan.image);
+        urls.push(src);
+        images.upperPlan = { src, label: `${captures.upperPlan.name} plan with named spaces and a metre scale`, caption: `${captures.upperPlan.name} plan` };
       }
       setModelView({ geometry, images });
     }).catch(() => {
@@ -120,9 +125,9 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     return draftState.sections?.[id]?.text ?? (proposed ? draft[id] ?? modelContent[id] ?? "" : "");
   };
   const automaticImages = (id: SheetSectionId) => recipe.sections.some((section) => section === id) && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId") && modelView?.geometry === geometry
-    ? imageViews[id]?.map((view) => view && modelView?.images[view]) : undefined;
+    ? imageViews[id]?.map((view) => modelView?.images[view]).filter((view): view is SheetImage => Boolean(view)) : undefined;
   const getImage = (id: SheetSectionId) => localImages[id] ?? assets.find((asset) => asset.id === draftState.sections?.[id]?.assetId) ?? automaticImages(id)?.[0];
-  const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id), supportingImage: automaticImages(id)?.[1] || undefined }))
+  const sections = [...recipe.sections, ...remainingSections].map((id) => ({ id, text: getText(id).trim(), image: getImage(id), supportingImages: automaticImages(id)?.slice(1) }))
     .filter(({ text, image }) => text || image);
   const viewsPending = Boolean(geometry && modelView?.geometry !== geometry && recipe.sections.some((id) => imageViews[id] && !Object.hasOwn(draftState.sections?.[id] ?? {}, "assetId")));
   const exportDisabled = printing || Boolean(exporting) || uploading || viewsPending || !title.trim();
@@ -218,13 +223,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }
   }
 
-  async function exportFile(format: "png" | "pdf") {
+  async function exportFile(format: "png" | "jpeg" | "pdf") {
     if (!preview.current || exporting) return;
     setExporting(format);
     setError("");
     setStatus("");
     try {
-      const image = await sheetImage(preview.current, size, orientation, dpi);
+      const image = await sheetImage(preview.current, size, orientation, dpi, format === "jpeg" ? "jpeg" : "png");
       const blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -272,6 +277,9 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             </Button> : null}
             <Button disabled={exportDisabled} onClick={() => void exportFile("png")}>
               <Download aria-hidden />{exporting === "png" ? "Preparing image…" : "Download PNG"}
+            </Button>
+            <Button disabled={exportDisabled} onClick={() => void exportFile("jpeg")}>
+              <Download aria-hidden />{exporting === "jpeg" ? "Preparing JPEG…" : "Download JPEG"}
             </Button>
             <Button disabled={exportDisabled} onClick={() => void exportFile("pdf")}>
               <Download aria-hidden />{exporting === "pdf" ? "Preparing PDF…" : "Download PDF"}

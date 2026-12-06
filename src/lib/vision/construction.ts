@@ -2,7 +2,7 @@ import { Form } from "../geometry/form-schema";
 import { componentFromWire, scaleComponent } from "../geometry/component-schema";
 import { COMPONENT_ROLE, formTop } from "../geometry/form-stack";
 import { registerPlan, type BuildingResult } from "../geometry/building";
-import { pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
+import { isSelfIntersecting, pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
 import { roomBoundary, roomOverlap, siteAreaFits } from "../geometry/room-boundary";
 import { materialColour, MATERIAL_NAMES, type MaterialName } from "../model/materials";
@@ -238,12 +238,21 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     }
   }
   const siteAreas: NonNullable<Geometry["slabs"]> = [];
-  for (const { spaceId, label, outline } of plan.siteAreas ?? []) {
-    if (rooms.some((room) => room.programSpaceId === spaceId) || !siteAreaFits({ units: "m", slabs: [...finalSlabs, ...siteAreas] }, spaceId, outline)) {
-      return fail(`${label} needs a distinct open-air site boundary outside occupied or previously mapped ground-floor areas.`);
+  for (const { spaceId, label, outline, level: index = 0 } of plan.siteAreas ?? []) {
+    const level = levels[index];
+    if (!level) return fail(`${label} refers to an unavailable storey.`);
+    const area = Math.abs(polygonArea(outline));
+    const openAir = index === 0 ? siteAreaFits({ units: "m", slabs: [...finalSlabs, ...siteAreas] }, spaceId, outline)
+      : !isSelfIntersecting(outline) && area > 0.01 && roomOverlap(outline, rings[index]) <= 0.01 &&
+        !composed?.footprints.some((footprint) => !footprint.void && footprint.base === level.base &&
+          roomOverlap(outline, footprint.outline, footprint.holes) > 0.01) &&
+        finalSlabs.some((slab) => slab.levelId === level.id && !slab.role && roomOverlap(outline, slab.outline, slab.holes) >= area - 0.01);
+    if (!openAir || rooms.some((room) => room.programSpaceId === spaceId) || siteAreas.some((site) =>
+      site.spaceId === spaceId || (site.levelId === level.id && roomOverlap(outline, site.outline) > 0.01))) {
+      return fail(`${label} needs a distinct open-air boundary ${index === 0 ? "outside occupied ground-floor areas" : "on an exposed portion of the storey's slab"}.`);
     }
     const id = `site-area-${siteAreas.length + 1}`;
-    siteAreas.push({ id, spaceId, label, outline, role: "site", base: 0, thickness: 0.08, provenance: "proposed" });
+    siteAreas.push({ id, spaceId, label, outline, role: "site", levelId: level.id, base: level.base, thickness: 0.08, provenance: "proposed" });
   }
   const facades = plan.references.flatMap((reference) => reference.role === "geometry" && reference.side ? [{
     side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,

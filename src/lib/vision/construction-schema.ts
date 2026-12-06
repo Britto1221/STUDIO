@@ -205,8 +205,8 @@ export const ConstructionPlan = z.object({
     slabThickness: z.number().min(0.08).max(1.5),
     visibleIn,
   })).min(1).max(8),
-  siteAreas: z.array(z.object({ spaceId, label, outline: z.array(point).min(3).max(32) }))
-    .max(16).optional().describe("Open-air areas at site grade. Give each a simple outline outside enclosed floor plates or within a courtyard void."),
+  siteAreas: z.array(z.object({ spaceId, label, outline: z.array(point).min(3).max(32), level: levelIndex.optional() }))
+    .max(16).optional().describe("Outdoor areas. At grade, use an outline outside the occupied floor plate. Above grade, use an exposed portion of the storey's slab outside its enclosed perimeter."),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
     slopeAxis: z.enum(["x", "y"]).optional(), visibleIn,

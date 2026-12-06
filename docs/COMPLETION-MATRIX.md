@@ -1,6 +1,6 @@
 # Studio Authoritative Completion Matrix
 
-Updated 2026-12-06 on `poc/architectural-engine` from the clean `3e51d2d` baseline.
+Updated 2026-12-06 on `poc/architectural-engine`. The grouped matrix includes historical evidence. The single-building acceptance checkpoint below records the current directive's narrower gate and unresolved requirements.
 
 This matrix tracks grouped acceptance requirements. Historical test evidence is identified separately from runs on the current working tree. A grouped count does not establish acceptance for each individual capability in the directive.
 
@@ -33,6 +33,32 @@ An area is never marked 100% until every applicable requirement in its acceptanc
 | 13 | Independent architectural quality | 10 | 0 | 0 | 10 (free-project association unverified) | 0 | 0 | `tests/eval/vision-benchmark.test.ts`, `src/app/api/chat/route.ts`, `src/lib/vision/tools.ts` | Pipeline/unit plumbing passes locally; synthetic E2E passes with fixture routes | **Blocked**: 0 live Gemini-generated buildings evaluated across Categories 1–15 or Combined Workflows A–J until the configured key is verified against a free project. |
 | 14 | Automatic jury presentations | 8 | 3 | 2 | 0 | 3 (remaining jury workflows) | 0 | `src/features/vision/sheets/board.tsx`, `image-export.ts`, `pdf-export.ts`, `sheet-studio.tsx` | Manual/fixture A3 150/200/300 ppi PNG/PDF sheet export (`presentation-sheets.spec.ts`), `architecture-layout.spec.ts` model-to-sheet export | Local model-linked editor and exports resumed. Full template coverage, vector PDF, richer content and live jury acceptance remain open. |
 | 15 | Security & deployment readiness | 10 | 7 | 2 | 1 (hosted prod smoke) | 0 | 0 | `src/lib/security/`, `src/lib/supabase/`, `src/proxy.ts`, `supabase/migrations/*.sql`, `tests/unit/db/rls.test.ts` | PGlite RLS, composite FKs, no service-role key, file-signature checks, SSRF/redirect guards, `public.spec.ts` | Hosted Supabase + Vercel deployment smoke test (`E2E_LIVE=1`, `E2E_LIVE_ISOLATION=1`). |
+
+## Single-building acceptance checkpoint
+
+The offline gate is incomplete. The earlier $0.49 run does not authorize a new live test. The Chennai library and community centre still needs a single independent Luna workflow after the local gate passes and a new spending limit is approved.
+
+| Workstream | Implemented in this checkpoint | Acceptance still outstanding |
+| --- | --- | --- |
+| Storey-by-storey generation | The staging tool can replace incoming stairs and outdoor spaces for one uncompiled storey while preserving the remainder of the plan. The compiler attaches terrace outlines to exposed slab area on the specified storey. | Functional and architectural quality on the full multi-storey library brief and the remaining requested building types. |
+| Spatial verification | The checker traces mapped ground entry, room-to-room doors, a stair opening and landing connection, and adjacent outdoor areas. Named upper terraces are excluded from indoor floor area. | Unobstructed clearances, lifts, ramps, shared routes through unmapped spaces, accessible routes, egress and crowd movement. |
+| Drawings and jury | The board displays a named second-storey plan alongside the ground plan and roof-off view, includes a metre scale, and exports JPEG as well as PNG and PDF. | Complete technical drawing views, dimensions, annotations, furnished upper plans and details. The five available sheet recipes leave most of the requested template library open. Tiled export, vector PDF and independent jury adjudication remain open. |
+| Conversation and reuse | See the grouped coverage for bounded orchestration, scoped edits, model revisions, reusable assemblies and simulated persistence. | Streamed responses, the full chat-first workflow and one continuous independently generated project with a custom component reused across conversations. |
+| Reconstruction and rendering | Authored scenes and synthetic inputs exercise the canonical model, material stages, reference annotations and exports. | Independently reconstructed photographs and drawings across the specified input types, consistent interior and exterior render quality and physical-device performance. |
+| Production and provider checks | Prior local database, isolation, budget and recovery results are linked below. | Hosted isolation and deployment evidence remain external. New Luna pricing, availability and usage reconciliation are pending the offline gate. |
+
+### Component coverage
+
+Executable families come from `component-schema.ts`, `components.ts`, `construction-schema.ts` and the canonical model operations. Source adapters and their licence evidence are listed in the [source audit](KNOWLEDGE-SOURCES.md).
+
+| Category | Available geometry | Outstanding coverage |
+| --- | --- | --- |
+| Structure | Columns, arcades, buttresses, trusses, load-bearing form abstractions and floor slabs. | Structural connectivity, foundation, beam and connection details, member sizing. |
+| Enclosure and roof | Wall profiles, hosted façades, vaults, domes, canopies, skylights and bounded custom shells. | Buildable layer assemblies, complex junction details and complete roof drainage descriptions. |
+| Openings | Hosted doors, windows and passages, louvres, screens, façade arches and rakuraku window meshes. | Explicit egress hardware, hardware-specific clearance and broad system variations. |
+| Circulation | Stair paths, staircase and ramp components, seating, balconies and a source-derived handrail. | Linked lifts, accessible approaches, fully paired landings and handrails, circulation obstructions and capacity. |
+| Interiors | Parametric shelving, desks, seating, reception counters, sanitary pods, acoustic baffles and other fixtures. | Additional equipment, services, object-level controls and functional clearances by room type. |
+| Heritage and landscape | Reusable monument-derived elements, towers, mouldings, gateways, trees, planters, basins and plazas. | Editable source parameters for more assemblies, surveyed terrain, grading, planting and drainage. |
 
 ## Local gate and skip classification
 

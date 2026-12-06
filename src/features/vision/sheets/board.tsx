@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { sheetDimensions, sheetRecipes, sheetSections, type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize } from "./model";
 
 export type SheetImage = { label: string; src: string; caption?: string };
-export type SheetSection = { id: SheetSectionId; text?: string; image?: SheetImage; supportingImage?: SheetImage };
+export type SheetSection = { id: SheetSectionId; text?: string; image?: SheetImage; supportingImages?: SheetImage[] };
 
 export function SheetBoard({ title, kind, size, orientation, sections, incompleteDraft }: {
   title: string;
@@ -22,15 +22,15 @@ export function SheetBoard({ title, kind, size, orientation, sections, incomplet
           <h3>{title}</h3>
         </header>
         <div className="vision-sheet-content">
-          {sections.map(({ id, text, image, supportingImage }) => {
+          {sections.map(({ id, text, image, supportingImages = [] }) => {
             const stages = id === "form_evolution" && !image ? text?.split(/\n|→/).map((stage) => stage.trim()).filter(Boolean) ?? [] : [];
             const swatches = id === "colours" ? [...new Set(text?.match(/#[0-9a-f]{6}\b/gi))].slice(0, 12) : [];
             return (
-              <section className="vision-sheet-section" data-section={id} data-main={id === recipe.main} data-pair={Boolean(supportingImage)} key={id}>
+              <section className="vision-sheet-section" data-section={id} data-main={id === recipe.main} data-pair={supportingImages.length > 0} key={id}>
                 <h4>{id === "plans" && image?.label === "Overhead model view with roof hidden" ? "Overhead model view" : sheetSections[id].label}</h4>
                 {image ? (
-                  <div className="vision-sheet-image" data-pair={Boolean(supportingImage)}>
-                    {(supportingImage ? [image, supportingImage] : [image]).map((view) => (
+                  <div className="vision-sheet-image" data-pair={supportingImages.length > 0} data-count={1 + supportingImages.length}>
+                    {[image, ...supportingImages].map((view) => (
                       <figure key={view.label}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={view.src} alt={view.label} />
@@ -139,10 +139,12 @@ export const boardCss = `
   overflow: hidden;
 }
 .vision-sheet-image[data-pair="true"] img { min-height: 0; min-width: 0; }
+.vision-sheet-image[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 16cqw; }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) { font-size: 1.15cqw; padding: 2.8cqw; }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-heading h3 { font-size: 4.2cqw; }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-image { height: 8cqw; }
+.vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"] .vision-sheet-image[data-count="3"] { height: 9.5cqw; }
 .vision-sheet[data-kind="competition_sheet"][data-orientation="landscape"]:has([data-pair="true"]) .vision-sheet-section[data-main="true"] .vision-sheet-image { height: 14cqw; }
 .vision-sheet-swatches { display: block; max-width: 70%; height: 1.8cqw; margin-top: 0.7cqw; }
 .vision-sheet .vision-sheet-stages {
