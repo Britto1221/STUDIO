@@ -17,6 +17,7 @@ export const SheetDraft = z.object({
   kind: z.enum(SHEET_DELIVERABLES).optional(),
   size: z.enum(["A0", "A1", "A2", "A3", "A4"]).optional(),
   orientation: z.enum(["portrait", "landscape"]).optional(),
+  dpi: z.literal([150, 200, 300]).optional(),
   title: z.string().max(120).optional(),
   sections: z.partialRecord(z.enum(SHEET_SECTIONS), z.object({ text: z.string().max(700).optional(), assetId: z.string().max(200).nullable().optional() })).optional(),
 });

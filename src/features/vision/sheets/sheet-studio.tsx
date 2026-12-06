@@ -84,6 +84,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const activeFormat = draftState.kind ?? kind ?? (geometry ? "competition_sheet" : "concept_sheet");
   const size = draftState.size ?? initialSize ?? "A3";
   const orientation = draftState.orientation ?? initialOrientation ?? "landscape";
+  const dpi = draftState.dpi ?? 150;
   const recipe = sheetRecipes[activeFormat];
   const sectionId = selected ?? recipe.sections[0];
   const section = sheetSections[sectionId];
@@ -183,7 +184,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     setError("");
     setStatus("");
     try {
-      const image = await sheetImage(preview.current, size, orientation);
+      const image = await sheetImage(preview.current, size, orientation, dpi);
       const blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -212,6 +213,14 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
           </Select>}</Field>
           <Field label="Paper size">{(id) => <Select id={id} value={size} onChange={(event) => updateDraft({ size: event.target.value as SheetSize })}>
             {Object.keys(sheetSizes).map((paper) => <option key={paper}>{paper}</option>)}
+          </Select>}</Field>
+          <Field label="Raster export resolution">{(id) => <Select id={id} value={dpi} onChange={(event) => {
+            const value = Number(event.target.value);
+            if (value === 150 || value === 200 || value === 300) updateDraft({ dpi: value });
+          }}>
+            <option value={150}>150 DPI</option>
+            <option value={200}>200 DPI</option>
+            <option value={300}>300 DPI</option>
           </Select>}</Field>
           <Field label="Orientation">{(id) => <Select id={id} value={orientation} onChange={(event) => updateDraft({ orientation: event.target.value === "portrait" ? "portrait" : "landscape" })}>
             <option value="portrait">Portrait</option>

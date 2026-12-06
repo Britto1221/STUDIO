@@ -72,7 +72,7 @@ test("rasterises the sheet, including an uploaded image, to a high-resolution PN
   await page.addScriptTag({ path: require.resolve("html2canvas/dist/html2canvas.min.js") });
   await page.addScriptTag({ content: `const boardCss = ${JSON.stringify(boardCss)}; const sheetDimensions = () => ({width: 297, height: 210}); ${compiled}; window.exportBoard = sheetImage;` });
   const result = await page.evaluate(async () => {
-    const exportBoard = (window as unknown as { exportBoard: (board: HTMLElement, size: string, orientation: string) => Promise<Blob> }).exportBoard;
+    const exportBoard = (window as unknown as { exportBoard: (board: HTMLElement, size: string, orientation: string, dpi?: number) => Promise<Blob> }).exportBoard;
     const blob = await exportBoard(document.getElementById("board")!, "A4", "landscape");
     const bitmap = await createImageBitmap(blob);
     const canvas = document.createElement("canvas");
@@ -83,10 +83,21 @@ test("rasterises the sheet, including an uploaded image, to a high-resolution PN
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
     let red = 0;
     for (let index = 0; index < pixels.length; index += 4) if (pixels[index] > 200 && pixels[index + 1] < 50 && pixels[index + 2] < 50) red++;
-    return { width: bitmap.width, height: bitmap.height, type: blob.type, red };
+    const dimensions = [];
+    for (const dpi of [200, 300]) {
+      const high = await createImageBitmap(await exportBoard(document.getElementById("board")!, "A4", "landscape", dpi));
+      dimensions.push([high.width, high.height]);
+      high.close();
+    }
+    bitmap.close();
+    return { width: bitmap.width || canvas.width, height: bitmap.height || canvas.height, type: blob.type, red, dimensions };
   });
   expect(result).toMatchObject({ width: 1753, height: 1240, type: "image/png" });
   expect(result.red).toBeGreaterThan(1000);
+  for (const [index, dpi] of [200, 300].entries()) {
+    expect(Math.abs(result.dimensions[index][0] - 297 / 25.4 * dpi)).toBeLessThan(2);
+    expect(Math.abs(result.dimensions[index][1] - 210 / 25.4 * dpi)).toBeLessThan(2);
+  }
 });
 
 test("exports a single page for every specified physical sheet size and orientation", async ({ page }, testInfo) => {

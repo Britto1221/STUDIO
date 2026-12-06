@@ -2,8 +2,8 @@ import { boardCss } from "./board";
 import html2canvas from "html2canvas";
 import { sheetDimensions, type SheetOrientation, type SheetSize } from "./model";
 
-/** Rasterise the same board used for printing at 150 pixels per inch. */
-export async function sheetImage(board: HTMLElement, size: SheetSize, orientation: SheetOrientation): Promise<Blob> {
+/** Rasterise the print board at the requested pixels per inch. */
+export async function sheetImage(board: HTMLElement, size: SheetSize, orientation: SheetOrientation, dpi: 150 | 200 | 300 = 150): Promise<Blob> {
   const { width, height } = sheetDimensions(size, orientation);
   const cssWidth = width * 96 / 25.4;
   const cssHeight = height * 96 / 25.4;
@@ -57,9 +57,14 @@ export async function sheetImage(board: HTMLElement, size: SheetSize, orientatio
       throw new Error("The sheet content exceeds one page. Shorten the text, remove an image, or rotate the sheet.");
     }
     const canvas = await html2canvas(container, {
-      width: cssWidth, height: cssHeight, scale: 150 / 96, backgroundColor: "#fbfaf6", logging: false,
+      width: cssWidth, height: cssHeight, scale: dpi / 96, backgroundColor: "#fbfaf6", logging: false,
     });
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The sheet image could not be created.")), "image/png"));
+    try {
+      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The sheet image could not be created.")), "image/png"));
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   } finally {
     container.remove();
   }
