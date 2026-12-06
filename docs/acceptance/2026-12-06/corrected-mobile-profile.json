@@ -1,0 +1,287 @@
+{
+  "revision": "8d8e779",
+  "scope": "Chromium Pixel 7 emulation with an authored fixture and CPU instrumentation",
+  "performance": {
+    "longTasks": [
+      {
+        "start": 2647,
+        "ms": 155
+      },
+      {
+        "start": 2863,
+        "ms": 76
+      },
+      {
+        "start": 2941,
+        "ms": 1381
+      },
+      {
+        "start": 4348,
+        "ms": 734
+      },
+      {
+        "start": 5160,
+        "ms": 405
+      },
+      {
+        "start": 5622,
+        "ms": 50
+      },
+      {
+        "start": 5673,
+        "ms": 303
+      },
+      {
+        "start": 6008,
+        "ms": 58
+      },
+      {
+        "start": 6159,
+        "ms": 1102
+      },
+      {
+        "start": 7274,
+        "ms": 677
+      }
+    ],
+    "contexts": 4,
+    "frames": 13,
+    "phases": [
+      {
+        "name": "viewer.renderer",
+        "start": 2876,
+        "ms": 14
+      },
+      {
+        "name": "viewer.scene",
+        "start": 2891,
+        "ms": 36
+      },
+      {
+        "name": "viewer.presentation",
+        "start": 2926,
+        "ms": 0
+      },
+      {
+        "name": "viewer.bounds",
+        "start": 2927,
+        "ms": 2
+      },
+      {
+        "name": "viewer.stage",
+        "start": 2928,
+        "ms": 4
+      },
+      {
+        "name": "viewer.render",
+        "start": 2941,
+        "ms": 342
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": true,
+        "frame": 1,
+        "calls": 370,
+        "triangles": 7654,
+        "points": 0,
+        "lines": 0
+      },
+      {
+        "name": "viewer.render",
+        "start": 4349,
+        "ms": 104
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": true,
+        "frame": 2,
+        "calls": 370,
+        "triangles": 7654,
+        "points": 0,
+        "lines": 0
+      },
+      {
+        "name": "viewer.render",
+        "start": 5161,
+        "ms": 7
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": false,
+        "frame": 3,
+        "calls": 250,
+        "triangles": 5164,
+        "points": 0,
+        "lines": 0
+      },
+      {
+        "name": "viewer.renderer",
+        "start": 5648,
+        "ms": 10
+      },
+      {
+        "name": "viewer.scene",
+        "start": 5659,
+        "ms": 8
+      },
+      {
+        "name": "viewer.presentation",
+        "start": 5668,
+        "ms": 0
+      },
+      {
+        "name": "viewer.bounds",
+        "start": 5668,
+        "ms": 1
+      },
+      {
+        "name": "viewer.stage",
+        "start": 5668,
+        "ms": 1
+      },
+      {
+        "name": "viewer.render",
+        "start": 5673,
+        "ms": 88
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": true,
+        "frame": 1,
+        "calls": 249,
+        "triangles": 5162,
+        "points": 0,
+        "lines": 0
+      },
+      {
+        "name": "viewer.render",
+        "start": 6008,
+        "ms": 3
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": true,
+        "frame": 2,
+        "calls": 249,
+        "triangles": 5162,
+        "points": 0,
+        "lines": 0
+      },
+      {
+        "name": "viewer.renderer",
+        "start": 6133,
+        "ms": 8
+      },
+      {
+        "name": "viewer.scene",
+        "start": 6142,
+        "ms": 10
+      },
+      {
+        "name": "viewer.presentation",
+        "start": 6152,
+        "ms": 0
+      },
+      {
+        "name": "viewer.bounds",
+        "start": 6152,
+        "ms": 1
+      },
+      {
+        "name": "viewer.stage",
+        "start": 6153,
+        "ms": 3
+      },
+      {
+        "name": "viewer.render",
+        "start": 6160,
+        "ms": 255
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": true,
+        "frame": 1,
+        "calls": 370,
+        "triangles": 7654,
+        "points": 0,
+        "lines": 0
+      },
+      {
+        "name": "viewer.render",
+        "start": 7274,
+        "ms": 105
+      },
+      {
+        "name": "viewer.workload",
+        "shadowUpdate": true,
+        "frame": 2,
+        "calls": 370,
+        "triangles": 7654,
+        "points": 0,
+        "lines": 0
+      }
+    ]
+  },
+  "cpuSamples": [
+    {
+      "name": "(program)",
+      "line": 0,
+      "samples": 2102
+    },
+    {
+      "name": "(idle)",
+      "line": 0,
+      "samples": 1279
+    },
+    {
+      "name": "L",
+      "line": 323,
+      "samples": 226
+    },
+    {
+      "name": "L",
+      "line": 323,
+      "samples": 110
+    },
+    {
+      "name": "texSubImage2D",
+      "line": 323,
+      "samples": 92
+    },
+    {
+      "name": "(garbage collector)",
+      "line": 0,
+      "samples": 20
+    },
+    {
+      "name": "texSubImage2D",
+      "line": 323,
+      "samples": 17
+    },
+    {
+      "name": "forceContextLoss",
+      "line": 347,
+      "samples": 16
+    },
+    {
+      "name": "dontForceLayout",
+      "line": 1,
+      "samples": 13
+    },
+    {
+      "name": "s",
+      "line": 1,
+      "samples": 9
+    },
+    {
+      "name": "eH",
+      "line": 301,
+      "samples": 9
+    },
+    {
+      "name": "forceContextLoss",
+      "line": 347,
+      "samples": 9
+    }
+  ]
+}

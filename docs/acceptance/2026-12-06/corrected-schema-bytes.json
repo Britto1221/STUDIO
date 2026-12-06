@@ -1,0 +1,27 @@
+{
+  "scope": "Serialized tool declaration arrays only. This excludes provider protocol overhead and is not a tokenizer measurement.",
+  "full": {
+    "toolCount": 29,
+    "utf8Bytes": 58848
+  },
+  "brief": {
+    "toolCount": 6,
+    "utf8Bytes": 4392
+  },
+  "structure": {
+    "toolCount": 8,
+    "utf8Bytes": 9814
+  },
+  "stagedStorey": {
+    "toolCount": 10,
+    "utf8Bytes": 13153
+  },
+  "modelEdit": {
+    "toolCount": 16,
+    "utf8Bytes": 17532
+  },
+  "customAssembly": {
+    "toolCount": 17,
+    "utf8Bytes": 23257
+  }
+}

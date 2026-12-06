@@ -36,6 +36,8 @@ An area is never marked 100% until every applicable requirement in its acceptanc
 
 ## Local gate and skip classification
 
+The corrected-engine checkpoint `2580000` passed 954 unit, integration and local database checks. The full browser run surfaced a one-page export regression in the newly populated drawing sheet. The final layout at `8d8e779` passed five desktop presentation checks from a fresh build. [Corrected-engine validation](acceptance/2026-12-06/corrected-engine-validation.md)
+
 - **Baseline unit and database suite**. The sandboxed one-worker run started from `3e51d2d`. 95 files and 942 tests passed. The mock-Supabase suite failed in its authenticated loopback setup with `AuthRetryableFetchError: fetch failed`, leaving all three tests in that file unexecuted. These were setup failures, separate from deliberate skips.
 - **E2E (`tests/e2e/`)**: Existing skips in Playwright are solely environment/viewport scope filters:
   - `architectural-construction.spec.ts`: desktop-only heavy fixture runs or `freeform`-only mobile filter; line 275 WebGPU still-render test gated on `E2E_RENDER_STILL=1` because headless Chromium uses SwiftShader software WebGL/WebGPU emulation.
