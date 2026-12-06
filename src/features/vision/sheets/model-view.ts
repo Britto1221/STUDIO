@@ -88,18 +88,23 @@ async function floorDrawing(model: Geometry, levelId: string): Promise<Blob | un
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? undefined), "image/png"));
 }
 
-/** Render bounded views from one model revision without changing the editor camera. */
-export async function presentationModelViews(geometry: Geometry, signal?: AbortSignal): Promise<{
-  exterior: Blob; elevation: Blob; overhead: Blob; section: Blob; cutaway: Blob; interior?: Blob; hasGroundFloorPlan: boolean;
-  upperPlan?: { image: Blob; name: string };
-}> {
+type ModelCapture = (view: ReferenceView, cut?: SectionPlane) => Promise<{ image: Blob; widthM?: number }>;
+
+/** Render bounded views from one revision without changing the editor camera. */
+export async function withModelCapture<T>(
+  geometry: Geometry,
+  signal: AbortSignal | undefined,
+  render: (capture: ModelCapture, bounds: THREE.Box3, hideRoof: () => void) => Promise<T>,
+  technical = false,
+): Promise<T> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
   const geometries = new Set<THREE.BufferGeometry>();
   const cutMaterial = new THREE.MeshBasicMaterial({ color: 0x403933, side: THREE.DoubleSide });
   let built: ReturnType<typeof buildReferenceScene> | undefined;
   try {
-    built = buildReferenceScene(geometry, { textures: true, relief: true, library: "/materials", detail: 3 });
+    const model = buildReferenceScene(geometry, { textures: !technical, relief: !technical, library: "/materials", detail: technical ? 2 : 3 });
+    built = model;
     built.object.traverse((node) => {
       if (node instanceof THREE.Mesh) geometries.add(node.geometry);
     });
@@ -115,36 +120,38 @@ export async function presentationModelViews(geometry: Geometry, signal?: AbortS
     const bounds = new THREE.Box3().setFromObject(built.object);
     if (bounds.isEmpty()) throw new Error("The model has no visible geometry to capture.");
     await built.ready();
-    const cut: SectionPlane = { axis: "z", position: 50, flipped: false };
-    const station = interiorStation(geometry);
-    const capture = async (view: ReferenceView) => {
+    const capture: ModelCapture = async (view, cut = { axis: "z", position: 50, flipped: false }) => {
       signal?.throwIfAborted();
-      const camera = createReferenceCamera(bounds, view, defaultOrientation(view, cut), null, view === "interior" ? station : null);
+      const camera = createReferenceCamera(bounds, view, defaultOrientation(view, cut), null, view === "interior" ? interiorStation(geometry) : null);
       sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
-      renderer.render(scene, camera.camera);
-      return await new Promise<Blob>((resolve, reject) => renderer.domElement.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The model view could not be captured.")), "image/png"));
+      let cutSurface: THREE.Mesh | undefined;
+      if (view === "section") {
+        const plane = createSectionPlane(bounds, cut);
+        const cap = buildSectionFaces(model.object, plane, bounds.getSize(new THREE.Vector3()).length() * 1e-6);
+        cutSurface = new THREE.Mesh(cap, cutMaterial);
+        scene.add(cutSurface);
+        renderer.clippingPlanes = [plane];
+      }
+      try {
+        renderer.render(scene, camera.camera);
+        const image = await new Promise<Blob>((resolve, reject) => renderer.domElement.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The model view could not be captured.")), "image/png"));
+        signal?.throwIfAborted();
+        return { image, widthM: camera.camera instanceof THREE.OrthographicCamera ? camera.camera.right - camera.camera.left : undefined };
+      } finally {
+        renderer.clippingPlanes = [];
+        if (cutSurface) {
+          scene.remove(cutSurface);
+          cutSurface.geometry.dispose();
+        }
+      }
     };
-    const exterior = await capture("perspective");
-    const elevation = await capture("front");
-    const interior = station ? await capture("interior") : undefined;
-    const plane = createSectionPlane(bounds, cut);
-    const cap = buildSectionFaces(built.object, plane, bounds.getSize(new THREE.Vector3()).length() * 1e-6);
-    geometries.add(cap);
-    const cutSurface = new THREE.Mesh(cap, cutMaterial);
-    scene.add(cutSurface);
-    renderer.clippingPlanes = [plane];
-    const section = await capture("section");
-    renderer.clippingPlanes = [];
-    scene.remove(cutSurface);
-    built.roof.visible = false;
-    built.ceiling.visible = false;
-    const [ground, upper] = geometry.levels?.toSorted((a, b) => a.base - b.base) ?? [];
-    const plan = ground ? await floorDrawing(geometry, ground.id) : undefined;
-    const upperDrawing = upper ? await floorDrawing(geometry, upper.id) : undefined;
-    const overhead = plan ?? await capture("top");
-    const cutaway = await capture("axonometric");
-    return { exterior, elevation, overhead, section, cutaway, interior, hasGroundFloorPlan: Boolean(plan),
-      ...(upper && upperDrawing ? { upperPlan: { image: upperDrawing, name: upper.name } } : {}) };
+    return await render(capture, bounds, () => {
+      model.roof.visible = false;
+      model.ceiling.visible = false;
+      for (const part of model.object.children) {
+        if (part.userData.role === "roof") part.visible = false;
+      }
+    });
   } finally {
     built?.object.traverse((node) => { if (node instanceof THREE.InstancedMesh) node.dispose(); });
     geometries.forEach((item) => item.dispose());
@@ -154,4 +161,21 @@ export async function presentationModelViews(geometry: Geometry, signal?: AbortS
     renderer.dispose();
     renderer.forceContextLoss();
   }
+}
+
+export async function presentationModelViews(geometry: Geometry, signal?: AbortSignal) {
+  return withModelCapture(geometry, signal, async (capture, _bounds, hideRoof) => {
+    const exterior = (await capture("perspective")).image;
+    const elevation = (await capture("front")).image;
+    const interior = geometry.slabs?.some(({ role }) => !role) ? (await capture("interior")).image : undefined;
+    const section = (await capture("section")).image;
+    hideRoof();
+    const [ground, upper] = geometry.levels?.toSorted((a, b) => a.base - b.base) ?? [];
+    const plan = ground ? await floorDrawing(geometry, ground.id) : undefined;
+    const upperDrawing = upper ? await floorDrawing(geometry, upper.id) : undefined;
+    const overhead = plan ?? (await capture("top")).image;
+    const cutaway = (await capture("axonometric")).image;
+    return { exterior, elevation, overhead, section, cutaway, interior, hasGroundFloorPlan: Boolean(plan),
+      upperPlan: upper && upperDrawing ? { image: upperDrawing, name: upper.name } : undefined };
+  });
 }

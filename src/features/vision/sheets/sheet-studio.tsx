@@ -58,12 +58,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [exporting, setExporting] = useState<"png" | "jpeg" | "pdf" | null>(null);
+  const [exporting, setExporting] = useState<"png" | "jpeg" | "pdf" | "drawings" | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [modelView, setModelView] = useState<{ geometry: Geometry; images: Partial<Record<ModelView, SheetImage>>; error?: string }>();
   const preview = useRef<HTMLDivElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
+  const drawingExport = useRef<AbortController | null>(null);
   const uploads = useRef(new Map<SheetSectionId, string>());
   const live = useRef(false);
 
@@ -106,7 +107,7 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }).catch(() => {
       if (!controller.signal.aborted) setModelView({ geometry, images: {}, error: "The model views could not be generated. Add images to the sheet manually." });
     });
-    return () => { controller.abort(); urls.forEach((url) => URL.revokeObjectURL(url)); };
+    return () => { controller.abort(); drawingExport.current?.abort(); urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [geometry]);
 
   const activeFormat = draftState.kind ?? kind ?? automaticSheetKind(geometry, confirmedFacts);
@@ -223,24 +224,36 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }
   }
 
-  async function exportFile(format: "png" | "jpeg" | "pdf") {
-    if (!preview.current || exporting) return;
+  async function exportFile(format: "png" | "jpeg" | "pdf" | "drawings") {
+    if (exporting || (format === "drawings" ? !geometry : !preview.current)) return;
     setExporting(format);
     setError("");
     setStatus("");
+    const controller = new AbortController();
     try {
-      const image = await sheetImage(preview.current, size, orientation, dpi, format === "jpeg" ? "jpeg" : "png");
-      const blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
+      let blob: Blob;
+      const filename = title.trim().replace(/[\\/:*?"<>|]/g, "-") || "presentation-sheet";
+      if (format === "drawings" && geometry) {
+        drawingExport.current = controller;
+        const { drawingSetPdf } = await import("./drawing-set");
+        controller.signal.throwIfAborted();
+        blob = await drawingSetPdf(geometry, title.trim(), size, orientation, controller.signal);
+      } else if (preview.current) {
+        const image = await sheetImage(preview.current, size, orientation, dpi, format === "jpeg" ? "jpeg" : "png");
+        blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
+      } else return;
+      if (!live.current || controller.signal.aborted) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${title.trim().replace(/[\\/:*?"<>|]/g, "-") || "presentation-sheet"}.${format}`;
+      link.download = format === "drawings" ? `${filename}-drawing-set.pdf` : `${filename}.${format}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      if (live.current) setStatus(`${format.toUpperCase()} download prepared.`);
+      setStatus(format === "drawings" ? "Drawing set PDF download prepared." : `${format.toUpperCase()} download prepared.`);
     } catch (reason) {
-      if (live.current) setError(reason instanceof Error ? reason.message : "The sheet could not be exported.");
+      if (live.current && !controller.signal.aborted) setError(reason instanceof Error ? reason.message : "The sheet could not be exported.");
     } finally {
+      if (drawingExport.current === controller) drawingExport.current = null;
       if (live.current) setExporting(null);
     }
   }
@@ -284,6 +297,9 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
             <Button disabled={exportDisabled} onClick={() => void exportFile("pdf")}>
               <Download aria-hidden />{exporting === "pdf" ? "Preparing PDF…" : "Download PDF"}
             </Button>
+            {geometry ? <Button disabled={exportDisabled} onClick={() => void exportFile("drawings")}>
+              <Download aria-hidden />{exporting === "drawings" ? "Preparing drawings…" : "Download drawing set PDF"}
+            </Button> : null}
             <Button variant="primary" disabled={exportDisabled} onClick={() => void exportPdf()}>
               <Printer aria-hidden />{printing ? "Preparing PDF…" : "Print / Save as PDF"}
             </Button>

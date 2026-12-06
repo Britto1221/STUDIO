@@ -108,7 +108,8 @@ test("exports two named floor plans and the roof-off view with the incomplete-de
     rooms: [{ spaceId: `studio-${index}`, label: index ? "Upper reading room" : "Ground-floor studio",
       outline: level.perimeter.map(({ at }) => at) }],
   }));
-  const { geometry, issues } = compileConstruction({ ...fixture.plan, levels, stairs: [] }, fixture.sources);
+  const { geometry, issues } = compileConstruction({ ...fixture.plan, levels, stairs: [],
+    siteAreas: [{ spaceId: "garden", label: "Reading garden", outline: [[13, 2], [16, 2], [16, 6], [13, 6]] }] }, fixture.sources);
   expect(geometry, issues.join(" | ")).toBeTruthy();
   const id = randomUUID();
   expect((await database.from("artifacts").insert({ id, kind: "3d_model", title: "Studio drawing check",
@@ -148,6 +149,14 @@ test("exports two named floor plans and the roof-off view with the incomplete-de
     }
     await writeFile(info.outputPath(`named-plans-a1.${format.toLowerCase()}`), bytes);
   }
+  await page.getByLabel("Paper size").selectOption("A3");
+  const drawingDownload = page.waitForEvent("download", { timeout: 60_000 });
+  await page.getByRole("button", { name: "Download drawing set PDF", exact: true }).click();
+  const drawing = await drawingDownload;
+  expect(drawing.suggestedFilename()).toBe("Studio drawing check-drawing-set.pdf");
+  const drawingBytes = await readFile((await drawing.path())!);
+  expect(drawingBytes.toString("latin1")).toMatch(/\/Count\s*11\b/);
+  await writeFile(info.outputPath("model-drawing-set.pdf"), drawingBytes);
 });
 
 test("creates a sheet in Vision and downloads its PNG and PDF", async ({ page }, testInfo) => {
