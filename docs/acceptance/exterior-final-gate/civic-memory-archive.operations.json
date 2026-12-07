@@ -110,6 +110,18 @@
     }
   },
   {
+    "kind": "add_roof_junction",
+    "id": "east-wing-abutment",
+    "roofId": "east-store-roof",
+    "adjoiningId": "level-1-wall-2"
+  },
+  {
+    "kind": "add_roof_junction",
+    "id": "west-wing-abutment",
+    "roofId": "west-store-roof",
+    "adjoiningId": "level-1-wall-4"
+  },
+  {
     "kind": "add_opening",
     "id": "hall-east-archive",
     "wallId": "level-1-wall-2",

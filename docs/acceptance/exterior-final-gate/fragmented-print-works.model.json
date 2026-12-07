@@ -104,6 +104,38 @@
       "levelId": "level-1"
     },
     {
+      "id": "level-1-wall-6",
+      "a": [
+        -8,
+        0
+      ],
+      "b": [
+        -8,
+        3
+      ],
+      "thickness": 0.15,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-7",
+      "a": [
+        -8,
+        3
+      ],
+      "b": [
+        -11,
+        3
+      ],
+      "thickness": 0.15,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
       "id": "studio-atelier-1-1",
       "a": [
         13.3,
@@ -186,17 +218,6 @@
       "id": "level-1-wall-1-opening-2",
       "wallId": "level-1-wall-1",
       "kind": "window",
-      "offset": 2.9000000000000004,
-      "width": 2.65,
-      "height": 1.65,
-      "sill": 1.05,
-      "levelId": "level-1",
-      "provenance": "proposed"
-    },
-    {
-      "id": "level-1-wall-1-opening-3",
-      "wallId": "level-1-wall-1",
-      "kind": "window",
       "offset": 13.5,
       "width": 2.65,
       "height": 1.65,
@@ -234,6 +255,18 @@
       "width": 2.8,
       "height": 1.65,
       "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-7-opening-1",
+      "wallId": "level-1-wall-7",
+      "kind": "door",
+      "offset": 0.85,
+      "width": 1.1,
+      "height": 2.15,
+      "sill": 0,
+      "assembly": "solid",
       "levelId": "level-1",
       "provenance": "proposed"
     },
@@ -328,11 +361,11 @@
       "outline": [
         [
           -4,
-          -2.1
+          -2.55
         ],
         [
           2.6,
-          -2.1
+          -2.55
         ],
         [
           2.6,
@@ -391,6 +424,28 @@
     },
     {
       "id": "component-3",
+      "label": "Toilet and basin",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -9.5,
+        0.65
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "sanitary-pod",
+        "width": 1.45,
+        "depth": 0.68,
+        "height": 0.83,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-4",
       "label": "Print preparation benches",
       "role": "fixture",
       "base": 0,
@@ -872,6 +927,37 @@
       "height": 3.06
     },
     {
+      "id": "press-walk-flashing",
+      "label": "Roof junction flashing",
+      "role": "roof",
+      "base": 3.2300000000000004,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          1,
+          -2.55
+        ],
+        [
+          2.6,
+          -2.55
+        ],
+        [
+          2.6,
+          -1.05
+        ],
+        [
+          1,
+          -1.05
+        ]
+      ],
+      "roofJunction": {
+        "roofId": "prog.printwalk.cover",
+        "adjoiningId": "form-1"
+      },
+      "height": 0.12999999999999987
+    },
+    {
       "id": "atelier-entry-cover",
       "label": "Entry canopy cover",
       "kind": "extrude",
@@ -1149,7 +1235,7 @@
       "holes": []
     },
     {
-      "id": "site-area-33",
+      "id": "site-area-37",
       "spaceId": "covered-court",
       "label": "Covered transfer court",
       "outline": [
@@ -1193,7 +1279,7 @@
       "programSpaceId": "hall",
       "outline": [
         [
-          -11,
+          -8,
           0
         ],
         [
@@ -1211,6 +1297,14 @@
         [
           -11,
           12
+        ],
+        [
+          -11,
+          3
+        ],
+        [
+          -8,
+          3
         ]
       ],
       "wallIds": [
@@ -1218,12 +1312,46 @@
         "level-1-wall-2",
         "level-1-wall-3",
         "level-1-wall-4",
-        "level-1-wall-5"
+        "level-1-wall-5",
+        "level-1-wall-7",
+        "level-1-wall-6"
       ],
       "provenance": "proposed"
     },
     {
       "id": "room-2",
+      "label": "Public washroom",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "public-wc",
+      "outline": [
+        [
+          -11,
+          0
+        ],
+        [
+          -8,
+          0
+        ],
+        [
+          -8,
+          3
+        ],
+        [
+          -11,
+          3
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-6",
+        "level-1-wall-7",
+        "level-1-wall-5"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-3",
       "label": "Teaching atelier",
       "programSpaceId": "atelier",
       "outline": [
@@ -1386,6 +1514,11 @@
       "color": "#8d8a84"
     },
     {
+      "elementId": "press-walk-flashing",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
       "elementId": "atelier-entry-cover",
       "material": "metal",
       "color": "#8d8a84"
@@ -1415,11 +1548,6 @@
     },
     {
       "elementId": "level-1-wall-1-opening-2",
-      "level": "high",
-      "reason": "Proposed from the architectural context; no direct reference was identified."
-    },
-    {
-      "elementId": "level-1-wall-1-opening-3",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
@@ -1459,6 +1587,21 @@
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
     {
+      "elementId": "level-1-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
       "elementId": "level-1-slab",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
@@ -1480,6 +1623,11 @@
     },
     {
       "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
@@ -1575,7 +1723,7 @@
       "fingerprint": "2414a41200ab4116"
     }
   ],
-  "revision": 7,
+  "revision": 8,
   "programs": {
     "definitions": [
       {

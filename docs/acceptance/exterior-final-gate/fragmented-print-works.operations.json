@@ -170,6 +170,12 @@
     "levelId": "level-1"
   },
   {
+    "kind": "add_roof_junction",
+    "id": "press-walk-flashing",
+    "roofId": "prog.printwalk.cover",
+    "adjoiningId": "form-1"
+  },
+  {
     "kind": "add_entry_canopy",
     "id": "atelier-entry",
     "openingId": "studio-atelier-1-1-entry",

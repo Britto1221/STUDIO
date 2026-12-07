@@ -17,6 +17,10 @@ export const formRoles = [
 export function isRoofCover(form: Pick<Form, "id" | "kind" | "role">) {
   return form.role === "roof" || (form.kind === "loft" && (form.role === "vault" || form.role === "shell") && form.id.endsWith("-roof-form"));
 }
+
+export function isRoofReplacement(form: Form) {
+  return form.role === "roof" && !(form.kind === "extrude" && form.roofJunction);
+}
 export const formSpine = z.discriminatedUnion("curve", [
   z.object({ curve: z.literal("polyline"), points: z.array(formPoint).min(2).max(24) }),
   z.object({ curve: z.literal("arc"), points: z.tuple([formPoint, formPoint, formPoint]) }),
@@ -79,6 +83,7 @@ const FormUnion = z.discriminatedUnion("kind", [
   common.extend({
     kind: z.literal("extrude"),
     outline: z.array(formPoint).min(3).max(64),
+    roofJunction: z.object({ roofId: common.shape.id, adjoiningId: common.shape.id }).optional(),
     holes: z.array(z.array(formPoint).min(3).max(64)).max(16).optional(),
     height: length,
     taper: z.number().min(0.05).max(4).optional(),

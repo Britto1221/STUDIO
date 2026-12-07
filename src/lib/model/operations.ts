@@ -8,7 +8,7 @@ import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/sche
 import { DoorSwing, Programs, RoofDrainage } from "@/lib/vision/construction-schema";
 import { compileProgramsToForms } from "@/lib/vision/construction";
 import { compileMasses } from "@/lib/vision/massing";
-import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
+import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles, isRoofReplacement } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
 import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
 import { FACADE_FIELDS, FacadeSpec, facadeFor } from "@/lib/geometry/facade-schema";
@@ -58,6 +58,8 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     width: z.number().positive().optional(), depth: z.number().positive(), thickness: z.number().positive(),
     height: z.number().positive().optional(), postSize: z.number().positive().optional(), material: Material.optional(),
   }).describe("Add an editable canopy aligned to a straight exterior door or passage. Width, depth, underside height above the storey, and optional post size use model units."),
+  z.object({ kind: z.literal("add_roof_junction"), id: Id, roofId: Id, adjoiningId: Id, material: Material.optional() })
+    .describe("Add editable flashing where a flat roof slab or solid canopy abuts a straight wall, or close a small vertical gap between overlapping solid covers. Identify both hosts by canonical ID."),
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_roof_drainage"), routes: RoofDrainage.element.extend({ path: z.array(Point).min(2).max(16) }).array().max(16), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
@@ -492,6 +494,68 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         elementMaterials: [...(model.elementMaterials ?? []), ...forms.map(({ id }) => ({ elementId: id, material, color: materialColour(material) }))] };
       return { ok: true, model: next, targets: [portal.id, ...ids], summary: `Added an editable canopy at opening ${portal.id}.` };
     }
+    case "add_roof_junction": {
+      const metre = 1 / METRES_PER[model.units];
+      const cover = (id: string) => {
+        const slab = model.slabs?.find((item) => item.id === id && item.role === "roof" && !item.holes?.length);
+        if (slab) return { outline: slab.outline, low: slab.base - slab.thickness, high: slab.base, levelId: slab.levelId };
+        const form = model.forms?.find((item) => item.id === id);
+        if (form?.kind === "extrude" && (form.role === "canopy" || form.role === "roof") && !form.holes?.length &&
+            !form.instances?.length && !form.clip?.length && !form.roofJunction && !form.taper && !form.twist && !form.thickness && !form.bevel && !form.steps) {
+          return { outline: form.outline, low: form.base, high: form.base + form.height, levelId: form.levelId };
+        }
+      };
+      const roof = cover(op.roofId);
+      if (!roof || elementIds(model).includes(op.id) || model.assemblies?.some(({ id }) => id === op.id) ||
+          model.openings.some(({ id }) => id === op.id) || (model.forms?.length ?? 0) >= 160) {
+        return { ok: false, message: "Choose a solid flat roof or canopy host and a new junction ID within the model limits." };
+      }
+      const wall = model.walls.find(({ id }) => id === op.adjoiningId);
+      let outline: P[], base: number, height: number;
+      if (wall && !wall.curveOffset) {
+        const edge = roof.outline.map((a, i) => [a, roof.outline[(i + 1) % roof.outline.length]] as const)
+          .find(([a, b]) => [a, b].every((p) => distanceToSegment(p, wall.a, wall.b) <= 0.015 * metre));
+        const upstand = 0.18 * metre;
+        if (!edge || roof.high < (wall.base ?? 0) || roof.high + upstand > (wall.base ?? 0) + wall.height ||
+            model.openings.some((opening) => opening.wallId === wall.id && (wall.base ?? 0) + opening.sill + opening.height > roof.high &&
+              (wall.base ?? 0) + opening.sill < roof.high + upstand)) {
+          return { ok: false, message: "Select a straight abutment above the opening heads with room for an upstand." };
+        }
+        const [a, b] = edge;
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const normal: P = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+        const sign = Math.sign(roof.outline.reduce((sum, p, i, ring) => {
+          const q = ring[(i + 1) % ring.length];
+          return sum + p[0] * q[1] - q[0] * p[1];
+        }, 0));
+        const offset = (p: P, run: number): P => [p[0] + normal[0] * sign * run, p[1] + normal[1] * sign * run];
+        outline = [offset(a, wall.thickness / 2 - 0.025 * metre), offset(b, wall.thickness / 2 - 0.025 * metre),
+          offset(b, wall.thickness / 2 + 0.11 * metre), offset(a, wall.thickness / 2 + 0.11 * metre)];
+        base = roof.high - 0.015 * metre;
+        height = upstand + 0.015 * metre;
+      } else {
+        const adjoining = cover(op.adjoiningId);
+        if (!adjoining) return { ok: false, message: "Choose a straight adjoining wall or a second solid roof or canopy." };
+        const [low, high] = roof.high <= adjoining.high ? [roof, adjoining] : [adjoining, roof];
+        const gap = high.low - low.high;
+        const overlap = polygon.intersection([low.outline], [high.outline]);
+        if (gap <= 0.005 * metre || gap > 0.45 * metre || overlap.length !== 1 || overlap[0].length !== 1 ||
+            Math.abs(polygonArea(overlap[0][0])) < 0.04 * metre ** 2) {
+          return { ok: false, message: "Choose overlapping covers with one continuous junction and a small vertical gap." };
+        }
+        outline = overlap[0][0].slice(0, -1);
+        base = low.high - 0.01 * metre;
+        height = gap + 0.02 * metre;
+      }
+      const parsed = FormSchema.safeParse({ id: op.id, kind: "extrude", role: "roof", label: "Roof junction flashing", outline,
+        base, height, levelId: roof.levelId, provenance, roofJunction: { roofId: op.roofId, adjoiningId: op.adjoiningId } });
+      if (!parsed.success) return { ok: false, message: "The junction exceeds the editable roof form limits." };
+      const material = op.material ?? "metal";
+      return { ok: true, targets: [op.roofId, op.adjoiningId, op.id], summary: `Added editable flashing at ${op.roofId} and ${op.adjoiningId}.`, model: {
+        ...model, forms: [...(model.forms ?? []), parsed.data], elementMaterials: [...(model.elementMaterials ?? []),
+          { elementId: op.id, material, color: materialColour(material) }],
+      } };
+    }
     case "set_roof_drainage": {
       if ((origin.roof.provenance === "confirmed" || origin.roof.provenance === "observed") && !op.acknowledge) {
         return { ok: false, message: "Confirm the change to protected roof drainage first.", needsConfirmation: true, elementIds: ["roof"] };
@@ -512,7 +576,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (origin.roof.provenance === "confirmed" && !op.acknowledge) {
         return { ok: false, message: "The roof was confirmed. Confirm the change before replacing it.", needsConfirmation: true, elementIds: ["roof"] };
       }
-      if (op.roofKind !== "none" && model.forms?.some((form) => form.role === "roof")) {
+      if (op.roofKind !== "none" && model.forms?.some(isRoofReplacement)) {
         return { ok: false, message: "Remove the parametric roof or edit that form before setting a standard roof." };
       }
       const next = structuredClone(model);
@@ -1240,7 +1304,9 @@ export function describeModel(model: Geometry): string {
     ? `${description}, curve offset ${model.walls[i].curveOffset}, arc length ${Number(wallPath(model.walls[i], model.units).length.toFixed(3))}`
     : description);
   const openings = model.openings.map((item) => `opening ${item.id}: ${item.kind} on wall ${item.wallId}, offset ${item.offset}, width ${item.width}, height ${item.height}, sill ${item.sill}${item.assembly ? `, ${item.assembly} assembly` : ""}${item.recess !== undefined ? `, recess ${item.recess}` : ""}`);
-  const rooms = (model.slabs ?? []).map((slab) => `room slab ${slab.id}: "${slab.label}" (space ${slab.spaceId}), base ${slab.base}${slab.provenance === "confirmed" ? ", confirmed" : ""}`);
+  const rooms = (model.slabs ?? []).map((slab) => slab.role === "roof"
+    ? `roof slab ${slab.id}: "${slab.label}", top ${slab.base}, thickness ${slab.thickness}, outline ${slab.outline.map(([x, y]) => `(${x},${y})`).join(" ")}`
+    : `room slab ${slab.id}: "${slab.label}" (space ${slab.spaceId}), base ${slab.base}${slab.provenance === "confirmed" ? ", confirmed" : ""}`);
   const stairs = (model.stairs ?? []).map((stair) => `stair ${stair.id}: "${stair.label}" from ${stair.fromLevelId ?? `base ${stair.base}`} to ${stair.toLevelId ?? `top ${stair.top}`}${stair.provenance === "confirmed" ? ", confirmed" : ""}`);
   const pergolas = (model.pergolas ?? []).map((item) => `pergola ${item.id}: "${item.label}", height ${item.height}, ends a (${item.path[0].map((v) => +v.toFixed(2)).join(", ")}) and b (${item.path[item.path.length - 1].map((v) => +v.toFixed(2)).join(", ")})`);
   const pointsText = (points: readonly (readonly number[])[]) => points.map((point) => `(${point.join(",")})`).join(" ");

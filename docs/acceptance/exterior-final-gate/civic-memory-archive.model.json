@@ -84,6 +84,38 @@
       "levelId": "level-1"
     },
     {
+      "id": "level-1-wall-5",
+      "a": [
+        10,
+        14
+      ],
+      "b": [
+        10,
+        11
+      ],
+      "thickness": 0.15,
+      "height": 7.4,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-6",
+      "a": [
+        10,
+        11
+      ],
+      "b": [
+        13,
+        11
+      ],
+      "thickness": 0.15,
+      "height": 7.4,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
       "id": "east-store-1-1",
       "a": [
         13,
@@ -245,6 +277,18 @@
       "width": 2.8,
       "height": 1.65,
       "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-6-opening-1",
+      "wallId": "level-1-wall-6",
+      "kind": "door",
+      "offset": 0.85,
+      "width": 1.1,
+      "height": 2.15,
+      "sill": 0,
+      "assembly": "solid",
       "levelId": "level-1",
       "provenance": "proposed"
     },
@@ -423,7 +467,7 @@
       "kind": "component",
       "center": [
         -10,
-        -9
+        -5.5
       ],
       "rotation": 0,
       "component": {
@@ -445,7 +489,7 @@
       "kind": "component",
       "center": [
         10,
-        -9
+        -5.5
       ],
       "rotation": 0,
       "component": {
@@ -459,50 +503,116 @@
     },
     {
       "id": "component-4",
-      "label": "Approach tree",
+      "label": "Low shrub planting",
       "role": "landscape",
       "base": 0,
       "levelId": "level-1",
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        -10,
-        -12.25
+        -9.1,
+        -8.8
       ],
       "rotation": 0,
       "component": {
         "type": "landscape",
-        "shape": "tree",
-        "width": 2.9,
-        "height": 4.9,
-        "radius": 1.45,
-        "count": 1
+        "shape": "shrub",
+        "width": 1.1,
+        "depth": 0.9,
+        "height": 0.58,
+        "count": 2
       }
     },
     {
       "id": "component-5",
-      "label": "Approach tree",
+      "label": "Low shrub planting",
       "role": "landscape",
       "base": 0,
       "levelId": "level-1",
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        10,
-        -12.25
+        9.1,
+        -8.8
       ],
       "rotation": 0,
       "component": {
         "type": "landscape",
-        "shape": "tree",
-        "width": 2.9,
-        "height": 4.9,
-        "radius": 1.45,
-        "count": 1
+        "shape": "shrub",
+        "width": 1.1,
+        "depth": 0.9,
+        "height": 0.58,
+        "count": 2
       }
     },
     {
       "id": "component-6",
+      "label": "Low shrub planting",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -9.1,
+        -12
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "shrub",
+        "width": 1.1,
+        "depth": 0.9,
+        "height": 0.58,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-7",
+      "label": "Low shrub planting",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        9.1,
+        -12
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "shrub",
+        "width": 1.1,
+        "depth": 0.9,
+        "height": 0.58,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-8",
+      "label": "Toilet and basin",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        11.5,
+        13.35
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "sanitary-pod",
+        "width": 1.45,
+        "depth": 0.68,
+        "height": 0.83,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-9",
       "label": "Archive enquiry desk",
       "role": "fixture",
       "base": 0,
@@ -522,6 +632,89 @@
         "height": 1.05,
         "count": 1
       }
+    },
+    {
+      "id": "interior-room-2-wc-1",
+      "label": "Water closet",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        12.600000000000001,
+        11.6
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "wc",
+        "width": 0.41,
+        "depth": 0.69,
+        "height": 0.81
+      }
+    },
+    {
+      "id": "east-wing-abutment",
+      "label": "Roof junction flashing",
+      "role": "roof",
+      "base": 4.885000000000001,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          13.14,
+          12.5
+        ],
+        [
+          13.14,
+          4.5
+        ],
+        [
+          13.275,
+          4.5
+        ],
+        [
+          13.275,
+          12.5
+        ]
+      ],
+      "roofJunction": {
+        "roofId": "east-store-roof",
+        "adjoiningId": "level-1-wall-2"
+      },
+      "height": 0.195
+    },
+    {
+      "id": "west-wing-abutment",
+      "label": "Roof junction flashing",
+      "role": "roof",
+      "base": 4.885000000000001,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -13.14,
+          4.5
+        ],
+        [
+          -13.14,
+          12.5
+        ],
+        [
+          -13.275,
+          12.5
+        ],
+        [
+          -13.275,
+          4.5
+        ]
+      ],
+      "roofJunction": {
+        "roofId": "west-store-roof",
+        "adjoiningId": "level-1-wall-4"
+      },
+      "height": 0.195
     },
     {
       "id": "archive-read",
@@ -887,6 +1080,14 @@
         ],
         [
           13,
+          11
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
           14
         ],
         [
@@ -897,6 +1098,8 @@
       "wallIds": [
         "level-1-wall-1",
         "level-1-wall-2",
+        "level-1-wall-6",
+        "level-1-wall-5",
         "level-1-wall-3",
         "level-1-wall-4"
       ],
@@ -904,6 +1107,38 @@
     },
     {
       "id": "room-2",
+      "label": "Public washroom",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "public-wc",
+      "outline": [
+        [
+          10,
+          11
+        ],
+        [
+          13,
+          11
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          10,
+          14
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-6",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-5"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-3",
       "label": "Archive reading room",
       "programSpaceId": "research",
       "outline": [
@@ -935,7 +1170,7 @@
       "provenance": "proposed"
     },
     {
-      "id": "room-3",
+      "id": "room-4",
       "label": "Collection processing",
       "programSpaceId": "storage",
       "outline": [
@@ -1056,6 +1291,16 @@
       "elementId": "west-store-1-4",
       "material": "brick",
       "color": "#b5654a"
+    },
+    {
+      "elementId": "east-wing-abutment",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "west-wing-abutment",
+      "material": "metal",
+      "color": "#8d8a84"
     }
   ],
   "sourceLinks": [],
@@ -1111,6 +1356,21 @@
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
     {
+      "elementId": "level-1-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
       "elementId": "level-1-slab",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
@@ -1147,6 +1407,21 @@
     },
     {
       "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-9",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
@@ -1298,5 +1573,5 @@
       "fingerprint": "94216ac553d4d189"
     }
   ],
-  "revision": 10
+  "revision": 12
 }

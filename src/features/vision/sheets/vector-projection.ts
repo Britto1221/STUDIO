@@ -104,13 +104,14 @@ function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, silhouettes: S
   const visibleFinishes = new Set<string>();
   const seen = new Set<string>();
   const visited = new Int32Array(faces.length).fill(-1);
-  for (const [i, edge] of edges.entries()) {
+  const ordered = [...silhouettes, ...edges.filter((edge) => !silhouettes.has(edge))];
+  for (const [i, edge] of ordered.entries()) {
     if (i % 256 === 0) signal?.throwIfAborted();
     if (Math.hypot(edge[1][0] - edge[0][0], edge[1][1] - edge[0][1]) <= tolerance) continue;
     const finish = finishes.get(edge);
     const silhouette = silhouettes.has(edge);
     const isHatch = hatch.has(edge);
-    const key = edge.map((point) => point.map((n) => Math.round(n / tolerance)).join(",")).sort().join("|") + (finish ?? "") + (silhouette ? ":silhouette" : isHatch ? ":hatch" : "");
+    const key = edge.map((point) => point.map((n) => Math.round(n / tolerance)).join(",")).sort().join("|") + (isHatch ? ":hatch" : "");
     if (seen.has(key)) continue;
     seen.add(key);
     const [a, b] = edge[0][0] <= edge[1][0] ? edge : edge.toReversed();
@@ -188,6 +189,8 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
   const profileCache = new Map<THREE.BufferGeometry, Set<string>>();
   const diagonalsCache = new Map<THREE.BufferGeometry, Set<string>>();
   const smoothCurves = new Set(model.forms?.filter((form) => form.kind === "loft" && form.smooth).map(({ id }) => id));
+  const planting = new Map((model.forms ?? []).flatMap((form) => form.kind === "component" && form.component.type === "landscape" &&
+    (form.component.shape === "tree" || form.component.shape === "shrub") ? [[form.id, form.component] as const] : []));
   return {
     bounds,
     roofHeight: roofBounds.isEmpty() ? undefined : roofBounds.max.y,
@@ -236,6 +239,54 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
       const caps: Polygon[] = [];
       const roofCuts = new Map<string, Edge>();
       const vector = new THREE.Vector3();
+      const cameraRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const cameraUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      const planView = Math.abs(camera.getWorldDirection(new THREE.Vector3()).y) > 0.99;
+      object.updateMatrixWorld(true);
+
+      for (const group of object.children) {
+        const spec = planting.get(group.userData.id);
+        if (!group.visible || !spec) continue;
+        const tree = spec.shape === "tree", count = spec.count ?? 1;
+        const w = spec.width ?? (spec.radius ? spec.radius * 2 : 2.5), d = spec.depth ?? w;
+        const reach = tree ? spec.radius ?? Math.max(1.1, w * 0.45) : w / 2;
+        const projectSymbol = (p: THREE.Vector3): Point => {
+          p.applyMatrix4(camera.matrixWorldInverse);
+          if (!extent) p.applyMatrix4(camera.projectionMatrix);
+          return [p.x, p.y, extent ? p.z : -p.z * 1000];
+        };
+        for (let i = 0; i < count; i++) {
+          const origin = new THREE.Vector3((i - (count - 1) / 2) * Math.max(w, d) * 1.35, 0, 0).applyMatrix4(group.matrixWorld);
+          if (plane && projectSymbol(origin.clone())[2] > depth) continue;
+          const point = (x: number, y: number) => {
+            const p = origin.clone().addScaledVector(cameraRight, x);
+            if (planView) p.addScaledVector(cameraUp, y);
+            else p.y += y;
+            return projectSymbol(p);
+          };
+          const crownY = planView ? 0 : spec.height * (tree ? 0.73 : 0.39);
+          const rise = planView ? (tree ? reach : d / 2) : spec.height * (tree ? 0.27 : 0.39);
+          const centre = point(0, crownY);
+          const crown = Array.from({ length: 48 }, (_, j) => {
+            const a = j * Math.PI / 24;
+            const scallop = 0.93 + 0.045 * Math.cos(7 * a + i) + 0.025 * Math.sin(11 * a);
+            return point(Math.cos(a) * reach * scallop, crownY + Math.sin(a) * rise * scallop);
+          });
+          for (const [j, a] of crown.entries()) {
+            const b = crown[(j + 1) % crown.length];
+            lines.push([a, b]);
+            // A paper-space canopy hides building lines behind the tree while remaining an editable vector.
+            triangles.push([centre, a, b]);
+          }
+          if (tree && !planView) {
+            const trunk = Math.max(0.1, reach * 0.11);
+            for (const side of [-1, 1]) {
+              lines.push([point(side * trunk, 0), point(side * trunk * 0.62, spec.height * 0.48)]);
+              lines.push([point(0, spec.height * 0.37), point(side * reach * 0.45, spec.height * 0.57)]);
+            }
+          }
+        }
+      }
 
       function collect(mesh: THREE.Mesh, transform: THREE.Matrix4) {
         const geometry = mesh.geometry;
@@ -323,9 +374,9 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
       }
 
       const instance = new THREE.Matrix4();
-      object.updateMatrixWorld(true);
       object.traverseVisible((node) => {
         if (!(node instanceof THREE.Mesh)) return;
+        if (planting.has(node.userData.id)) return;
         // Seating tiers define the building section. Individual spectator chairs are below the scale of an exterior sheet.
         if (!visibleForms && node.userData.kind === "seat") return;
         if (node instanceof THREE.InstancedMesh) {

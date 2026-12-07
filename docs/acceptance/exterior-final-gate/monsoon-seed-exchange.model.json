@@ -86,11 +86,11 @@
     {
       "id": "level-1-wall-5",
       "a": [
-        -4,
+        -4.65,
         0
       ],
       "b": [
-        -4,
+        -4.65,
         8
       ],
       "thickness": 0.18,
@@ -110,6 +110,38 @@
         8
       ],
       "thickness": 0.18,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-7",
+      "a": [
+        0,
+        8
+      ],
+      "b": [
+        0,
+        5
+      ],
+      "thickness": 0.15,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-8",
+      "a": [
+        0,
+        5
+      ],
+      "b": [
+        3,
+        5
+      ],
+      "thickness": 0.15,
       "height": 4.3,
       "base": 0,
       "provenance": "proposed",
@@ -298,10 +330,32 @@
       "id": "level-1-wall-3-opening-1",
       "wallId": "level-1-wall-3",
       "kind": "window",
-      "offset": 11.6,
-      "width": 2.8,
+      "offset": 11.8,
+      "width": 2.4,
       "height": 1.65,
-      "sill": 0.95,
+      "sill": 1.05,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-2",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 6.200000000000001,
+      "width": 2.65,
+      "height": 1.65,
+      "sill": 1.05,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-3",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 16.8,
+      "width": 2.65,
+      "height": 1.65,
+      "sill": 1.05,
       "levelId": "level-1",
       "provenance": "proposed"
     },
@@ -337,6 +391,18 @@
       "height": 2.3,
       "sill": 0,
       "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-8-opening-1",
+      "wallId": "level-1-wall-8",
+      "kind": "door",
+      "offset": 0.85,
+      "width": 1.1,
+      "height": 2.15,
+      "sill": 0,
+      "assembly": "solid",
       "levelId": "level-1",
       "provenance": "proposed"
     },
@@ -500,7 +566,7 @@
     },
     {
       "id": "component-3",
-      "label": "Low rain garden planting",
+      "label": "Low shrub planting",
       "role": "landscape",
       "base": 0,
       "levelId": "level-1",
@@ -522,6 +588,28 @@
     },
     {
       "id": "component-4",
+      "label": "Toilet and basin",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        1.5,
+        7.35
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "sanitary-pod",
+        "width": 1.45,
+        "depth": 0.68,
+        "height": 0.83,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-5",
       "label": "Workshop tables",
       "role": "fixture",
       "base": 0,
@@ -543,7 +631,7 @@
       }
     },
     {
-      "id": "component-5",
+      "id": "component-6",
       "label": "Seed exchange counter",
       "role": "fixture",
       "base": 0,
@@ -551,8 +639,8 @@
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        -0.5,
-        5.6
+        -2,
+        6.2
       ],
       "rotation": 0,
       "component": {
@@ -565,7 +653,7 @@
       }
     },
     {
-      "id": "component-6",
+      "id": "component-7",
       "label": "Seed sorting bench",
       "role": "fixture",
       "base": 0,
@@ -587,7 +675,7 @@
       }
     },
     {
-      "id": "component-7",
+      "id": "component-8",
       "label": "Seed storage shelves",
       "role": "fixture",
       "base": 0,
@@ -606,6 +694,27 @@
         "depth": 0.43,
         "height": 1.9,
         "count": 2
+      }
+    },
+    {
+      "id": "interior-room-4-wc-1",
+      "label": "Water closet",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        2.5999999999999996,
+        5.6000000000000005
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "wc",
+        "width": 0.41,
+        "depth": 0.69,
+        "height": 0.81
       }
     },
     {
@@ -1648,11 +1757,11 @@
           0
         ],
         [
-          -4,
+          -4.65,
           0
         ],
         [
-          -4,
+          -4.65,
           8
         ],
         [
@@ -1676,7 +1785,7 @@
       "programSpaceId": "hall",
       "outline": [
         [
-          -4,
+          -4.65,
           0
         ],
         [
@@ -1685,16 +1794,26 @@
         ],
         [
           3,
+          5
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
           8
         ],
         [
-          -4,
+          -4.65,
           8
         ]
       ],
       "wallIds": [
         "level-1-wall-1",
         "level-1-wall-6",
+        "level-1-wall-8",
+        "level-1-wall-7",
         "level-1-wall-3",
         "level-1-wall-5"
       ],
@@ -1729,6 +1848,38 @@
         "level-1-wall-2",
         "level-1-wall-3",
         "level-1-wall-6"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-4",
+      "label": "Public washroom",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "public-wc",
+      "outline": [
+        [
+          0,
+          5
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-8",
+        "level-1-wall-6",
+        "level-1-wall-3",
+        "level-1-wall-7"
       ],
       "provenance": "proposed"
     }
@@ -1969,7 +2120,17 @@
     {
       "elementId": "level-1-wall-3-opening-1",
       "level": "high",
-      "reason": "Proposed from the architectural context; no direct reference was identified."
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
     },
     {
       "elementId": "level-1-wall-4",
@@ -1998,6 +2159,21 @@
     },
     {
       "elementId": "level-1-wall-6-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-8-opening-1",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
@@ -2038,6 +2214,11 @@
     },
     {
       "elementId": "component-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-8",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },

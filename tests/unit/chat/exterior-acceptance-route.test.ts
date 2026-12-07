@@ -106,6 +106,11 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
     const model = await load(developed.savedArtifactId);
     expect(model.payload.geometry.forms).toContainEqual(expect.objectContaining({ id: custom.form.id }));
     expect(model.payload.source.subsequentOperations).toContainEqual(expect.objectContaining({ kind: "edit_mass" }));
+    for (const operation of operations) {
+      if (operation.kind !== "add_roof_junction") continue;
+      expect(model.payload.geometry.forms).toContainEqual(expect.objectContaining({ id: operation.id,
+        roofJunction: { roofId: operation.roofId, adjoiningId: operation.adjoiningId } }));
+    }
     if (programme) {
       const fulfillment = evaluateSpatialFulfillment(SpatialProgram.parse(program), Geometry.parse(model.payload.geometry));
       expect(fulfillment.spaces.map(({ id, missing }) => ({ id, missing }))).toEqual(programme.map(({ id }) => ({ id, missing: [] })));

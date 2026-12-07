@@ -1,5 +1,6 @@
 import { facadeFor } from "../geometry/facade-schema";
 import { formTop } from "../geometry/form-stack";
+import { isRoofReplacement } from "../geometry/form-schema";
 import { convertGeometry } from "../geometry/units";
 import { exteriorSide } from "../geometry/exterior-side";
 import { wallPath } from "../geometry/wall-path";
@@ -313,7 +314,7 @@ export function assessDesign(model: Geometry): DesignAssessment {
   findings.push(...critiqueComposition(model));
 
   if (model.roof.kind === "none" && !model.slabs?.some(({ role }) => role === "roof")
-    && !forms.some(({ role }) => ["roof", "shell", "dome", "vault"].includes(role))) {
+    && !forms.some((form) => isRoofReplacement(form) || ["shell", "dome", "vault"].includes(form.role))) {
     findings.push({ kind: "roof", level: "note", elementIds: [], message: "The model has no roof: add one, or confirm that the top storey is an open terrace." });
   }
 

@@ -22,7 +22,7 @@ import type { StillRenderLighting, StillRenderProgress, StillRenderSamples } fro
 import { convertGeometry, METRES_PER } from "@/lib/geometry/units";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { applyOperations } from "@/lib/model/operations";
-import { Form as FormSchema } from "@/lib/geometry/form-schema";
+import { Form as FormSchema, isRoofReplacement } from "@/lib/geometry/form-schema";
 import {
   ARCH_SHAPES, BALCONY_GUARDS, COLUMN_ORDERS, DOME_PROFILES, FIXTURE_SHAPES, FURNITURE_SHAPES,
   LANDSCAPE_SHAPES, LOUVER_SHAPES, MOULDING_PROFILES, PLINTH_PLANS, SCREEN_PATTERNS, SKYLIGHT_SHAPES,
@@ -267,7 +267,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const sectionEnabled = preferences?.sectionEnabled ?? cutView;
   const { azimuth, elevation } = preferences?.orientation ?? defaultOrientation(view, section);
   const orbit = referenceViews[view].orbit || Boolean(preferences?.orientation);
-  const roofModeled = geometry.roof.kind !== "none" || geometry.forms?.some((form) => form.role === "roof")
+  const roofModeled = geometry.roof.kind !== "none" || geometry.forms?.some(isRoofReplacement)
     || geometry.slabs?.some((slab) => slab.role === "roof");
   const showCover = showCoverOverride ?? (cutView || ["front", "rear", "left", "right", "aerial", "isometric"].includes(view)
     || Boolean(roofModeled && (view === "perspective" || view === "human-eye")));

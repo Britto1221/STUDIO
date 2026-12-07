@@ -6,7 +6,7 @@ import { wallPath } from "../geometry/wall-path";
 import { pointInPolygon, polygonArea, segLength } from "../geometry/validate";
 import { componentExtent } from "../geometry/component-schema";
 import { sampleSpine } from "../geometry/parametric-form";
-import type { Form } from "../geometry/form-schema";
+import { isRoofReplacement, type Form } from "../geometry/form-schema";
 import type { ModelOperation } from "../model/operations";
 import type { Geometry, SketchModel } from "../vision/schemas";
 import { evaluateSpatialFulfillment, type SpatialProgram } from "../vision/spatial-program";
@@ -265,6 +265,13 @@ export function inspectModel(
 
   // 6. Unintended intersections & repetition across forms (using AABB bounds)
   const forms = model.forms ?? [];
+  const roofJunctionHosts = new Set([...forms, ...model.walls, ...(model.slabs ?? [])].map(({ id }) => id));
+  for (const form of forms) {
+    if (form.kind !== "extrude" || !form.roofJunction) continue;
+    const missing = [form.roofJunction.roofId, form.roofJunction.adjoiningId].filter((id) => !roofJunctionHosts.has(id));
+    if (missing.length) push({ category: "roof-relationship", severity: "issue", elementIds: [form.id, ...missing], basis: "inferred",
+      message: `${form.label} has a missing host. Rebuild or remove this flashing before finalising the roof.` });
+  }
   const formBoxes = forms.map((form) => ({ form, box: formBounds(form) }));
   for (let i = 0; i < formBoxes.length; i++) {
     const a = formBoxes[i];
@@ -315,14 +322,15 @@ export function inspectModel(
   }
 
   // 7. Missing surfaces / roof relationship
-  const hasParametricRoof = forms.some((f) => f.role === "roof" || f.role === "dome" || f.role === "shell" || f.role === "vault");
+  const mainRoofForms = forms.filter(isRoofReplacement);
+  const hasParametricRoof = mainRoofForms.length > 0 || forms.some((f) => f.role === "dome" || f.role === "shell" || f.role === "vault");
   const hasRoofSlab = (model.slabs ?? []).some((s) => s.role === "roof");
-  if (model.roof.kind !== "none" && forms.some((f) => f.role === "roof")) {
+  if (model.roof.kind !== "none" && mainRoofForms.length > 0) {
     push({
       category: "roof-relationship",
       severity: "issue",
       message: "Both a standard roof and a parametric roof form are present; choose one main roof system.",
-      elementIds: ["roof", ...forms.filter((f) => f.role === "roof").map((f) => f.id)],
+      elementIds: ["roof", ...mainRoofForms.map((f) => f.id)],
       basis: "inferred",
     });
   } else if (model.roof.kind === "none" && !hasParametricRoof && !hasRoofSlab && model.walls.length > 0) {

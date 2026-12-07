@@ -2,6 +2,7 @@ import type { jsPDF } from "jspdf";
 import type { Box3 } from "three";
 import type { DrawingPreferences, Geometry } from "@/lib/vision/schemas";
 import { convertGeometry } from "@/lib/geometry/units";
+import { isRoofReplacement } from "@/lib/geometry/form-schema";
 import { roomBoundary } from "@/lib/geometry/room-boundary";
 import { insidePoint } from "@/lib/geometry/lighting";
 import { isSelfIntersecting, pointInPolygon, polygonArea, segmentInsideRing } from "@/lib/geometry/validate";
@@ -109,7 +110,7 @@ export function furnishedPlanFormIds(model: Geometry, level: Level): string[] {
 
 function siteLinework(model: Geometry, ground: Level) {
   const onLevel = storeyElements(ground);
-  return (model.forms ?? []).flatMap((form): { label: string; path: Point[]; closed?: boolean; width?: number }[] => {
+  return (model.forms ?? []).flatMap((form): { label: string; path: Point[]; closed?: boolean; width?: number; planting?: boolean }[] => {
     if (form.role !== "landscape" || !onLevel(form.levelId, form.base)) return [];
     if (form.kind === "extrude") return [{ label: form.label, path: form.outline, closed: true }];
     if (form.kind === "sweep") return [{ label: form.label, path: sampleSpine(form.spine), width: form.width }];
@@ -126,11 +127,13 @@ function siteLinework(model: Geometry, ground: Level) {
       const rx = spec.shape === "shrub" ? w / 2 : r, ry = spec.shape === "shrub" ? d / 2 : r;
       const shape: Point[] = spec.shape === "tree" || spec.shape === "shrub" || spec.shape === "bollard-row" ? Array.from({ length: 24 }, (_, j) => {
         const angle = j * Math.PI / 12;
-        return [Math.cos(angle) * rx, Math.sin(angle) * ry];
+        const crown = spec.shape === "bollard-row" ? 1 : 0.94 + 0.055 * Math.cos(angle * 7 + i);
+        return [Math.cos(angle) * rx * crown, Math.sin(angle) * ry * crown];
       }) : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
       return shape.map(([u, v]) => [form.center[0] + (u + centre) * cos - v * sin, form.center[1] + (u + centre) * sin + v * cos]);
     });
-    return paths.map((path, index) => ({ label: index === 0 ? form.label : "", path, closed: true }));
+    return paths.map((path, index) => ({ label: index === 0 ? form.label : "", path, closed: true,
+      planting: spec.shape === "tree" || spec.shape === "shrub" }));
   });
 }
 
@@ -296,14 +299,32 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
       pdf.setLineDashPattern([], 0);
       pdf.text("Surveyed parcel boundary", width - 16, height - 9, { align: "right" });
     }
-    for (const slab of slabs.filter(({ role }) => role === "site")) {
-      pdf.text(slab.label, ...at(insidePoint(slab.outline, slab.holes)), { align: "center", maxWidth: width / 4 });
-    }
+    const plantingLabels = new Set<string>();
+    const plantingBounds: ReturnType<typeof extent>[] = [];
     for (const feature of landscape) {
       pdf.setDrawColor("#687468").setFillColor("#e1e9df").setLineWidth(feature.width ? feature.width * scale : 0.2);
       polyline(feature.path, feature.closed, feature.closed ? "FD" : "S");
-      if (feature.label) pdf.text(feature.label, ...at(feature.closed ? insidePoint(feature.path) : feature.path[Math.floor(feature.path.length / 2)]),
+      if ("planting" in feature && feature.planting) {
+        if (feature.label) plantingLabels.add(feature.label);
+        plantingBounds.push(extent(feature.path.map(at)));
+      } else if (feature.label) pdf.text(feature.label, ...at(feature.closed ? insidePoint(feature.path) : feature.path[Math.floor(feature.path.length / 2)]),
         { align: "center", maxWidth: width / 4 });
+    }
+    for (const slab of slabs.filter(({ role }) => role === "site")) {
+      const center = insidePoint(slab.outline, slab.holes);
+      const { y0, y1 } = extent(slab.outline);
+      const halfLabel = Math.min(pdf.getTextWidth(slab.label), width / 4) / 2;
+      const point = [0, -0.2, 0.2, -0.35, 0.35].map((shift): Point => [center[0], center[1] + shift * (y1 - y0)])
+        .find((p) => {
+          if (!pointInPolygon(p, slab.outline) || slab.holes?.some((hole) => pointInPolygon(p, hole))) return false;
+          const [x, y] = at(p);
+          return plantingBounds.every((b) => x + halfLabel < b.x0 || x - halfLabel > b.x1 || y + 2 < b.y0 || y - 3 > b.y1);
+        });
+      pdf.text(slab.label, ...at(point ?? center), { align: "center", maxWidth: width / 4 });
+    }
+    if (plantingLabels.size) {
+      pdf.setDrawColor("#687468").setFillColor("#e1e9df").setLineWidth(0.2).circle(17.2, height - 27, 1.25, "FD");
+      pdf.setFontSize(8).text([...plantingLabels].join(" · "), 20, height - 26, { maxWidth: width / 3 }).setFontSize(9);
     }
     pdf.setDrawColor("#5d645d").setLineWidth(0.45);
     for (const entry of entries) {
@@ -428,9 +449,9 @@ export async function drawingSetPdf(input: Geometry, title: string, size: SheetS
     floorPlan(pdf, model, levels[0], true, width, height, true, options, signal);
   }
   const hasRoof = model.roof.kind !== "none" || model.slabs?.some(({ role }) => role === "roof")
-    || model.forms?.some(({ role, label }) => role === "roof" || (role === "shell" && /roof/i.test(label)));
+    || model.forms?.some((form) => isRoofReplacement(form) || (form.role === "shell" && /roof/i.test(form.label)));
   const nativePitch = (model.roof.kind === "gable" || model.roof.kind === "shed") &&
-    !model.forms?.some(({ role }) => role === "roof") && !model.slabs?.some(({ role, spaceId }) => role === "roof" && spaceId === "roof")
+    !model.forms?.some(isRoofReplacement) && !model.slabs?.some(({ role, spaceId }) => role === "roof" && spaceId === "roof")
     ? model.roof.pitchDeg : undefined;
   if (options.style !== "colour") {
     const drawing = buildVectorDrawingScene(model, undefined, options.exteriorStudies ? 3 : 2);

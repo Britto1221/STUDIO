@@ -1031,8 +1031,12 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
           parts.add("accent", box(w * 0.96, 0.06, d * 1.05, tile), at(cx, h * 0.83, 0));
           parts.add("metal", box(w * 0.6, h * 0.22, 0.08, tile), at(cx, h * 0.95, 0));
         } else if (spec.shape === "sanitary-pod") {
-          parts.add("body", box(w, h, d, tile), at(cx, h / 2, 0));
-          parts.add("accent", box(w * 0.4, 0.18, d * 0.35, tile), at(cx, h * 0.45, -d * 0.22));
+          const seat = new T.CylinderGeometry(1, 0.62, h * 0.26, 16).scale(w * 0.17, 1, d * 0.31);
+          parts.add("body", seat, at(cx - w * 0.28, h * 0.43, d * 0.13));
+          parts.add("body", box(w * 0.31, h * 0.43, d * 0.27, tile), at(cx - w * 0.28, h * 0.785, -d * 0.34));
+          parts.add("body", box(w * 0.18, h * 0.31, d * 0.28, tile), at(cx - w * 0.28, h * 0.155, d * 0.06));
+          parts.add("body", box(w * 0.38, h * 0.12, d * 0.61, tile), at(cx + w * 0.28, h * 0.9, -d * 0.14));
+          parts.add("metal", box(w * 0.03, h * 0.09, d * 0.06, tile), at(cx + w * 0.28, h * 0.955, -d * 0.38));
         } else {
           // lectern / kiosk
           parts.add("body", box(w, h * 0.85, d, tile), at(cx, h * 0.425, 0));

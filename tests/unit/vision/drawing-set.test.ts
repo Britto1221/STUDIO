@@ -15,6 +15,37 @@ import { compileConstruction } from "@/lib/vision/construction";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
 describe("technical drawing geometry", () => {
+  it("keeps the main roof when flashing is added to an adjoining roof", () => {
+    const room = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const model = Geometry.parse({ ...room, roof: { kind: "flat", pitchDeg: 0 }, forms: [{
+      id: "flashing", label: "Roof junction flashing", kind: "extrude", role: "roof", provenance: "proposed", base: 2.3, height: 0.18,
+      outline: [[0, 0], [2, 0], [2, 0.15], [0, 0.15]], roofJunction: { roofId: "cover", adjoiningId: "wall" },
+    }] });
+    const scene = buildVectorDrawingScene(model);
+    try {
+      expect(scene.roofHeight).toBeCloseTo(3.12);
+    } finally {
+      scene.dispose();
+    }
+  });
+
+  it("projects a planting row as two bounded crowns and trunks without mesh edges", () => {
+    const room = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const model = Geometry.parse({ ...room, forms: [{ id: "trees", label: "Tree row", kind: "component", role: "landscape",
+      provenance: "proposed", base: 0, center: [0, 0], rotation: 24,
+      component: { type: "landscape", shape: "tree", radius: 1, height: 4, count: 2 } }] });
+    const scene = buildVectorDrawingScene(model, new Set(["trees"]));
+    try {
+      const projected = scene.project("human-eye");
+      expect(projected.edges.length).toBeGreaterThanOrEqual(96);
+      expect(projected.edges.length).toBeLessThanOrEqual(104);
+      expect(projected.silhouetteEdges).toHaveLength(0);
+      expect(projected.tone).toHaveLength(96);
+    } finally {
+      scene.dispose();
+    }
+  });
+
   it("draws material hatch as vector strokes in an expressive perspective", () => {
     const room = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
     const model = Geometry.parse({ ...room, elementMaterials: room.walls.map(({ id }) => ({ elementId: id, material: "brick", color: "#9f624c" })) });

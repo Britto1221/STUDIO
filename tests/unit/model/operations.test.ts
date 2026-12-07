@@ -10,6 +10,25 @@ import { exteriorSide } from "@/lib/geometry/exterior-side";
 const base = (): Geometry => buildingFromSketch(SketchModel.parse(trace.model), [trace.aspect]).geometry!;
 
 describe("a plan changes only its own targets", () => {
+  it("closes a stepped cover without changing its hosts and rejects a non-overlapping cover", () => {
+    const before = base();
+    const cover = (id: string, x: number, base: number): NonNullable<Geometry["forms"]>[number] => ({
+      id, label: id, kind: "extrude", role: "canopy", provenance: "proposed", base, height: 0.2,
+      outline: [[x, -2], [x + 2, -2], [x + 2, 0], [x, 0]],
+    });
+    before.forms = [cover("lower", 0, 3), cover("upper", 1, 3.35), cover("remote", 4, 3.35)];
+    const join = { kind: "add_roof_junction", id: "flashing", roofId: "lower", adjoiningId: "upper" } as const;
+    const result = applyOperations(before, [join]);
+    expect(result).toMatchObject({ ok: true });
+    if (result.ok) {
+      expect(changedTargets(before, result.model)).toEqual(["flashing"]);
+      expect(result.model.forms?.at(-1)).toMatchObject({ base: expect.closeTo(3.19), roofJunction: { roofId: "lower", adjoiningId: "upper" } });
+      expect(result.model.forms?.slice(0, -1)).toEqual(before.forms);
+    }
+    expect(applyOperations(before, [{ ...join, adjoiningId: "remote" }])).toMatchObject({ ok: false });
+    expect(applyOperations(before, [join], { selection: ["remote"] })).toMatchObject({ ok: false });
+  });
+
   it("rejects a drainage segment crossing a courtyard notch and accepts a route around it", () => {
     const before = base();
     before.roof = { kind: "flat", pitchDeg: 0, outline: [[0, 0], [10, 0], [10, 8], [8, 8], [8, 3], [6, 3], [6, 8], [0, 8]],

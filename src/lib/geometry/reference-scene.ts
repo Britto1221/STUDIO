@@ -6,7 +6,7 @@ import { scaleUv, surfaceFactory, surfaceKind, tileSize, worldScaleBoxUv, type S
 import { convertGeometry } from "./units";
 import { wallPath } from "./wall-path";
 import { buildFormMesh } from "./parametric-form";
-import { isRoofCover } from "./form-schema";
+import { isRoofCover, isRoofReplacement } from "./form-schema";
 import type { ComponentSlot } from "./components";
 import { buildFacadeWall, type FacadeDetail } from "./facade";
 import { facadeFor } from "./facade-schema";
@@ -308,7 +308,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     return floorMaterial;
   }, detail);
 
-  const formRoof = (geometry.forms ?? []).some((form) => form.role === "roof");
+  const formRoof = geometry.forms?.some(isRoofReplacement);
   const chairs = new Map<string, THREE.BufferGeometry>();
   let diffuser: THREE.MeshStandardMaterial | undefined;
   for (const form of geometry.forms ?? []) {
