@@ -9,6 +9,8 @@ import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference
 import { pointInPolygon, polygonArea } from "@/lib/geometry/validate";
 import { pascalSceneFromGeometry } from "@/lib/pascal/scene";
 import { SketchModel, type Geometry } from "@/lib/vision/schemas";
+import { compileConstruction } from "@/lib/vision/construction";
+import { furnishedResidence } from "../../fixtures/architecture/furnished";
 
 // Scene content, not camera placement: which meshes exist, what they are made of, whether they cast shadows,
 // where the lights are, and what each view actually sees. Rendering to pixels needs a browser and is not tested here.
@@ -72,6 +74,28 @@ describe("materials and glazing", () => {
     expect(values.has(252)).toBe(true);
     const plain = buildReferenceScene(g, { textures: false }).object;
     expect(meshes(plain).some((mesh) => (mesh.material as THREE.MeshStandardMaterial).map)).toBe(false);
+  });
+
+  it("uses the ceiling finish on the underside of the upper storey's floor plate", () => {
+    const { geometry } = compileConstruction(furnishedResidence.plan, furnishedResidence.sources);
+    const scene = buildReferenceScene(geometry!, { textures: false });
+    try {
+      const upper = scene.object.getObjectByName(geometry!.slabs!.find(({ base, role }) => base > 0 && !role)!.id);
+      expect(upper).toBeInstanceOf(THREE.Mesh);
+      const { material, geometry: solid } = upper as THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>;
+      const groups = solid.groups.map(({ start, count, materialIndex }) => ({
+        indices: [start, start + count - 1],
+        surface: material[materialIndex!].userData.surface,
+      }));
+      expect(groups.slice(0, 2).map(({ surface }) => surface)).toEqual(["plaster", "tile"]);
+      const normals = solid.getAttribute("normal");
+      const normalY = (i: number) => new THREE.Vector3().fromBufferAttribute(normals, i).applyQuaternion(upper!.quaternion).y;
+      expect(groups[0].indices.every((i) => normalY(i) < -0.99)).toBe(true);
+      expect(groups[1].indices.every((i) => normalY(i) > 0.99)).toBe(true);
+    } finally {
+      meshes(scene.object).forEach(({ geometry }) => geometry.dispose());
+      scene.materials.forEach((material) => material.dispose());
+    }
   });
 });
 
@@ -162,6 +186,25 @@ describe("every view sees the building", () => {
     expect(hit?.distance ?? Infinity).toBeGreaterThan(1);
   });
 
+  it("frames across a furnished storey when a partition blocks the default floor-plate station", () => {
+    const { geometry } = compileConstruction(furnishedResidence.plan, furnishedResidence.sources);
+    const scene = buildReferenceScene(geometry!, { textures: false });
+    try {
+      const bounds = new THREE.Box3().setFromObject(scene.object);
+      const station = interiorStation(geometry!)!;
+      const { camera } = createReferenceCamera(bounds, "interior", { azimuth: 0, elevation: 0 }, null, station);
+      for (const turn of [-0.33, 0, 0.33]) {
+        const angle = station.yaw + turn;
+        const ray = new THREE.Raycaster(camera.position, new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)));
+        const hit = ray.intersectObjects(ofKind(scene.object, "wall"))[0];
+        expect(hit?.distance ?? Infinity).toBeGreaterThan(3);
+      }
+    } finally {
+      meshes(scene.object).forEach(({ geometry }) => geometry.dispose());
+      scene.materials.forEach((material) => material.dispose());
+    }
+  });
+
   it("cuts walls and floor slabs in section", () => {
     const plane = createSectionPlane(bounds, { axis: "x", position: 50, flipped: false });
     const plain = buildSectionFaces(object, plane, 1e-5).getAttribute("position").count;
@@ -169,6 +212,29 @@ describe("every view sees the building", () => {
     withoutSlabs.traverse((node) => { if (node.userData.kind === "slab") node.userData = { ...node.userData, kind: "removed" }; });
     const wallsOnly = buildSectionFaces(withoutSlabs, plane, 1e-5).getAttribute("position").count;
     expect(plain).toBeGreaterThan(wallsOnly);
+  });
+
+  it("caps sectionable instances in their placed coordinates", () => {
+    const group = new THREE.Group();
+    const body = new THREE.BoxGeometry(2, 2, 2);
+    const material = new THREE.MeshBasicMaterial();
+    const copies = new THREE.InstancedMesh(body, material, 2);
+    copies.userData.sectionSolid = true;
+    copies.setMatrixAt(0, new THREE.Matrix4().makeTranslation(3, 2, 0));
+    copies.setMatrixAt(1, new THREE.Matrix4().makeTranslation(6, 2, 8));
+    group.position.z = 2;
+    group.add(copies);
+    const cap = buildSectionFaces(group, new THREE.Plane(new THREE.Vector3(0, 0, 1), -2), 0);
+    try {
+      cap.computeBoundingBox();
+      expect(cap.boundingBox!.min.toArray()).toEqual([2, 1, 2]);
+      expect(cap.boundingBox!.max.toArray()).toEqual([4, 3, 2]);
+    } finally {
+      cap.dispose();
+      copies.dispose();
+      material.dispose();
+      body.dispose();
+    }
   });
 });
 

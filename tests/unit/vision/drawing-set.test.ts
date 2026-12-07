@@ -111,6 +111,25 @@ describe("technical drawing geometry", () => {
     }
   });
 
+  it("sections a straight flight as a stepped slab with clear space below", () => {
+    const model = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const drawing = buildVectorDrawingScene({ ...model, stairs: [{
+      id: "straight-flight", label: "Stair", path: [[1, 3], [5, 3]], width: 1, base: 0, top: 2.8, provenance: "proposed",
+    }] });
+    try {
+      const { cutFill, datumY } = drawing.project("section", { axis: "z", position: 50, flipped: false });
+      const cx = (drawing.bounds.min.x + drawing.bounds.max.x) / 2;
+      const sample = (elevation: number): [number, number][][] => {
+        const x = 4.1 - cx, y = datumY + elevation;
+        return [[[x - 0.02, y - 0.02], [x + 0.02, y - 0.02], [x + 0.02, y + 0.02], [x - 0.02, y + 0.02]]];
+      };
+      expect(planArea(polygon.intersection(cutFill, sample(2.1)))).toBeGreaterThan(0);
+      expect(planArea(polygon.intersection(cutFill, sample(0.8)))).toBe(0);
+    } finally {
+      drawing.dispose();
+    }
+  });
+
   it.each([
     { size: "A0", orientation: "landscape", scale: 50, width: 1189, height: 841 },
     { size: "A4", orientation: "portrait", scale: 100, width: 210, height: 297 },

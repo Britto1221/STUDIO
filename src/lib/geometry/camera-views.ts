@@ -2,8 +2,9 @@ import * as THREE from "three";
 import type { Geometry } from "@/lib/vision/schemas";
 import { insidePoint } from "./lighting";
 import { convertGeometry } from "./units";
-import { pointInPolygon, polygonArea } from "./validate";
+import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
 import { roomBoundary } from "./room-boundary";
+import { wallPath } from "./wall-path";
 
 /** Where the interior view stands: a point in the scene (x, z, metres) and the direction it faces (yaw, radians). */
 export type InteriorStation = { at: [number, number]; yaw: number; base: number };
@@ -39,7 +40,56 @@ export function interiorStation(input: Geometry): InteriorStation | null {
   }
   // Look diagonally across the floor instead of aligning with a centreline of columns.
   const yaw = at[0] === cx && at[1] === cy ? (alongX ? Math.PI / 2 : Math.PI) : Math.atan2(cx - at[0], at[1] - cy);
-  return { at: [at[0], -at[1]], yaw, base: room.base };
+  const blockers = geometry.walls.filter((wall) => {
+    const base = wall.base ?? 0;
+    return base <= room.base + 1.6 && base + wall.height >= room.base + 1.6;
+  }).flatMap((wall) => {
+    const path = wallPath(wall).points();
+    return path.slice(1).map((b, i) => ({ a: path[i], b, radius: wall.thickness / 2 }));
+  });
+  const bounds = [room.outline, ...(room.holes ?? [])].flatMap((ring) =>
+    ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length], radius: 0 })));
+  const edges = [...blockers, ...bounds];
+  function clearDepth([x, y]: [number, number], direction: number) {
+    const dx = Math.sin(direction), dy = -Math.cos(direction);
+    let depth = span;
+    for (const { a, b, radius } of edges) {
+      const sx = b[0] - a[0], sy = b[1] - a[1];
+      const cross = dx * sy - dy * sx;
+      if (Math.abs(cross) < 1e-8) continue;
+      const ox = a[0] - x, oy = a[1] - y;
+      const where = (ox * dy - oy * dx) / cross;
+      const distance = (ox * sy - oy * sx) / cross;
+      if (distance > 0 && where >= 0 && where <= 1) depth = Math.min(depth, Math.max(0, distance - radius));
+    }
+    return depth;
+  }
+  const station = (point: [number, number], turn: number): InteriorStation => ({ at: [point[0], -point[1]], yaw: turn, base: room.base });
+  const clear = (point: [number, number]) => edges.every(({ a, b, radius }) => distanceToSegment(point, a, b) > radius + 0.35);
+  if (clear(at) && clearDepth(at, yaw) >= Math.min(6, span * 0.62)
+      && Math.min(clearDepth(at, yaw - 0.33), clearDepth(at, yaw + 0.33)) >= Math.min(3, span * 0.26)) return station(at, yaw);
+
+  // A floor plate can span many unnamed rooms. Search clear stations inside it if a partition blocks the default shot.
+  let best = station(at, yaw), score = -Infinity;
+  const stations: [number, number][] = [at, [cx, cy]];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  for (const u of [0.12, 0.3, 0.5, 0.7, 0.88]) for (const v of [0.12, 0.3, 0.5, 0.7, 0.88]) {
+    stations.push([THREE.MathUtils.lerp(x0, x1, u), THREE.MathUtils.lerp(y0, y1, v)]);
+  }
+  for (const point of stations) {
+    if (!pointInPolygon(point, room.outline) || room.holes?.some((hole) => pointInPolygon(point, hole)) || !clear(point)) continue;
+    for (let i = 0; i < 12; i++) {
+      const turn = yaw + i * Math.PI / 6;
+      const depth = clearDepth(point, turn);
+      const width = Math.min(clearDepth(point, turn - 0.33), clearDepth(point, turn + 0.33));
+      const rank = Math.log1p(depth) + Math.log1p(width) * 1.4;
+      if (rank > score) {
+        score = rank;
+        best = station(point, turn);
+      }
+    }
+  }
+  return best;
 }
 
 const isometricElevation = THREE.MathUtils.radToDeg(Math.atan(1 / Math.SQRT2));

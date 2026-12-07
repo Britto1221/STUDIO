@@ -263,7 +263,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   }
 
   addBuildingParts(object, geometry, {
-    floor: floorMaterial, wall: surfaces.get("concrete", geometry.materials.walls), roof: surfaces.get("timber", geometry.materials.roof),
+    ceiling: ceilingMaterial, wall: surfaces.get("concrete", geometry.materials.walls), roof: surfaces.get("timber", geometry.materials.roof),
   }, (slab) => {
     if (own.has(slab.id)) return surfaceOf(slab.id).material;
     return slab.role === "roof" ? surfaces.get("concrete", geometry.materials.roof) : floorMaterial;
@@ -367,7 +367,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   return { object, ceiling, roof, wallTop, materials: surfaces.materials, textures: surfaces.textures, ready: surfaces.ready };
 }
 
-type Materials = { floor: THREE.Material; wall: THREE.Material; roof: THREE.Material };
+type Materials = { ceiling: THREE.Material; wall: THREE.Material; roof: THREE.Material };
 
 /** Slabs, stairs, pergolas and columns of a building reconstructed from drawings. */
 function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Materials,
@@ -394,12 +394,27 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
     return { x: path[0][0], y: path[0][1], angle: 0, total };
   };
 
+  const lowestFloor = Math.min(...(geometry.slabs ?? []).filter(({ role }) => !role).map(({ base }) => base));
   for (const slab of geometry.slabs ?? []) {
     // Upper outdoor areas describe the exposed part of an existing slab.
     if (slab.role === "site" && slab.levelId && slab.base > 0) continue;
     const shape = new THREE.Shape(slab.outline.map(([x, y]) => new THREE.Vector2(x, y)));
     shape.holes = (slab.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
-    const mesh = new THREE.Mesh(scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2), slabMaterial(slab));
+    const solid = scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2);
+    const finish = slabMaterial(slab);
+    let material: THREE.Material | THREE.Material[] = finish;
+    if ((!slab.role && slab.base > lowestFloor + 0.01) || slab.role === "roof") {
+      // A single extruded shape groups the equal-size lower and upper caps together, followed by its edges.
+      const [lids, edges] = solid.groups;
+      if (lids && edges) {
+        solid.clearGroups();
+        solid.addGroup(lids.start, lids.count / 2, 1);
+        solid.addGroup(lids.start + lids.count / 2, lids.count / 2, 0);
+        solid.addGroup(edges.start, edges.count, 0);
+        material = [finish, materials.ceiling];
+      }
+    }
+    const mesh = new THREE.Mesh(solid, material);
     mesh.rotation.x = -Math.PI / 2;
     // A 10 mm floor finish above the structural datum, so the slab's top never shares a plane with the walls
     // below it or a platform it stands on; coplanar faces flicker.
@@ -415,7 +430,30 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
   for (const stair of geometry.stairs ?? []) {
     const rise = stair.top - stair.base;
     const steps = Math.max(3, Math.min(40, Math.round(rise / 0.17)));
-    const run = along(stair.path, 0).total / steps;
+    const { total } = along(stair.path, 0);
+    const run = total / steps;
+    if (stair.path.length === 2 && run > 0 && rise > 0) {
+      const [[x, y], [endX, endY]] = stair.path;
+      const profile = new THREE.Shape().moveTo(0, 0);
+      const waist = Math.min(0.22, rise);
+      for (let i = 0; i < steps; i++) {
+        const height = (rise * (i + 1)) / steps;
+        profile.lineTo(i * run, height);
+        profile.lineTo((i + 1) * run, height);
+      }
+      profile.lineTo(total, rise - waist);
+      if (waist < rise) profile.lineTo(total * waist / rise, 0);
+      profile.closePath();
+      const geometry = new THREE.ExtrudeGeometry(profile, { depth: stair.width, bevelEnabled: false })
+        .translate(0, 0, -stair.width / 2);
+      const flight = new THREE.Mesh(scaleUv(geometry, tileSize("concrete")), materials.wall);
+      flight.position.set(x, stair.base, -y);
+      flight.rotation.y = Math.atan2(endY - y, endX - x);
+      flight.castShadow = flight.receiveShadow = true;
+      flight.userData = { kind: "stair", id: stair.id, sectionSolid: true };
+      object.add(flight);
+      continue;
+    }
     for (let i = 0; i < steps; i++) {
       const { x, y, angle } = along(stair.path, (i + 0.5) / steps);
       const height = (rise * (i + 1)) / steps;
@@ -475,20 +513,35 @@ export function buildSectionFaces(model: THREE.Group, plane: THREE.Plane, offset
   const positions: number[] = [];
   const u = plane.normal.x === 0 ? "x" : "z";
   const v = plane.normal.y === 0 ? "y" : "z";
+  const worldBox = new THREE.Box3();
+  const instance = new THREE.Matrix4();
+  const cutMesh = (geometry: THREE.BufferGeometry, transform: THREE.Matrix4) => {
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    if (plane.intersectsBox(worldBox.copy(geometry.boundingBox!).applyMatrix4(transform))) {
+      meshSection(geometry, transform, plane, offset, positions);
+    }
+  };
   model.updateMatrixWorld(true);
   model.traverseVisible((node) => {
-    if (node instanceof THREE.Mesh && node.userData.outline &&
-      (node.userData.kind === "slab" || node.userData.kind === "wall") && node.userData.section !== false && plane.normal.y === 0) {
+    if (!(node instanceof THREE.Mesh) || node.userData.section === false) return;
+    if (node instanceof THREE.InstancedMesh) {
+      if (!node.userData.sectionSolid) return;
+      for (let i = 0; i < node.count; i++) {
+        node.getMatrixAt(i, instance);
+        cutMesh(node.geometry, instance.premultiply(node.matrixWorld));
+      }
+      return;
+    }
+    if (node.userData.outline && (node.userData.kind === "slab" || node.userData.kind === "wall") && plane.normal.y === 0) {
       outlineSection(node, plane, offset, positions);
       return;
     }
-    if (node instanceof THREE.Mesh && node.userData.sectionSolid && node.geometry instanceof THREE.BufferGeometry
-      && !(node.geometry instanceof THREE.BoxGeometry) && node.userData.section !== false) {
-      meshSection(node, plane, offset, positions);
+    if (node.userData.sectionSolid && !(node.geometry instanceof THREE.BoxGeometry)) {
+      cutMesh(node.geometry, node.matrixWorld);
       return;
     }
     // Walls, stairs and furniture are solid boxes. Glass and frames are not cut; roof and ceiling have no thickness.
-    if (!(node instanceof THREE.Mesh) || !(node.geometry instanceof THREE.BoxGeometry) || node.userData.section === false) return;
+    if (!(node.geometry instanceof THREE.BoxGeometry)) return;
     if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
     const box = node.geometry.boundingBox!;
     const corners = Array.from({ length: 8 }, (_, index) => new THREE.Vector3(
@@ -521,8 +574,7 @@ export function buildSectionFaces(model: THREE.Group, plane: THREE.Plane, offset
 }
 
 /** Caps a section through a closed parametric mesh by tracing its triangle-plane intersection loops. */
-function meshSection(mesh: THREE.Mesh, plane: THREE.Plane, offset: number, positions: number[]) {
-  const geometry = mesh.geometry as THREE.BufferGeometry;
+function meshSection(geometry: THREE.BufferGeometry, transform: THREE.Matrix4, plane: THREE.Plane, offset: number, positions: number[]) {
   const position = geometry.getAttribute("position");
   if (!position || position.count < 3) return;
   const index = geometry.getIndex();
@@ -533,9 +585,7 @@ function meshSection(mesh: THREE.Mesh, plane: THREE.Plane, offset: number, posit
   const points = new Map<string, THREE.Vector3>();
   const edges = new Set<string>();
   const edgeKey = (a: string, b: string) => a < b ? `${a}|${b}` : `${b}|${a}`;
-  mesh.updateWorldMatrix(true, false);
-
-  const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+  const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(transform);
   for (let tri = 0; tri < triangleCount; tri++) {
     const corners = [vertex(tri * 3), vertex(tri * 3 + 1), vertex(tri * 3 + 2)];
     const distances = corners.map((point) => plane.distanceToPoint(point));

@@ -321,7 +321,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       // The photographed Poly Haven library (CC0) where textures are on; the procedural maps stay as the fallback.
       library: quality.textures && presentation === "realistic" ? "/materials" : undefined,
       // Fine detail (voussoirs, dentils, brackets, joints) only where the device can hold it.
-      detail: quality.tier === "low" ? 3 : 4,
+      detail: quality.tier === "high" ? 4 : 3,
     });
     const display = applyPresentation(object, presentation);
     const scene = new THREE.Scene();

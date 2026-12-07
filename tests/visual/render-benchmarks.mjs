@@ -46,10 +46,11 @@ if (process.env.HERO) {
   // Full-size presentation renders only: HERO=clay,realistic writes <id>.hero-<kind>-<presentation>.jpg.
   const presentations = process.env.HERO.split(",");
   const size = process.env.HERO_SIZE?.split("x").map(Number) ?? [2400, 1500];
+  const mobile = process.env.HERO_PROFILE === "mobile";
   const report = [];
   for (const id of ids) for (const presentation of presentations) for (const kind of (process.env.HERO_KINDS ?? "perspective,eye,detail,entrance").split(",")) {
-    const { image, ...stats } = await page.evaluate(([id, kind, presentation, width, height]) =>
-      window.studioHero(id, kind, presentation, width, height), [id, kind, presentation, ...size]);
+    const { image, ...stats } = await page.evaluate(([id, kind, presentation, width, height, mobile]) =>
+      window.studioHero(id, kind, presentation, width, height, mobile), [id, kind, presentation, ...size, mobile]);
     await writeFile(path.join(out, `${id}.hero-${kind}-${presentation}.jpg`), Buffer.from(image.split(",")[1], "base64"));
     report.push({ id, kind, presentation, ...stats });
     console.log(id, kind, presentation, JSON.stringify(stats));

@@ -38,7 +38,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const environments = new Map<EnvironmentName, THREE.Texture>();
@@ -59,7 +59,7 @@ async function loadEnvironments() {
 /** The viewer's material library, so sheets show the same surfaces as the 3D studio. */
 const LIBRARY = "/materials";
 
-async function stage(model: Geometry, presentation: ModelPresentation, detail: 1 | 2 | 3 | 4 = 4) {
+async function stage(model: Geometry, presentation: ModelPresentation, detail: 1 | 2 | 3 | 4 = 4, mobile = false) {
   await loadEnvironments();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#dfe6ea");
@@ -68,15 +68,19 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   // The 3D studio's own exposure and environment strength, so a sheet shows what the student sees.
   scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
   renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-  const { object, roof, ceiling, ready, materials, textures } = buildReferenceScene(model, { textures: true, relief: true, detail, library: presentation === "realistic" ? LIBRARY : undefined });
+  const quality = renderQuality(mobile
+    ? { width: 390, devicePixelRatio: 3, coarsePointer: true, cores: 6, memoryGb: 4 }
+    : { width: 1440, devicePixelRatio: 1, coarsePointer: false, cores: 8, memoryGb: 8 });
+  const { object, roof, ceiling, ready, materials, textures } = buildReferenceScene(model, {
+    textures: quality.textures, relief: quality.relief, detail, library: presentation === "realistic" ? LIBRARY : undefined,
+  });
   await ready();
   if (presentation !== "realistic") scene.background = new THREE.Color(MODEL_PRESENTATIONS[presentation].background);
   else if (environments.get("outdoor")) { scene.background = environments.get("outdoor")!; scene.backgroundIntensity = 0.8; }
   if (presentation !== "realistic") applyPresentation(object, presentation);
   scene.add(object);
   const bounds = new THREE.Box3().setFromObject(object);
-  const quality = renderQuality({ width: 1440, devicePixelRatio: 1, coarsePointer: false, cores: 8, memoryGb: 8 });
-  const lighting = buildLighting(model, bounds, { ...quality, shadowMapSize: 4096 });
+  const lighting = buildLighting(model, bounds, mobile ? quality : { ...quality, shadowMapSize: 4096 });
   scene.add(lighting.group);
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z, size.y);
@@ -431,11 +435,11 @@ function architectural(bounds: THREE.Box3, aspect: number, azimuth: number, heig
 
 type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section" | "roof-off";
 /** One full-size presentation image with ambient occlusion: the student's render, not a contact-sheet cell. */
-async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500) {
+async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500, mobile = false) {
   const start = performance.now();
   const { result } = compiled(id);
   const model = result.geometry!;
-  const { scene, bounds, roof, ceiling, object, dispose } = await stage(model, presentation, 4);
+  const { scene, bounds, roof, ceiling, object, dispose } = await stage(model, presentation, mobile ? 3 : 4, mobile);
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z);
   const centre = bounds.getCenter(new THREE.Vector3());
@@ -466,7 +470,14 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
     : kind === "eye" ? architectural(bounds, width / height, 24, 1.6, span * 0.95 + size.y * 0.35, 1.06)
       : kind === "entrance" ? close(0.5, 0.05, 16, 0.35)(model, bounds, width / height)
         : close(0.22, 0.25, 7, 0.42)(model, bounds, width / height);
-  const canvas = shootScene(scene, camera, presentation, width, height);
+  let canvas: HTMLCanvasElement;
+  if (mobile) {
+    renderer.setSize(width, height, false);
+    renderer.render(scene, camera);
+    canvas = renderer.domElement;
+  } else {
+    canvas = shootScene(scene, camera, presentation, width, height);
+  }
   renderer.localClippingEnabled = false;
   let triangles = 0;
   object.traverseVisible((node) => {
@@ -476,7 +487,7 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
   });
   const image = canvas.toDataURL("image/jpeg", 0.9);
   dispose();
-  return { image, milliseconds: Math.round(performance.now() - start), width, height, triangles };
+  return { image, milliseconds: Math.round(performance.now() - start), width, height, triangles, mobile };
 }
 
 async function drawings(id: string, perspectives: boolean) {
