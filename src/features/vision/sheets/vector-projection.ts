@@ -22,6 +22,17 @@ function profileKey(point: THREE.BufferAttribute | THREE.InterleavedBufferAttrib
   return [pointKey(point, a), pointKey(point, b)].sort().join("|");
 }
 
+function meshKeys(cache: Map<THREE.BufferGeometry, Set<string>>, geometry: THREE.BufferGeometry,
+  positions: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, pairs: number[] | undefined) {
+  if (!pairs) return undefined;
+  const seen = cache.get(geometry);
+  if (seen) return seen;
+  const keys = new Set<string>();
+  for (let i = 0; i + 1 < pairs.length; i += 2) keys.add(profileKey(positions, pairs[i], pairs[i + 1]));
+  cache.set(geometry, keys);
+  return keys;
+}
+
 function at(a: Point, b: Point, t: number): Point {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
@@ -171,17 +182,18 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
   }
   const bounds = new THREE.Box3().setFromObject(object);
   const roofBounds = new THREE.Box3().setFromObject(roof);
-  for (const item of object.children) if (item.userData.role === "roof") roofBounds.expandByObject(item);
+  for (const item of object.children) if (item.userData.role === "roof" || item.userData.roofCover) roofBounds.expandByObject(item);
   const finishByElement = new Map(model.elementMaterials?.map(({ elementId, material }) => [elementId, material]));
   const edgeCache = new Map<THREE.BufferGeometry, THREE.EdgesGeometry>();
   const profileCache = new Map<THREE.BufferGeometry, Set<string>>();
+  const diagonalsCache = new Map<THREE.BufferGeometry, Set<string>>();
   const smoothCurves = new Set(model.forms?.filter((form) => form.kind === "loft" && form.smooth).map(({ id }) => id));
   return {
     bounds,
     roofHeight: roofBounds.isEmpty() ? undefined : roofBounds.max.y,
     hideRoof() {
       roof.visible = ceiling.visible = false;
-      for (const part of object.children) if (part.userData.role === "roof") part.visible = false;
+      for (const part of object.children) if (part.userData.role === "roof" || part.userData.roofCover) part.visible = false;
     },
     explodeStoreys() {
       const levels = model.levels?.toSorted((a, b) => a.base - b.base) ?? [];
@@ -236,6 +248,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
         const mirrored = transform.determinant() < 0;
         const finish = finishByElement.get(mesh.userData.id ?? "") ?? finishByElement.get(mesh.parent?.userData.id ?? mesh.parent?.name ?? "");
         const smooth = smoothCurves.has(mesh.userData.id);
+        const diagonals = smooth ? meshKeys(diagonalsCache, geometry, position, geometry.userData.panelDiagonals) : undefined;
         const matrix = new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, transform);
         if (!extent) matrix.premultiply(camera.projectionMatrix);
         const project = (coordinates: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number): Point => {
@@ -267,6 +280,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
             if (!smooth || Math.abs(signedArea) > tolerance) {
               for (const [j, id] of ids.entries()) {
                 const k = (j + 1) % 3;
+                if (diagonals?.has(profileKey(position, id, ids[k]))) continue;
                 const key = [vertexKeys[id], vertexKeys[ids[k]]].sort().join("|");
                 if (silhouettes.has(key) && silhouettes.get(key) !== front) addEdge(corners[j], corners[k], "silhouette");
                 silhouettes.set(key, front);
@@ -300,13 +314,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
           edgeCache.set(geometry, features);
         }
         const endpoints = features.getAttribute("position");
-        const authored = smooth ? geometry.userData.profileEdges as number[] | undefined : undefined;
-        let profile = profileCache.get(geometry);
-        if (authored && !profile) {
-          profile = new Set();
-          for (let i = 0; i + 1 < authored.length; i += 2) profile.add(profileKey(position, authored[i], authored[i + 1]));
-          profileCache.set(geometry, profile);
-        }
+        const profile = smooth ? meshKeys(profileCache, geometry, position, geometry.userData.profileEdges) : undefined;
         // Dihedral tests can flag the diagonal inside a warped loft panel. Only its profile
         // boundaries and explicit creases can be features. View-dependent silhouettes remain separate.
         for (let i = 0; i + 1 < endpoints.count; i += 2) {

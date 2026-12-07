@@ -123,9 +123,10 @@ function siteLinework(model: Geometry, ground: Level) {
       const centre = spec.shape === "bollard-row" ? Math.max(w, 2) * (i / (count - 1) - 0.5) :
         (i - (count - 1) / 2) * Math.max(w, d) * 1.35;
       const r = spec.shape === "bollard-row" ? 0.09 : spec.radius ?? Math.max(1.1, w * 0.45);
+      const rx = spec.shape === "shrub" ? w / 2 : r, ry = spec.shape === "shrub" ? d / 2 : r;
       const shape: Point[] = spec.shape === "tree" || spec.shape === "shrub" || spec.shape === "bollard-row" ? Array.from({ length: 24 }, (_, j) => {
         const angle = j * Math.PI / 12;
-        return [Math.cos(angle) * r, Math.sin(angle) * r];
+        return [Math.cos(angle) * rx, Math.sin(angle) * ry];
       }) : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
       return shape.map(([u, v]) => [form.center[0] + (u + centre) * cos - v * sin, form.center[1] + (u + centre) * sin + v * cos]);
     });

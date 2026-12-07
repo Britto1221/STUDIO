@@ -6,6 +6,7 @@ import { scaleUv, surfaceFactory, surfaceKind, tileSize, worldScaleBoxUv, type S
 import { convertGeometry } from "./units";
 import { wallPath } from "./wall-path";
 import { buildFormMesh } from "./parametric-form";
+import { isRoofCover } from "./form-schema";
 import type { ComponentSlot } from "./components";
 import { buildFacadeWall, type FacadeDetail } from "./facade";
 import { facadeFor } from "./facade-schema";
@@ -356,7 +357,8 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", compType === "truss" || compType === "staircase" || compType === "ramp" || compType === "balcony" || compType === "skylight" ? "#454b52" : "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
     const group = buildFormMesh(form, body, form.role === "landscape" || form.role === "plinth" ? Math.max(tileSize(kind), 4.5) : tileSize(kind), slots, detail, chairs);
-    group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
+    group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance,
+      roofCover: isRoofCover(form) };
     object.add(group);
     assets.add(form, group);
   }

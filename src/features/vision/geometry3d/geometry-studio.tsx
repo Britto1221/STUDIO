@@ -198,7 +198,7 @@ function showBelow(active: Viewport, cutoff: number, showCover: boolean, hasCeil
   const box = new THREE.Box3();
   for (const child of active.object.children) {
     if (child === active.sectionSurface) continue;
-    const roof = child === active.roof || child.userData.role === "roof";
+    const roof = child === active.roof || child.userData.role === "roof" || child.userData.roofCover;
     const cover = roof ? showCover : child === active.ceiling ? showCover && hasCeiling : true;
     child.visible = cover && box.setFromObject(child).min.y < cutoff;
   }

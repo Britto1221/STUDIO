@@ -10,6 +10,7 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   const n = rows[0].length;
   const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
   const profileEdges: number[] = [];
+  const panelDiagonals: number[] = [];
   const seams: [number, number][] = [];
   const tile = Math.max(textureTile, 1e-6);
   const center = (row: T.Vector3[]) => row.reduce((sum, p) => sum.add(p), new T.Vector3()).multiplyScalar(1 / n);
@@ -31,6 +32,7 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   const grid = (start: number, width: number, xCount: number, yCount: number) => {
     for (let y = 0; y < yCount; y++) for (let x = 0; x < xCount; x++) {
       const a = start + y * width + x, b = a + width;
+      if (loft && creases) panelDiagonals.push(a, b + 1);
       triangle(a, b, b + 1);
       triangle(a, b + 1, a + 1);
     }
@@ -138,6 +140,7 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   mesh.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   mesh.setIndex(indices);
   if (profileEdges.length) mesh.userData.profileEdges = profileEdges;
+  if (panelDiagonals.length) mesh.userData.panelDiagonals = panelDiagonals;
   mesh.computeVertexNormals();
   const normals = mesh.getAttribute("normal");
   for (const [a, b] of seams) {

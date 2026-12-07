@@ -12,6 +12,11 @@ export const formRoles = [
   "dome", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "ornament", "spire", "buttress", "seating",
   "truss", "bridge", "atrium", "core", "landscape", "fixture", "custom",
 ] as const;
+
+/** Compiled mass roofs retain their vault or shell role for modelling and inspection. */
+export function isRoofCover(form: Pick<Form, "id" | "kind" | "role">) {
+  return form.role === "roof" || (form.kind === "loft" && (form.role === "vault" || form.role === "shell") && form.id.endsWith("-roof-form"));
+}
 export const formSpine = z.discriminatedUnion("curve", [
   z.object({ curve: z.literal("polyline"), points: z.array(formPoint).min(2).max(24) }),
   z.object({ curve: z.literal("arc"), points: z.tuple([formPoint, formPoint, formPoint]) }),

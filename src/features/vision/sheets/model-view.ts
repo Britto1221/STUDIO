@@ -176,7 +176,7 @@ export async function withModelCapture<T>(
       model.roof.visible = false;
       model.ceiling.visible = false;
       for (const part of model.object.children) {
-        if (part.userData.role === "roof") part.visible = false;
+        if (part.userData.role === "roof" || part.userData.roofCover) part.visible = false;
       }
     });
   } finally {

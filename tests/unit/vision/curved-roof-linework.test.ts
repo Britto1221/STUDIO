@@ -18,6 +18,8 @@ it("retains the smooth barrel roof silhouette and suppresses long diagonal tesse
     expect(endPanel).toHaveLength(1);
     expect(p.silhouetteEdges.length).toBeGreaterThan(50);
     expect(p.hatchEdges).toEqual([]);
+    scene.hideRoof();
+    expect(scene.project("human-eye").edges).toEqual([]);
   } finally {
     scene.dispose();
   }
