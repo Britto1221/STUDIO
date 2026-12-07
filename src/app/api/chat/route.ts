@@ -10,6 +10,7 @@ import { generateWithTools } from "@/lib/gemini/provider";
 import { ArchitecturalDraft, chatToolDeclarations, executeArchitecturalTool } from "@/lib/vision/tools";
 import { AiError, canonicalJson } from "@/lib/gemini/policy";
 import { Geometry, type SpecFact } from "@/lib/vision/schemas";
+import { renderModelViews } from "@/lib/geometry/software-render";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
 import { ConstructionPlan, Programs } from "@/lib/vision/construction-schema";
 import type { ArtifactRow } from "@/types/db";
@@ -35,9 +36,10 @@ const CHAT_AGENT_SYSTEM = [
   "For a request to build, stage a spatial program with stable space IDs. Use a compact primary structure first. Supply roof and materials; keep descriptions short. Add room outlines, partitions and openings in independent groups tied to the saved space IDs. Use atomic edits for mutually dependent geometry. Preserve the current model and correct only the rejected group. After meaningful changes use Studio's inspection feedback and continue with the next requirement.",
   "Build requested enclosed spaces with partitions and openings, and model essential circulation and fixtures. A spatial program or empty envelope does not implement those spaces. Use references and visibleIn only for actual attachments. With a text-only brief, use references: [] and omit visibleIn. Trace each perimeter once without repeating its first vertex.",
   "When an editable model is already active in the conversation, inspect it first and use apply_targeted_correction or component placement tools to modify, refine or furnish it incrementally. Never overwrite confirmed elements unless the user explicitly confirms; report if confirmation is needed. Pinned source monument models cannot be edited through these tools.",
-  "Use add_wall, add_opening and add_room in that order for additional enclosed spaces. Use add_site_area for outdoor programs. Room and site operations take a name, programSpaceId and outline. Supply levelId for rooms. Draft geometry stays incomplete when essential requirements remain unresolved.",
+  "Use compose_room for a programmed enclosure with a chosen access edge or existing door; Studio derives missing partitions and the door position. Use develop_facade_zone to express coordinated depth, shading and finish at selected exterior walls. Use the existing mass and roof recipes for form and use direct geometry for an exception. Draft geometry stays incomplete while essential rooms or circulation are unresolved.",
   "If a multi-storey design is too large to stage at once, stage the ground storey first and append each remaining storey with stage_construction_storey. Compile only once the staged footprint covers the required storeys.",
   "Inspect the built exterior and refine flagged entrances, proportions, shade, ground connection and roof interfaces. Request the drawing capability for a downloadable canonical SVG sketch or vector PDF presentation. Chat attaches the PDF only after export. For documentation, prefer canonical model plans, elevations, sections and roof/site plans.",
+  "When Studio supplies current model images, critique the actual composition: approach and entrance, hierarchy of the masses, shade, roof junctions, façade and landscape. Distinguish visual judgment from checked geometry. Make specific, bounded corrections when requested, then compare the next revision's images.",
   "Only claim an artifact exists or was updated when a tool succeeded. Explain unresolved issues, assumptions and uncertainty plainly.",
 ].join(" ");
 
@@ -248,6 +250,28 @@ export async function POST(request: Request) {
       const observations = new Set<string>();
       let progress = false, idleRounds = 0;
       toolContext.facts = projectFacts;
+      let reviewedModel: typeof toolContext.model = activeGeometry ?? undefined;
+      let visualCheckpoints = 0;
+      const visualReview = (explicit = false): Part[] => {
+        const model = toolContext.model;
+        if (!model || activeSourceMonument || (!explicit && model === reviewedModel) || visualCheckpoints >= 2 ||
+            !/^(?:gemini-|gpt-6-luna$)/i.test(ai.model)) return [];
+        if (!explicit && model.walls === reviewedModel?.walls && model.forms === reviewedModel?.forms &&
+            model.roof === reviewedModel?.roof && model.slabs === reviewedModel?.slabs && model.facade === reviewedModel?.facade &&
+            model.openings === reviewedModel?.openings && model.elementMaterials === reviewedModel?.elementMaterials &&
+            model.columns === reviewedModel?.columns && model.pergolas === reviewedModel?.pergolas) return [];
+        reviewedModel = model;
+        visualCheckpoints++;
+        try {
+          const views = renderModelViews(model, ["human-eye", "aerial"], { width: 384, height: 256 });
+          usedTools.push({ name: "visual_review_checkpoint", status: "ok", summary: `Prepared ${views.length} canonical model previews` });
+          return views.flatMap(({ label, pngBase64 }) => [{ text: `Studio model visual checkpoint ${visualCheckpoints}: ${label}` },
+            { inlineData: { mimeType: "image/png", data: pngBase64 } }]);
+        } catch {
+          usedTools.push({ name: "visual_review_checkpoint", status: "error", summary: "The model was kept. Studio could not render these previews." });
+          return [];
+        }
+      };
       const history = req.history.filter((item) => item.role !== "system").slice(-6).map(({ role, content }) => ({ role, content: content.slice(0, 1000) }));
       try {
         const generated = await generateWithTools({
@@ -255,6 +279,8 @@ export async function POST(request: Request) {
           parts: [{ text: JSON.stringify({ history, message, activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary, referenceKnowledge: knowledgeDigest,
             confirmedProjectFacts: projectFacts.map(({ key, label, value, unit }) => ({ key, label, value, unit })),
           }) }, ...imageParts],
+          initialReviewParts: /\b(?:critique|review|inspect|assess)\b/i.test(message) && /\b(?:exterior|façade|facade|architecture|composition|visual)\b/i.test(message)
+            ? visualReview(true) : undefined,
           declarations: chatToolDeclarations(toolContext, !activeSourceMonument),
           declarationsForTurn: () => chatToolDeclarations(toolContext, !activeSourceMonument), maxTurns: 8, maxOutputTokens: 8192,
           checkpoint: () => {
@@ -263,6 +289,7 @@ export async function POST(request: Request) {
             progress = false;
             if (idleRounds >= 4) return "stalled";
           },
+          reviewParts: () => visualReview(),
           signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 55_000))]),
           runProviderCall: (turn, send) => budgetChatCall(
             sb,

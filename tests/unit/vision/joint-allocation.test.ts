@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysisAllowance, callsFor, planRecognition } from "@/lib/vision/allocation";
+import { callsFor, planRecognition } from "@/lib/vision/allocation";
 import { applyJointReading, type JointReading } from "@/lib/vision/joint";
 import type { Analysis, Element } from "@/lib/vision/schemas";
 
@@ -76,11 +76,6 @@ describe("joint reading", () => {
 });
 
 describe("call allocation", () => {
-  it("never takes the calls the session keeps for corrections", () => {
-    expect(analysisAllowance({ perAnalysis: 10, sessionUsed: 1, sessionLimit: 12 })).toBe(8);
-    expect(analysisAllowance({ perAnalysis: 10, sessionUsed: 1, sessionLimit: 40 })).toBe(9);
-    expect(analysisAllowance({ perAnalysis: 10, sessionUsed: 9, sessionLimit: 12 })).toBe(0);
-  });
 
   it("reuses a duplicate photograph's drawing and keeps a call for the joint pass", () => {
     const plan = planRecognition({ indexes: [0, 1, 2], duplicates: [{ a: 0, b: 1 }], referenceCount: 3, allowance: 8 });
@@ -93,7 +88,7 @@ describe("call allocation", () => {
     const plan = planRecognition({ indexes: [0, 1, 2], duplicates: [], referenceCount: 3, allowance: 4 });
     expect(plan.jobs).toEqual([0]);
     expect(plan.skipped).toEqual([1, 2]);
-    expect(plan.notes.join(" ")).toMatch(/keeps 3 calls for corrections/);
+    expect(plan.notes.join(" ")).toMatch(/recognition-pass limit/);
   });
 
   it("gives the current reference what later references and the joint pass do not need", () => {

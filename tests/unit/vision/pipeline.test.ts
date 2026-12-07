@@ -6,6 +6,7 @@ import { compileAndInspectConstruction, deriveKnowledgeContext, runArchitectural
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
 import { SketchModel } from "@/lib/vision/schemas";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
+import { modelSketchSvg } from "@/features/vision/sheets/vector-sketch";
 import trace from "../../fixtures/sketches/school-plan-a.trace.json";
 
 const basePlan = (): ConstructionPlan => ConstructionPlan.parse({
@@ -132,19 +133,77 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     const plan = basePlan();
     const ground = plan.levels[0];
     const ctx: ArchitecturalToolContext = { sourceCount: 0, plan: { ...plan,
-      levels: [ground, { ...ground, name: "Upper hall", voids: [[[3, 2], [6, 2], [6, 5], [3, 5]]] }] } };
+      levels: [ground, { ...ground, name: "Upper hall", voids: [[[3, 2], [9, 2], [9, 5], [3, 5]]] }] } };
     expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
     const model = ctx.model!;
     const slab = model.slabs!.find((item) => item.levelId === "level-2" && !item.role)!;
     ctx.stage = "planning";
     const operation = { kind: "add_stair", id: "new-stair", name: "Main stair", fromLevelId: "level-1", upperSlabId: slab.id,
-      path: [[1, 3], [4, 3]], width: 1.2 };
+      path: [[11, 3], [3.5, 3]], width: 1.2 };
     expect(executeArchitecturalTool("apply_architectural_operation", { operation: { ...operation, path: [[1, 3], [7, 3]] } }, ctx).ok).toBe(false);
     expect(ctx.model).toBe(model);
     expect(executeArchitecturalTool("apply_architectural_operation", { operation }, ctx)).toMatchObject({ ok: true });
     expect(ctx.model?.stairs).toContainEqual(expect.objectContaining({ id: "new-stair", fromLevelId: "level-1", toLevelId: "level-2" }));
     expect(ctx.model?.walls).toEqual(model.walls);
     expect(ctx.model?.slabs).toEqual(model.slabs);
+    const overlapping = { ...model, slabs: [...model.slabs!, { ...slab, id: "overlapping-solid", holes: [] }] };
+    ctx.model = overlapping;
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation }, ctx)).toMatchObject({ ok: false, error: expect.stringContaining("overlapping-solid") });
+    expect(ctx.model).toBe(overlapping);
+  });
+
+  it("builds a programmed room from intent and leaves existing wall and door hosts intact", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0, plan: basePlan(), stage: "planning",
+      spatialProgram: SpatialProgram.parse({ typology: "Learning centre", intent: "A usable public room", siteContext: "Infill",
+        spaces: [{ id: "arrival", name: "Arrival", category: "arrival", zone: "public", level: 0, targetAreaM2: 20,
+          daylight: "filtered", acoustics: "buffered" }], circulation: { primarySpine: "Entry", verticalCores: [], entrances: ["Front"] },
+        hierarchy: { level1Site: "Entry", level2Massing: "Hall", level3Structure: "Frame", level4Envelope: "Wall", level5Detailing: "Finish" } }) };
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    const model = ctx.model!;
+    const openingId = model.openings.find(({ kind }) => kind === "door")!.id;
+    const operation = { kind: "compose_room", levelId: "level-1", name: "Arrival", programSpaceId: "arrival",
+      outline: [[0, 0], [8, 0], [8, 4], [0, 4]], access: { openingId } };
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation: { ...operation, access: { openingId: "missing" } } }, ctx).ok).toBe(false);
+    expect(ctx.model).toBe(model);
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation }, ctx)).toMatchObject({ ok: true, data: { spatialOk: true } });
+    expect(ctx.model?.walls).toHaveLength(model.walls.length + 2);
+    expect(ctx.model?.openings).toEqual(model.openings);
+    expect(ctx.model?.rooms?.[0]).toMatchObject({ programSpaceId: "arrival" });
+  });
+
+  it("fits a material-led screen assembly to existing windows and projects it to editable SVG", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0, plan: basePlan(), stage: "exterior" };
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    const model = ctx.model!;
+    const wallId = model.openings.find(({ kind }) => kind === "window")!.wallId;
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation: { kind: "develop_facade_zone", wallIds: [wallId],
+      treatment: { reveal: 0.23, fins: 0.45 }, material: "terracotta" } }, ctx).ok).toBe(true);
+    const screened = executeArchitecturalTool("apply_architectural_operation", { operation: { kind: "add_screen_bays", id: "court-screen", wallId,
+      pattern: "hex", standOff: 0.3, cellSize: 0.3, material: "terracotta" } }, ctx);
+    expect(screened, JSON.stringify(screened)).toMatchObject({ ok: true });
+    expect(ctx.model?.forms).toContainEqual(expect.objectContaining({ id: "court-screen-bay-1", assemblyId: "court-screen" }));
+    expect(ctx.model?.openings).toEqual(model.openings);
+    const before = modelSketchSvg(model, "Hall", "human-eye");
+    const after = modelSketchSvg(ctx.model!, "Hall", "human-eye");
+    expect(after).not.toBe(before);
+    expect(after).toContain('<g id="silhouette-edges"');
+    expect(after).not.toContain("<image");
+  });
+
+  it("places a row of separate trees within the proposed outdoor area and preserves it when a replacement conflicts", () => {
+    const ctx: ArchitecturalToolContext = { sourceCount: 0, plan: basePlan(), stage: "landscape" };
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    const site = executeArchitecturalTool("apply_architectural_operation", { operation: { kind: "add_site_area",
+      name: "Garden", programSpaceId: "reading-garden", outline: [[0, 10], [12, 10], [12, 16], [0, 16]] } }, ctx);
+    expect(site).toMatchObject({ ok: true });
+    const siteAreaId = ctx.model!.slabs!.find(({ role }) => role === "site")!.id;
+    const plant = { kind: "plant_site_area", id: "garden-row", siteAreaId, along: "x", count: 3, canopyDiameter: 2, height: 4 };
+    const planted = executeArchitecturalTool("apply_architectural_operation", { operation: plant }, ctx);
+    expect(planted, JSON.stringify(planted)).toMatchObject({ ok: true });
+    expect(ctx.model?.forms?.filter(({ id }) => id.startsWith("garden-row-")).map(({ center }) => center)).toEqual([[1, 13], [6, 13], [11, 13]]);
+    const saved = ctx.model;
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation: { ...plant, id: "duplicate-row" } }, ctx).ok).toBe(false);
+    expect(ctx.model).toBe(saved);
   });
 
   it("executes the full multi-step tool loop: knowledge -> precedent -> assembly -> program -> compile -> inspect -> repair", async () => {

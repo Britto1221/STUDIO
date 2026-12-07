@@ -9,7 +9,6 @@ import { ANALYZE_SYSTEM } from "@/lib/gemini/prompts";
 
 const state = vi.hoisted(() => ({
   reservations: 0,
-  sessionLimit: 12,
   calls: [] as string[],
   header: null as unknown,
   joint: null as unknown,
@@ -18,8 +17,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({
   isSupabaseConfigured: () => true,
   aiConfig: () => ({
-    enabled: true, apiKey: "mock-api-key-0123456789", model: "mock-model", dailyLimit: 40,
-    sessionLimit: state.sessionLimit, timeoutMs: 45_000, recognition: "multipass",
+    enabled: true, apiKey: "mock-api-key-0123456789", model: "mock-model", timeoutMs: 45_000, recognition: "multipass",
   }),
 }));
 
@@ -39,7 +37,6 @@ vi.mock("@/lib/supabase/server", () => {
         : { project_id: null, instruction: "Understand these references", depth: "guided" }),
       rpc: async (name: string) => {
         if (name === "finish_vision_request") return { data: true, error: null };
-        if (state.reservations >= state.sessionLimit) return { data: { action: "budget_session", today: 0, session: state.reservations }, error: null };
         state.reservations += 1;
         return { data: { action: "call", requestId: crypto.randomUUID(), today: state.reservations, session: state.reservations }, error: null };
       },
@@ -131,7 +128,6 @@ async function analyse(duplicates?: { index: number; of: number; verdict: "same_
 
 beforeEach(async () => {
   state.reservations = 0;
-  state.sessionLimit = 12;
   state.calls = [];
   state.header = headerAnswer();
   state.joint = null;
@@ -186,14 +182,6 @@ describe("analyze route across several references", () => {
     expect(json.data!.conflicts.some((c) => JSON.stringify(c).includes("not linked"))).toBe(true);
   });
 
-  it("keeps calls for corrections: a small session allowance recognises fewer references and skips the joint pass", async () => {
-    state.sessionLimit = 6;
-    const { status } = await analyse();
-    expect(status).toBe(200);
-    // header + two recognition calls; three of six stay for clarification, prompt and corrections.
-    expect(state.reservations).toBeLessThanOrEqual(3);
-    expect(state.calls).not.toContain("joint");
-  });
 
   it("reuses the recognition of a drawing for its duplicate photograph", async () => {
     await analyse([{ index: 1, of: 0, verdict: "same_drawing" }]);

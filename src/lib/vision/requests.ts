@@ -99,7 +99,7 @@ export const VerifyRequest = z.object({
 });
 export type VerifyRequest = z.infer<typeof VerifyRequest>;
 
-export type VisionUsage = { today: number; dailyLimit: number; session: number; sessionLimit: number };
+export type VisionUsage = { today: number; session: number };
 export type VisionResponse<T> =
   | { ok: true; data: T; cached: boolean; usage: VisionUsage }
   | { ok: false; code: AiErrorCode; message: string; retryAfter?: number };

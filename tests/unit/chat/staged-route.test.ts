@@ -24,7 +24,7 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     expect(project.error).toBeNull();
     const projectId = project.data!.id;
     for (const [name, value] of Object.entries({ NEXT_PUBLIC_SUPABASE_URL: server.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-key",
-      GEMINI_API_KEY: "isolated-test-key", GEMINI_MODEL: "gemini-4-hydrogen", STUDIO_SYNTHETIC_E2E: "0", AI_DAILY_REQUEST_LIMIT: "40", AI_SESSION_REQUEST_LIMIT: "30" })) {
+      GEMINI_API_KEY: "isolated-test-key", GEMINI_MODEL: "gemini-4-hydrogen", STUDIO_SYNTHETIC_E2E: "0", })) {
       vi.stubEnv(name, value);
     }
 
@@ -111,8 +111,16 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
       }
       if (step.name === "apply_architectural_operation") {
         const declaration = body.tools[0].functionDeclarations.find(({ name }: { name: string }) => name === step.name);
-        expect(declaration.parametersJsonSchema.properties.operation.properties.kind.enum).toEqual(["add_form"]);
-        expect(declaration.parametersJsonSchema.properties.operation.properties).toHaveProperty("form");
+        const schema = declaration.parametersJsonSchema.properties.operation;
+        const addForm = (schema.anyOf ?? [schema]).find((branch: typeof schema) => branch.properties.kind.enum.includes("add_form"));
+        expect(addForm.properties.form.anyOf).toEqual(expect.arrayContaining([expect.objectContaining({
+          properties: expect.objectContaining({ kind: expect.objectContaining({ enum: ["component"] }) }),
+        })]));
+      }
+      if (step.name === "inspect_geometry" && JSON.stringify(body.contents).includes("Add a low display plinth")) {
+        const images = body.contents.flatMap(({ parts }: { parts: Part[] }) => parts).filter(({ inlineData }: Part) => inlineData?.mimeType === "image/png");
+        expect(images).toHaveLength(2);
+        expect(Buffer.from(images[0].inlineData.data, "base64").subarray(1, 4).toString()).toBe("PNG");
       }
       return step.response;
     });

@@ -3,6 +3,7 @@ import type { InspectionFinding } from "./inspect";
 import { exteriorSide } from "../geometry/exterior-side";
 import { wallPath } from "../geometry/wall-path";
 import { facadeFor } from "../geometry/facade-schema";
+import { onSolidSlab } from "../geometry/room-boundary";
 
 const publicUse = /\b(school|college|library|museum|hospital|clinic|office|mall|cinema|theat\w*|stadium|airport|railway|convention|hotel|resort|mosque|civic|courthouse|cultural)\b/i;
 const hot = /\b(tropical|warm.humid|hot.dry|hot.arid|monsoon)\b/i;
@@ -41,13 +42,20 @@ export function inspectExterior(model: Geometry): InspectionFinding[] {
   }
 
   const hasLandscape = model.slabs?.some((slab) => slab.role === "site") || forms.some((form) => form.role === "landscape");
-  const hasApproach = model.siteEvidence?.paths?.length || hasLandscape;
+  const hasApproach = model.siteEvidence?.paths?.length || model.slabs?.some((slab) => slab.role === "site");
   if (publicUse.test(typology) && doors.length && !hasApproach) note("missing-detail",
     "The public entry has no modeled approach or outdoor room. Resolve the approach, ground level and threshold against available site evidence.",
     doors.map(({ id }) => id));
   if (model.siteEvidence?.boundary && !hasLandscape) note("missing-detail",
     "A survey boundary is available. Show how paving, planting or usable outdoor space relate the building to its site.",
     exterior.map(({ id }) => id));
+
+  for (const form of forms) {
+    if (form.kind !== "component" || form.component.type !== "landscape" || form.component.shape !== "tree") continue;
+    const occupied = model.slabs?.find((slab) => Math.abs(slab.base - form.base) < 0.05 && onSolidSlab(slab, form.center));
+    if (occupied) note("unintended-intersection", `Tree "${form.label}" stands on occupied plate ${occupied.id}. Check that indoor or roof planting is intentional and that its clearances are modelled.`,
+      [form.id, occupied.id]);
+  }
 
   for (const opening of doors) {
     const wall = byId.get(opening.wallId)!;

@@ -96,8 +96,7 @@ it.skipIf(process.env.STUDIO_FREE_GEMINI_EVAL !== "1")("runs held-out Studio bri
     const project = await database.from("projects").insert({ name: `Held-out ${brief}` }).select("id").single();
     if (project.error || !project.data) throw new Error("The isolated evaluation project could not be created.");
     const settings = { NEXT_PUBLIC_SUPABASE_URL: server.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-publishable-key-for-local-tests",
-      GEMINI_API_KEY: key, GEMINI_MODEL: model, STUDIO_SYNTHETIC_E2E: "0", AI_DAILY_REQUEST_LIMIT: String(maxAttempts),
-      AI_SESSION_REQUEST_LIMIT: String(maxAttempts), AI_TIMEOUT_MS: "55000", AI_DAILY_COST_LIMIT_USD: "", AI_SESSION_COST_LIMIT_USD: "" };
+      GEMINI_API_KEY: key, GEMINI_MODEL: model, STUDIO_SYNTHETIC_E2E: "0", AI_TIMEOUT_MS: "55000" };
     for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
     vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof request === "string" ? request : request instanceof URL ? request.href : request.url);

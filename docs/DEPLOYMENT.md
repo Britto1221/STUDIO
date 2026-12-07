@@ -68,12 +68,10 @@ through `on delete cascade`; empty her storage first from Settings → "Delete a
 | `NEXT_PUBLIC_APP_URL` | `https://<your-vercel-domain>` |
 | `GEMINI_API_KEY` | key from step 5 (leave empty to run without AI) |
 | `GEMINI_MODEL` | model id from step 5 |
-| `AI_DAILY_REQUEST_LIMIT` | e.g. `40` (keep below your key's daily free quota) |
-| `AI_SESSION_REQUEST_LIMIT` | e.g. `12` (multipass recognition makes up to 10 calls per analysis) |
-| `AI_RECOGNITION` | `multipass` (default) or `single` |
+| `AI_RECOGNITION` | `layout` (default), `multipass` or `single` |
 | `AI_TIMEOUT_MS` | `45000` |
 
-3. Deploy, then update Supabase Site URL and Redirect URLs with the final domain. Use Vercel Hobby for personal, non-commercial use.
+3. Coordinate the application deploy with the reviewed `20261207000030_ai_usage_metering.sql` migration. Studio meters AI usage without daily or session limits; provider quotas still apply. Then update Supabase Site URL and Redirect URLs with the final domain. Use Vercel Hobby for personal, non-commercial use.
    The Vision API routes declare `maxDuration = 60` and cap requests at 4,400,000 bytes against Vercel's standard 4.5 MB limit.
    Original images go directly to Supabase Storage. See [Vercel Hobby](https://vercel.com/docs/plans/hobby) and
    [Function limits](https://vercel.com/docs/functions/limitations).

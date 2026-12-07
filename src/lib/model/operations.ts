@@ -2,7 +2,7 @@ import polygon, { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
 import { validateGeometry, polygonArea, pointInPolygon, segmentInsideRing, distanceToSegment } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
-import { roomBoundary, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
+import { onSolidSlab, roomBoundary, roomEnclosure, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { METRES_PER } from "@/lib/geometry/units";
 import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/schemas";
 import { DoorSwing, Programs, RoofDrainage } from "@/lib/vision/construction-schema";
@@ -10,7 +10,7 @@ import { compileProgramsToForms } from "@/lib/vision/construction";
 import { compileMasses } from "@/lib/vision/massing";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles, isRoofReplacement } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
-import { COMPONENT_CHOICES, ARCH_SHAPES, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
+import { COMPONENT_CHOICES, ARCH_SHAPES, SCREEN_PATTERNS, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
 import { FACADE_FIELDS, FacadeSpec, facadeFor } from "@/lib/geometry/facade-schema";
 import { exteriorSide } from "@/lib/geometry/exterior-side";
 import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/form-stack";
@@ -41,8 +41,22 @@ const COMPONENT_FIELDS = ["rotation", "radius", "topRadius", "height", "rise", "
 export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("add_room"), levelId: Id, name: z.string().trim().min(1).max(80),
     programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(24) }),
+  z.object({ kind: z.literal("compose_room"), levelId: Id, name: z.string().trim().min(1).max(80),
+    programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(16),
+    access: z.union([z.object({ openingId: Id }), z.object({ edge: z.number().int().min(0).max(15), width: Length.optional() })]),
+    partitionThickness: Length.optional() })
+    .describe("Build missing partitions, add or reuse a door, and map a programmed room in one validated transaction. Choose the room outline and its access edge or an existing opening."),
+  z.object({ kind: z.literal("develop_facade_zone"), wallIds: z.array(Id).min(1).max(12),
+    treatment: FacadeSpec, material: Material.optional(), acknowledge: z.boolean().optional() })
+    .describe("Apply one coordinated façade strategy to named exterior walls. Select reveal, infill, fins, bays or other façade fields and optional finish. Studio repeats the treatment at the existing bays."),
+  z.object({ kind: z.literal("add_screen_bays"), id: z.string().min(1).max(45), wallId: Id, pattern: z.enum(SCREEN_PATTERNS),
+    standOff: Length, cellSize: Length, material: Material, thickness: Length.optional() })
+    .describe("Fit a repeated external screen over the windows of one straight façade. Derive each panel from the window host. Leave doors and passages clear. Stand-off, cell size and thickness use model units."),
   z.object({ kind: z.literal("add_site_area"), name: z.string().trim().min(1).max(80),
-    programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(24) }),
+    programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(24), material: Material.optional() }),
+  z.object({ kind: z.literal("plant_site_area"), id: z.string().min(1).max(45), siteAreaId: Id, along: z.enum(["x", "y"]),
+    count: z.number().int().min(1).max(8), canopyDiameter: Length, height: Length, offsetFraction: z.number().min(0.1).max(0.9).optional() })
+    .describe("Lay out a tree row within a mapped outdoor area. Choose the direction, canopy size and quantity. Studio fits the spacing and refuses placements that leave the outdoor boundary or overlap another tree."),
   z.object({
     kind: z.literal("add_wall"), id: Id.optional(), a: Point, b: Point, thickness: z.number().positive().max(2),
     height: Length, base: z.number().min(0).max(200).optional(), levelId: Id.optional(), glazed: z.boolean().optional(),
@@ -60,7 +74,8 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   }).describe("Add an editable canopy aligned to a straight exterior door or passage. Width, depth, underside height above the storey, and optional post size use model units."),
   z.object({ kind: z.literal("add_roof_junction"), id: Id, roofId: Id, adjoiningId: Id, material: Material.optional() })
     .describe("Add editable flashing where a flat roof slab or solid canopy abuts a straight wall, or close a small vertical gap between overlapping solid covers. Identify both hosts by canonical ID."),
-  z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
+    slopeAxis: z.enum(["x", "y"]).optional(), material: Material.optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_roof_drainage"), routes: RoofDrainage.element.extend({ path: z.array(Point).min(2).max(16) }).array().max(16), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
   z.object({ kind: z.literal("set_surface_material"), surface: Surface, material: Material }),
@@ -76,8 +91,9 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_stair"), id: Id, name: z.string().trim().min(1).max(80), fromLevelId: Id,
-    upperSlabId: Id, path: z.array(Point).min(2).max(24), width: Length })
-    .describe("Add a native stair between adjacent levels. The path starts on the lower occupied plate and ends inside an existing void in the named upper slab."),
+    upperSlabId: Id, path: z.array(Point).min(2).max(24), width: Length,
+    opening: z.array(Point).min(3).max(16).optional(), acknowledge: z.boolean().optional() })
+    .describe("Place a native flight between adjacent levels. Provide a lower landing and an arrival in the upper void. Optionally provide the intended opening outline; the slab cut and flight succeed together or neither is saved."),
   z.object({ kind: z.literal("add_form"), form: FormSchema }),
   z.object({ kind: z.literal("add_assembly"), id: Id, label: z.string().trim().min(1).max(60), role: z.enum(ASSEMBLY_ROLES), parentId: Id.optional() }),
   z.object({ kind: z.literal("remove_form"), formId: Id, acknowledge: z.boolean().optional() }),
@@ -383,7 +399,48 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const id = nextId(elementIds(model), "site-area");
       return { ok: true, targets: [id], summary: `Mapped open-air area ${op.name}.`, model: { ...model,
         slabs: [...(model.slabs ?? []), { id, spaceId: op.programSpaceId, label: op.name, outline: op.outline,
-          role: "site", base: 0, thickness: 0.08 / METRES_PER[model.units], provenance }] } };
+          role: "site", base: 0, thickness: 0.08 / METRES_PER[model.units], provenance }],
+        ...(op.material ? { elementMaterials: [...(model.elementMaterials ?? []), { elementId: id, material: op.material, color: materialColour(op.material) }] } : {}) } };
+    }
+    case "plant_site_area": {
+      const site = model.slabs?.find((slab) => slab.id === op.siteAreaId && slab.role === "site");
+      const metre = 1 / METRES_PER[model.units];
+      const radius = op.canopyDiameter / 2;
+      if (!site || radius < 0.5 * metre || radius > 7 * metre || op.height < 1.5 * metre || op.height > 25 * metre ||
+          (model.forms?.length ?? 0) + op.count > 160) {
+        return { ok: false, message: "Choose a mapped outdoor area and tree sizes within the landscape component limits." };
+      }
+      const axis = op.along === "x" ? 0 : 1;
+      const lo = Math.min(...site.outline.map((p) => p[axis])) + radius;
+      const hi = Math.max(...site.outline.map((p) => p[axis])) - radius;
+      const depths = site.outline.map((p) => p[1 - axis]);
+      const side = Math.min(...depths) + (Math.max(...depths) - Math.min(...depths)) * (op.offsetFraction ?? 0.5);
+      const existing = model.forms?.flatMap((form) => form.kind === "component" && form.component.type === "landscape" &&
+        form.component.shape === "tree" && Math.abs(form.base - site.base) < 0.05 * metre ?
+        [{ center: form.center, radius: form.component.radius ?? (form.component.width ?? 2.5 * metre) / 2 }] : []) ?? [];
+      const ids = new Set(elementIds(model));
+      if (hi < lo || hi - lo < (op.count - 1) * (2 * radius + 0.25 * metre)) {
+        return { ok: false, message: "The site does not fit that many canopies. Reduce quantity or canopy size, or change the row direction." };
+      }
+      const forms: ParametricForm[] = [];
+      for (let i = 0; i < op.count; i++) {
+        const along = op.count === 1 ? (lo + hi) / 2 : lo + (hi - lo) * i / (op.count - 1);
+        const center: P = axis === 0 ? [along, side] : [side, along];
+        const crown: P[] = Array.from({ length: 12 }, (_, j) => {
+          const angle = j * Math.PI / 6;
+          return [center[0] + radius * Math.cos(angle), center[1] + radius * Math.sin(angle)];
+        });
+        const id = `${op.id}-${i + 1}`;
+        if (ids.has(id) || crown.some((point, j) => !segmentInsideRing(point, crown[(j + 1) % crown.length], site.outline, 0.01 * metre, site.holes)) ||
+            existing.some((tree) => Math.hypot(tree.center[0] - center[0], tree.center[1] - center[1]) < tree.radius + radius) ||
+            model.slabs?.some((slab) => !slab.role && Math.abs(slab.base - site.base) < 0.05 * metre && roomOverlap(crown, slab.outline, slab.holes) > 0.01 * metre ** 2)) {
+          return { ok: false, message: `Tree ${i + 1} would cross an occupied plate, site boundary, existing canopy or element ID. Adjust the row offset or canopy dimensions.` };
+        }
+        forms.push({ id, label: `Site tree ${i + 1}`, role: "landscape", kind: "component", provenance, center, base: site.base,
+          rotation: 0, component: { type: "landscape", shape: "tree", radius, width: op.canopyDiameter, height: op.height } });
+      }
+      return { ok: true, targets: [site.id, ...forms.map(({ id }) => id)], summary: `Planted ${forms.length} trees inside ${site.label}.`,
+        model: { ...model, forms: [...(model.forms ?? []), ...forms] } };
     }
     case "add_room": {
       const boundary = roomBoundary(model, op.levelId, op.outline);
@@ -399,6 +456,54 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         id, label: op.name, programSpaceId: op.programSpaceId, outline: op.outline, levelId: op.levelId,
         wallIds: boundary.wallIds, slabId: boundary.slabId, provenance: "proposed",
       }] } };
+    }
+    case "compose_room": {
+      const level = model.levels?.find(({ id }) => id === op.levelId);
+      const enclosure = roomEnclosure(model, op.levelId, op.outline);
+      const metre = 1 / METRES_PER[model.units];
+      const thickness = op.partitionThickness ?? 0.15 * metre;
+      if (!level || !enclosure || thickness < 0.08 * metre || thickness > 0.45 * metre || enclosure.gaps.length > 16) {
+        return { ok: false, message: "Use a simple room outline on one occupied floor plate and a partition thickness of 0.08–0.45 m in model units." };
+      }
+      const operations: ModelOperation[] = [];
+      const access = op.access;
+      if ("edge" in access && !enclosure.gaps.some(({ edge }) => edge === access.edge)) {
+        return { ok: false, message: "Choose a new partition edge for access, or identify an existing door or passage on the room boundary." };
+      }
+      if ("openingId" in access) {
+        const portal = model.openings.find(({ id }) => id === access.openingId);
+        const wall = portal && model.walls.find(({ id }) => id === portal.wallId);
+        const path = wall && wallPath(wall, model.units);
+        const tolerance = 0.05 * metre;
+        const inBoundary = path && portal && op.outline.some((a, i) => {
+          const b = op.outline[(i + 1) % op.outline.length];
+          return [portal.offset, portal.offset + portal.width].every((offset) => distanceToSegment(path.frame(offset / path.length).point, a, b) < tolerance);
+        });
+        if (!portal || portal.kind === "window" || !wall || !enclosure.wallIds.includes(wall.id) || !inBoundary) {
+          return { ok: false, message: "The specified door or passage must belong to the selected room perimeter." };
+        }
+      }
+      const accessGap = "edge" in access ? enclosure.gaps.filter(({ edge }) => edge === access.edge)
+        .sort((a, b) => Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) - Math.hypot(a.b[0] - a.a[0], a.b[1] - a.a[1]))[0] : undefined;
+      const ids = elementIds(model);
+      for (const gap of enclosure.gaps) {
+        const id = nextId(ids, "room-partition"); ids.push(id);
+        operations.push({ kind: "add_wall", id, a: gap.a, b: gap.b, levelId: level.id, thickness, height: level.height });
+        if (gap === accessGap && "edge" in access) {
+          const width = access.width ?? 0.95 * metre;
+          const length = Math.hypot(gap.b[0] - gap.a[0], gap.b[1] - gap.a[1]);
+          if (length < width + 0.3 * metre || level.height < 2.2 * metre) {
+            return { ok: false, message: "The new access edge needs room for a centred door and at least 0.15 m of wall on either side." };
+          }
+          operations.push({ kind: "add_opening", wallId: id, openingKind: "door", offset: (length - width) / 2,
+            width, height: 2.1 * metre, sill: 0, assembly: "solid" });
+        }
+      }
+      operations.push({ kind: "add_room", levelId: op.levelId, name: op.name, programSpaceId: op.programSpaceId, outline: op.outline });
+      const built = applyOperations(model, operations, { provenance });
+      if (!built.ok) return { ok: false, message: built.refusals[0].message };
+      return { ok: true, model: { ...built.model, revision: model.revision }, targets: built.applied.flatMap(({ targets }) => targets),
+        summary: `Composed ${op.name} with ${enclosure.gaps.length} new partition segments and a modelled entrance.` };
     }
     case "add_wall": {
       const length = Math.hypot(op.b[0] - op.a[0], op.b[1] - op.a[1]);
@@ -592,8 +697,16 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         next.slabs = next.slabs?.filter(({ id }) => !removed.has(id));
         next.elementMaterials = next.elementMaterials?.filter(({ elementId }) => !removed.has(elementId));
       }
-      next.roof = { ...model.roof, kind: op.roofKind, pitchDeg: op.pitchDeg, provenance };
-      return { ok: true, model: next, targets: [...new Set(["roof", ...ids])], summary: `Set the roof to ${op.roofKind}.` };
+      next.roof = { ...model.roof, kind: op.roofKind, pitchDeg: op.pitchDeg, provenance,
+        ...(op.slopeAxis ? { slopeAxis: op.slopeAxis } : {}), ...(op.material ? { material: op.material } : {}) };
+      if (op.material) {
+        next.materials.roof = materialColour(op.material);
+        if (op.roofKind === "flat" && ids.length) {
+          next.elementMaterials = [...(next.elementMaterials ?? []).filter(({ elementId }) => !ids.includes(elementId)),
+            ...ids.map((elementId) => ({ elementId, material: op.material!, color: materialColour(op.material!) }))];
+        }
+      }
+      return { ok: true, model: next, targets: ["roof", ...ids, ...(op.material ? ["surface:roof"] : [])], summary: `Set the roof to ${op.roofKind}.` };
     }
     case "set_element_material": {
       if (!elementIds(model).includes(op.elementId)) return { ok: false, message: `No element ${op.elementId}.` };
@@ -751,16 +864,63 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const from = model.levels?.find(({ id }) => id === op.fromLevelId);
       const upper = model.slabs?.find(({ id, role }) => id === op.upperSlabId && !role);
       const to = model.levels?.find(({ id }) => id === upper?.levelId);
-      const lower = model.slabs?.filter(({ role, levelId }) => !role && levelId === from?.id) ?? [];
+      const metre = 1 / METRES_PER[model.units];
+      const lower = model.slabs?.filter(({ base }) => Math.abs(base - (from?.base ?? Infinity)) < 0.05 * metre) ?? [];
       const start = op.path[0], end = op.path.at(-1)!;
       if (!from || !to || to.base <= from.base || model.levels?.some(({ base }) => base > from.base && base < to.base) ||
-          !lower.some(({ outline, holes }) => pointInPolygon(start, outline) && !holes?.some((hole) => pointInPolygon(start, hole))) ||
-          !upper?.holes?.some((hole) => pointInPolygon(end, hole)) || op.path.slice(1).some((point, i) => near(point, op.path[i])) ||
+          !lower.some((slab) => onSolidSlab(slab, start)) || op.path.slice(1).some((point, i) => near(point, op.path[i])) ||
           (model.stairs?.length ?? 0) >= 24 || elementIds(model).includes(op.id)) {
-        return { ok: false, message: "Use a unique stair ID, adjacent storeys, a usable path, a lower floor landing and an arrival inside an existing upper slab void." };
+        return { ok: false, message: "Use a unique stair ID, adjacent storeys, a usable path and a lower occupied floor landing." };
       }
-      return { ok: true, targets: [op.id, upper.id], summary: `Added ${op.name} from ${from.name} to ${to.name}.`, model: {
-        ...model, stairs: [...(model.stairs ?? []), { id: op.id, label: op.name, path: op.path, width: op.width,
+      if (!upper) return { ok: false, message: "Identify an occupied upper slab." };
+      const rise = to.base - from.base;
+      const runs = op.path.slice(1).map((b, i) => Math.hypot(b[0] - op.path[i][0], b[1] - op.path[i][1]));
+      const run = runs.reduce((sum, n) => sum + n, 0);
+      const steps = Math.max(3, Math.min(40, Math.round(rise / (0.17 * metre))));
+      if (op.width < 0.9 * metre || op.width > 8 * metre || run > 100 * metre || rise / steps > 0.2 * metre || run / steps < 0.23 * metre) {
+        return { ok: false, message: "The stair run, rise or clear width is too small for the rendered tread and riser layout. Choose a longer run or an appropriate geometry assembly." };
+      }
+      let host = upper;
+      if (op.opening) {
+        const blocked = refuseConfirmed(origin, upper.id, op.acknowledge);
+        if (blocked) return blocked;
+        const opening = op.opening;
+        if (opening.some((a, i) => !segmentInsideRing(a, opening[(i + 1) % opening.length], upper.outline, 0.001 * metre, upper.holes)) ||
+            (upper.holes ?? []).some((hole) => roomOverlap(opening, hole) > 0.001 * metre ** 2) ||
+            model.rooms?.some((room) => room.levelId === to.id && room.outline && roomOverlap(opening, room.outline) > 0.001 * metre ** 2)) {
+          return { ok: false, message: "The proposed opening crosses a slab edge, another void or an existing mapped room. Preserve those boundaries." };
+        }
+        host = { ...upper, holes: [...(upper.holes ?? []), opening] };
+      }
+      if (!host.holes?.some((hole) => pointInPolygon(end, hole))) {
+        return { ok: false, message: `The upper endpoint needs to reach a void in ${upper.id}.` };
+      }
+      const slabs = (model.slabs ?? []).map((slab) => slab === upper ? host : slab);
+      const overhead = slabs.filter((slab) => !slab.role && Math.abs(slab.base - to.base) < 0.05 * metre);
+      let distance = 0;
+      for (const [i, length] of runs.entries()) {
+        const a = op.path[i], b = op.path[i + 1];
+        const nx = (a[1] - b[1]) / length, ny = (b[0] - a[0]) / length;
+        const intervals = Math.ceil(length / (0.15 * metre));
+        for (let j = 0; j <= intervals; j++) {
+          const f = j / intervals, height = from.base + (distance + f * length) / run * rise;
+          for (const side of [-op.width / 2, 0, op.width / 2]) {
+            const sample: P = [a[0] + f * (b[0] - a[0]) + side * nx, a[1] + f * (b[1] - a[1]) + side * ny];
+            const blocking = overhead.find((slab) => slab.base - slab.thickness - height < 2 * metre && onSolidSlab(slab, sample));
+            if (blocking) return { ok: false, message: `Upper slab ${blocking.id} obstructs the flight or its arrival. Coordinate the void across every overlapping slab.` };
+          }
+        }
+        distance += length;
+      }
+      const previous = op.path.at(-2)!;
+      const lastRun = runs.at(-1)!;
+      const upperLanding: P = [end[0] + (end[0] - previous[0]) / lastRun * 0.65 * metre,
+        end[1] + (end[1] - previous[1]) / lastRun * 0.65 * metre];
+      if (!overhead.some((slab) => onSolidSlab(slab, upperLanding))) {
+        return { ok: false, message: "The upper arrival has no landing within 0.65 m beyond the end of the flight. Align the flight with the edge of the void." };
+      }
+      return { ok: true, targets: [op.id, upper.id], summary: `Added ${op.name} from ${from.name} to ${to.name} with a coordinated upper arrival.`, model: {
+        ...model, ...(op.opening ? { slabs } : {}), stairs: [...(model.stairs ?? []), { id: op.id, label: op.name, path: op.path, width: op.width,
           base: from.base, top: to.base, fromLevelId: from.id, toLevelId: to.id, provenance }],
       } };
     }
@@ -872,6 +1032,61 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         return { ok: false, message: `A ${form.component.type} has no ${op.field}.` };
       }
       return replaceForm(model, form.id, candidate.data, `Set ${op.field} of ${form.label} to ${value}.`, { origin, acknowledge: op.acknowledge, provenance });
+    }
+    case "add_screen_bays": {
+      const wall = model.walls.find(({ id }) => id === op.wallId);
+      const outside = wall && !wall.curveOffset ? exteriorSide(wall, model) : 0;
+      const metre = 1 / METRES_PER[model.units];
+      const thickness = op.thickness ?? 0.07 * metre;
+      const windows = model.openings.filter(({ wallId, kind }) => wallId === op.wallId && kind === "window");
+      const ids = new Set([...elementIds(model), ...(model.assemblies ?? []).map(({ id }) => id)]);
+      if (!wall || !outside || !windows.length || windows.length > 12 || (model.forms?.length ?? 0) + windows.length > 160 ||
+          op.standOff < 0.12 * metre || op.standOff > 1.5 * metre || thickness < 0.03 * metre || thickness > 0.2 * metre ||
+          op.cellSize < 0.12 * metre || op.cellSize > 0.85 * metre || ids.has(op.id)) {
+        return { ok: false, message: "Choose a straight exterior wall with 1–12 windows, a unique assembly ID and a feasible screen stand-off, thickness and cell scale." };
+      }
+      const path = wallPath(wall, model.units);
+      const forms: ParametricForm[] = [];
+      for (const [i, window] of windows.entries()) {
+        const id = `${op.id}-bay-${i + 1}`;
+        if (ids.has(id)) return { ok: false, message: `Screen bay ID ${id} already exists.` };
+        const mid = (window.offset + window.width / 2) / path.length;
+        const { point, tangent } = path.frame(mid);
+        const offset = wall.thickness / 2 + op.standOff + thickness / 2;
+        const parsed = FormSchema.safeParse({ id, label: `Façade screen bay ${i + 1}`, kind: "component", role: "screen", provenance,
+          assemblyId: op.id, base: (wall.base ?? 0) + window.sill,
+          center: [point[0] + outside * tangent.y * offset, point[1] - outside * tangent.x * offset],
+          rotation: Math.atan2(tangent.y, tangent.x) * 180 / Math.PI,
+          component: { type: "screen", pattern: op.pattern, width: window.width, height: window.height, depth: thickness, cell: op.cellSize } });
+        if (!parsed.success) return { ok: false, message: `Window ${window.id}: ${parsed.error.issues[0].message}` };
+        forms.push(parsed.data);
+      }
+      return { ok: true, targets: [wall.id, op.id, ...forms.map(({ id }) => id)],
+        summary: `Composed ${forms.length} screen bays from the windows of ${wall.id}.`, model: {
+          ...model, forms: [...(model.forms ?? []), ...forms],
+          assemblies: [...(model.assemblies ?? []), { id: op.id, label: "Façade screen bays", role: "envelope" }],
+          elementMaterials: [...(model.elementMaterials ?? []), ...forms.map(({ id }) => ({ elementId: id, material: op.material, color: materialColour(op.material) }))],
+        } };
+    }
+    case "develop_facade_zone": {
+      const walls = [...new Set(op.wallIds)].map((id) => model.walls.find((wall) => wall.id === id));
+      if (!walls.every((wall) => wall && !wall.curveOffset && exteriorSide(wall, model)) || !Object.keys(op.treatment).length) {
+        return { ok: false, message: "Choose named straight exterior walls and at least one façade treatment parameter." };
+      }
+      for (const id of op.wallIds) {
+        const blocked = refuseConfirmed(origin, id, op.acknowledge);
+        if (blocked) return blocked;
+        if (origin.walls.find((wall) => wall.id === id)?.facade?.provenance === "confirmed" && !op.acknowledge) {
+          return { ok: false, message: `The façade of ${id} is confirmed. Confirm the zone change first.`, needsConfirmation: true, elementIds: [id] };
+        }
+      }
+      const ids = new Set(op.wallIds);
+      const material = op.material;
+      return { ok: true, targets: [...ids], summary: `Developed a coordinated façade zone across ${ids.size} exterior walls.`, model: {
+        ...model, walls: model.walls.map((wall) => ids.has(wall.id) ? { ...wall, facade: { ...wall.facade, ...op.treatment, provenance }, provenance } : wall),
+        ...(material ? { elementMaterials: [...(model.elementMaterials ?? []).filter(({ elementId }) => !ids.has(elementId)),
+          ...[...ids].map((elementId) => ({ elementId, material, color: materialColour(material) }))] } : {}),
+      } };
     }
     case "set_facade": {
       const target = op.wallId ?? "facade";

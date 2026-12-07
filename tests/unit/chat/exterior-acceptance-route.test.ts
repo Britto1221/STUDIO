@@ -24,7 +24,7 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
     const project = await db.from("projects").insert({ name }).select("id").single();
     expect(project.error).toBeNull();
     for (const [key, value] of Object.entries({ NEXT_PUBLIC_SUPABASE_URL: server.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-key",
-      GEMINI_API_KEY: "offline-acceptance-only", GEMINI_MODEL: "gemini-4-hydrogen", STUDIO_SYNTHETIC_E2E: "0", AI_DAILY_REQUEST_LIMIT: "70", AI_SESSION_REQUEST_LIMIT: "60" })) vi.stubEnv(key, value);
+      GEMINI_API_KEY: "offline-acceptance-only", GEMINI_MODEL: "gemini-4-hydrogen", STUDIO_SYNTHETIC_E2E: "0", })) vi.stubEnv(key, value);
 
     let conversationId: string | undefined;
     const pending: Part[][] = [];

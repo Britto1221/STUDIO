@@ -13,7 +13,7 @@ import {
   AnalyzeRequest, MAX_ANALYSIS_IMAGE_BYTES, MAX_VISION_REQUEST_BYTES, RefineRequest, ResolveRequest, VerifyRequest,
   type AnalysisImage, type VisionResponse,
 } from "@/lib/vision/requests";
-import { analysisAllowance, callsFor, FULL_RECOGNITION_CALLS, planRecognition, recognitionSources } from "@/lib/vision/allocation";
+import { callsFor, FULL_RECOGNITION_CALLS, planRecognition, recognitionSources } from "@/lib/vision/allocation";
 import { applyJointReading } from "@/lib/vision/joint";
 import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { reconcileAnalysis } from "@/lib/vision/reconcile";
@@ -24,6 +24,7 @@ import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError, ProviderOutputError } from "./provider";
+import { estimateGeminiCostUsd } from "./pricing";
 import { readJointly } from "./joint";
 import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
@@ -39,7 +40,7 @@ type ModelInput<TModel, TResult> = {
   text: unknown;
   images?: LabeledImage[];
   /** Recognition model calls with budget, cache and seal; null when recognition is off. */
-  finish: (data: TModel, passes: Passes | null, usage: { session: number; sessionLimit: number }) => TResult | Promise<TResult>;
+  finish: (data: TModel, passes: Passes | null) => TResult | Promise<TResult>;
 };
 /** `pass` runs one recognition call; `layout`, when the walls-first reading is on, one layout call on its own model. */
 type Passes = { pass: ModelCall; layout: ModelCall | null };
@@ -115,7 +116,7 @@ function seal(apiKey: string, namespace: string, input: string) {
 }
 
 async function finishRequest(
-  sb: DbClient, id: string, token: string,
+  sb: DbClient, id: string, token: string, model: string,
   options: { data?: { data: unknown; seal: string }; error?: string; tokensIn?: number | null; tokensOut?: number | null; thinkingTokens?: number | null },
 ) {
   const completed = await sb.rpc("finish_vision_request", {
@@ -126,6 +127,7 @@ async function finishRequest(
     p_tokens_in: options.tokensIn ?? null,
     p_tokens_out: options.tokensOut ?? null,
     p_thinking_tokens: options.thinkingTokens ?? null,
+    p_cost_usd: estimateGeminiCostUsd(model, { tokensIn: options.tokensIn ?? null, tokensOut: options.tokensOut ?? null, thinkingTokens: options.thinkingTokens ?? null }),
   });
   if (completed.error || completed.data !== true) throw dbError();
 }
@@ -136,15 +138,13 @@ const PASS_MAX_OUTPUT_TOKENS = 8_000;
 /** A dense plan's walls, labels and stairs, plus the thinking a stronger model spends before answering. */
 const LAYOUT_MAX_OUTPUT_TOKENS = 32_000;
 
-/** Reserves one model call against the daily and session budgets, or throws the budget's own error. */
+/** Reserves one model call for metering and duplicate suppression. */
 async function reserve(sb: DbClient, config: Config, sessionId: string, kind: AiKind, hash: string, token: string, timeoutMs: number): Promise<Claim> {
   const { data, error } = await sb.rpc("reserve_vision_request", {
     p_session_id: sessionId,
     p_kind: kind,
     p_hash: hash,
     p_model: config.model,
-    p_daily_limit: config.dailyLimit,
-    p_session_limit: config.sessionLimit,
     p_pending_seconds: Math.max(60, Math.ceil(timeoutMs / 1000) + 5),
     p_completion_hash: sha256(token),
   });
@@ -154,8 +154,6 @@ async function reserve(sb: DbClient, config: Config, sessionId: string, kind: Ai
   if (claim.action !== "call" && claim.action !== "cached") {
     const messages: Partial<Record<typeof claim.action, string>> = {
       rate_limited: "This AI request is already running. Give it a moment before retrying.",
-      budget_daily: "You’ve used today’s Studio AI allowance. You can keep working manually.",
-      budget_session: "This session has used its Studio AI allowance. You can keep working manually.",
       ai_disabled: "Enable AI in Settings to use Gemini.",
       consent_required: "Review and accept Gemini data use before sending images.",
       unauthenticated: "Sign in to use Studio Vision.",
@@ -167,7 +165,7 @@ async function reserve(sb: DbClient, config: Config, sessionId: string, kind: Ai
 
 /**
  * One recognition pass as its own reserved, cached and sealed request. Each pass is a model call, so each
- * one counts against the budget exactly like the single analysis call does.
+ * one has its own informational usage entry.
  */
 function passModelCall(args: {
   sb: DbClient; userId: string; sessionId: string; config: Config; requestSignal: AbortSignal;
@@ -199,13 +197,13 @@ function passModelCall(args: {
       const generated = await generateJson({
         apiKey: config.apiKey, model: config.model, system, parts, schema, maxOutputTokens: limits?.maxOutputTokens ?? PASS_MAX_OUTPUT_TOKENS, signal,
       });
-      await finishRequest(sb, claim.requestId, token, {
+      await finishRequest(sb, claim.requestId, token, config.model, {
         data: { data: generated.data, seal: responseSeal(generated.data) },
         tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens,
       });
       return generated.data;
     } catch (failure) {
-      await finishRequest(sb, claim.requestId, token, { error: failure instanceof AiError ? failure.code : "invalid_output",
+      await finishRequest(sb, claim.requestId, token, config.model, { error: failure instanceof AiError ? failure.code : "invalid_output",
         ...(failure instanceof ProviderOutputError ? failure.usage : {}) });
       throw failure;
     }
@@ -214,18 +212,17 @@ function passModelCall(args: {
 
 /**
  * Replaces the single call's elements of each plan reference with its recognised elements, then reads all references
- * together. Calls come from one allowance: the per-analysis maximum, less the header, and never the calls the session
- * keeps for corrections. Duplicate photographs reuse the recognition of their drawing. A failed reference keeps the
+ * together, within the per-analysis maximum. Duplicate photographs reuse their drawing's recognition. A failed reference keeps the
  * single call's elements and says so.
  */
 async function withRecognition(
   analysis: AnalysisData, images: AnalysisImage[], passes: Passes | null,
-  options: { usage: { session: number; sessionLimit: number }; duplicates: { a: number; b: number }[] },
+  options: { duplicates: { a: number; b: number }[] },
 ): Promise<AnalysisData> {
   if (!passes || images.length === 0) return analysis;
   const { pass } = passes;
   const layouts: PlanLayout[] = [];
-  const allowance = analysisAllowance({ perAnalysis: RECOGNITION_BUDGET.maxCalls, sessionUsed: options.usage.session, sessionLimit: options.usage.sessionLimit });
+  const allowance = RECOGNITION_BUDGET.maxCalls - 1;
   const plan = planRecognition({ indexes: recognitionSources(analysis, images.length), duplicates: options.duplicates, referenceCount: images.length, allowance });
   const limitations: string[] = [...plan.notes];
   const replaced = new Set<number>();
@@ -336,7 +333,7 @@ async function execute<TModel, TResult>(args: {
     if (signal.aborted) throw new ProviderAttemptError({ code: "timeout", retryable: false });
     const token = randomUUID();
     const claim = await reserve(sb, config, sessionId, kind, hash, token, timeoutMs);
-    const usage = { today: claim.today, session: claim.session, dailyLimit: config.dailyLimit, sessionLimit: config.sessionLimit };
+    const usage = { today: claim.today, session: claim.session };
     if (claim.action === "cached") {
       const saved = sealedResponse.safeParse(claim.response);
       if (!saved.success || saved.data.seal !== responseSeal(saved.data.data)) throw invalidResult();
@@ -351,12 +348,12 @@ async function execute<TModel, TResult>(args: {
       generated = await generateJson({
         apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
       });
-      const checked = result.safeParse(await input.finish(generated.data, passes, { session: claim.session, sessionLimit: config.sessionLimit }));
+      const checked = result.safeParse(await input.finish(generated.data, passes));
       if (!checked.success) throw invalidResult();
       valid = checked;
     } catch (failure) {
       const code = failure instanceof AiError ? failure.code : "invalid_output";
-      await finishRequest(sb, claim.requestId, token, { error: code,
+      await finishRequest(sb, claim.requestId, token, config.model, { error: code,
         ...(generated ? { tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens }
           : failure instanceof ProviderOutputError ? failure.usage : {}) });
       if (attempt === 0 && failure instanceof ProviderAttemptError && failure.retryable && !signal.aborted) {
@@ -365,7 +362,7 @@ async function execute<TModel, TResult>(args: {
       }
       throw failure instanceof AiError ? failure : invalidResult();
     }
-    await finishRequest(sb, claim.requestId, token, {
+    await finishRequest(sb, claim.requestId, token, config.model, {
       data: { data: valid.data, seal: responseSeal(valid.data) },
       tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens,
     });
@@ -437,7 +434,7 @@ export const analyzeVision = visionRoute({
         ...images.map((image, index) => ({ name: index ? `Source reference ${index + 1}` : "Primary original reference", image })),
         ...(cleaned ? [{ name: "Cleaned supporting copy of the primary original", image: cleaned }] : []),
       ],
-      finish: async (data, passes, usage) => {
+      finish: async (data, passes) => {
         // Same drawing: the fingerprint says so, or it finds the photographs similar and the reading of all references
         // independently calls them the same drawing. Two agreeing signals; neither alone merges a "similar" pair.
         const headerSame = (a: number, b: number) => (data.sources ?? []).some((source) =>
@@ -445,7 +442,7 @@ export const analyzeVision = visionRoute({
         const duplicates = (localEvidence?.duplicates ?? [])
           .filter((item) => item.verdict === "same_drawing" || headerSame(item.index, item.of))
           .map((item) => ({ a: item.index, b: item.of }));
-        const read = await withRecognition(data, images, passes, { usage, duplicates });
+        const read = await withRecognition(data, images, passes, { duplicates });
         // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
         const recognised = reconcileAnalysis(images.length ? read : { ...read, sources: [], imageKind: "other", drawingType: "Written design brief" }, { duplicates });
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);

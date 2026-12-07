@@ -10,7 +10,6 @@ import { SketchModel } from "@/lib/vision/schemas";
 const state = vi.hoisted(() => ({
   signedIn: true,
   reservations: 0,
-  sessionLimit: 12,
   plan: null as unknown,
   calls: 0,
   malformed: false,
@@ -20,8 +19,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({
   isSupabaseConfigured: () => true,
   aiConfig: () => ({
-    enabled: true, apiKey: "mock-api-key-0123456789", model: "mock-model", dailyLimit: 40,
-    sessionLimit: state.sessionLimit, timeoutMs: 45_000, recognition: "single",
+    enabled: true, apiKey: "mock-api-key-0123456789", model: "mock-model", timeoutMs: 45_000, recognition: "single",
   }),
 }));
 
@@ -41,7 +39,6 @@ vi.mock("@/lib/supabase/server", () => {
         : { project_id: null, instruction: "Edit the model", depth: "guided" }),
       rpc: async (name: string, args: Record<string, unknown>) => {
         if (name === "finish_vision_request") { state.finish = args; return { data: true, error: null }; }
-        if (state.reservations >= state.sessionLimit) return { data: { action: "budget_session" }, error: null };
         state.reservations += 1;
         return { data: { action: "call", requestId: crypto.randomUUID(), today: state.reservations, session: state.reservations }, error: null };
       },
@@ -82,7 +79,6 @@ const body = (request = "Make the roof a gable") => ({
 beforeEach(() => {
   state.signedIn = true;
   state.reservations = 0;
-  state.sessionLimit = 12;
   state.calls = 0;
   state.malformed = false;
   state.finish = null;
@@ -130,11 +126,12 @@ describe("the edit route returns a checked plan and changes nothing", () => {
     expect(state.calls).toBe(0);
   });
 
-  it("stops at the session budget before calling the model", async () => {
-    state.reservations = 12;
+  it("keeps metering edits after high historical usage", async () => {
+    state.reservations = 70;
     const response = await editVision(post(body()));
-    expect(response.status).toBe(429);
-    expect(state.calls).toBe(0);
+    expect(response.status).toBe(200);
+    expect(state.calls).toBe(1);
+    expect(state.reservations).toBe(71);
   });
 
   it("a plan that is not a plan is refused as invalid output, not passed on", async () => {

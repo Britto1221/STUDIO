@@ -97,7 +97,7 @@ it.skipIf(process.env.STUDIO_LUNA_LIVE !== "1")("evaluates live Luna in Studio's
   const settings = {
     NEXT_PUBLIC_SUPABASE_URL: mock.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-key-for-local-evaluation",
     GEMINI_API_KEY: "local-evaluation-route-adapter", GEMINI_MODEL: model, STUDIO_SYNTHETIC_E2E: "0",
-    AI_DAILY_REQUEST_LIMIT: "120", AI_SESSION_REQUEST_LIMIT: "20", AI_TIMEOUT_MS: "55000",
+    AI_TIMEOUT_MS: "55000",
   };
   for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
   let caseId = "", budgetStopped = false, providerStopped = false;

@@ -87,7 +87,7 @@ function architecturalCheckpoint(ctx: ArchitecturalToolContext, prior: NonNullab
   if (!prior && !ctx.model && !ctx.spatialProgram && !ctx.plan && !succeeded("retrieve_architectural_knowledge")) return undefined;
   const evidence = [Boolean(ctx.spatialProgram) || succeeded("retrieve_architectural_knowledge"), Boolean(ctx.plan || ctx.compiledPlan || ctx.savedPlan),
     Boolean(ctx.conceptOptions || ctx.conceptSelection), Boolean(ctx.conceptSelection), inspection?.spatial?.ok === true,
-    hasEdit("add_mass", "edit_mass"), hasEdit("add_entry_canopy"), hasEdit("set_facade", "set_roof", "add_roof_junction"),
+    hasEdit("add_mass", "edit_mass"), hasEdit("add_entry_canopy"), hasEdit("set_facade", "develop_facade_zone", "set_roof", "add_roof_junction"),
     hasEdit("add_concept", "add_program", "add_form"), hasEdit("add_site_area"), Boolean(inspection),
     ctx.stage === "correction" && changed.size > 0, Boolean(ctx.vectorDrawing) || succeeded("capture_model_viewpoints"), presented];
   const completed = checkpoints.filter((name, index) => evidence[index] || (index !== 4 && prior?.completed.includes(name)));
@@ -420,7 +420,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   }
 
   // 3. Deterministic Calculators
-  const architecturalEdit = input.activeGeometry && /\b(add|place|insert|replace|remove|move|refine|develop|design)\b/i.test(q)
+  const architecturalEdit = input.activeGeometry && /\b(add|place|insert|replace|remove|move|refine|develop|design|inspect|review|correct|resolve|fix)\b/i.test(q)
     && !/\b(calculate|compute|estimate|how many|quantit(?:y|ies))\b/i.test(q);
   const calcIntent = attachments.length || ((architecturalBrief || architecturalEdit) && !input.toolPreference) || input.toolPreference === "3d"
     ? null : detectCalculatorIntent(message, input.toolPreference);
@@ -726,16 +726,14 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       const recovery: ErrorRecoveryBlock = {
         type: "error_recovery",
         id: `err-${Date.now().toString(36)}`,
-        title: errorCode === "budget_daily" || errorCode === "budget_session"
-          ? "AI allowance reached"
-          : errorCode === "rate_limited"
-            ? "Request already in progress"
+        title: errorCode === "rate_limited"
+            ? "AI request paused"
             : errorCode === "ai_disabled" || errorCode === "consent_required"
               ? "AI setting required"
               : "AI request interrupted",
         code: errorCode,
         message: messageText,
-        suggestions: errorCode === "budget_daily" || errorCode === "budget_session" || errorCode === "ai_disabled" || errorCode === "consent_required"
+        suggestions: errorCode === "ai_disabled" || errorCode === "consent_required"
           ? []
           : [{ label: "Try again", prompt: message }],
       };

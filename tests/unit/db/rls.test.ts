@@ -136,17 +136,17 @@ describe("schema + RLS", () => {
     expect(Number(p.rows[0].storage_bytes)).toBe(10);
   });
 
-  it("reserves AI quota only for consenting owners and completes each reservation once", async () => {
+  it("records AI usage only for consenting owners and completes each reservation once", async () => {
     const s = await as(A, () => q("insert into public.vision_sessions (title) values ('Elevation') returning id"));
     const sessionId = s.rows[0].id;
     const token = "00000000-0000-4000-8000-000000000001";
     const hash = "a".repeat(64);
     const nextHash = "c".repeat(64);
-    const reserve = async (uid: string, requestHash = hash, dailyLimit = 5, sessionLimit = 1) =>
+    const reserve = async (uid: string, requestHash = hash) =>
       (await as(uid, () => q(`
-        select public.reserve_vision_request($1, 'analyze', $2, 'test-model', $3, $4, 60,
-          encode(sha256(convert_to($5, 'UTF8')), 'hex')) as claim`,
-      [sessionId, requestHash, dailyLimit, sessionLimit, token]))).rows[0].claim;
+        select public.reserve_vision_request($1, 'analyze', $2, 'test-model', 60,
+          encode(sha256(convert_to($3, 'UTF8')), 'hex')) as claim`,
+      [sessionId, requestHash, token]))).rows[0].claim;
     const complete = async (uid: string, id: unknown, completionToken: string) =>
       (await as(uid, () => q("select public.finish_vision_request($1, $2, '{\"ok\":true}'::jsonb, null, 20, 5) as done",
         [id, completionToken]))).rows[0].done;
@@ -164,14 +164,13 @@ describe("schema + RLS", () => {
     expect(claim).toMatchObject({ action: "call", today: 1, session: 1 });
     const requestId = (claim as { requestId: string }).requestId;
     expect(await reserve(A)).toMatchObject({ action: "rate_limited", retryAfter: expect.any(Number) });
-    expect(await reserve(A, nextHash)).toMatchObject({ action: "budget_session" });
-    expect(await reserve(A, nextHash, 1)).toMatchObject({ action: "budget_daily", retryAfter: expect.any(Number) });
+    expect(await reserve(A, nextHash)).toMatchObject({ action: "call", today: 2, session: 2 });
     expect((await as(A, () => q("update public.ai_requests set status = 'ok' where id = $1 returning id", [requestId]))).rows).toHaveLength(0);
     expect(await complete(B, requestId, token)).toBe(false);
     expect(await complete(A, requestId, "00000000-0000-4000-8000-000000000002")).toBe(false);
     expect(await complete(A, requestId, token)).toBe(true);
     expect(await complete(A, requestId, token)).toBe(false);
-    expect(await reserve(A, hash, 1)).toMatchObject({ action: "cached", response: { ok: true }, today: 1, session: 1 });
+    expect(await reserve(A, hash)).toMatchObject({ action: "cached", response: { ok: true }, today: 2, session: 2 });
     expect((await as(A, () => q("delete from public.ai_requests where id = $1 returning id", [requestId]))).rows).toHaveLength(0);
     expect((await as(B, () => q("select id from public.ai_requests"))).rows).toHaveLength(0);
   });
@@ -182,12 +181,11 @@ describe("schema + RLS", () => {
     await q("update public.profiles set ai_enabled = true, ai_consent_at = now() where id = $1", [A]);
     try {
       const reserveKind = (kind: string, hash: string) => as(A, () => q(`
-        select public.reserve_vision_request($1, $2, $3, 'test-model', 5, 5, 60,
+        select public.reserve_vision_request($1, $2, $3, 'test-model', 60,
           encode(sha256(convert_to($4, 'UTF8')), 'hex')) as claim`,
       [sessionId, kind, hash, "00000000-0000-4000-8000-0000000000ee"]));
       expect((await reserveKind("edit", "e".repeat(64))).rows[0].claim).toMatchObject({ action: "call" });
-      // A different hash, so the duplicate check does not answer first: only the kind constraint can refuse this.
-      await expect(reserveKind("interpret", "f".repeat(64))).rejects.toThrow();
+      expect((await reserveKind("interpret", "f".repeat(64))).rows[0].claim).toEqual({ action: "bad_request" });
     } finally {
       await q("update public.profiles set ai_enabled = false, ai_consent_at = null where id = $1", [A]);
     }

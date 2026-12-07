@@ -14,13 +14,7 @@ const reservation = z.discriminatedUnion("action", [
 /** Reserve and finish one provider request, including failed calls, in the shared AI ledger. */
 export async function budgetChatCall(
   sb: SupabaseClient,
-  config: {
-    model: string;
-    dailyLimit: number;
-    sessionLimit: number;
-    dailyCostLimitUsd?: number;
-    sessionCostLimitUsd?: number;
-  },
+  config: { model: string },
   conversationId: string,
   send: () => Promise<GenerateContentResponse>,
   requestKey?: string,
@@ -31,11 +25,7 @@ export async function budgetChatCall(
     p_conversation_id: conversationId,
     p_hash: hash,
     p_model: config.model,
-    p_daily_limit: config.dailyLimit,
-    p_session_limit: config.sessionLimit,
     p_completion_hash: sha256(token),
-    ...(config.dailyCostLimitUsd !== undefined ? { p_daily_cost_limit_usd: config.dailyCostLimitUsd } : {}),
-    ...(config.sessionCostLimitUsd !== undefined ? { p_session_cost_limit_usd: config.sessionCostLimitUsd } : {}),
   });
   const claim = reservation.safeParse(data);
   if (error || !claim.success) throw new AiError("provider_error", "The AI request could not be recorded.");
@@ -43,8 +33,6 @@ export async function budgetChatCall(
     const messages: Partial<Record<(typeof AI_ERROR_CODES)[number], string>> = {
       ai_disabled: "Enable AI in Settings to use Gemini.",
       consent_required: "Review and accept Gemini data use before continuing.",
-      budget_daily: "You've used today's Studio AI allowance.",
-      budget_session: "This conversation has used its Studio AI allowance.",
       rate_limited: "That request is already running. Wait a moment before retrying.",
     };
     throw new AiError(claim.data.action, messages[claim.data.action] ?? "The AI request could not be reserved.", claim.data.retryAfter);

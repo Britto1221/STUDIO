@@ -89,11 +89,11 @@ export const ArchitecturalDraft = z.object({
 
 type ArchitecturalStage = "planning" | "exterior" | "components" | "landscape" | "correction" | "drawing";
 const stageEdits = {
-  planning: ["add_wall", "add_opening", "add_room", "add_stair"],
-  exterior: ["add_mass", "edit_mass", "add_entry_canopy", "set_facade", "set_roof", "set_element_material"],
+  planning: ["compose_room", "add_stair", "add_room"],
+  exterior: ["add_mass", "edit_mass", "add_entry_canopy", "develop_facade_zone", "set_roof", "add_screen_bays"],
   components: ["add_concept", "add_program", "add_form", "set_component"],
-  landscape: ["add_site_area", "add_concept", "add_form", "set_component"],
-  correction: ["set_opening", "set_wall_height", "move_form_point", "set_form_parameter"],
+  landscape: ["add_site_area", "plant_site_area", "add_form"],
+  correction: ["compose_room", "add_stair", "develop_facade_zone", "set_opening", "set_form_parameter"],
   drawing: [],
 } satisfies Record<ArchitecturalStage, ModelOperation["kind"][]>;
 
@@ -163,8 +163,8 @@ function editSchema(kind: ModelOperation["kind"]) {
 const canonicalEditSchemas = new Map(ModelOperation.options.map(({ shape }) => [shape.kind.value, editSchema(shape.kind.value)!]));
 export const isCanonicalEdit = (kind: string): kind is ModelOperation["kind"] => canonicalEditSchemas.has(kind as ModelOperation["kind"]);
 function routedEdits(ctx: ArchitecturalToolContext) {
-  return ctx.requestedEditKind ? [ctx.requestedEditKind]
-    : [...new Set([...(ctx.stage ? stageEdits[ctx.stage] : []), ...(ctx.discoveredEdits ?? []).slice(-4)])];
+  return [...new Set([...(ctx.stage ? stageEdits[ctx.stage] : []), ...(ctx.discoveredEdits ?? []).slice(-4),
+    ...(ctx.requestedEditKind ? [ctx.requestedEditKind] : [])])];
 }
 
 function stagePlanFields(ctx: ArchitecturalToolContext, patch: Partial<ConstructionPlan>): ToolCallResult {

@@ -38,7 +38,7 @@ export async function runLunaStudioTurn(options: {
 
     for (const [key, value] of Object.entries({ NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-single-evaluation",
       GEMINI_API_KEY: "local-adapter-only", GEMINI_MODEL: LUNA_SINGLE.model, STUDIO_SYNTHETIC_E2E: "0",
-      AI_DAILY_REQUEST_LIMIT: "60", AI_SESSION_REQUEST_LIMIT: "60", AI_TIMEOUT_MS: "55000" })) vi.stubEnv(key, value);
+      AI_TIMEOUT_MS: "55000" })) vi.stubEnv(key, value);
     vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
       const endpoint = new URL(typeof request === "string" ? request : request instanceof URL ? request.href : request.url);
       if (endpoint.origin === url) return network(request, init);

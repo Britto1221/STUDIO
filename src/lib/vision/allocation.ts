@@ -1,13 +1,6 @@
 import type { Analysis } from "./schemas";
 
-// How one analysis spends its model calls. Pure and deterministic, so the rule can be tested without a model.
-//
-// The session allowance is fixed by configuration and is never raised here. One analysis may use at most
-// `perAnalysis` calls, the header included, and always leaves `reserve` calls of the session for the steps
-// that follow it (clarification, prompt, check and conversational corrections).
-
-/** Calls a session keeps for the steps after analysis: resolve, refine or edit, and verify. */
-export const CORRECTION_RESERVE = 3;
+// A single analysis has bounded recognition passes, independent of previous requests.
 /** The fewest calls that still give a reference outlines: inventory and shapes. */
 export const MIN_RECOGNITION_CALLS = 2;
 /** The calls a reference needs for its own understanding, inventory, coverage and outline passes. */
@@ -20,20 +13,6 @@ export function recognitionSources(analysis: Pick<Analysis, "sources" | "element
     .map((element) => element.imageIndex ?? 0));
   const rank = (index: number) => index === 0 ? 0 : view(index) === "plan" || outlined.has(index) ? 1 : /elevation|section/.test(view(index)) ? -1 : 2;
   return Array.from({ length: count }, (_, index) => index).filter((index) => rank(index) >= 0).sort((a, b) => rank(a) - rank(b) || a - b);
-}
-
-export type AllowanceInput = {
-  /** Calls one analysis may use, the header call included. */
-  perAnalysis: number;
-  /** Calls the session has already used, the header call of this analysis included. */
-  sessionUsed: number;
-  sessionLimit: number;
-  reserve?: number;
-};
-
-/** Calls left for recognition and the joint pass in this analysis, after the header and the correction reserve. */
-export function analysisAllowance({ perAnalysis, sessionUsed, sessionLimit, reserve = CORRECTION_RESERVE }: AllowanceInput): number {
-  return Math.max(0, Math.min(perAnalysis - 1, sessionLimit - sessionUsed - reserve));
 }
 
 export type RecognitionPlan = {
@@ -87,7 +66,7 @@ export function planRecognition(args: {
     budget -= MIN_RECOGNITION_CALLS;
   }
   if (skipped.length) {
-    notes.push(`Reference${skipped.length > 1 ? "s" : ""} ${skipped.map((i) => i + 1).join(", ")} kept the single analysis elements: the session allowance keeps ${CORRECTION_RESERVE} calls for corrections.`);
+    notes.push(`Reference${skipped.length > 1 ? "s" : ""} ${skipped.map((i) => i + 1).join(", ")} kept the single analysis elements: this analysis reached its recognition-pass limit.`);
   }
   if (args.referenceCount > 1 && !jointCalls) notes.push("The references were not read together: the allowance left no call for the joint pass.");
   return { jobs, reused, skipped, jointCalls, notes };

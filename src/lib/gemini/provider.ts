@@ -88,7 +88,7 @@ export async function generateJson<T>(input: {
       systemInstruction: input.system,
       abortSignal: input.signal,
       responseMimeType: "application/json",
-      responseJsonSchema: toGeminiSchema(input.schema),
+      responseJsonSchema: toGeminiSchema(input.schema, false),
       maxOutputTokens: input.maxOutputTokens,
     },
   });
@@ -146,6 +146,8 @@ export async function generateWithTools(input: {
   runProviderCall: (turn: number, send: () => Promise<GenerateContentResponse>) => Promise<GenerateContentResponse>;
   maxTurns?: number;
   checkpoint?: () => "complete" | "stalled" | undefined;
+  initialReviewParts?: Part[];
+  reviewParts?: () => Part[];
   maxOutputTokens: number;
   signal: AbortSignal;
 }) {
@@ -165,6 +167,8 @@ export async function generateWithTools(input: {
 
   const maxTurns = Math.max(1, Math.min(input.maxTurns ?? 6, 10));
   const contents: Content[] = [{ role: "user", parts: input.parts }];
+  let review = input.initialReviewParts ?? [];
+  let previousReview: Part[] = [];
   let totalIn = 0;
   let totalOut = 0;
   let totalThinking = 0;
@@ -175,9 +179,13 @@ export async function generateWithTools(input: {
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
       input.signal.throwIfAborted();
+      const last = contents.at(-1)!;
+      const requestContents = review.length
+        ? [...contents.slice(0, -1), { ...last, parts: [...(last.parts ?? []), ...previousReview, ...review] }]
+        : contents;
       const send = () => client.models.generateContent({
         model: input.model,
-        contents,
+        contents: requestContents,
         config: {
           systemInstruction: input.system,
           abortSignal: input.signal,
@@ -186,6 +194,7 @@ export async function generateWithTools(input: {
         },
       });
       const response = await sendWithOverloadRetry(() => input.runProviderCall(turn, send), input.signal);
+      if (review.length) previousReview = review;
       input.signal.throwIfAborted();
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
@@ -231,12 +240,13 @@ export async function generateWithTools(input: {
           }
         }
       }
-      contents.push({ role: "user", parts: [...responseParts, ...extraImageParts] });
       const checkpoint = input.checkpoint?.();
       if (checkpoint) {
         stop = checkpoint === "complete" ? "response" : "no_progress";
         break;
       }
+      review = turn + 1 < maxTurns && !extraImageParts.length ? input.reviewParts?.() ?? [] : [];
+      contents.push({ role: "user", parts: [...responseParts, ...extraImageParts] });
     }
     input.signal.throwIfAborted();
   } catch (error) {

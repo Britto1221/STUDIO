@@ -318,11 +318,11 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     const res = await runChatOrchestrator({
       message: "Design a contemporary school campus",
       geminiSynthesis: async () => {
-        throw new AiError("budget_daily", "You've used today's Studio AI allowance.", 3600);
+        throw new AiError("rate_limited", "The provider asked Studio to retry later.", 30);
       },
     });
-    expect(res.errorCode).toBe("budget_daily");
+    expect(res.errorCode).toBe("rate_limited");
     expect(res.createdGeometry).toBeUndefined();
-    expect(res.blocks[0]).toMatchObject({ type: "error_recovery", code: "budget_daily", title: "AI allowance reached" });
+    expect(res.blocks[0]).toMatchObject({ type: "error_recovery", code: "rate_limited", title: "AI request paused" });
   });
 });

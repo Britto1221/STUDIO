@@ -8,7 +8,6 @@ import { ANALYZE_SYSTEM } from "@/lib/gemini/prompts";
 
 const state = vi.hoisted(() => ({
   reservations: 0,
-  sessionLimit: 12,
   recognition: "multipass" as "single" | "multipass",
   passFails: false,
   calls: [] as string[],
@@ -17,8 +16,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({
   isSupabaseConfigured: () => true,
   aiConfig: () => ({
-    enabled: true, apiKey: "mock-api-key-0123456789", model: "mock-model", dailyLimit: 40,
-    sessionLimit: state.sessionLimit, timeoutMs: 45_000, recognition: state.recognition,
+    enabled: true, apiKey: "mock-api-key-0123456789", model: "mock-model", timeoutMs: 45_000, recognition: state.recognition,
   }),
 }));
 
@@ -39,7 +37,6 @@ vi.mock("@/lib/supabase/server", () => {
         : { project_id: null, instruction: "Understand this school plan", depth: "guided" }),
       rpc: async (name: string) => {
         if (name === "finish_vision_request") return { data: true, error: null };
-        if (state.reservations >= state.sessionLimit) return { data: { action: "budget_session", today: 0, session: state.reservations }, error: null };
         state.reservations += 1;
         return { data: { action: "call", requestId: crypto.randomUUID(), today: state.reservations, session: state.reservations }, error: null };
       },
@@ -133,7 +130,6 @@ async function analyse(textOnly = false) {
 
 beforeEach(async () => {
   state.reservations = 0;
-  state.sessionLimit = 12;
   state.recognition = "multipass";
   state.passFails = false;
   state.calls = [];
@@ -178,13 +174,13 @@ describe("analyze route with multipass recognition", () => {
     expect(json.data?.limitations.join(" ")).toMatch(/single analysis elements are shown/);
   });
 
-  it("stops recognition at the session budget and keeps the single call's result", async () => {
-    state.reservations = 11;
+  it("continues bounded recognition after high historical usage", async () => {
+    state.reservations = 70;
     const { status, json } = await analyse();
     expect(status).toBe(200);
-    expect(state.calls).toEqual(["header"]);
-    expect(state.reservations).toBe(12);
-    expect(json.data?.elements.map((e) => e.id)).toEqual(["header-1"]);
+    expect(state.calls).toEqual(["header", "understand", "inventory", "coverage", "shapes"]);
+    expect(state.reservations).toBe(75);
+    expect(json.cached).toBe(false);
   });
 
   it("makes one call and keeps the single result when recognition is off", async () => {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 /**
- * Pure decision logic for Gemini calls: hashing, budget/cache decisions, error classification,
+ * Pure decision logic for Gemini calls: hashing, error classification,
  * model-facing JSON schema and output normalisation. No network, no database: unit-tested.
  */
 
@@ -13,8 +13,6 @@ export const AI_ERROR_CODES = [
   "unauthenticated",
   "ai_disabled",
   "consent_required",
-  "budget_daily",
-  "budget_session",
   "rate_limited",
   "timeout",
   "invalid_output",
@@ -27,8 +25,6 @@ export const HTTP_STATUS: Record<AiErrorCode, number> = {
   unauthenticated: 401,
   ai_disabled: 403,
   consent_required: 403,
-  budget_daily: 429,
-  budget_session: 429,
   rate_limited: 429,
   timeout: 504,
   invalid_output: 502,
@@ -61,45 +57,6 @@ export function requestHash(kind: AiKind, model: string, inputs: unknown, images
   return sha256(`${kind}\n${model}\n${canonicalJson(inputs)}\n${images.map((b) => sha256(b)).join(",")}`);
 }
 
-// ------------------------------------------------------------------ budget + cache
-
-export type BudgetInput = {
-  now: Date;
-  cached: unknown | null; // response of an `ok` row with the same hash, if any
-  pendingCreatedAt: Date | null; // newest `pending` row with the same hash
-  today: number; // calls counted today (UTC)
-  session: number; // calls counted for this session
-  dailyLimit: number;
-  sessionLimit: number;
-};
-
-export type BudgetDecision =
-  | { action: "cached"; response: unknown }
-  | { action: "call" }
-  | { action: "reject"; code: "rate_limited" | "budget_daily" | "budget_session"; retryAfter?: number };
-
-/** Seconds until the next 00:00 UTC, when the daily budget resets. */
-export function secondsUntilUtcMidnight(now: Date) {
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return Math.max(1, Math.ceil((next - now.getTime()) / 1000));
-}
-
-export function startOfUtcDay(now: Date) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
-}
-
-/** Cache first (free), then duplicate-submit suppression, then budgets. */
-export function decideBudget(i: BudgetInput): BudgetDecision {
-  if (i.cached !== null && i.cached !== undefined) return { action: "cached", response: i.cached };
-  if (i.pendingCreatedAt) {
-    const age = i.now.getTime() - i.pendingCreatedAt.getTime();
-    if (age >= 0 && age < 60_000) return { action: "reject", code: "rate_limited", retryAfter: Math.ceil((60_000 - age) / 1000) };
-  }
-  if (i.today >= i.dailyLimit) return { action: "reject", code: "budget_daily", retryAfter: secondsUntilUtcMidnight(i.now) };
-  if (i.session >= i.sessionLimit) return { action: "reject", code: "budget_session" };
-  return { action: "call" };
-}
-
 // ------------------------------------------------------------------ provider errors
 
 export type ProviderFailure = { code: "rate_limited" | "timeout" | "provider_error"; retryable: boolean; retryAfter?: number };
@@ -130,34 +87,37 @@ export function classifyProviderError(err: unknown, timedOut: boolean): Provider
 type Json = Record<string, unknown>;
 // Gemini rejects schemas with too many possible states ("too many states for serving"). Array length
 // limits, numeric bounds and string length limits multiply those states: measured on the Analysis schema
-// against the school photos, keeping types, enums and descriptions while dropping those limits is
-// accepted. The strict Zod schema still validates every response, so the limits are enforced after
-// generation.
-const KEEP = new Set(["type", "properties", "required", "items", "enum", "anyOf", "description"]);
+// against the school photos, dropping those limits was accepted. Keep bounds as guidance for
+// tool calls and omit them for constrained response decoding. Zod enforces both contracts.
+const KEEP = new Set(["type", "properties", "required", "items", "enum", "anyOf", "description", "minimum", "maximum", "minItems", "maxItems"]);
+const BOUNDS = new Set(["minimum", "maximum", "minItems", "maxItems"]);
 
 /**
- * Converts a Zod schema to the JSON Schema subset Gemini's `responseJsonSchema` accepts:
- * drops pattern/length/$schema/additionalProperties, turns tuples into fixed-length arrays and
- * exclusiveMinimum into minimum. The strict Zod schema re-validates every response afterwards.
+ * Converts a Zod schema to the JSON Schema subset Gemini accepts. Studio validates
+ * all generated arguments and responses with the original Zod schema.
  */
-export function toGeminiSchema(schema: z.ZodType): Json {
-  return sanitize(z.toJSONSchema(schema, { target: "draft-2020-12", io: "output" }) as Json);
+export function toGeminiSchema(schema: z.ZodType, bounds = true): Json {
+  return sanitize(z.toJSONSchema(schema, { target: "draft-2020-12", io: "output" }) as Json, bounds);
 }
 
-function sanitize(node: Json): Json {
+function sanitize(node: Json, bounds: boolean): Json {
   const out: Json = {};
   if (Array.isArray(node.prefixItems)) {
     const items = node.prefixItems as Json[];
     out.type = "array";
-    out.items = sanitize(items[0] ?? {});
+    out.items = sanitize(items[0] ?? {}, bounds);
+    if (bounds && typeof node.minItems === "number") out.minItems = node.minItems;
+    if (bounds && typeof node.maxItems === "number") out.maxItems = node.maxItems;
     return out;
   }
   for (const [k, v] of Object.entries(node)) {
-    if (!KEEP.has(k)) continue;
-    if (k === "properties") out[k] = Object.fromEntries(Object.entries(v as Record<string, Json>).map(([pk, pv]) => [pk, sanitize(pv)]));
+    if (k === "const") { out.enum = [v]; continue; }
+    if (k === "oneOf" && Array.isArray(v)) { out.anyOf = (v as Json[]).map((child) => sanitize(child, bounds)); continue; }
+    if (!KEEP.has(k) || (!bounds && BOUNDS.has(k))) continue;
+    if (k === "properties") out[k] = Object.fromEntries(Object.entries(v as Record<string, Json>).map(([pk, pv]) => [pk, sanitize(pv, bounds)]));
     else if (k === "items") {
-      if (v && typeof v === "object") out[k] = sanitize(v as Json);
-    } else if (k === "anyOf") out[k] = (v as Json[]).map(sanitize);
+      if (v && typeof v === "object") out[k] = sanitize(v as Json, bounds);
+    } else if (k === "anyOf") out[k] = (v as Json[]).map((child) => sanitize(child, bounds));
     else out[k] = v;
   }
   return out;

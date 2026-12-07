@@ -30,19 +30,10 @@ export function isSupabaseConfigured() {
 
 const int = (fallback: number) => z.coerce.number().int().positive().catch(fallback);
 
-const optionalUsd = z.preprocess(
-  (v) => (v === "" || v === undefined ? undefined : v),
-  z.coerce.number().positive().max(500).optional(),
-);
-
 const aiSchema = z.object({
   GEMINI_API_KEY: z.string().min(10).optional(),
   GEMINI_MODEL: z.string().min(3).optional(),
   GEMINI_LAYOUT_MODEL: z.string().min(3).optional(),
-  AI_DAILY_REQUEST_LIMIT: int(40),
-  AI_SESSION_REQUEST_LIMIT: int(12),
-  AI_DAILY_COST_LIMIT_USD: optionalUsd,
-  AI_SESSION_COST_LIMIT_USD: optionalUsd,
   AI_TIMEOUT_MS: int(45_000),
   AI_RECOGNITION: z.enum(["single", "multipass", "layout"]).catch("layout"),
   AI_LAYOUT_TIMEOUT_MS: int(180_000),
@@ -55,20 +46,12 @@ export type AiConfig =
       model: string;
       layoutModel: string;
       layoutTimeoutMs: number;
-      dailyLimit: number;
-      sessionLimit: number;
-      dailyCostLimitUsd?: number;
-      sessionCostLimitUsd?: number;
       timeoutMs: number;
       recognition: Recognition;
     }
   | {
       enabled: false;
       reason: string;
-      dailyLimit: number;
-      sessionLimit: number;
-      dailyCostLimitUsd?: number;
-      sessionCostLimitUsd?: number;
       timeoutMs: number;
       recognition: Recognition;
     };
@@ -83,29 +66,21 @@ export type Recognition = "single" | "multipass" | "layout";
 /** Server-only. Never import from a client component. */
 export function aiConfig(): AiConfig {
   if (process.env.STUDIO_SYNTHETIC_E2E === "1") {
-    return { enabled: false, reason: "Live AI is disabled in synthetic tests.", dailyLimit: 0, sessionLimit: 0, timeoutMs: 0, recognition: "single" };
+    return { enabled: false, reason: "Live AI is disabled in synthetic tests.", timeoutMs: 0, recognition: "single" };
   }
   const parsed = aiSchema.safeParse({
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
     GEMINI_LAYOUT_MODEL: process.env.GEMINI_LAYOUT_MODEL || undefined,
-    AI_DAILY_REQUEST_LIMIT: process.env.AI_DAILY_REQUEST_LIMIT,
-    AI_SESSION_REQUEST_LIMIT: process.env.AI_SESSION_REQUEST_LIMIT,
-    AI_DAILY_COST_LIMIT_USD: process.env.AI_DAILY_COST_LIMIT_USD,
-    AI_SESSION_COST_LIMIT_USD: process.env.AI_SESSION_COST_LIMIT_USD,
     AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS,
     AI_RECOGNITION: process.env.AI_RECOGNITION || undefined,
     AI_LAYOUT_TIMEOUT_MS: process.env.AI_LAYOUT_TIMEOUT_MS,
   });
   if (!parsed.success) {
-    return { enabled: false, reason: "Invalid Gemini configuration", dailyLimit: 40, sessionLimit: 12, timeoutMs: 45_000, recognition: "layout" };
+    return { enabled: false, reason: "Invalid Gemini configuration", timeoutMs: 45_000, recognition: "layout" };
   }
   const e = parsed.data;
   const limits = {
-    dailyLimit: e.AI_DAILY_REQUEST_LIMIT,
-    sessionLimit: e.AI_SESSION_REQUEST_LIMIT,
-    ...(e.AI_DAILY_COST_LIMIT_USD !== undefined ? { dailyCostLimitUsd: e.AI_DAILY_COST_LIMIT_USD } : {}),
-    ...(e.AI_SESSION_COST_LIMIT_USD !== undefined ? { sessionCostLimitUsd: e.AI_SESSION_COST_LIMIT_USD } : {}),
     timeoutMs: e.AI_TIMEOUT_MS,
     recognition: e.AI_RECOGNITION,
   };

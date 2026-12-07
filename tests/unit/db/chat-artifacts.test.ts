@@ -89,30 +89,33 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
     expect((await as(A, () => q("select model_id from public.conversations where id = $1", [conversation]))).rows[0].model_id).toBeNull();
   });
 
-  it("reserves chat provider calls only for a consenting conversation owner and shares the daily ledger", async () => {
+  it("reserves chat provider calls only for a consenting conversation owner and keeps metering above the former quota", async () => {
     const conversation = (await as(C, () => q("insert into public.conversations (title) values ('Quota') returning id"))).rows[0].id;
     const token = "00000000-0000-4000-8000-000000000001";
-    const reserve = async (uid: string, hash: string, daily = 10, session = 1) =>
-      (await as(uid, () => q(`select public.reserve_chat_request($1, $2, 'test-model', $3, $4,
-        encode(sha256(convert_to($5, 'UTF8')), 'hex')) as claim`, [conversation, hash, daily, session, token]))).rows[0].claim;
+    const reserve = async (uid: string, hash: string) =>
+      (await as(uid, () => q(`select public.reserve_chat_request($1, $2, 'test-model',
+        encode(sha256(convert_to($3, 'UTF8')), 'hex')) as claim`, [conversation, hash, token]))).rows[0].claim;
     expect(await reserve(C, "a".repeat(64))).toEqual({ action: "ai_disabled" });
     await q("update public.profiles set ai_enabled = true where id in ($1, $2)", [B, C]);
     expect(await reserve(C, "a".repeat(64))).toEqual({ action: "consent_required" });
     await q("update public.profiles set ai_consent_at = now() where id in ($1, $2)", [B, C]);
     expect(await reserve(B, "a".repeat(64))).toEqual({ action: "bad_request" });
     const claim = await reserve(C, "a".repeat(64));
-    expect(claim).toMatchObject({ action: "call", today: 1, session: 1 });
-    expect(await reserve(C, "b".repeat(64))).toEqual({ action: "budget_session" });
+    expect(claim).toMatchObject({ action: "call" });
+    for (let i = 0; i < 41; i++) {
+      expect(await reserve(C, (i + 1).toString(16).padStart(64, "0"))).toMatchObject({ action: "call" });
+    }
+    expect((await as(C, () => q("select count(*)::int as count from public.ai_requests where conversation_id = $1", [conversation]))).rows[0].count).toBe(42);
     const id = (claim as { requestId: string }).requestId;
     expect((await as(B, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1, 7) as done", [id, token]))).rows[0].done).toBe(false);
     expect((await as(C, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1, -1) as done", [id, token]))).rows[0].done).toBe(false);
     expect((await as(C, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 2, 1, 7) as done", [id, token]))).rows[0].done).toBe(true);
     expect((await as(C, () => q("select tokens_in, tokens_out, thinking_tokens from public.ai_requests where id = $1", [id]))).rows[0]).toMatchObject({ tokens_in: 2, tokens_out: 1, thinking_tokens: 7 });
-    expect(await reserve(C, "c".repeat(64), 1, 10)).toMatchObject({ action: "budget_daily" });
+    expect(await reserve(C, "c".repeat(64))).toMatchObject({ action: "call" });
     const vision = (await as(C, () => q("insert into public.vision_sessions (title) values ('Quota check') returning id"))).rows[0].id;
-    const visionClaim = await as(C, () => q(`select public.reserve_vision_request($1, 'analyze', $2, 'test-model', 1, 10, 60,
+    const visionClaim = await as(C, () => q(`select public.reserve_vision_request($1, 'analyze', $2, 'test-model', 60,
       encode(sha256(convert_to($3, 'UTF8')), 'hex')) as claim`, [vision, "d".repeat(64), token]));
-    expect(visionClaim.rows[0].claim).toMatchObject({ action: "budget_daily" });
+    expect(visionClaim.rows[0].claim).toMatchObject({ action: "call" });
     await as(C, () => q("delete from public.conversations where id = $1", [conversation]));
     expect((await q("select conversation_id from public.ai_requests where id = $1", [id])).rows[0].conversation_id).toBeNull();
   });
@@ -201,14 +204,14 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
 
     const tok = "00000000-0000-4000-8000-000000000099";
     const first = (await as(A, () => q(
-      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', 20, 10, encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, 0.50, 0.20) as claim`,
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45) as claim`,
       [conv, "e".repeat(64), tok],
     ))).rows[0].claim as { action: string; requestId: string };
     expect(first.action).toBe("call");
 
     // Duplicate concurrent in-flight request with same hash is rate_limited.
     const dup = (await as(A, () => q(
-      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', 20, 10, encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, 0.50, 0.20) as claim`,
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45) as claim`,
       [conv, "e".repeat(64), tok],
     ))).rows[0].claim as { action: string; retryAfter?: number };
     expect(dup.action).toBe("rate_limited");
@@ -220,11 +223,11 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
       [first.requestId, tok],
     ))).rows[0].ok;
     expect(done).toBe(true);
-    const blockedBySpend = (await as(A, () => q(
-      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', 20, 10, encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, 0.50, 0.20) as claim`,
+    const afterRecordedSpend = (await as(A, () => q(
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45) as claim`,
       [conv, "f".repeat(64), tok],
     ))).rows[0].claim as { action: string };
-    expect(blockedBySpend.action).toBe("budget_session");
+    expect(afterRecordedSpend.action).toBe("call");
 
     // delete_my_data removes user conversations, chat_messages, artifacts, and ai_requests.
     await as(A, () => q("select public.delete_my_data()"));
