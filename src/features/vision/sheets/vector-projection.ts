@@ -22,9 +22,12 @@ function clip(points: Point[], depth: number) {
   const result: Point[] = [];
   for (const [i, a] of points.entries()) {
     const b = points[(i + 1) % points.length];
-    const inside = a[2] <= depth;
-    if (inside) result.push(a);
-    if (inside !== (b[2] <= depth)) result.push(at(a, b, (depth - a[2]) / (b[2] - a[2])));
+    const za = a[2] - depth, zb = b[2] - depth;
+    if (Math.abs(za) <= tolerance) result.push([a[0], a[1], depth]);
+    else if (za < 0) result.push(a);
+    if ((za < -tolerance && zb > tolerance) || (za > tolerance && zb < -tolerance)) {
+      result.push(at(a, b, za / (za - zb)));
+    }
   }
   return result;
 }
@@ -126,26 +129,6 @@ function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, triangles: Tri
 
 export function buildVectorDrawingScene(model: Geometry, visibleForms?: ReadonlySet<string>) {
   const { object, roof, ceiling, materials, textures } = buildReferenceScene(model, { detail: 2, textures: false });
-  const roofPatches = roof.children.filter((part): part is THREE.Mesh => part instanceof THREE.Mesh && part.userData.kind === "roof");
-  if (roofPatches.length > 1) {
-    // Gable slopes are clipped one floor triangle at a time. Join their coplanar patches for edge detection.
-    const vertices: number[] = [];
-    const point = new THREE.Vector3();
-    for (const part of roofPatches) {
-      const position = part.geometry.getAttribute("position");
-      part.updateMatrix();
-      for (let i = 0; i < position.count; i++) {
-        point.fromBufferAttribute(position, i).applyMatrix4(part.matrix);
-        vertices.push(point.x, point.y, point.z);
-      }
-      roof.remove(part);
-      part.geometry.dispose();
-    }
-    const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    const merged = new THREE.Mesh(geometry, roofPatches[0].material);
-    merged.userData = { ...roofPatches[0].userData };
-    roof.add(merged);
-  }
   if (visibleForms) {
     for (const part of object.children) part.visible = part.userData.kind === "form" && visibleForms.has(part.userData.id);
   }
@@ -198,6 +181,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
       const lines: Edge[] = [];
       const finishes = new Map<Edge, string>();
       const caps: Polygon[] = [];
+      const roofCuts = new Map<string, Edge>();
       const vector = new THREE.Vector3();
 
       function collect(mesh: THREE.Mesh, transform: THREE.Matrix4) {
@@ -206,6 +190,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
         if (!position) return;
         const surfaces = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const detachedGlass = mesh.userData.section === false && surfaces.every((material) => material.transparent);
+        const openRoof = plane && mesh.userData.kind === "roof" && !mesh.userData.sectionSolid;
         const twoSided = surfaces.some((material) => material.side !== THREE.FrontSide);
         const mirrored = transform.determinant() < 0;
         const finish = finishByElement.get(mesh.userData.id ?? "") ?? finishByElement.get(mesh.parent?.userData.id ?? mesh.parent?.name ?? "");
@@ -238,8 +223,16 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
               if (silhouettes.has(key) && silhouettes.get(key) !== front) addEdge(corners[j], corners[k]);
               silhouettes.set(key, front);
             }
-            if (twoSided || front !== mirrored) {
-              const clipped = plane ? clip(corners, depth) : corners;
+            const facesCamera = twoSided || front !== mirrored;
+            const clipped = plane && (facesCamera || openRoof) ? clip(corners, depth) : corners;
+            if (openRoof && corners.some((point) => Math.abs(point[2] - depth) > tolerance)) {
+              const [a, b] = clipped.filter((point) => Math.abs(point[2] - depth) <= tolerance);
+              if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) > tolerance) {
+                const key = [a, b].map((point) => point.slice(0, 2).map((value) => Math.round(value / tolerance)).join(",")).sort().join("|");
+                roofCuts.set(key, [a, b]);
+              }
+            }
+            if (facesCamera) {
               for (let j = 1; j + 1 < clipped.length; j++) triangles.push([clipped[0], clipped[j], clipped[j + 1]]);
             }
           }
@@ -284,7 +277,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
       }
       const width = extent.x * 2, height = extent.y * 2;
       const cutFill: MultiPolygon = caps.length ? polygon.union(caps[0], ...caps.slice(1)) : [];
-      return { ...visibleEdges(lines, finishes, triangles, width, height, signal), cutFill, width, height, datumY: -camera.position.y };
+      return { ...visibleEdges(lines, finishes, triangles, width, height, signal), cutFill, cutEdges: [...roofCuts.values()], width, height, datumY: -camera.position.y };
     },
     dispose() {
       const geometries = new Set<THREE.BufferGeometry>();

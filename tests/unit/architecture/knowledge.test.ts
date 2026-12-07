@@ -66,6 +66,12 @@ describe("architectural knowledge library", () => {
     expect(columns.label).toBe("Corner chhatri columns 3");
     expect(forms.find((form) => form.id === columns.restsOn)!.label).toBe("Corner chhatri base 3");
   });
+
+  it("treats an onion dome concept size as its springing radius in metres", () => {
+    const expanded = expandConcept({ concept: "onion-dome", label: "Hall dome", at: [0, 0], size: 4.5 });
+    if (!expanded.ok) throw new Error(expanded.message);
+    expect(expanded.components[0]).toMatchObject({ radius: 4.5, rise: 11 * 4.5 / 8, finial: 3 * 4.5 / 8 });
+  });
 });
 
 describe("terminology recognition", () => {

@@ -68,6 +68,49 @@ describe("technical drawing geometry", () => {
     }
   });
 
+  it("draws both pitches of the cut roof and leaves an authored roof opening clear", () => {
+    const room = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const roof = { kind: "gable" as const, pitchDeg: 30, slopeAxis: "x" as const };
+    const intact = buildVectorDrawingScene({ ...room, roof });
+    const opening = buildVectorDrawingScene({ ...room, roof: { ...roof, holes: [[[3, 2], [5, 2], [5, 4], [3, 4]]] } });
+    try {
+      for (const flipped of [false, true]) {
+        const cut = { axis: "z" as const, position: 50, flipped };
+        const section = intact.project("section", cut);
+        const span = ({ cutEdges }: typeof section) => cutEdges.reduce((total, [a, b]) => total + Math.abs(a[0] - b[0]), 0);
+        expect(span(section)).toBeCloseTo(8);
+        expect(span(opening.project("section", cut))).toBeCloseTo(6);
+        const ridge = Math.max(...section.cutEdges.flatMap((edge) => edge.map((point) => point[1])));
+        expect(ridge - section.datumY).toBeCloseTo(3 + 4 * Math.tan(Math.PI / 6));
+      }
+    } finally {
+      intact.dispose();
+      opening.dispose();
+    }
+  });
+
+  it("shows a stairwell without cutting a floor slab across any of three upper flights", () => {
+    const fixture = benchmarks[1];
+    const { geometry } = compileConstruction(fixture.plan, fixture.sources);
+    if (!geometry) throw new Error("Four-storey fixture did not compile");
+    const scene = buildVectorDrawingScene(geometry);
+    try {
+      const { min, max } = scene.bounds;
+      const cut = { axis: "x" as const, position: (14 - min.x) / (max.x - min.x) * 100, flipped: false };
+      const { cutFill, datumY } = scene.project("section", cut);
+      const sectionX = (y: number) => -y - (min.z + max.z) / 2;
+      const band = (x: number, y: number): [number, number][][] =>
+        [[[x - 0.05, y - 0.05], [x + 0.05, y - 0.05], [x + 0.05, y + 0.05], [x - 0.05, y + 0.05]]];
+      expect(geometry.stairs).toHaveLength(3);
+      for (const { top } of geometry.stairs ?? []) {
+        expect(planArea(polygon.intersection(cutFill, band(sectionX(2.7), datumY + top - 0.12)))).toBe(0);
+        expect(planArea(polygon.intersection(cutFill, band(sectionX(2.0), datumY + top - 0.12)))).toBeCloseTo(0.01);
+      }
+    } finally {
+      scene.dispose();
+    }
+  });
+
   it.each([
     { size: "A0", orientation: "landscape", scale: 50, width: 1189, height: 841 },
     { size: "A4", orientation: "portrait", scale: 100, width: 210, height: 297 },
@@ -93,7 +136,9 @@ describe("technical drawing geometry", () => {
       } } : {}) });
     const model = fixture.id === "A-residence" ? Geometry.parse(convertGeometry(authored, "mm")) : authored;
     const signal = new AbortController().signal;
-    const drawing = await drawingSetPdf(model, fixture.name, "A3", "landscape", signal, { style: "technical" });
+    const drawing = await drawingSetPdf(model, fixture.name, "A3", "landscape", signal, {
+      style: "technical", ...(fixture.id === "A-residence" ? { scale: 100 } : {}),
+    });
     const bytes = Buffer.from(await drawing.arrayBuffer());
     expect(bytes.toString("latin1")).toMatch(/^%PDF-/);
     expect(bytes.toString("latin1")).not.toMatch(/\/Subtype\s*\/Image\b/);

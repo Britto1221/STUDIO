@@ -90,6 +90,24 @@ async function floorDrawing(model: Geometry, levelId: string): Promise<Blob | un
 
 type ModelCapture = (view: ReferenceView, cut?: SectionPlane) => Promise<{ image: Blob; widthM?: number }>;
 
+function frameSection(camera: THREE.PerspectiveCamera, target: THREE.Vector3, bounds: THREE.Box3, plane: THREE.Plane, axis: SectionPlane["axis"]) {
+  const inverse = camera.quaternion.clone().invert();
+  const direction = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+  const slope = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // Keep the viewpoint on the removed side, even when the retained part is very deep and narrow.
+  let distance = (plane.distanceToPoint(target) + camera.near) / -plane.normal.dot(direction);
+  const point = new THREE.Vector3();
+  for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+    point.set(x, y, z);
+    if (plane.distanceToPoint(point) < 0) point[axis] = -plane.constant / plane.normal[axis];
+    point.sub(target).applyQuaternion(inverse);
+    const span = Math.max(Math.abs(point.y), Math.abs(point.x) / camera.aspect);
+    distance = Math.max(distance, point.z + Math.max(camera.near * 2, 1.12 * span / slope));
+  }
+  camera.position.copy(target).addScaledVector(direction, distance);
+  camera.updateMatrixWorld();
+}
+
 /** Render bounded views from one revision without changing the editor camera. */
 export async function withModelCapture<T>(
   geometry: Geometry,
@@ -123,11 +141,20 @@ export async function withModelCapture<T>(
     const capture: ModelCapture = async (view, requestedCut) => {
       signal?.throwIfAborted();
       const cut = requestedCut ?? { axis: "z", position: 50, flipped: false };
-      const camera = createReferenceCamera(bounds, view, defaultOrientation(view, cut), null, view === "interior" ? interiorStation(geometry) : null);
+      const plane = requestedCut || view === "section" || view === "sectional-perspective" ? createSectionPlane(bounds, cut) : undefined;
+      const frame = bounds.clone();
+      if (plane && view === "sectional-perspective") {
+        const coordinate = -plane.constant / plane.normal[cut.axis];
+        if (plane.normal[cut.axis] > 0) frame.min[cut.axis] = coordinate;
+        else frame.max[cut.axis] = coordinate;
+      }
+      const camera = createReferenceCamera(frame, view, defaultOrientation(view, cut), null, view === "interior" ? interiorStation(geometry) : null);
       sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
       let cutSurface: THREE.Mesh | undefined;
-      if (requestedCut || view === "section" || view === "sectional-perspective") {
-        const plane = createSectionPlane(bounds, cut);
+      if (plane) {
+        if (view === "sectional-perspective" && camera.camera instanceof THREE.PerspectiveCamera) {
+          frameSection(camera.camera, camera.target, bounds, plane, cut.axis);
+        }
         const cap = buildSectionFaces(model.object, plane, bounds.getSize(new THREE.Vector3()).length() * 1e-6);
         cutSurface = new THREE.Mesh(cap, cutMaterial);
         scene.add(cutSurface);

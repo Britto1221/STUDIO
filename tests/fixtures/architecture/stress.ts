@@ -845,9 +845,13 @@ export const stressBenchmarks: StressBenchmark[] = [
         { id: "palace-plinth", label: "Sandstone Terrace Plinth", role: "plinth", kind: "extrude", level: 0, offset: 0.01, outline: [[-22, -20], [22, -20], [22, 20], [-22, 20]], height: 0.45, finish: { material: "sandstone" } },
         { id: "water-basin", label: "Courtyard Reflecting Pool", role: "landscape", kind: "extrude", level: 0, offset: 0.45, outline: [[-5, -3], [5, -3], [5, 3], [-5, 3]], height: 0.15, finish: { material: "glass", color: "#588b9c" } },
       ],
+      components: [
+        { type: "drum", label: "Durbar dome drum", at: [0, 9], level: 1, offset: 3.92, radius: 2.75, height: 1.25, count: 8,
+          arch: "pointed", finish: { material: "sandstone" } },
+      ],
       concepts: [
-        { concept: "chhatri", label: "Corner Chhatri", at: [12, 10], size: 2.6, level: 1, radial: 4, about: [0, 0], finish: { material: "marble" } },
-        { concept: "onion-dome", label: "Central Durbar Dome", at: [0, 9], size: 4.5, level: 1, finish: { material: "marble" } },
+        { concept: "chhatri", label: "Corner Chhatri", at: [12, 10], size: 2.6, level: 1, offset: 3.92, mirror: "xy", about: [0, 0], finish: { material: "marble" } },
+        { concept: "onion-dome", label: "Central Durbar Dome", at: [0, 9], size: 2.75, on: "Durbar dome drum", finish: { material: "marble" } },
         { concept: "jaali", label: "North Screen", at: [0, 12], length: 6, height: 2.6, level: 1, finish: { material: "marble" } },
       ],
       assumptions: [],

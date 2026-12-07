@@ -290,8 +290,11 @@ export function componentExtent(spec: ComponentSpec): { height: number; radius: 
     };
     case "ramp": return { height: spec.height + (spec.railing ? 1.0 : 0), radius: Math.hypot(spec.width / 2, spec.length / 2) };
     case "furniture": {
-      const span = spec.width * (spec.count ?? 1);
-      return { height: spec.height, radius: Math.hypot(span / 2, spec.depth / 2) };
+      const halfSpan = spec.width / 2 + 1.15 * spec.width * ((spec.count ?? 1) - 1) / 2;
+      const hasChair = spec.shape === "desk-chair" || spec.shape === "table-group" || spec.shape === "workstation";
+      const halfDepth = spec.depth / 2 + (hasChair ? 1.08 * Math.min(0.46, spec.depth * 0.85) : 0);
+      const height = hasChair ? Math.max(spec.height, Math.min(0.92, spec.height * 1.22)) : spec.height;
+      return { height, radius: Math.hypot(halfSpan, halfDepth) };
     }
     case "fixture": {
       const span = spec.width * (spec.count ?? 1);

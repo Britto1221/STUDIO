@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import polygon, { type Polygon } from "polygon-clipping";
 import type { Geometry } from "@/lib/vision/schemas";
 import { scaleUv, surfaceFactory, surfaceKind, tileSize, worldScaleBoxUv, type SurfaceKind } from "./pbr";
 import { convertGeometry } from "./units";
@@ -330,6 +331,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       cap.holes = (geometry.roof.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
       const roofCap = new THREE.ExtrudeGeometry(cap, { depth: 0.12, bevelEnabled: false }).rotateX(-Math.PI / 2);
       const mesh = solid(new THREE.Mesh(scaleUv(roofCap, tileSize(roofSurfaceKind)), roofMaterial), "roof");
+      mesh.userData.sectionSolid = true;
       mesh.position.y = wallTop;
       roof.add(mesh);
     } else {
@@ -338,13 +340,18 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       const min = Math.min(...stations), max = Math.max(...stations);
       const ridge = (min + max) / 2;
       const gable = geometry.roof.kind === "gable";
-      const faces = gable ? splitAtRidge(roofContour, ridge, axis) : [roofContour];
+      const outline: Polygon = [roofContour.map(({ x, y }) => [x, y]), ...(geometry.roof.holes ?? [])];
+      const faces = gable ? splitAtRidge(outline, ridge, axis) : [outline];
       const pitch = Math.tan(THREE.MathUtils.degToRad(geometry.roof.pitchDeg));
       const height = (v: THREE.Vector2) => wallTop + pitch * (gable ? Math.min(v[axis] - min, max - v[axis]) : v[axis] - min);
-      for (const face of faces) {
+      for (const [ring, ...inner] of faces) {
+        const face = ring.map(([x, y]) => new THREE.Vector2(x, y));
+        const holes = inner.map((hole) => hole.map(([x, y]) => new THREE.Vector2(x, y)));
+        const triangles = THREE.ShapeUtils.triangulateShape(face, holes);
+        const points = face.concat(...holes);
         const vertices: number[] = [];
-        for (const triangle of THREE.ShapeUtils.triangulateShape(face, []))
-          for (const index of triangle) vertices.push(face[index].x, height(face[index]), -face[index].y);
+        for (const triangle of triangles)
+          for (const index of triangle) vertices.push(points[index].x, height(points[index]), -points[index].y);
         const mesh = new THREE.BufferGeometry();
         mesh.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
         mesh.setAttribute("uv", new THREE.Float32BufferAttribute(vertices.flatMap((value, i) => (i % 3 === 1 ? [] : [value / tileSize("roof")])), 2));
@@ -469,7 +476,7 @@ export function buildSectionFaces(model: THREE.Group, plane: THREE.Plane, offset
   const u = plane.normal.x === 0 ? "x" : "z";
   const v = plane.normal.y === 0 ? "y" : "z";
   model.updateMatrixWorld(true);
-  model.traverse((node) => {
+  model.traverseVisible((node) => {
     if (node instanceof THREE.Mesh && node.userData.outline &&
       (node.userData.kind === "slab" || node.userData.kind === "wall") && node.userData.section !== false && plane.normal.y === 0) {
       outlineSection(node, plane, offset, positions);
@@ -660,25 +667,16 @@ function outlineSection(mesh: THREE.Mesh, plane: THREE.Plane, offset: number, po
   }
 }
 
-// Clip each floor triangle before raising its vertices. This also handles
-// concave floor polygons whose intersection with one roof slope is disconnected.
-function splitAtRidge(contour: THREE.Vector2[], ridge: number, axis: "x" | "y") {
-  function clip(points: THREE.Vector2[], above: boolean) {
-    const result: THREE.Vector2[] = [];
-    const inside = (point: THREE.Vector2) => above ? point[axis] >= ridge : point[axis] <= ridge;
-    for (let i = 0; i < points.length; i++) {
-      const a = points[(i + points.length - 1) % points.length], b = points[i];
-      if (inside(a) !== inside(b) && a[axis] !== ridge && b[axis] !== ridge) {
-        result.push(a.clone().lerp(b, (ridge - a[axis]) / (b[axis] - a[axis])));
-      }
-      if (inside(b)) result.push(b);
-    }
-    return result;
-  }
-  return THREE.ShapeUtils.triangulateShape(contour, []).flatMap((triangle) => {
-    const vertices = triangle.map((index) => contour[index]);
-    return [clip(vertices, true), clip(vertices, false)].filter((polygon) => polygon.length >= 3);
-  });
+/** Split the footprint before triangulation so each connected slope has a continuous boundary. */
+function splitAtRidge(outline: Polygon, ridge: number, axis: "x" | "y") {
+  const bounds = new THREE.Box2().setFromPoints(outline[0].map(([x, y]) => new THREE.Vector2(x, y)));
+  const half = (from: number, to: number): Polygon => {
+    const x0 = axis === "x" ? from : bounds.min.x, x1 = axis === "x" ? to : bounds.max.x;
+    const y0 = axis === "y" ? from : bounds.min.y, y1 = axis === "y" ? to : bounds.max.y;
+    return [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]];
+  };
+  return [...polygon.intersection(outline, half(bounds.min[axis], ridge)),
+    ...polygon.intersection(outline, half(ridge, bounds.max[axis]))];
 }
 
 /** Close the envelope between pitched roof planes and the tops of the exterior walls. */

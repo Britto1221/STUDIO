@@ -49,6 +49,12 @@ function vectorEdges(pdf: jsPDF, projection: ReturnType<ReturnType<typeof buildV
   pdf.path(projection.edges.flatMap(([a, b]) => [
     { op: "m", c: at([a[0], a[1]]) }, { op: "l", c: at([b[0], b[1]]) },
   ])).stroke();
+  if (projection.cutEdges.length) {
+    pdf.setDrawColor("#242424").setLineWidth(0.46);
+    pdf.path(projection.cutEdges.flatMap(([a, b]) => [
+      { op: "m", c: at([a[0], a[1]]) }, { op: "l", c: at([b[0], b[1]]) },
+    ])).stroke();
+  }
 }
 
 /** Two cuts through the ground footprint centre, labelled by the direction of the ground plan's longer span. */
@@ -115,7 +121,7 @@ function storeyModel(model: Geometry, level: Level, ground: boolean): Geometry {
   };
 }
 
-function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, width: number, height: number, site: boolean, options: DrawingOptions) {
+function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, width: number, height: number, site: boolean, options: DrawingOptions, signal: AbortSignal) {
   const onLevel = storeyElements(level);
   const walls = model.walls.filter((wall) => onLevel(wall.levelId, wall.base ?? 0));
   const slabs = (model.slabs ?? []).filter((slab) => slab.role !== "roof" &&
@@ -168,13 +174,18 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
   if (!site) {
     pdf.setDrawColor(colour ? "#8a7662" : "#686868").setFillColor(options.style === "furnished" ? "#ae977c" : colour ? "#d5c9b6" : "#ededed").setLineWidth(0.24);
     if (ground) for (const item of model.furniture) rectangle(item.x, item.y, item.w, item.d, item.rotation);
-    for (const form of model.forms ?? []) {
-      if (form.kind !== "component" || (form.component.type !== "furniture" && form.component.type !== "fixture") || !onLevel(form.levelId, form.base)) continue;
-      const { width: w, depth: d, count = 1 } = form.component;
-      for (let i = 0; i < count; i++) {
-        const rotation = form.rotation ?? 0;
-        const shift = (i - (count - 1) / 2) * w * (form.component.type === "furniture" ? 1.15 : 1), angle = rotation * Math.PI / 180;
-        rectangle(form.center[0] + shift * Math.cos(angle), form.center[1] + shift * Math.sin(angle), w, d, rotation);
+    const furnishingIds = (model.forms ?? []).filter((form) => form.kind === "component" &&
+      (form.component.type === "furniture" || form.component.type === "fixture") && onLevel(form.levelId, form.base)).map(({ id }) => id);
+    const planForms = new Set([...furnishingIds, ...stairForms.map(({ id }) => id)]);
+    if (planForms.size) {
+      const projection = buildVectorDrawingScene(model, planForms);
+      try {
+        const { min, max } = projection.bounds;
+        const cx = (min.x + max.x) / 2, cy = -(min.z + max.z) / 2;
+        pdf.setLineWidth(0.18);
+        for (const [a, b] of projection.project("top", undefined, signal).edges) polyline([[cx + a[0], cy + a[1]], [cx + b[0], cy + b[1]]]);
+      } finally {
+        projection.dispose();
       }
     }
     pdf.setDrawColor("#666666").setLineWidth(0.2);
@@ -209,16 +220,6 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
         [arrow[0] + dy * back / (2 * length), arrow[1] - dx * back / (2 * length)]]);
       pdf.setFontSize(8).text(up ? "UP" : "DOWN", ...at(path[0]), { baseline: "bottom" });
       pdf.setLineWidth(0.2);
-    }
-    if (stairForms.length) {
-      const projection = buildVectorDrawingScene(model, new Set(stairForms.map(({ id }) => id)));
-      try {
-        const { min, max } = projection.bounds;
-        const cx = (min.x + max.x) / 2, cy = -(min.z + max.z) / 2;
-        for (const [a, b] of projection.project("top").edges) polyline([[cx + a[0], cy + a[1]], [cx + b[0], cy + b[1]]]);
-      } finally {
-        projection.dispose();
-      }
     }
   }
   pdf.setLineWidth(0.35).setDrawColor("#292929").setFillColor(concept ? "#ffffff" : colour ? "#bfb9ac" : "#bababa");
@@ -375,13 +376,13 @@ export async function drawingSetPdf(input: Geometry, title: string, size: SheetS
   const levels: Level[] = model.levels?.length ? model.levels.toSorted((a, b) => a.base - b.base) : [{ name: "Ground floor", base: 0 }];
   for (const [index, level] of levels.entries()) {
     sheet(`${level.name || `Level ${index + 1}`} plan`, `Model level +${level.base.toFixed(2)} m`);
-    floorPlan(pdf, model, level, index === 0, width, height, false, options);
+    floorPlan(pdf, model, level, index === 0, width, height, false, options, signal);
   }
   if (model.siteEvidence || model.slabs?.some(({ role, base }) => role === "site" && Math.abs(base - levels[0].base) < 0.001) ||
     siteLinework(model, levels[0]).length || options.northDeg !== undefined) {
     sheet("Site context plan", model.siteEvidence ? `Survey evidence: ${model.siteEvidence.source}` :
       "Modelled ground and outdoor areas. Parcel limits and survey data are unspecified.");
-    floorPlan(pdf, model, levels[0], true, width, height, true, options);
+    floorPlan(pdf, model, levels[0], true, width, height, true, options, signal);
   }
   const hasRoof = model.roof.kind !== "none" || model.slabs?.some(({ role }) => role === "roof") || model.forms?.some(({ role }) => role === "roof");
   const nativePitch = (model.roof.kind === "gable" || model.roof.kind === "shed") &&
@@ -437,10 +438,16 @@ export async function drawingSetPdf(input: Geometry, title: string, size: SheetS
           const datums = new Map([0, ...levels.map(({ base }) => base)].map((base) => [base, ""]));
           if (drawing.roofHeight !== undefined && Math.abs(drawing.roofHeight - modelHeight) > 0.05) datums.set(drawing.roofHeight, "ROOF ");
           datums.set(modelHeight, "TOP ");
-          for (const [elevation, label] of datums) {
-            const [, y] = at([0, projection.datumY + elevation]);
-            pdf.line(width - 25, y, width - 23, y);
-            pdf.text(`${label}+${elevation.toFixed(2)} m`, width - 16, y - 1, { align: "right" });
+          const labels = [...datums].sort(([a], [b]) => b - a);
+          let baseline = 34;
+          for (const [index, [elevation, label]] of labels.entries()) {
+            const [right, y] = at([projection.width / 2 / 1.08, projection.datumY + elevation]);
+            const rail = width - 25;
+            const textY = Math.max(baseline, Math.min(height - 26 - (labels.length - index - 1) * 4, y));
+            pdf.setLineWidth(0.13).line(Math.min(right + 1, rail - 2), y, rail - 2, y);
+            pdf.line(rail - 2, y, rail, textY);
+            pdf.text(`${label}${elevation >= 0 ? "+" : ""}${elevation.toFixed(2)} m`, rail + 1.2, textY, { baseline: "middle" });
+            baseline = textY + 4;
           }
           if (projection.visibleFinishes.length) pdf.text(`Visible assigned finishes: ${projection.visibleFinishes.join(", ")}`, width - 16, height - 12,
             { align: "right", maxWidth: width / 2 });

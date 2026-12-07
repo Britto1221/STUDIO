@@ -71,6 +71,28 @@ function meshes(spec: ComponentSpec) {
   return buildComponent(spec, 1).build(() => new THREE.MeshStandardMaterial(), "c", "test");
 }
 
+it.each([
+  { type: "furniture", shape: "bookshelf", width: 2.2, depth: 0.45, height: 2.1 },
+  { type: "furniture", shape: "bed", width: 1.65, depth: 2.1, height: 1 },
+  { type: "landscape", shape: "tree", height: 5.5, radius: 1.6 },
+] satisfies ComponentSpec[])("adds geometric detail to $shape without changing its authored size or selection", (spec) => {
+  const material = new THREE.MeshStandardMaterial();
+  const pairs = [2, 4].map((detail) => buildComponent(spec, 1, detail).build(() => material, "editable-component", spec.type));
+  const vertices = (parts: THREE.Mesh[]) => parts.reduce((total, { geometry }) => total + geometry.getAttribute("position").count, 0);
+  try {
+    expect(vertices(pairs[1])).toBeGreaterThan(vertices(pairs[0]));
+    for (const parts of pairs) {
+      const box = new THREE.Box3().setFromObject(new THREE.Group().add(...parts));
+      expect(box.min.y).toBeCloseTo(0);
+      expect(box.max.y).toBeLessThanOrEqual(spec.height + 1e-6);
+      expect(parts.every(({ userData }) => userData.id === "editable-component")).toBe(true);
+    }
+  } finally {
+    pairs.flat().forEach(({ geometry }) => geometry.dispose());
+    material.dispose();
+  }
+});
+
 /** Edges used by exactly one triangle: zero for a closed solid. */
 function openEdges(geometry: THREE.BufferGeometry) {
   const position = geometry.getAttribute("position");

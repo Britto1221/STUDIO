@@ -101,7 +101,7 @@ function describeMapping(mapping: GeometryMapping): string {
     case "component": {
       const fields = Object.entries(mapping.preset).filter(([, v]) => v !== undefined && v !== null)
         .map(([k, v]) => `${k} ${Array.isArray(v) ? JSON.stringify(v) : v}`).join(", ");
-      return `component ${mapping.type}${fields ? ` (${fields})` : ""}`;
+      return `component ${mapping.type}${fields ? ` (${fields})` : ""}${mapping.sizeMeans ? `. Concept size is the ${mapping.sizeMeans} in metres.` : ""}`;
     }
     case "recipe": return `concept recipe, size = ${mapping.sizeMeans} (≈${mapping.size} m): ${mapping.parts.map((p) => `${p.label} = ${p.type}${p.on ? ` on ${mapping.parts.find((q) => q.key === p.on)?.label}` : ""}`).join("; ")}`;
     case "form": return `${mapping.form}: ${mapping.how}`;
@@ -259,7 +259,7 @@ function scaleWire(preset: WireLike, k: number): WireLike {
 
 export type ConceptUse = {
   concept: string; label: string; at: [number, number];
-  /** Characteristic size in metres for a recipe (its sizeMeans), or a uniform scale for a single component preset. */
+  /** Characteristic size in metres when the mapping defines one, otherwise a preset multiplier. */
   size?: number; rotation?: number; level?: number; offset?: number; on?: string; assembly?: string;
   mirror?: "none" | "x" | "y" | "xy"; radial?: number; about?: [number, number];
   /** Named choices that override the preset: arch shape, dome profile, column order, pattern. */

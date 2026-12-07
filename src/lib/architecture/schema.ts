@@ -31,7 +31,7 @@ export type RecipePart = z.infer<typeof RecipePart>;
 
 export const GeometryMapping = z.discriminatedUnion("kind", [
   /** One parametric component; preset lengths are in metres for a typical instance. */
-  z.object({ kind: z.literal("component"), type: z.enum(COMPONENT_TYPES), preset, size: z.number().positive().optional() }),
+  z.object({ kind: z.literal("component"), type: z.enum(COMPONENT_TYPES), preset, size: z.number().positive().optional(), sizeMeans: text(60).optional() }),
   /** A hierarchical assembly of components, scaled by a characteristic size (metres) the user or planner gives. */
   z.object({ kind: z.literal("recipe"), size: z.number().positive(), sizeMeans: text(60), parts: z.array(RecipePart).min(2).max(8) }),
   z.object({ kind: z.literal("form"), form: z.enum(["sweep", "loft", "revolve", "extrude", "mesh"]), how: text(220) }),

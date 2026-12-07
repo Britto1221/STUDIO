@@ -1,4 +1,5 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   archBulge, archCurve, archRise, drumSides, seatsInRow, type ArchShape, type ComponentSpec, type SeatingSpec,
@@ -20,6 +21,7 @@ class Parts {
     if (matrix) geometry.applyMatrix4(matrix);
     const key = `${slot}|${solid ? 1 : 0}`;
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (flat !== geometry) geometry.dispose();
     for (const name of Object.keys(flat.attributes)) if (!["position", "normal", "uv"].includes(name)) flat.deleteAttribute(name);
     if (!flat.getAttribute("normal")) flat.computeVertexNormals();
     if (!flat.getAttribute("uv")) flat.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(flat.getAttribute("position").count * 2), 2));
@@ -31,12 +33,12 @@ class Parts {
     for (const [key, list] of this.items) {
       const [slot, solid] = key.split("|");
       const merged = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (list.length > 1) list.forEach((geometry) => geometry.dispose());
       if (!merged) continue;
       const mesh = new T.Mesh(merged, materials(slot as ComponentSlot));
       mesh.castShadow = slot !== "glass";
-      if (slot === "glass") mesh.userData.section = false;
       mesh.receiveShadow = true;
-      mesh.userData = { kind: role, id, sectionSolid: solid === "1", slot };
+      mesh.userData = { kind: role, id, sectionSolid: solid === "1", slot, ...(slot === "glass" ? { section: false } : {}) };
       meshes.push(mesh);
     }
     return meshes;
@@ -178,7 +180,7 @@ function mouldingSection(profile: string, s: number): Profile {
 // ------------------------------------------------------------------ builders
 
 /** Build one component in its local frame. The caller places and orients the group. */
-export function buildComponent(spec: ComponentSpec, tile: number): Parts {
+export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): Parts {
   const parts = new Parts();
   const segmentsFor = (radius: number) => Math.max(24, Math.min(96, Math.ceil(radius * 24)));
   switch (spec.type) {
@@ -888,39 +890,57 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
           parts.add("body", box(w, 0.06, d, tile), at(cx, h * 0.48, 0));
           for (const sx of [-1, 1]) parts.add("metal", box(0.06, h * 0.45, d * 0.8, tile), at(cx + sx * (w * 0.4), h * 0.225, 0));
         } else if (spec.shape === "bookshelf") {
-          const shelves = Math.max(3, Math.round(h / 0.38));
-          for (const sx of [-1, 1]) parts.add("body", box(0.04, h, d, tile), at(cx + sx * (w / 2 - 0.02), h / 2, 0));
-          parts.add("body", box(w, h, 0.03, tile), at(cx, h / 2, -d / 2 + 0.015));
-          for (let s = 0; s <= shelves; s++) parts.add("body", box(w, 0.035, d, tile), at(cx, (h - 0.035) * s / shelves + 0.02, 0));
+          const shelves = T.MathUtils.clamp(Math.round(h / 0.38), 2, 24);
+          const board = Math.min(0.035, w * 0.12, d * 0.12, h / (shelves * 5));
+          const spacing = (h - board) / shelves;
+          for (const sx of [-1, 1]) parts.add("body", box(board, h, d, tile), at(cx + sx * (w - board) / 2, h / 2, 0));
+          parts.add("body", box(w - 2 * board, h, board, tile), at(cx, h / 2, -(d - board) / 2));
+          for (let s = 0; s <= shelves; s++) {
+            parts.add("body", box(w - 2 * board, board, d - board, tile), at(cx, spacing * s + board / 2, board / 2));
+            if (detail < 3 || s === shelves) continue;
+            const books = T.MathUtils.clamp(Math.floor((w - 2 * board) / 0.036), 2, 32);
+            const stride = (w - 2 * board) / books;
+            for (let b = 0; b < books; b++) {
+              const variation = (s * 7 + b * 3 + i) % 11;
+              if (variation > 8) continue;
+              const bookH = Math.min(0.34, (spacing - board) * (0.55 + variation * 0.044));
+              const bookD = Math.min(0.27, (d - board) * (0.60 + variation * 0.027));
+              parts.add(variation % 3 ? "accent" : "body", box(stride * (0.67 + 0.032 * variation), bookH, bookD, tile),
+                at(cx - w / 2 + board + stride * (b + 0.5), spacing * s + board + bookH / 2, d / 2 - bookD * 0.6));
+            }
+          }
         } else if (spec.shape === "reception-counter") {
           parts.add("body", box(w, h * 0.72, d, tile), at(cx, h * 0.36, 0));
           parts.add("accent", box(w * 1.04, 0.06, d * 0.45, tile), at(cx, h - 0.03, d * 0.25));
           parts.add("body", box(w, h * 0.28, 0.08, tile), at(cx, h * 0.86, d * 0.35));
         } else if (spec.shape === "bed") {
           parts.add("body", box(w, h * 0.4, d, tile), at(cx, h * 0.2, 0));
-          parts.add("accent", box(w * 0.94, h * 0.35, d * 0.92, tile), at(cx, h * 0.52, d * 0.02));
-          parts.add("body", box(w, h, 0.08, tile), at(cx, h / 2, -d / 2 + 0.04));
+          const headboard = Math.min(0.08, d * 0.12);
+          parts.add("accent", detail >= 3 ? new RoundedBoxGeometry(w * 0.94, h * 0.32, d * 0.90, 2, 0.045)
+            : box(w * 0.94, h * 0.32, d * 0.90, tile), at(cx, h * 0.56, d * 0.045));
+          parts.add("body", box(w, h, headboard, tile), at(cx, h / 2, -(d - headboard) / 2));
+          if (detail >= 3) for (const side of [-1, 1]) {
+            parts.add("accent", new RoundedBoxGeometry(w * 0.40, h * 0.17, d * 0.22, 2, 0.055),
+              at(cx + side * w * 0.22, h * 0.80, -d * 0.245));
+          }
         } else if (spec.shape === "exhibition-plinth") {
           parts.add("body", box(w, h * 0.55, d, tile), at(cx, h * 0.275, 0));
           parts.add("glass", box(w * 0.94, h * 0.45, d * 0.94, tile), at(cx, h * 0.775, 0), false);
         } else {
           // desk-chair, table-group, workstation
-          const topH = h;
-          parts.add("body", box(w, 0.05, d, tile), at(cx, topH - 0.025, 0));
+          const top = Math.min(0.05, h * 0.12);
+          const leg = Math.min(0.05, w * 0.12, d * 0.12);
+          parts.add("body", detail >= 3 ? new RoundedBoxGeometry(w, top, d, 1, 0.012) : box(w, top, d, tile), at(cx, h - top / 2, 0));
           for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-            parts.add("metal", box(0.05, topH - 0.05, 0.05, tile), at(cx + sx * (w / 2 - 0.06), (topH - 0.05) / 2, sz * (d / 2 - 0.06)));
+            parts.add("metal", box(leg, h - top, leg, tile), at(cx + sx * (w / 2 - leg), (h - top) / 2, sz * (d / 2 - leg)));
           }
-          if (spec.shape === "desk-chair" || spec.shape === "workstation") {
-            const chairZ = d * 0.55;
-            parts.add("accent", box(0.46, 0.06, 0.44, tile), at(cx, 0.45, chairZ));
-            parts.add("accent", box(0.44, 0.42, 0.05, tile), at(cx, 0.68, chairZ + 0.2));
-            parts.add("metal", new T.CylinderGeometry(0.03, 0.16, 0.42, 8).translate(0, 0.21, 0), at(cx, 0, chairZ));
-          }
-          if (spec.shape === "table-group") {
-            for (const side of [-1, 1]) {
-              parts.add("accent", box(0.45, 0.06, 0.42, tile), at(cx, 0.45, side * (d / 2 + 0.3)));
-              parts.add("accent", box(0.45, 0.4, 0.05, tile), at(cx, 0.66, side * (d / 2 + 0.5)));
-            }
+          const chairH = Math.min(0.92, h * 1.22);
+          const chairW = Math.min(0.46, w * 0.9);
+          const chairD = Math.min(0.46, d * 0.85);
+          for (const side of spec.shape === "table-group" ? [-1, 1] : [1]) {
+            const pose = at(cx, 0, side * (d / 2 + chairD * 0.58), side === 1 ? Math.PI : 0);
+            parts.add("accent", chairGeometry(chairW, chairD, chairH, tile, detail >= 2), pose);
+            if (detail >= 2) parts.add("metal", chairFrame(chairW, chairD, chairH, tile), pose);
           }
         }
       }
@@ -976,7 +996,25 @@ export function buildComponent(spec: ComponentSpec, tile: number): Parts {
           const trunkH = spec.height * 0.45;
           parts.add("body", new T.CylinderGeometry(trunkR * 0.72, trunkR * 1.15, trunkH, 10).translate(0, trunkH / 2, 0), at(cx, 0, 0));
           const canopyH = spec.height - trunkH;
-          parts.add("accent", new T.DodecahedronGeometry(r, 1).scale(1, canopyH / (2 * r), 1).translate(0, trunkH + canopyH * 0.48, 0), at(cx, 0, 0));
+          if (detail < 3) {
+            parts.add("accent", new T.DodecahedronGeometry(r, 1).scale(1, canopyH / (2 * r), 1), at(cx, trunkH + canopyH * 0.48, 0));
+          } else {
+            const crown = (radius: number, height: number) =>
+              new T.IcosahedronGeometry(1, detail === 4 ? 3 : 1).scale(radius, height, radius);
+            parts.add("accent", crown(r * 0.53, canopyH * 0.41), at(cx, trunkH + canopyH * 0.58, 0));
+            const start = new T.Vector3(0, trunkH * 0.76, 0);
+            for (let branch = 0; branch < 6; branch++) {
+              const angle = branch * Math.PI / 3 + i * 0.57;
+              const spread = r * (0.40 + (branch % 3) * 0.07);
+              const end = new T.Vector3(Math.cos(angle) * spread, trunkH + canopyH * (0.31 + 0.09 * (branch % 3)), Math.sin(angle) * spread);
+              const direction = end.clone().sub(start);
+              const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), direction.clone().normalize());
+              const midpoint = start.clone().lerp(end, 0.5);
+              parts.add("body", new T.CylinderGeometry(trunkR * 0.19, trunkR * 0.44, direction.length(), 7)
+                .applyQuaternion(rotation).translate(midpoint.x, midpoint.y, midpoint.z), at(cx, 0, 0));
+              parts.add("accent", crown(r * (0.42 - 0.045 * (branch % 3)), canopyH * 0.28), at(cx + end.x, end.y + canopyH * 0.09, end.z));
+            }
+          }
         } else if (spec.shape === "water-basin") {
           const rim = Math.min(0.35, Math.min(w, d) * 0.08);
           for (const side of [-1, 1]) {
@@ -1189,7 +1227,7 @@ export function buildComponentMeshes(spec: ComponentSpec, place: { center: [numb
   chairs?: Map<string, T.BufferGeometry>): T.Group {
   const group = new T.Group();
   const parts = spec.type === "seating" ? buildSeating(spec, materials, tile, id, detail, chairs)
-    : buildComponent(spec, tile).build(materials, id, role);
+    : buildComponent(spec, tile, detail).build(materials, id, role);
   group.add(...parts);
   group.position.set(place.center[0], place.base, -place.center[1]);
   group.rotation.y = T.MathUtils.degToRad(place.rotation);

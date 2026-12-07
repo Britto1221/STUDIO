@@ -12,17 +12,20 @@ import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "
 import { compileConstruction } from "@/lib/vision/construction";
 import { applyOperations, type ModelOperation } from "@/lib/model/operations";
 import { exportModelGlb } from "@/features/vision/export/model";
+import { drawingSetPdf } from "@/features/vision/sheets/drawing-set";
 import type { Geometry } from "@/lib/vision/schemas";
 import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
 import { completionBenchmarks } from "../fixtures/architecture/completion";
 import { compositionBenchmarks } from "../fixtures/architecture/composition";
 import { stressBenchmarks } from "../fixtures/architecture/stress";
 import { heldOutGeneralisationCases } from "../fixtures/architecture/generalisation";
+import { furnishedResidence, furnishedLibrary } from "../fixtures/architecture/furnished";
 
 const benchmarks = [
   ...historical,
   ...completionBenchmarks,
   ...compositionBenchmarks,
+  furnishedResidence, furnishedLibrary,
   ...stressBenchmarks.map((b) => ({ id: b.id, name: b.label, sources: 0, plan: b.plan })),
   ...heldOutGeneralisationCases.map((b) => ({ id: b.id, name: b.label, sources: 0, plan: b.plan })),
 ];
@@ -65,7 +68,7 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   // The 3D studio's own exposure and environment strength, so a sheet shows what the student sees.
   scene.environmentIntensity = ENVIRONMENT_INTENSITY[presentation];
   renderer.toneMappingExposure = MODEL_PRESENTATIONS[presentation].exposure;
-  const { object, roof, ceiling, ready } = buildReferenceScene(model, { textures: true, relief: true, detail, library: presentation === "realistic" ? LIBRARY : undefined });
+  const { object, roof, ceiling, ready, materials, textures } = buildReferenceScene(model, { textures: true, relief: true, detail, library: presentation === "realistic" ? LIBRARY : undefined });
   await ready();
   if (presentation !== "realistic") scene.background = new THREE.Color(MODEL_PRESENTATIONS[presentation].background);
   else if (environments.get("outdoor")) { scene.background = environments.get("outdoor")!; scene.backgroundIntensity = 0.8; }
@@ -83,7 +86,21 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   ground.position.y = bounds.min.y - 0.01;
   ground.receiveShadow = true;
   scene.add(ground);
-  return { scene, bounds, roof, ceiling };
+  return { scene, bounds, roof, ceiling, object, dispose() {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const usedMaterials = new Set(materials);
+    scene.traverse((node) => {
+      if (node instanceof THREE.Mesh) {
+        geometries.add(node.geometry);
+        (Array.isArray(node.material) ? node.material : [node.material]).forEach((material) => usedMaterials.add(material));
+      }
+      if (node instanceof THREE.InstancedMesh) node.dispose();
+      if (node instanceof THREE.DirectionalLight) node.shadow.dispose();
+    });
+    geometries.forEach((geometry) => geometry.dispose());
+    usedMaterials.forEach((material) => material.dispose());
+    textures.forEach((texture) => texture.dispose());
+  } };
 }
 
 function shootScene(scene: THREE.Scene, camera: THREE.Camera, presentation: ModelPresentation, width: number, height: number) {
@@ -162,12 +179,15 @@ function shoot(scene: THREE.Scene, camera: THREE.Camera, width: number, height: 
   const ao = new GTAOPass(scene, camera, width, height);
   ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1.2, samples: 16 });
   composer.addPass(ao);
-  composer.addPass(new OutputPass());
+  const output = new OutputPass();
+  composer.addPass(output);
   composer.render();
   const out = document.createElement("canvas");
   out.width = width;
   out.height = height;
   out.getContext("2d")!.drawImage(renderer.domElement, 0, 0);
+  ao.dispose();
+  output.dispose();
   composer.dispose();
   return out;
 }
@@ -412,9 +432,10 @@ function architectural(bounds: THREE.Box3, aspect: number, azimuth: number, heig
 type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section" | "roof-off";
 /** One full-size presentation image with ambient occlusion: the student's render, not a contact-sheet cell. */
 async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500) {
+  const start = performance.now();
   const { result } = compiled(id);
   const model = result.geometry!;
-  const { scene, bounds, roof, ceiling } = await stage(model, presentation, 4);
+  const { scene, bounds, roof, ceiling, object, dispose } = await stage(model, presentation, 4);
   const size = bounds.getSize(new THREE.Vector3());
   const span = Math.max(size.x, size.z);
   const centre = bounds.getCenter(new THREE.Vector3());
@@ -447,7 +468,27 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
         : close(0.22, 0.25, 7, 0.42)(model, bounds, width / height);
   const canvas = shootScene(scene, camera, presentation, width, height);
   renderer.localClippingEnabled = false;
-  return { image: canvas.toDataURL("image/jpeg", 0.9) };
+  let triangles = 0;
+  object.traverseVisible((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const vertices = node.geometry.index?.count ?? node.geometry.getAttribute("position").count;
+    triangles += vertices / 3 * (node instanceof THREE.InstancedMesh ? node.count : 1);
+  });
+  const image = canvas.toDataURL("image/jpeg", 0.9);
+  dispose();
+  return { image, milliseconds: Math.round(performance.now() - start), width, height, triangles };
 }
 
-Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb, studioHero: hero });
+async function drawings(id: string, perspectives: boolean) {
+  const { benchmark, result } = compiled(id);
+  const blob = await drawingSetPdf(result.geometry!, benchmark.name, "A3", "landscape", new AbortController().signal,
+    { style: "furnished", perspectives });
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb, studioHero: hero, studioDrawings: drawings });

@@ -166,7 +166,7 @@ export const ELEMENTS: Concept[] = [
   dome("half-dome", "Semidome", ["half dome", "half-dome", "semi-dome", "semi dome", "conch", "exedra dome", "apse dome"], "Half a dome, closing an apse or exedra, or extending a central dome along an axis as in Byzantine and Ottoman mosques.",
     { kind: "component", type: "dome", preset: { shape: "hemispherical", radius: 7, rise: 7, half: true } }, { styles: ["byzantine", "ottoman", "classical-roman", "renaissance"], relations: { restsOn: ["arcade"] }, parameters: ["radius", "rise", "rotation (its open face points back)"] }),
   dome("onion-dome", "Onion dome", ["bulbous dome", "onion-shaped dome", "bulb dome", "mughal dome"], "A dome swelling wider than its base before tapering to a point, like an onion.",
-    { kind: "component", type: "dome", preset: { shape: "onion", radius: 8, rise: 11, finial: 3 } }, { styles: ["mughal", "indo-saracenic", "rajput"], relations: { restsOn: ["dome-drum"], supports: ["finial"] }, parameters: ["radius", "rise", "finial"] }),
+    { kind: "component", type: "dome", size: 8, sizeMeans: "springing radius", preset: { shape: "onion", radius: 8, rise: 11, finial: 3 } }, { styles: ["mughal", "indo-saracenic", "rajput"], relations: { restsOn: ["dome-drum"], supports: ["finial"] }, parameters: ["radius", "rise", "finial"] }),
   dome("pointed-dome", "Pointed dome", ["ogival dome", "tall dome"], "A dome whose section is a pointed arch, rising higher than its radius to a crown.",
     { kind: "component", type: "dome", preset: { shape: "pointed", radius: 8, rise: 11 } }, { styles: ["persian", "islamic"] }),
   dome("ribbed-dome", "Ribbed dome", ["melon dome", "fluted dome", "dome with ribs"], "A dome articulated by radiating ribs from base to crown.",

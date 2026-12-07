@@ -33,14 +33,28 @@ await page.route(/^http:\/\/studio\.local\/(materials|environments)\/[a-z0-9_/]+
 await page.goto("http://studio.local/");
 await page.addScriptTag({ path: path.join(bundleDir, "render.js") });
 const ids = only.length ? only : await page.evaluate(() => window.studioBenchmarks);
+if (process.env.DRAWINGS === "1") {
+  for (const id of ids) {
+    const image = await page.evaluate((id) => window.studioDrawings(id, true), id);
+    await writeFile(path.join(out, `${id}.drawings.pdf`), Buffer.from(image.split(",")[1], "base64"));
+    console.log(id, "furnished drawings");
+  }
+  await browser.close();
+  process.exit(0);
+}
 if (process.env.HERO) {
   // Full-size presentation renders only: HERO=clay,realistic writes <id>.hero-<kind>-<presentation>.jpg.
   const presentations = process.env.HERO.split(",");
+  const size = process.env.HERO_SIZE?.split("x").map(Number) ?? [2400, 1500];
+  const report = [];
   for (const id of ids) for (const presentation of presentations) for (const kind of (process.env.HERO_KINDS ?? "perspective,eye,detail,entrance").split(",")) {
-    const { image } = await page.evaluate(([id, kind, presentation]) => window.studioHero(id, kind, presentation), [id, kind, presentation]);
+    const { image, ...stats } = await page.evaluate(([id, kind, presentation, width, height]) =>
+      window.studioHero(id, kind, presentation, width, height), [id, kind, presentation, ...size]);
     await writeFile(path.join(out, `${id}.hero-${kind}-${presentation}.jpg`), Buffer.from(image.split(",")[1], "base64"));
-    console.log(id, kind, presentation);
+    report.push({ id, kind, presentation, ...stats });
+    console.log(id, kind, presentation, JSON.stringify(stats));
   }
+  await writeFile(path.join(out, "hero-report.json"), JSON.stringify(report, null, 2));
   await browser.close();
   process.exit(0);
 }
