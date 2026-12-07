@@ -13,6 +13,29 @@ const measured = { input_tokens: 10, output_tokens: 5, output_tokens_details: { 
 const count = (input_tokens = 100) => Response.json({ input_tokens });
 const output = (usage: unknown, items: object[] = []) => Response.json({ status: "completed", model: LUNA_SINGLE.model, service_tier: "default", output: items, usage });
 
+it("retains an incomplete response reservation and preserves capacity for a later phase", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "studio-luna-continuation-"));
+  const limits = { attempts: 4, phaseAttempts: 1, failureLimit: 3, durationMs: 60_000 };
+  const send = vi.fn<Parameters<typeof openLunaSingleAdapter>[1]>()
+    .mockResolvedValueOnce(count()).mockResolvedValueOnce(Response.json({ status: "incomplete", model: LUNA_SINGLE.model,
+      service_tier: "default", output: [{ type: "function_call", name: "create_architectural_program", call_id: "draft", arguments: '{"plan":' }] }))
+    .mockResolvedValueOnce(count()).mockResolvedValueOnce(output(undefined));
+  let adapter = openLunaSingleAdapter(directory, send, 150_000_000, { limits, phase: "planning" });
+  try {
+    const incomplete = await adapter.generate(body);
+    expect(await incomplete.json()).toMatchObject({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [] } }] });
+    expect((await adapter.generate(body)).status).toBe(429);
+    expect(adapter.status()).toMatchObject({ calls: 1, reservedNanodollars: 4_519_400 });
+    adapter.close();
+    adapter = openLunaSingleAdapter(directory, send, 150_000_000, { limits, phase: "envelope" });
+    expect((await adapter.generate(body)).status).toBe(200);
+    expect(adapter.status()).toMatchObject({ calls: 2, reservedNanodollars: 9_038_800 });
+  } finally {
+    adapter.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 it("charges every retry, reconciles measured tokens, retains missing usage and reopens the same ledger", async () => {
   const directory = mkdtempSync(join(tmpdir(), "studio-luna-budget-"));
   const cap = 9_030_000;

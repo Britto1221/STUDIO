@@ -12,9 +12,11 @@ export async function runLunaStudioTurn(options: {
   message: string;
   send: Parameters<typeof openLunaSingleAdapter>[1];
   setAuth: (database: SupabaseClient, userId: string) => void;
+  ceiling?: number;
+  execution?: Parameters<typeof openLunaSingleAdapter>[3];
   signal?: AbortSignal;
 }) {
-  const ledger = openLunaSingleAdapter(options.directory, options.send);
+  const ledger = openLunaSingleAdapter(options.directory, options.send, options.ceiling, options.execution);
   let mock: Awaited<ReturnType<typeof startMockSupabase>> | undefined;
   try {
     options.signal?.throwIfAborted();

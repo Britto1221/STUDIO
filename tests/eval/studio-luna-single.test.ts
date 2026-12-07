@@ -1,15 +1,45 @@
 import { join } from "node:path";
+import { appendFileSync, cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 import { runLunaStudioTurn } from "./support/luna-single-workflow";
+import { LUNA_CONTINUATION } from "./support/luna-single-adapter";
 
 const auth = vi.hoisted(() => ({ database: null as SupabaseClient | null, id: "" }));
 vi.mock("@/lib/supabase/server", () => ({ currentUser: async () => ({ id: auth.id }), supabaseServer: async () => auth.database }));
 
+it.skipIf(process.env.STUDIO_LUNA_CONTINUATION_REPLAY !== "1")("reopens the actual selected library using a controlled provider", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "luna-continuation-replay-"));
+  try {
+    cpSync(join(process.cwd(), "test-results", "studio-luna-continuation", "studio-db"), join(directory, "studio-db"), { recursive: true });
+    let generations = 0;
+    const { turn } = await runLunaStudioTurn({ directory, message: "Plan the functional rooms and vertical circulation for the saved design.",
+      ceiling: 150_000_000, execution: { limits: LUNA_CONTINUATION, phase: "planning" },
+      setAuth: (database, id) => { auth.database = database; auth.id = id; },
+      send: async (path, body) => {
+        if (path) return Response.json({ input_tokens: 100 });
+        const request = JSON.stringify(body);
+        expect(request).toContain("add_stair");
+        expect(request).not.toContain('"name":"explore_architectural_concepts"');
+        if (generations++) expect(request).toContain("24 walls");
+        const output = generations === 1 ? [{ type: "function_call", name: "inspect_geometry", call_id: "baseline_check", arguments: "{}" }]
+          : [{ type: "message", content: [{ type: "output_text", text: "Reviewed the saved baseline." }] }];
+        return Response.json({ status: "completed", model: "gpt-6-luna", service_tier: "default", output });
+      },
+    });
+    expect(generations).toBe(2);
+    expect(turn.assistantMessage.toolCalls).toContainEqual(expect.objectContaining({ name: "inspect_geometry", status: "ok" }));
+    expect(turn.assistantMessage.errorCode).toBeNull();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60_000);
+
 it.skipIf(process.env.STUDIO_LUNA_SINGLE_LIVE !== "1")("runs one authorised turn of the independent Studio library evaluation", async () => {
   const key = process.env.OPENAI_API_KEY;
   const message = process.env.STUDIO_LUNA_SINGLE_MESSAGE?.trim();
-  if (process.env.STUDIO_LUNA_SINGLE_APPROVED_USD !== "0.45" || !key || !message) {
+  if (process.env.STUDIO_LUNA_SINGLE_APPROVED_USD !== "0.25" || !key || !message) {
     throw new Error("This live evaluation requires explicit authorisation, a configured credential and the next user message.");
   }
   const network = globalThis.fetch;
@@ -18,7 +48,7 @@ it.skipIf(process.env.STUDIO_LUNA_SINGLE_LIVE !== "1")("runs one authorised turn
   process.once("SIGINT", stop);
   try {
     const { turn, ledger } = await runLunaStudioTurn({ directory: join(process.cwd(), "test-results", "studio-luna-single"),
-      message, signal: controller.signal,
+      message, ceiling: 250_000_000, signal: controller.signal,
       setAuth: (database, id) => { auth.database = database; auth.id = id; },
       send: (path, body, signal) => network(`https://api.openai.com/v1/responses${path}`, {
         method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -28,6 +58,44 @@ it.skipIf(process.env.STUDIO_LUNA_SINGLE_LIVE !== "1")("runs one authorised turn
     expect(turn.conversationId).toBeTruthy();
     console.log(JSON.stringify({ conversationId: turn.conversationId, text: turn.assistantMessage.content,
       error: turn.assistantMessage.errorCode, tools: turn.assistantMessage.toolCalls, artifactId: turn.savedArtifactId, ledger }));
+  } finally {
+    process.off("SIGINT", stop);
+  }
+}, 120_000);
+
+it.skipIf(process.env.STUDIO_LUNA_CONTINUATION_LIVE !== "1")("runs one separately authorised Monsoon Courtyard continuation turn", async () => {
+  const key = process.env.OPENAI_API_KEY;
+  const message = process.env.STUDIO_LUNA_SINGLE_MESSAGE?.trim();
+  const phase = process.env.STUDIO_LUNA_CONTINUATION_PHASE;
+  const directory = join(process.cwd(), "test-results", "studio-luna-continuation");
+  if (process.env.STUDIO_LUNA_CONTINUATION_APPROVED_USD !== "0.15" || !key || !message || !phase ||
+      !["planning", "envelope", "site", "review"].includes(phase) || !existsSync(join(directory, "studio-db", "PG_VERSION"))) {
+    throw new Error("Continuation requires new spending authorisation, a copied Studio database, a stage and a user message.");
+  }
+  const network = globalThis.fetch;
+  const trace = join(directory, "provider-trace.jsonl");
+  const controller = new AbortController();
+  const stop = () => controller.abort(new Error("The continuation was interrupted."));
+  process.once("SIGINT", stop);
+  try {
+    const { turn, ledger } = await runLunaStudioTurn({ directory, message, ceiling: 150_000_000, signal: controller.signal,
+      execution: { limits: LUNA_CONTINUATION, phase },
+      setAuth: (database, id) => { auth.database = database; auth.id = id; },
+      send: async (path, body, signal) => {
+        const started = Date.now();
+        const record = (fields: object) => appendFileSync(trace, JSON.stringify({ phase, path, started, ...fields }) + "\n");
+        record({ request: body });
+        const response = await network(`https://api.openai.com/v1/responses${path}`, {
+          method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body), signal, redirect: "error",
+        });
+        record({ status: response.status, elapsedMs: Date.now() - started, response: await response.clone().text() });
+        return response;
+      },
+    });
+    expect(turn.conversationId).toBeTruthy();
+    console.log(JSON.stringify({ conversationId: turn.conversationId, error: turn.assistantMessage.errorCode, tools: turn.assistantMessage.toolCalls,
+      artifactId: turn.savedArtifactId, ledger }));
   } finally {
     process.off("SIGINT", stop);
   }

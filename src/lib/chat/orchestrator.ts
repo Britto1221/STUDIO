@@ -5,7 +5,7 @@ import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-inde
 import { precedentsForText } from "@/lib/architecture/precedents";
 import { describeMonuments, MONUMENT_SOURCE_REVISION, retrieveMonuments } from "@/lib/architecture/monuments";
 import { floorAreaSqm } from "@/lib/geometry/floor-area";
-import { executeArchitecturalTool, type ArchitecturalDraft, type ArchitecturalToolContext } from "@/lib/vision/tools";
+import { architecturalStage, executeArchitecturalTool, isCanonicalEdit, type ArchitecturalDraft, type ArchitecturalToolContext } from "@/lib/vision/tools";
 import type { z } from "zod";
 import { applyOperations, type ModelOperation } from "@/lib/model/operations";
 import type { Geometry, SpecFact } from "@/lib/vision/schemas";
@@ -74,6 +74,28 @@ export type ChatOrchestratorOutput = {
 };
 
 const TEXT_ONLY_RE = /\b(text alone|text only|plain text|just text|no cards|no widgets)\b/i;
+
+const checkpoints = ["Brief understood", "Concept developed", "Massing alternatives", "Concept selected", "Functional organisation",
+  "Architectural composition", "Exterior development", "Façade and roof detailing", "Component composition", "Landscape development",
+  "Architectural inspection", "Targeted correction", "Rendering and vector drawings", "Final presentation"];
+
+function architecturalCheckpoint(ctx: ArchitecturalToolContext, prior: NonNullable<ChatOrchestratorInput["activeDraft"]>["workflow"],
+  events: ToolCallSummary[], inspection: InspectionReport | null, presented: boolean) {
+  const succeeded = (name: string) => events.some((event) => event.name === name && event.status === "ok");
+  const changed = new Set(ctx.appliedOperations?.map(({ kind }) => kind));
+  const hasEdit = (...kinds: ModelOperation["kind"][]) => kinds.some((kind) => changed.has(kind));
+  if (!prior && !ctx.model && !ctx.spatialProgram && !ctx.plan && !succeeded("retrieve_architectural_knowledge")) return undefined;
+  const evidence = [Boolean(ctx.spatialProgram) || succeeded("retrieve_architectural_knowledge"), Boolean(ctx.plan || ctx.compiledPlan || ctx.savedPlan),
+    Boolean(ctx.conceptOptions || ctx.conceptSelection), Boolean(ctx.conceptSelection), inspection?.spatial?.ok === true,
+    hasEdit("add_mass", "edit_mass"), hasEdit("add_entry_canopy"), hasEdit("set_facade", "set_roof", "add_roof_junction"),
+    hasEdit("add_concept", "add_program", "add_form"), hasEdit("add_site_area"), Boolean(inspection),
+    ctx.stage === "correction" && changed.size > 0, Boolean(ctx.vectorDrawing) || succeeded("capture_model_viewpoints"), presented];
+  const completed = checkpoints.filter((name, index) => evidence[index] || (index !== 4 && prior?.completed.includes(name)));
+  const unresolved = inspection?.spatial?.spaces.filter(({ missing }) => missing.length).map(({ id }) => id) ?? prior?.unresolved ?? [];
+  const next = ctx.model ? (unresolved.length ? checkpoints[4] : checkpoints.slice(5).find((name) => !completed.includes(name)))
+    : checkpoints.slice(0, 4).find((name) => !completed.includes(name));
+  return { completed, unresolved, next: next ?? "Review the saved design and deliverables" };
+}
 
 function firstNumberAfter(text: string, patterns: RegExp[]): number | undefined {
   for (const re of patterns) {
@@ -516,7 +538,8 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   // 1. Optional live Gemini tool loop if wired by server route.
   const conceptChoice = /^select concept ([1-3])[.!]?$/i.exec(message.trim());
   const selectLocally = Boolean(conceptChoice && !input.activeGeometry && input.activeDraft?.conceptOptions?.length);
-  if (input.geminiSynthesis || selectLocally) {
+  const localExport = input.activeGeometry && /^(?:please )?(?:export|download|generate|show|capture|render) (?:the )?(?:(architectural presentation|technical drawings|drawing set|vector pdf)|(vector exterior perspective|vector perspective|vector sketch)|(exterior views))[.!]?$/i.exec(message.trim());
+  if (input.geminiSynthesis || selectLocally || localExport) {
     const activeInspection = input.activeGeometry ? inspectModel(input.activeGeometry, {
       spatialProgram: input.activeDraft?.spatialProgram ?? input.activeSpatialProgram,
     }) : null;
@@ -538,10 +561,12 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       pendingDefinitions: structuredClone(input.activeDraft?.definitions),
       savedPlan: input.activeConstructionPlan ? structuredClone(input.activeConstructionPlan) : undefined,
       savedDefinitions: input.savedDefinitions ? structuredClone(input.savedDefinitions) : undefined,
+      discoveredEdits: input.activeDraft?.discoveredEdits?.filter(isCanonicalEdit),
+      stage: input.activeGeometry ? architecturalStage(message, activeInspection?.spatial?.ok !== true) : undefined,
     };
     const contextSummary = input.activeGeometry && activeInspection
       ? `Saved model. ${input.activeGeometry.walls.length} walls, ${input.activeGeometry.openings.length} openings, ${input.activeGeometry.forms?.length ?? 0} forms. Use inspection tools for element IDs and dimensions. ${inspectionSummary(activeInspection)}.`
-      : `No active 3D model. ${ctx.spatialProgram ? `Staged program: ${ctx.spatialProgram.typology}, ${ctx.spatialProgram.spaces.length} spaces. Use inspect_spatial_program for the space ids.` : ""}${ctx.plan ? " A construction plan is staged." : ""}${ctx.conceptOptions ? ` Saved concept options: ${ctx.conceptOptions.map(({ name }, i) => `${i + 1}. ${name}`).join(", ")}. ${conceptChoice ? "The user selected an option. Execute the saved construction program without plan arguments." : "Wait for the user's explicit selection."}` : ""}`;
+      : `No active 3D model. ${ctx.spatialProgram ? `Staged program: ${ctx.spatialProgram.typology}. Spaces (id:storey): ${ctx.spatialProgram.spaces.map(({ id, level }) => `${id}:${level}`).join(", ")}.` : ""}${ctx.plan ? " A construction plan is staged." : ""}${ctx.conceptOptions ? ` Saved concept options: ${ctx.conceptOptions.map(({ name }, i) => `${i + 1}. ${name}`).join(", ")}. ${conceptChoice ? "The user selected an option. Execute the saved construction program without plan arguments." : "Wait for the user's explicit selection."}` : ""}`;
     try {
       let geminiResult: Awaited<ReturnType<NonNullable<ChatOrchestratorInput["geminiSynthesis"]>>>;
       if (selectLocally) {
@@ -549,8 +574,24 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
         const chosen = executeArchitecturalTool(name, {}, ctx);
         geminiResult = { replyText: chosen.ok ? "Selected the saved architectural concept." : chosen.error,
           usedTools: [{ name, status: chosen.ok ? "ok" : "error", summary: chosen.ok ? "Selected and compiled locally" : chosen.error }] };
+      } else if (localExport) {
+        const name = localExport[1] ? "export_architectural_presentation" : localExport[2] ? "generate_architectural_sketch" : "capture_model_viewpoints";
+        const outcome = executeArchitecturalTool(name, { title: input.activeArtifactTitle ?? "Studio model", view: "human-eye",
+          views: ["perspective", "human-eye", "aerial"] }, ctx);
+        if (localExport[3] && outcome.ok && ctx.model && !textOnly) {
+          const captures = (outcome as typeof outcome & { _images?: { name: string; mimeType: string; data: string }[] })._images ?? [];
+          for (const [index, capture] of captures.entries()) blocks.push({ type: "artifact_3d", id: `local-exterior-${index}`,
+            previewOnly: true, provenance: "suggested", title: capture.name, summary: "Studio exterior capture",
+            thumbnailUrl: `data:${capture.mimeType};base64,${capture.data}`, geometry: ctx.model,
+            stats: { walls: ctx.model.walls.length, forms: ctx.model.forms?.length ?? 0, openings: ctx.model.openings.length,
+              levels: Math.max(ctx.model.levels?.length ?? 0, 1) } });
+        }
+        geminiResult = { replyText: outcome.ok ? localExport[3] ? "Captured exterior views from the saved model." : "Prepared the vector drawing from the saved model." : outcome.error,
+          usedTools: [{ name, status: outcome.ok ? "ok" : "error", summary: outcome.ok ? "Generated locally" : outcome.error }] };
       } else {
-        geminiResult = await input.geminiSynthesis?.({ message, knowledgeDigest, contextSummary, toolContext: ctx }) ?? null;
+        const workflow = input.activeDraft?.workflow;
+        const checkpoint = workflow ? ` Completed checkpoints: ${workflow.completed.join(", ")}. Next suggested checkpoint: ${workflow.next}.` : "";
+        geminiResult = await input.geminiSynthesis?.({ message, knowledgeDigest, contextSummary: contextSummary + checkpoint, toolContext: ctx }) ?? null;
       }
       if (geminiResult) {
         toolCalls.push(...geminiResult.usedTools);
@@ -574,14 +615,17 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
             thumbnailUrl: url, sketchUrl: url, provenance: "suggested", geometry, stats: { walls: geometry.walls.length,
               forms: geometry.forms?.length ?? 0, openings: geometry.openings.length, levels: Math.max(1, geometry.levels?.length ?? 0) } });
         }
+        const checkpointInspection = ctx.model === input.activeGeometry ? activeInspection : ctx.model ? inspectModel(ctx.model, { spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram }) : null;
+        const workflow = architecturalCheckpoint(ctx, input.activeDraft?.workflow, geminiResult.usedTools, checkpointInspection, Boolean(presentationStatus.startsWith("The vector")));
         const draft = { spatialProgram: ctx.spatialProgram, plan: ctx.compiledPlan ? undefined : ctx.plan,
           definitions: ctx.pendingDefinitions, conceptOptions: ctx.compiledPlan ? undefined : ctx.conceptOptions,
+          discoveredEdits: ctx.discoveredEdits?.length ? ctx.discoveredEdits : undefined, workflow,
           ...(ctx.plan?.references.length && imageReferences.length ? { imageReferences } : {}) };
-        const draftChanged = Boolean(draft.spatialProgram || draft.plan || draft.definitions?.length) &&
+        const draftChanged = Boolean(draft.spatialProgram || draft.plan || draft.definitions?.length || workflow || draft.discoveredEdits) &&
           JSON.stringify(draft) !== JSON.stringify(input.activeDraft ?? { spatialProgram: input.activeSpatialProgram });
         if (ctx.model && ctx.model !== input.activeGeometry) {
           const spatial = ctx.compiledSpatialProgram ?? ctx.spatialProgram;
-          const inspection = inspectModel(ctx.model, { spatialProgram: spatial });
+          const inspection = checkpointInspection!;
           const gaps = inspection.spatial?.spaces.filter(({ missing }) => missing.length) ?? [];
           const incomplete = inspection.spatial?.ok !== true || Boolean(inspection.counts.error || inspection.counts.issue || geminiResult.interruption);
           const status = incomplete ? ["Saved an incomplete architectural draft.",
@@ -631,8 +675,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
             createdInspection: inspection,
             architecturalStatus: incomplete ? "incomplete_draft" : "review_ready",
             ...(geminiResult.interruption ? { errorCode: geminiResult.interruption.code } : {}),
-            ...(draftChanged && !ctx.compiledPlan ? { createdDraft: draft } : {}),
-            ...(ctx.compiledPlan && draft.definitions?.length ? { createdDraft: { definitions: draft.definitions } } : {}),
+            ...(draftChanged ? { createdDraft: draft } : {}),
             ...(!ctx.compiledPlan && ctx.appliedOperations?.length ? { createdOperations: ctx.appliedOperations } : {}),
             ...(ctx.revisedSavedPlan ? { revisedConstructionSource: ctx.revisedSavedPlan } : {}),
             ...(ctx.compiledPlan ? { createdSource: {

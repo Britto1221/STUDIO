@@ -145,6 +145,7 @@ export async function generateWithTools(input: {
   /** Reserve and record each HTTP attempt, including an overload retry for the same turn. */
   runProviderCall: (turn: number, send: () => Promise<GenerateContentResponse>) => Promise<GenerateContentResponse>;
   maxTurns?: number;
+  checkpoint?: () => "complete" | "stalled" | undefined;
   maxOutputTokens: number;
   signal: AbortSignal;
 }) {
@@ -169,7 +170,7 @@ export async function generateWithTools(input: {
   let totalThinking = 0;
   let lastText = "";
   let toolCallCount = 0;
-  let stop: "response" | "turn_limit" | "output_limit" = "turn_limit";
+  let stop: "response" | "turn_limit" | "output_limit" | "no_progress" = "turn_limit";
 
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
@@ -231,6 +232,11 @@ export async function generateWithTools(input: {
         }
       }
       contents.push({ role: "user", parts: [...responseParts, ...extraImageParts] });
+      const checkpoint = input.checkpoint?.();
+      if (checkpoint) {
+        stop = checkpoint === "complete" ? "response" : "no_progress";
+        break;
+      }
     }
     input.signal.throwIfAborted();
   } catch (error) {

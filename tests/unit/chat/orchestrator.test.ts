@@ -13,6 +13,20 @@ function fixtureModel() {
 }
 
 describe("Chat Orchestrator & Tool Dispatch", () => {
+  it("exports a vector perspective of the model without a provider call", async () => {
+    const provider = vi.fn();
+    const result = await runChatOrchestrator({ message: "Export the vector perspective", activeGeometry: fixtureModel(), geminiSynthesis: provider });
+    expect(provider).not.toHaveBeenCalled();
+    expect(result.blocks).toContainEqual(expect.objectContaining({ sketchUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/) }));
+  });
+
+  it("captures the saved exterior from three viewpoints without a provider call", async () => {
+    const provider = vi.fn();
+    const result = await runChatOrchestrator({ message: "Capture exterior views", activeGeometry: fixtureModel(), geminiSynthesis: provider });
+    expect(provider).not.toHaveBeenCalled();
+    expect(result.blocks).toHaveLength(3);
+    expect(result.blocks).toContainEqual(expect.objectContaining({ thumbnailUrl: expect.stringMatching(/^data:image\/png;base64,/) }));
+  });
   it("selects the pinned Red Fort builder without invoking the provider", async () => {
     const provider = vi.fn();
     const result = await runChatOrchestrator({ message: "Build me the Red Fort", geminiSynthesis: provider });

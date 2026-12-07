@@ -55,6 +55,8 @@ export type ArchitecturalToolContext = {
   requestedSourceTools?: string[];
   requestedCapability?: keyof typeof capabilityTools;
   requestedEditKind?: ModelOperation["kind"];
+  discoveredEdits?: ModelOperation["kind"][];
+  stage?: ArchitecturalStage;
   conceptOptions?: z.infer<typeof conceptOptionsSchema>;
   conceptPreviews?: { name: string; rationale: string; geometry: Geometry }[];
   requestedConceptIndex?: number;
@@ -81,7 +83,28 @@ export const ArchitecturalDraft = z.object({
   definitions: Programs.shape.definitions.optional(),
   conceptOptions: conceptOptionsSchema.optional(),
   imageReferences: DraftImageReferences.optional(),
+  discoveredEdits: z.array(z.string()).max(12).optional(),
+  workflow: z.object({ completed: z.array(z.string()).max(14), next: z.string(), unresolved: z.array(z.string()).max(60) }).optional(),
 });
+
+type ArchitecturalStage = "planning" | "exterior" | "components" | "landscape" | "correction" | "drawing";
+const stageEdits = {
+  planning: ["add_wall", "add_opening", "add_room", "add_stair"],
+  exterior: ["add_mass", "edit_mass", "add_entry_canopy", "set_facade", "set_roof", "set_element_material"],
+  components: ["add_concept", "add_program", "add_form", "set_component"],
+  landscape: ["add_site_area", "add_concept", "add_form", "set_component"],
+  correction: ["set_opening", "set_wall_height", "move_form_point", "set_form_parameter"],
+  drawing: [],
+} satisfies Record<ArchitecturalStage, ModelOperation["kind"][]>;
+
+export function architecturalStage(message: string, hasMissingSpaces: boolean): ArchitecturalStage {
+  if (/\b(?:inspect|correct|fix|repair)\b/i.test(message)) return "correction";
+  if (/\b(?:landscape|planting|site plan)\b/i.test(message)) return "landscape";
+  if (/\b(?:component|assembly|furniture|furnish)\b/i.test(message)) return "components";
+  if (/\b(?:roof|fa[cç]ade|massing|exterior|entrance|shading)\b/i.test(message)) return "exterior";
+  if (/\b(?:drawings?|render|presentation|sketch|export)\b/i.test(message)) return "drawing";
+  return hasMissingSpaces ? "planning" : "exterior";
+}
 
 type AnyToolSpec = {
   name: string;
@@ -135,6 +158,13 @@ function editSchema(kind: ModelOperation["kind"]) {
   if (!option) return undefined;
   const schema: z.ZodObject = option;
   return ("acknowledge" in schema.shape ? schema.omit({ acknowledge: true }) : schema).extend({ kind: z.enum([kind]) });
+}
+
+const canonicalEditSchemas = new Map(ModelOperation.options.map(({ shape }) => [shape.kind.value, editSchema(shape.kind.value)!]));
+export const isCanonicalEdit = (kind: string): kind is ModelOperation["kind"] => canonicalEditSchemas.has(kind as ModelOperation["kind"]);
+function routedEdits(ctx: ArchitecturalToolContext) {
+  return ctx.requestedEditKind ? [ctx.requestedEditKind]
+    : [...new Set([...(ctx.stage ? stageEdits[ctx.stage] : []), ...(ctx.discoveredEdits ?? []).slice(-4)])];
 }
 
 function stagePlanFields(ctx: ArchitecturalToolContext, patch: Partial<ConstructionPlan>): ToolCallResult {
@@ -313,7 +343,10 @@ const TOOLS: AnyToolSpec[] = [
       const operation = editKind && ModelOperation.options.find(({ shape }) => shape.kind.value === editKind);
       if (editKind && !operation) return { ok: false, error: `Unknown edit kind ${editKind}. Request model-edit without an edit kind for the list.` };
       if (family) ctx.requestedCapability = family;
-      ctx.requestedEditKind = operation ? operation.shape.kind.value : undefined;
+      if (operation) {
+        ctx.requestedEditKind = operation.shape.kind.value;
+        ctx.discoveredEdits = [...(ctx.discoveredEdits ?? []).filter((kind) => kind !== ctx.requestedEditKind), ctx.requestedEditKind].slice(-4);
+      }
       return { ok: true, data: {
         families: capabilityTools,
         stage: ctx.model ? "canonical model" : ctx.plan ? "staged construction" : "brief and spatial program",
@@ -630,8 +663,8 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "inspect_geometry",
-    description: "Inspect the model inventory. Supply wall ids for dimensions or a mass id for its recorded recipe and member ids.",
-    schema: z.object({ wallIds: z.array(z.string().max(60)).max(12).optional(), massId: z.string().max(60).optional() }),
+    description: "Inspect the model inventory. When needed request wall dimensions, a mass recipe or one slab outline and its openings for stair and room planning.",
+    schema: z.object({ wallIds: z.array(z.string().max(60)).max(12).optional(), massId: z.string().max(60).optional(), slabId: z.string().max(60).optional() }),
     run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet. Execute a construction program first." };
       const validation = validateGeometry(ctx.model);
@@ -647,6 +680,8 @@ const TOOLS: AnyToolSpec[] = [
               .map(({ id, a, b, levelId, thickness, height }) => ({ id, a, b, levelId, thickness, height })),
             openingIds: m.openings.slice(0, 40).map((o) => ({ id: o.id, kind: o.kind, wallId: o.wallId })),
             roomIds: (m.rooms ?? []).slice(0, 30).map((r) => ({ id: r.id, label: r.label, levelId: r.levelId })),
+            slabs: (m.slabs ?? []).slice(0, 18).map(({ id, levelId, role, holes, outline }) => ({ id, levelId, role,
+              voidCount: holes?.length ?? 0, ...(id === args.slabId ? { outline, holes: holes ?? [] } : {}) })),
             stairIds: (m.stairs ?? []).map((s) => ({ id: s.id, label: s.label })),
             formIds: (m.forms ?? []).slice(0, 40).map((f) => ({ id: f.id, label: f.label, kind: f.kind, role: f.role })),
             editableMasses: (m.editableMasses ?? []).map(({ id, recipe, memberIds }) => ({ id, label: recipe.label ?? id, memberCount: memberIds.length,
@@ -1070,13 +1105,15 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "apply_architectural_operation",
-    description: "Apply the exact canonical edit requested through capability discovery. The model validator and selection guards apply.",
+    description: "Apply one canonical edit using an advertised operation schema. Dependent operations may be grouped in apply_targeted_correction. A rejected edit preserves earlier successful work.",
     schema: z.object({ operation: z.unknown(), selection: editSelection }),
     run: ({ operation, selection }, ctx) => {
-      const kind = ctx.requestedEditKind;
-      if (!kind) return { ok: false, error: "Discover the operation by editKind first." };
-      const exact = editSchema(kind)?.safeParse(operation);
-      if (!exact?.success) return { ok: false, error: `Invalid ${kind} operation. ${exact?.error.issues.slice(0, 4).map(({ path, message }) => `${path.join(".")}: ${message}`).join(" | ") ?? ""}` };
+      const kind = operation && typeof operation === "object" && "kind" in operation ? operation.kind : undefined;
+      if (typeof kind !== "string" || !isCanonicalEdit(kind) || !routedEdits(ctx).includes(kind)) {
+        return { ok: false, error: "Use an advertised operation kind or discover the exact schema by editKind. The saved model was preserved." };
+      }
+      const exact = canonicalEditSchemas.get(kind)!.safeParse(operation);
+      if (!exact.success) return { ok: false, error: `Invalid ${kind} operation. ${validationFields(exact.error)}. The saved model was preserved.` };
       return applyArchitecturalEdits(ctx, [ModelOperation.parse(exact.data)], selection);
     },
   }),
@@ -1140,6 +1177,7 @@ const chatStructureSchema = toGeminiSchema(z.object({ plan: ConstructionPlan.pic
   title: true, references: true, levels: true, siteAreas: true, roof: true, materials: true, stairs: true, columns: true, assumptions: true,
   strategy: true, masses: true, design: true,
 }).partial({ assumptions: true }) }));
+const routedEditDeclarations = new Map<string, object>();
 
 /** Chat exposes the operations needed for the current stage. Vision keeps the full DSL. */
 export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boolean) {
@@ -1150,7 +1188,7 @@ export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boo
       "inspect_component_relationships", "inspect_selections", "capture_model_viewpoints", "validate_geometry"]) names.add(tool);
     if (canEdit) {
       for (const tool of ["apply_targeted_correction", "configure_render_settings", "inspect_reusable_assemblies"]) names.add(tool);
-      if (ctx.requestedEditKind) names.add("apply_architectural_operation");
+      if (routedEdits(ctx).length) names.add("apply_architectural_operation");
       if (!ctx.spatialProgram) names.add("create_spatial_program");
     }
   } else if (canEdit) {
@@ -1170,29 +1208,47 @@ export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boo
     if (ctx.plan && !ctx.model) names.add("stage_construction_assemblies");
   }
   if (canEdit && ctx.plan && !ctx.model && ctx.requestedCapability === "envelope") names.add("stage_construction_envelope");
-  if (canEdit && ctx.plan && !ctx.model && ctx.requestedCapability === "concepts") names.add("explore_architectural_concepts");
+  if (canEdit && ctx.plan && !ctx.model && !ctx.conceptOptions) names.add("explore_architectural_concepts");
   if (ctx.model && ctx.reference && ctx.requestedCapability === "reference-review") names.add("compare_model_against_reference");
-  if (ctx.model && ctx.requestedCapability === "drawing") for (const tool of capabilityTools.drawing) names.add(tool);
+  if (ctx.model && (ctx.stage === "drawing" || ctx.requestedCapability === "drawing")) for (const tool of capabilityTools.drawing) names.add(tool);
   if (canEdit && ctx.model) for (const name of ctx.requestedSourceTools ?? []) names.add(name);
-  const exactEdit = ctx.requestedEditKind && editSchema(ctx.requestedEditKind);
+  const kinds = routedEdits(ctx);
+  const cacheKey = kinds.join(",");
+  let editDeclaration = routedEditDeclarations.get(cacheKey);
+  if (kinds.length && !editDeclaration) {
+    const schemas = kinds.map((kind) => canonicalEditSchemas.get(kind)!);
+    const operation = schemas.length === 1 ? schemas[0] : z.union(schemas);
+    editDeclaration = toGeminiSchema(z.object({ operation, selection: editSelection }));
+    if (routedEditDeclarations.size >= 128) routedEditDeclarations.clear();
+    routedEditDeclarations.set(cacheKey, editDeclaration);
+  }
   return ARCHITECTURAL_TOOL_DECLARATIONS.filter((tool) => names.has(tool.name ?? "")).map((tool) => {
     if (tool.name === "create_architectural_program" && !ctx.sourceCount) return { ...tool, parametersJsonSchema: chatStructureSchema };
-    if (tool.name === "apply_architectural_operation" && exactEdit) return { ...tool,
-      parametersJsonSchema: toGeminiSchema(z.object({ operation: exactEdit, selection: editSelection })) };
+    if (tool.name === "apply_architectural_operation" && editDeclaration) return { ...tool, parametersJsonSchema: editDeclaration };
     return tool;
   });
 }
 
 /** Deterministic dispatcher executing one architectural tool call with schema validation. */
+function validationFields(error: z.ZodError) {
+  return error.issues.slice(0, 4).map(({ path, message }) => path.length ? `${path.join(".")}: ${message}` : message).join(" | ");
+}
+
 export function executeArchitecturalTool(name: string, rawArgs: unknown, ctx: ArchitecturalToolContext): ToolCallResult {
   const tool = TOOL_MAP.get(name);
   if (!tool) return { ok: false, error: `Unknown architectural tool "${name}".` };
-  const parsed = tool.schema.safeParse(rawArgs ?? {});
+  let args = rawArgs ?? {};
+  if (name === "create_architectural_program" && typeof args === "object" && "plan" in args && args.plan && typeof args.plan === "object") {
+    const plan = { ...args.plan } as Record<string, unknown>;
+    // Tool payloads sometimes use null to mean omitted. Leave required design fields untouched.
+    for (const key of ["assumptions", "alternatives", "components", "concepts", "design", "forms", "masses", "programs", "siteAreas", "stairs"]) {
+      if (plan[key] === null) delete plan[key];
+    }
+    args = { ...args, plan };
+  }
+  const parsed = tool.schema.safeParse(args);
   if (!parsed.success) {
-    const issues = parsed.error.issues.slice(0, 4).map(({ path, message }) =>
-      path.length ? `${path.join(".")}: ${message}` : message,
-    );
-    return { ok: false, error: `${name}: ${issues.join(" | ")}` };
+    return { ok: false, error: `${name}: ${validationFields(parsed.error)}. Correct the listed fields using this tool's declared schema. Existing work was preserved.` };
   }
   const out = tool.run(parsed.data, ctx);
   return "ok" in out && typeof out.ok === "boolean" ? out as ToolCallResult : { ok: true, data: out };

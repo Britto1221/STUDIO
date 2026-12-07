@@ -83,8 +83,6 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
       send("stage_construction_envelope", reply(call("stage_construction_envelope", { pergolas }))),
       send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { family: "concepts" }))),
       send("explore_architectural_concepts", reply(call("explore_architectural_concepts", { options }))),
-      send("execute_construction_program", reply(call("execute_construction_program"))),
-      send("inspect_spatial_program", reply({ text: "Review both concept options." })),
       send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { editKind: "add_form" }))),
       send("apply_architectural_operation", reply(call("apply_architectural_operation", { operation: addedForm }))),
       send("inspect_geometry", reply({ text: "Selected the eastern approach." })),
@@ -161,7 +159,7 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     const previews = exploration.assistantMessage.blocks?.filter((block) => block.type === "artifact_3d" && block.previewOnly);
     expect(previews).toHaveLength(2);
     expect(previews?.every((block) => block.type === "artifact_3d" && block.sketchUrl?.startsWith("data:image/svg+xml;base64,"))).toBe(true);
-    expect(exploration.assistantMessage.toolCalls).toContainEqual(expect.objectContaining({ name: "execute_construction_program", status: "error" }));
+    expect(exploration.assistantMessage.toolCalls).not.toContainEqual(expect.objectContaining({ name: "execute_construction_program" }));
 
     const chosen = await run("Select concept 2", exploration.conversationId);
     const evolution = chosen.assistantMessage.blocks?.find((block) => block.type === "artifact_3d");
@@ -174,13 +172,14 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     expect(selection).toMatchObject({ kind: "3d_model", payload: { source: {
       constructionPlan: { masses: options[1].changes.masses, pergolas }, conceptSelection: { index: 1, name: options[1].name, baseline: { masses: plan.masses } },
     } } });
+    expect(selection.payload.architecturalDraft.workflow.completed).toContain("Concept selected");
     const developed = await run("Add a low display plinth on the eastern approach.", chosen.conversationId);
     const developedArtifact = await load(developed.savedArtifactId);
     expect(developedArtifact.parent_id).toBe(chosen.savedArtifactId);
     expect(developedArtifact.payload.source.subsequentOperations).toContainEqual(addedForm);
     expect(developedArtifact.payload.geometry.forms).toContainEqual(expect.objectContaining({ id: "east-step", kind: "extrude" }));
     const drawn = await run("Generate a vector perspective of the selected concept.", chosen.conversationId);
-    expect(drawn.savedArtifactId).toBeFalsy();
+    expect((await load(drawn.savedArtifactId)).payload.architecturalDraft.workflow.completed).toContain("Rendering and vector drawings");
     expect(drawn.assistantMessage.blocks).toContainEqual(expect.objectContaining({ type: "artifact_3d", previewOnly: true,
       title: "Exterior perspective", sketchUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/) }));
     const presentation = await run("Export the architecture presentation as a vector PDF.", chosen.conversationId);
@@ -198,6 +197,12 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     expect(restoredModel.payload.restoredFrom).toBe(chosen.savedArtifactId);
     expect(restoredModel.payload.geometry.forms?.some(({ id }: { id: string }) => id === "east-step") ?? false).toBe(false);
     expect((await load(developed.savedArtifactId)).payload.geometry.forms).toContainEqual(expect.objectContaining({ id: "east-step" }));
+    for (let i = 0; i < 5; i++) script.push(send("discover_architectural_capabilities",
+      reply(call("discover_architectural_capabilities", { editKind: "add_entry_canopy" }))));
+    const stalled = await run("Review the current exterior and its entrance.", chosen.conversationId);
+    expect(stalled.assistantMessage.errorCode).toBe("invalid_output");
+    expect(stalled.assistantMessage.toolCalls.filter(({ summary }) => summary === "reused")).toHaveLength(4);
+    expect((await load(restored.savedArtifactId)).payload.geometry).toEqual(restoredModel.payload.geometry);
     expect(script).toHaveLength(0);
   } finally {
     vi.unstubAllGlobals();

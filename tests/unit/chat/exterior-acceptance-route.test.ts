@@ -82,10 +82,10 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
     const alternative = { label: "Detached consultation pavilion", outline: [[-30, 2], [-24, 1], [-23, 8], [-29, 9]], from: 0, to: 0, detached: true };
     const previews = await run(`Develop concept options for ${name}.`, [call("retrieve_architectural_knowledge", { query: fixture.design.intent }),
       call("create_spatial_program", { program }), call("create_architectural_program", { plan }),
-      call("discover_architectural_capabilities", { family: "concepts" }), call("explore_architectural_concepts", { options: [
+      call("explore_architectural_concepts", { options: [
         { name: "Principal public hall", rationale: "Keep the primary hall legible before developing the other volumes.", changes: {} },
         { name: "Separate consultation pavilion", rationale: "Place a separate visitor consultation pavilion away from the main forecourt.", changes: { masses: [alternative] } },
-      ] }), stop]);
+      ] })]);
     expect(previews.assistantMessage.blocks.filter((block) => block.type === "artifact_3d" && block.previewOnly && block.sketchUrl)).toHaveLength(2);
     const selected = await run("Select concept 1");
     const initial = await load(selected.savedArtifactId);

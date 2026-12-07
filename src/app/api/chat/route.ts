@@ -8,7 +8,7 @@ import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { budgetChatCall } from "@/lib/gemini/chat-budget";
 import { generateWithTools } from "@/lib/gemini/provider";
 import { ArchitecturalDraft, chatToolDeclarations, executeArchitecturalTool } from "@/lib/vision/tools";
-import { AiError } from "@/lib/gemini/policy";
+import { AiError, canonicalJson } from "@/lib/gemini/policy";
 import { Geometry, type SpecFact } from "@/lib/vision/schemas";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
 import { ConstructionPlan, Programs } from "@/lib/vision/construction-schema";
@@ -28,11 +28,11 @@ const CHAT_AGENT_SYSTEM = [
   "Distinguish confirmed, observed, inferred and proposed facts. Never claim code compliance or structural certification.",
   "When the user has an open-ended or vague brief (for example needing ideas for a school or building), first brainstorm original architectural concepts, spatial ideas and key choices, and offer to develop or construct a starter spatial program and 3D model.",
   "Use the reference knowledge already supplied. Request a focused component category or extra precedent only when you need information that is missing. Inspect references only when available.",
-  "Use discover_architectural_capabilities to open a focused tool family. For options, stage a shared text-only plan, request the concepts family, then explore distinct occupied massing. Wait for the user's numbered selection before executing. For pre-compilation DSL forms, named concepts, or programs request assembly. For targeted roof, mass, or landscape staging request envelope.",
+  "Use the tools already declared for the current stage. Discover only missing capabilities, and reuse previously advertised schemas. For options, stage a compact shared massing plan, then explore distinct occupied massing. Wait for numbered selection. For additional staged assemblies or envelope fields, discover that family once.",
   "Resolve the exterior strategy before detailed geometry: building type and intent, hierarchy and structural bays, public face and threshold, climate-specific opening and shading logic, roof and drainage, material changes, and the relationship to paths and outdoor rooms. Use typology guidance as design questions and resolve each against the actual brief. Distinguish a modeled conceptual site from supplied survey and solar orientation.",
   "When a style or design movement matters, use retrieve_architectural_knowledge for its designDirections. Translate applicable massing, spatial, structural, roof and envelope guidance into construction fields. For monumental scale, show the approach, spatial hierarchy and human-scale thresholds. Treat these directions as choices grounded in the brief.",
   "For a design that calls for distinct volumes, set the composition and primary assembly in strategy and encode secondary occupied solids or carved voids in masses. Resolve what each move does for the plan, approach, daylight or structure. Use different perimeters for setbacks and double-height or open-to-sky spaces where needed. A plateStep rotates or shifts repeated mass plates across storeys. Keep an intentional compact envelope when the brief calls for it. Review returned designNotes before presenting the design.",
-  "For a request to build, stage a SpatialProgram with stable space ids. Then stage and execute the primary structure with levels, partitions, openings and enclosed room outlines tied to those ids. Continue on that same model with targeted operations for components, interiors and details. Use a focused component category for source placement. If the component is missing, request needsCustomDefinition from component discovery, author the assembly and instantiate it with add_program. Reinspect the spatial program and geometry after edits, then capture views.",
+  "For a request to build, stage a spatial program with stable space IDs. Use a compact primary structure first. Supply roof and materials; keep descriptions short. Add room outlines, partitions and openings in independent groups tied to the saved space IDs. Use atomic edits for mutually dependent geometry. Preserve the current model and correct only the rejected group. After meaningful changes use Studio's inspection feedback and continue with the next requirement.",
   "Build requested enclosed spaces with partitions and openings, and model essential circulation and fixtures. A spatial program or empty envelope does not implement those spaces. Use references and visibleIn only for actual attachments. With a text-only brief, use references: [] and omit visibleIn. Trace each perimeter once without repeating its first vertex.",
   "When an editable model is already active in the conversation, inspect it first and use apply_targeted_correction or component placement tools to modify, refine or furnish it incrementally. Never overwrite confirmed elements unless the user explicitly confirms; report if confirmation is needed. Pinned source monument models cannot be edited through these tools.",
   "Use add_wall, add_opening and add_room in that order for additional enclosed spaces. Use add_site_area for outdoor programs. Room and site operations take a name, programSpaceId and outline. Supply levelId for rooms. Draft geometry stays incomplete when essential requirements remain unresolved.",
@@ -191,8 +191,12 @@ export async function POST(request: Request) {
   const storedPlan = storedSource && typeof storedSource === "object" && !Array.isArray(storedSource)
     ? ConstructionPlan.safeParse((storedSource as { constructionPlan?: unknown }).constructionPlan) : null;
 
-  const recentDraftRows = sb && conversationId ? await listArtifacts(sb, { kind: "document", conversationId, limit: 12 }) : [];
-  const recentDraft = recentDraftRows.find((row) => row.payload.architecturalDraft && (!activeArtifact || row.updated_at >= activeArtifact.updated_at));
+  const recentDraftRows = sb && conversationId ? (await Promise.all([
+    listArtifacts(sb, { kind: "document", conversationId, limit: 12 }),
+    ...(activeArtifact ? [listArtifacts(sb, { kind: "sheet", conversationId, limit: 4 })] : []),
+  ])).flat().sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [];
+  const recentDraft = recentDraftRows.find((row) => row.payload.architecturalDraft && (!activeArtifact || row.updated_at >= activeArtifact.updated_at) &&
+    (row.kind !== "sheet" || row.payload.architecturalModelId === activeArtifact?.id));
   const parsedDraft = ArchitecturalDraft.safeParse(recentDraft?.payload.architecturalDraft ?? activeArtifact?.payload.architecturalDraft);
   const activeDraft = parsedDraft.success ? {
     ...parsedDraft.data,
@@ -240,6 +244,9 @@ export async function POST(request: Request) {
     history: req.history,
     geminiSynthesis: ai.enabled && sb && conversationId ? async ({ message, knowledgeDigest, contextSummary, toolContext }) => {
       const usedTools: ToolCallSummary[] = [];
+      const lookups = new Map<string, ReturnType<typeof executeArchitecturalTool>>();
+      const observations = new Set<string>();
+      let progress = false, idleRounds = 0;
       toolContext.facts = projectFacts;
       const history = req.history.filter((item) => item.role !== "system").slice(-6).map(({ role, content }) => ({ role, content: content.slice(0, 1000) }));
       try {
@@ -250,6 +257,12 @@ export async function POST(request: Request) {
           }) }, ...imageParts],
           declarations: chatToolDeclarations(toolContext, !activeSourceMonument),
           declarationsForTurn: () => chatToolDeclarations(toolContext, !activeSourceMonument), maxTurns: 8, maxOutputTokens: 8192,
+          checkpoint: () => {
+            if (toolContext.conceptPreviews?.length) return "complete";
+            idleRounds = progress ? 0 : idleRounds + 1;
+            progress = false;
+            if (idleRounds >= 4) return "stalled";
+          },
           signal: AbortSignal.any([request.signal, AbortSignal.timeout(Math.min(ai.timeoutMs, 55_000))]),
           runProviderCall: (turn, send) => budgetChatCall(
             sb,
@@ -272,18 +285,30 @@ export async function POST(request: Request) {
                 }
               : args;
             const available = chatToolDeclarations(toolContext, !activeSourceMonument).some((tool) => tool.name === name);
-            const outcome = blockedMonument
+            const cacheKey = ["discover_architectural_capabilities", "list_available_components", "retrieve_architectural_knowledge", "retrieve_precedents"].includes(name)
+              ? `${name}:${toolContext.model ? "model" : toolContext.plan ? "plan" : "brief"}:${canonicalJson(safeArgs)}` : undefined;
+            // Discovery sets routing state, so repeat it locally when the requested family has changed.
+            const cached = cacheKey && name !== "discover_architectural_capabilities" ? lookups.get(cacheKey) : undefined;
+            const outcome = cached ?? (blockedMonument
               ? { ok: false as const, error: "Source monument models cannot be modified through these tools." }
               : blockedReplace
                 ? { ok: false as const, error: "An active model already exists in this conversation. Use apply_targeted_correction or component placement to modify it incrementally." }
                 : available ? executeArchitecturalTool(name, safeArgs, toolContext)
-                  : { ok: false as const, error: "This tool is unavailable at the current stage. Discover its capability family or complete the prerequisite stage first." };
-            usedTools.push({ name, status: outcome.ok ? "ok" : "error", summary: outcome.ok ? "completed" : outcome.error });
+                  : { ok: false as const, error: "This tool is unavailable at the current stage. Use a declared tool or complete its prerequisite. Existing work was preserved." });
+            const repeated = cacheKey ? lookups.has(cacheKey) : false;
+            if (cacheKey) lookups.set(cacheKey, outcome);
+            const readOnly = /^(?:inspect_|validate_geometry$|capture_model_viewpoints$)/.test(name);
+            const observation = readOnly ? `${name}:${toolContext.model?.revision ?? 0}:${canonicalJson(safeArgs)}` : undefined;
+            const alreadyObserved = observation ? observations.has(observation) : false;
+            if (observation && outcome.ok) observations.add(observation);
+            if (outcome.ok && !repeated && !alreadyObserved && (!cacheKey || lookups.size <= 2)) progress = true;
+            usedTools.push({ name, status: outcome.ok ? "ok" : "error", summary: outcome.ok ? repeated || alreadyObserved ? "reused" : "completed" : outcome.error });
             return outcome;
           },
         });
-        const interruption = generated.stop === "turn_limit" || generated.stop === "output_limit"
-          ? new AiError("invalid_output", generated.stop === "turn_limit" ? "The AI reached the tool-turn limit." : "The AI reached the output limit.") : undefined;
+        const interruption = generated.stop === "response" ? undefined : new AiError("invalid_output",
+          generated.stop === "no_progress" ? "Stopped after repeated tool rounds without progress. Resume the saved stage with one specific operation."
+          : generated.stop === "turn_limit" ? "The AI reached the tool-turn limit." : "The AI reached the output limit. Resume the saved stage with one smaller operation.");
         return { replyText: generated.summary || "The model needs further development.", usedTools, interruption };
       } catch (error) {
         if (!(error instanceof AiError)) throw error;
@@ -322,9 +347,6 @@ export async function POST(request: Request) {
           ...(result.architecturalStatus ? { architecturalStatus: result.architecturalStatus } : {}) },
         thumbnailUrl: result.thumbnailUrl ?? null,
       };
-    } else if (result.createdDraft) {
-      artifact = { kind: "document", title: "Architectural draft", summary: "Staged architectural requirements and reusable definitions",
-        payload: { architecturalDraft: result.createdDraft } };
     } else {
       const primary = blocks.find((b) => b.type === "palette" || b.type === "material_board" || b.type === "artifact_sheet");
       if (primary) {
@@ -334,8 +356,12 @@ export async function POST(request: Request) {
           kind,
           title: primary.title,
           summary: "Saved from conversation",
-          payload: primary as unknown as Record<string, unknown>,
+          payload: { ...primary, ...(result.createdDraft && primary.type === "artifact_sheet" && activeArtifact
+            ? { architecturalDraft: result.createdDraft, architecturalModelId: activeArtifact.id } : {}) },
         };
+      } else if (result.createdDraft) {
+        artifact = { kind: "document", title: "Architectural draft", summary: "Staged architectural requirements and reusable definitions",
+          payload: { architecturalDraft: result.createdDraft } };
       }
     }
 

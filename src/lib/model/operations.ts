@@ -1,6 +1,6 @@
 import polygon, { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
-import { validateGeometry, polygonArea, segmentInsideRing, distanceToSegment } from "@/lib/geometry/validate";
+import { validateGeometry, polygonArea, pointInPolygon, segmentInsideRing, distanceToSegment } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
 import { roomBoundary, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { METRES_PER } from "@/lib/geometry/units";
@@ -75,6 +75,9 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.nullable().optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("add_stair"), id: Id, name: z.string().trim().min(1).max(80), fromLevelId: Id,
+    upperSlabId: Id, path: z.array(Point).min(2).max(24), width: Length })
+    .describe("Add a native stair between adjacent levels. The path starts on the lower occupied plate and ends inside an existing void in the named upper slab."),
   z.object({ kind: z.literal("add_form"), form: FormSchema }),
   z.object({ kind: z.literal("add_assembly"), id: Id, label: z.string().trim().min(1).max(60), role: z.enum(ASSEMBLY_ROLES), parentId: Id.optional() }),
   z.object({ kind: z.literal("remove_form"), formId: Id, acknowledge: z.boolean().optional() }),
@@ -743,6 +746,23 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const next = structuredClone(model);
       next.pergolas = next.pergolas!.map((item) => (item.id === op.pergolaId ? { ...item, path: op.end === "b" ? extended : extended.reverse() } : item));
       return { ok: true, model: next, targets: [op.pergolaId], summary: `${op.by >= 0 ? "Extended" : "Shortened"} ${pergola.label} by ${Math.abs(op.by)} at its ${op.end === "a" ? "start" : "end"}.` };
+    }
+    case "add_stair": {
+      const from = model.levels?.find(({ id }) => id === op.fromLevelId);
+      const upper = model.slabs?.find(({ id, role }) => id === op.upperSlabId && !role);
+      const to = model.levels?.find(({ id }) => id === upper?.levelId);
+      const lower = model.slabs?.filter(({ role, levelId }) => !role && levelId === from?.id) ?? [];
+      const start = op.path[0], end = op.path.at(-1)!;
+      if (!from || !to || to.base <= from.base || model.levels?.some(({ base }) => base > from.base && base < to.base) ||
+          !lower.some(({ outline, holes }) => pointInPolygon(start, outline) && !holes?.some((hole) => pointInPolygon(start, hole))) ||
+          !upper?.holes?.some((hole) => pointInPolygon(end, hole)) || op.path.slice(1).some((point, i) => near(point, op.path[i])) ||
+          (model.stairs?.length ?? 0) >= 24 || elementIds(model).includes(op.id)) {
+        return { ok: false, message: "Use a unique stair ID, adjacent storeys, a usable path, a lower floor landing and an arrival inside an existing upper slab void." };
+      }
+      return { ok: true, targets: [op.id, upper.id], summary: `Added ${op.name} from ${from.name} to ${to.name}.`, model: {
+        ...model, stairs: [...(model.stairs ?? []), { id: op.id, label: op.name, path: op.path, width: op.width,
+          base: from.base, top: to.base, fromLevelId: from.id, toLevelId: to.id, provenance }],
+      } };
     }
     case "connect_stair": {
       const stair = model.stairs?.find((item) => item.id === op.stairId);

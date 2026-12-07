@@ -97,6 +97,7 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     const [ground] = basePlan().levels;
     expect(executeArchitecturalTool("create_architectural_program", { plan: basePlan() }, ctx).ok).toBe(true);
     expect(toolNames()).toContain("stage_construction_storey");
+    expect(toolNames()).toContain("explore_architectural_concepts");
     const upper = { ...ground, name: "Upper studio", rooms: [{ spaceId: "studio-1", label: "Upper studio", outline: ground.perimeter.map(({ at }) => at) }] };
     expect(executeArchitecturalTool("stage_construction_storey", { index: 2, storey: upper }, ctx).ok).toBe(false);
     expect(ctx.plan?.levels).toEqual([ground]);
@@ -117,10 +118,33 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     expect(toolNames()).toContain("apply_targeted_correction");
     expect(toolNames()).not.toContain("execute_construction_program");
     expect(toolNames()).not.toContain("create_reusable_assembly");
+    ctx.stage = "planning";
+    expect(toolNames()).toContain("apply_architectural_operation");
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation: { kind: "add_stair", id: "bad" } }, ctx))
+      .toMatchObject({ ok: false, error: expect.stringContaining("upperSlabId") });
     expect(executeArchitecturalTool("list_available_components", { category: "opening", needsCustomDefinition: true }, ctx).ok).toBe(true);
     expect(toolNames()).toContain("create_reusable_assembly");
     expect(toolNames()).toContain("place_rakuraku_window");
     expect(toolNames()).not.toContain("place_taj_dome_assembly");
+  });
+
+  it("adds a native stair from the planning route without replacing the model", () => {
+    const plan = basePlan();
+    const ground = plan.levels[0];
+    const ctx: ArchitecturalToolContext = { sourceCount: 0, plan: { ...plan,
+      levels: [ground, { ...ground, name: "Upper hall", voids: [[[3, 2], [6, 2], [6, 5], [3, 5]]] }] } };
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    const model = ctx.model!;
+    const slab = model.slabs!.find((item) => item.levelId === "level-2" && !item.role)!;
+    ctx.stage = "planning";
+    const operation = { kind: "add_stair", id: "new-stair", name: "Main stair", fromLevelId: "level-1", upperSlabId: slab.id,
+      path: [[1, 3], [4, 3]], width: 1.2 };
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation: { ...operation, path: [[1, 3], [7, 3]] } }, ctx).ok).toBe(false);
+    expect(ctx.model).toBe(model);
+    expect(executeArchitecturalTool("apply_architectural_operation", { operation }, ctx)).toMatchObject({ ok: true });
+    expect(ctx.model?.stairs).toContainEqual(expect.objectContaining({ id: "new-stair", fromLevelId: "level-1", toLevelId: "level-2" }));
+    expect(ctx.model?.walls).toEqual(model.walls);
+    expect(ctx.model?.slabs).toEqual(model.slabs);
   });
 
   it("executes the full multi-step tool loop: knowledge -> precedent -> assembly -> program -> compile -> inspect -> repair", async () => {
