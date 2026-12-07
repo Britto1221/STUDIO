@@ -554,7 +554,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
           const { title, geometry } = ctx.presentation;
           try {
             const pdf = await drawingSetPdf(geometry, title, "A3", "landscape", AbortSignal.timeout(25_000),
-              { style: "colour", exteriorStudies: true, revision: geometry.revision });
+              { style: "technical", exteriorStudies: true, revision: geometry.revision });
             if (pdf.size > 1_500_000) throw new Error("Presentation exceeds the Chat attachment limit.");
             blocks.push({ type: "artifact_sheet", id: "canonical-pdf-presentation", title, kind: "architectural-presentation",
               size: "A3", orientation: "landscape", sections: [], pdfBase64: Buffer.from(await pdf.arrayBuffer()).toString("base64") });

@@ -184,9 +184,12 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     expect(drawn.assistantMessage.blocks).toContainEqual(expect.objectContaining({ type: "artifact_3d", previewOnly: true,
       title: "Exterior perspective", sketchUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/) }));
     const presentation = await run("Export the architecture presentation as a vector PDF.", chosen.conversationId);
+    expect(presentation.assistantMessage.content).toBe("The vector PDF presentation is ready to download.");
     const sheet = await load(presentation.savedArtifactId);
     expect(sheet.kind).toBe("sheet");
-    expect(Buffer.from(sheet.payload.pdfBase64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+    const pdf = Buffer.from(sheet.payload.pdfBase64, "base64").toString("latin1");
+    expect(pdf.startsWith("%PDF-")).toBe(true);
+    expect(pdf).not.toContain("/Subtype /Image");
     expect(script).toHaveLength(0);
   } finally {
     vi.unstubAllGlobals();
