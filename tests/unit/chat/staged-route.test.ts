@@ -190,6 +190,14 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     const pdf = Buffer.from(sheet.payload.pdfBase64, "base64").toString("latin1");
     expect(pdf.startsWith("%PDF-")).toBe(true);
     expect(pdf).not.toContain("/Subtype /Image");
+    const history = await run("Show design history", chosen.conversationId);
+    expect(history.assistantMessage.blocks).toContainEqual(expect.objectContaining({ type: "artifact_3d", previewOnly: true, sketchLabel: "Download revision diagram" }));
+    const restored = await run("Restore revision 2", chosen.conversationId);
+    const restoredModel = await load(restored.savedArtifactId);
+    expect(restoredModel.parent_id).toBe(developed.savedArtifactId);
+    expect(restoredModel.payload.restoredFrom).toBe(chosen.savedArtifactId);
+    expect(restoredModel.payload.geometry.forms?.some(({ id }: { id: string }) => id === "east-step") ?? false).toBe(false);
+    expect((await load(developed.savedArtifactId)).payload.geometry.forms).toContainEqual(expect.objectContaining({ id: "east-step" }));
     expect(script).toHaveLength(0);
   } finally {
     vi.unstubAllGlobals();

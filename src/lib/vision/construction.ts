@@ -16,7 +16,8 @@ import { expandConcept } from "../architecture/knowledge";
 import { critiqueFacade } from "../architecture/assess";
 import { FacadeSpec, FUNCTIONAL_FACADE } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
-import { compileMasses, offsetPolygon } from "./massing";
+import { compiledMassId, compileMasses, offsetPolygon, touches } from "./massing";
+import { EditableMass, massFingerprint } from "../model/mass-schema";
 import { expandAssemblyPrograms } from "./assembly-program";
 import polygon from "polygon-clipping";
 
@@ -291,7 +292,28 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   const model = addedInteriors.length ? { ...facadeModel, forms: [...forms, ...addedInteriors] } : facadeModel;
   const checked = validateGeometry(model);
   if (!checked.ok) return fail(...checked.errors.map(({ path, message }) => `${path}: ${message}`));
-  return { geometry: refineFacade(model, plan.design?.facade ?? {}), issues: checked.warnings.map(({ message }) => message) };
+  const geometry = refineFacade(model, plan.design?.facade ?? {});
+  const editableMasses = compiledMassRecipes(geometry, plan);
+  return { geometry: editableMasses.length ? { ...geometry, editableMasses } : geometry, issues: checked.warnings.map(({ message }) => message) };
+}
+
+/** Only isolated, proposed solids with source recipes have a safe independent rebuild boundary. */
+export function compiledMassRecipes(model: Geometry, plan: ConstructionPlan): NonNullable<Geometry["editableMasses"]> {
+  if (model.units !== "m" || !model.footprints?.length) return [];
+  const footprint = model.footprints;
+  return (plan.masses ?? []).flatMap((mass, index) => {
+    if (!mass.detached || mass.from !== 0 || mass.subtract || mass.visibleIn?.length || mass.on || mass.assembly) return [];
+    const id = compiledMassId(index, mass.label);
+    const owns = (key: string) => key.startsWith(`${id}-`);
+    const plates = footprint.filter(({ id }) => owns(id));
+    if (!plates.length || plates.some((plate) => footprint.some((other) => !owns(other.id) &&
+      Math.abs(other.base - plate.base) < 0.001 && touches(plate.outline, [other.outline, ...(other.holes ?? [])])))) return [];
+    const ids = [...model.walls, ...model.openings, ...(model.slabs ?? []), ...(model.forms ?? []), ...plates].filter(({ id }) => owns(id)).map(({ id }) => id);
+    const candidate = EditableMass.safeParse({ id, units: model.units, memberIds: ids, fingerprint: massFingerprint(model, new Set(ids)),
+      recipe: { ...mass, fromLevelId: model.levels?.[mass.from]?.id, toLevelId: model.levels?.[mass.to]?.id,
+        material: mass.finish?.material, materialColor: mass.finish?.color, slabThicknesses: plan.levels.map(({ slabThickness }) => slabThickness) } });
+    return candidate.success ? [candidate.data] : [];
+  });
 }
 
 /** Add removable, style-neutral façade development only to inferred exterior faces outside the references. */

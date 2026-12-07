@@ -7,9 +7,9 @@ const xml = (text: string) => text.replace(/[<>&"']/g, (symbol) => ({
   "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;",
 })[symbol]!);
 
-export function modelSketchSvg(input: Geometry, title: string, view: SketchView, scale = 100, signal?: AbortSignal, expressive = view === "human-eye") {
+export function modelSketchSvg(input: Geometry, title: string, view: SketchView, scale = 100, signal?: AbortSignal, expressive = view === "human-eye", compact = false) {
   const model = convertGeometry(input, "m");
-  const drawing = buildVectorDrawingScene(model, undefined, 3);
+  const drawing = buildVectorDrawingScene(model, undefined, compact ? 2 : 3);
   try {
     const projected: ReferenceView = view === "roof" || view === "plan" ? "top" : view;
     const floor = (model.levels ?? []).reduce((base, level) => Math.min(base, level.base), Infinity);
@@ -18,7 +18,7 @@ export function modelSketchSvg(input: Geometry, title: string, view: SketchView,
     const cut: SectionPlane | undefined = view === "section" ? { axis: "z", position: 50, flipped: false }
       : view === "plan" && span > 0 ? { axis: "y",
         position: Math.max(0, Math.min(100, (drawing.bounds.max.y - datum - 1.2) / span * 100)), flipped: false } : undefined;
-    const scene = drawing.project(projected, cut, signal, expressive);
+    const scene = drawing.project(projected, cut, signal, expressive && !compact);
     if (!scene.edges.length) throw new Error("No visible linework was available for this sketch.");
     const edges = [...scene.edges, ...scene.cutEdges];
     const minX = edges.reduce((n, edge) => Math.min(n, edge[0][0], edge[1][0]), Infinity);
@@ -39,7 +39,7 @@ export function modelSketchSvg(input: Geometry, title: string, view: SketchView,
 <g id="labels" fill="#343632" font-family="sans-serif">
 <text x="15" y="13" font-size="4.8">${heading}</text>
 <text x="15" y="20" font-size="3.1">${SKETCH_VIEWS[view]}${measured ? ` · 1:${scale}` : ""}</text></g>
-<g id="vector-tone" fill="#eeede8"><path d="${scene.tone.map(closed).join("")}"/></g>
+${compact ? "" : `<g id="vector-tone" fill="#eeede8"><path d="${scene.tone.map(closed).join("")}"/></g>`}
 ${scene.hatchEdges.length ? `<g id="material-hatch" fill="none" stroke="#969188" stroke-width=".12"><path d="${segments(scene.hatchEdges)}"/></g>` : ""}
 <g id="visible-edges" fill="none" stroke="#343632" stroke-linecap="round" stroke-width=".22"><path d="${segments(scene.edges)}"/></g>
 <g id="silhouette-edges" fill="none" stroke="#2b2d29" stroke-linecap="round" stroke-width=".38"><path d="${segments(scene.silhouetteEdges)}"/></g>

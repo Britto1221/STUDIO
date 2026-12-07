@@ -55,5 +55,118 @@
         }
       ]
     }
+  },
+  {
+    "kind": "add_program",
+    "key": "printwalk",
+    "at": [
+      3,
+      -3
+    ],
+    "definition": {
+      "key": "wetbay",
+      "label": "Covered pedestrian bay",
+      "forms": [
+        {
+          "key": "cover",
+          "form": {
+            "kind": "extrude",
+            "role": "canopy",
+            "label": "Folded-edge cover",
+            "outline": [
+              [
+                -2,
+                -1.7
+              ],
+              [
+                2,
+                -1.7
+              ],
+              [
+                2,
+                1.7
+              ],
+              [
+                -2,
+                1.7
+              ]
+            ],
+            "height": 0.18,
+            "offset": 3.06,
+            "finish": {
+              "material": "metal"
+            }
+          }
+        },
+        {
+          "key": "outerpost",
+          "form": {
+            "kind": "extrude",
+            "role": "colonnade",
+            "label": "Outer post",
+            "outline": [
+              [
+                -1.91,
+                -1.54
+              ],
+              [
+                -1.73,
+                -1.54
+              ],
+              [
+                -1.73,
+                -1.36
+              ],
+              [
+                -1.91,
+                -1.36
+              ]
+            ],
+            "height": 3.06,
+            "finish": {
+              "material": "metal"
+            }
+          }
+        },
+        {
+          "key": "innerpost",
+          "form": {
+            "kind": "extrude",
+            "role": "colonnade",
+            "label": "Inner post",
+            "outline": [
+              [
+                -1.91,
+                1.38
+              ],
+              [
+                -1.73,
+                1.38
+              ],
+              [
+                -1.73,
+                1.56
+              ],
+              [
+                -1.91,
+                1.56
+              ]
+            ],
+            "height": 3.06,
+            "finish": {
+              "material": "metal"
+            }
+          }
+        }
+      ]
+    },
+    "linear": {
+      "step": [
+        4,
+        0
+      ],
+      "count": 4
+    },
+    "levelId": "level-1"
   }
 ]

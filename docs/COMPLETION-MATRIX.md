@@ -38,6 +38,8 @@ An area is never marked 100% until every applicable requirement in its acceptanc
 
 The offline gate is incomplete. The earlier $0.49 run does not authorize a new live test. The Chennai library and community centre still needs a single independent Luna workflow after the local gate passes and a new spending limit is approved.
 
+The [three-brief exterior checkpoint](acceptance/exterior-final-gate/README.md) records the latest architectural and regression evidence. Controlled responses exercised the actual Chat route and saved model revisions, restoration, exterior captures and vector presentations. The saved geometry still lacks full functional programmes and resolved exterior junctions. The [single-run plan](acceptance/exterior-final-gate/luna-single-run-plan.md) records the proposed request limits and spending cap for a later authorization.
+
 | Workstream | Implemented in this checkpoint | Acceptance still outstanding |
 | --- | --- | --- |
 | Storey-by-storey generation | The staging tool can replace incoming stairs and outdoor spaces for one uncompiled storey while preserving the remainder of the plan. The compiler attaches terrace outlines to exposed slab area on the specified storey. | Functional and architectural quality on the full multi-storey library brief and the remaining requested building types. |

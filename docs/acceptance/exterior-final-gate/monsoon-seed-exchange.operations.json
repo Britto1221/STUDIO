@@ -62,5 +62,147 @@
         -0.2
       ]
     }
+  },
+  {
+    "kind": "add_opening",
+    "id": "nursery-court-access",
+    "wallId": "nursery-court-1-1",
+    "openingKind": "door",
+    "offset": 1.35,
+    "width": 1.3,
+    "height": 2.25,
+    "sill": 0,
+    "assembly": "glazed"
+  },
+  {
+    "kind": "add_program",
+    "key": "seedwalk",
+    "at": [
+      -11,
+      -1.95
+    ],
+    "definition": {
+      "key": "wetbay",
+      "label": "Covered pedestrian bay",
+      "forms": [
+        {
+          "key": "cover",
+          "form": {
+            "kind": "extrude",
+            "role": "canopy",
+            "label": "Folded-edge cover",
+            "outline": [
+              [
+                -2,
+                -1.7
+              ],
+              [
+                2,
+                -1.7
+              ],
+              [
+                2,
+                1.7
+              ],
+              [
+                -2,
+                1.7
+              ]
+            ],
+            "height": 0.18,
+            "offset": 3.06,
+            "finish": {
+              "material": "metal"
+            }
+          }
+        },
+        {
+          "key": "outerpost",
+          "form": {
+            "kind": "extrude",
+            "role": "colonnade",
+            "label": "Outer post",
+            "outline": [
+              [
+                -1.91,
+                -1.54
+              ],
+              [
+                -1.73,
+                -1.54
+              ],
+              [
+                -1.73,
+                -1.36
+              ],
+              [
+                -1.91,
+                -1.36
+              ]
+            ],
+            "height": 3.06,
+            "finish": {
+              "material": "metal"
+            }
+          }
+        },
+        {
+          "key": "innerpost",
+          "form": {
+            "kind": "extrude",
+            "role": "colonnade",
+            "label": "Inner post",
+            "outline": [
+              [
+                -1.91,
+                1.38
+              ],
+              [
+                -1.73,
+                1.38
+              ],
+              [
+                -1.73,
+                1.56
+              ],
+              [
+                -1.91,
+                1.56
+              ]
+            ],
+            "height": 3.06,
+            "finish": {
+              "material": "metal"
+            }
+          }
+        }
+      ]
+    },
+    "linear": {
+      "step": [
+        4,
+        0
+      ],
+      "count": 9
+    },
+    "levelId": "level-1"
+  },
+  {
+    "kind": "set_roof_drainage",
+    "routes": [
+      {
+        "label": "Rear gutter to east rainwater outlet",
+        "path": [
+          [
+            -10,
+            7.8
+          ],
+          [
+            13,
+            7.8
+          ]
+        ]
+      }
+    ]
   }
 ]

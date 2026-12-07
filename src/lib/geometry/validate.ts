@@ -56,6 +56,30 @@ export function distanceToSegment(p: P, a: P, b: P): number {
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
+export function segmentInsideRing(a: P, b: P, ring: P[], tolerance: number, holes: P[][] = []): boolean {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const edgesOf = (points: P[]) => points.map((start, i) => [start, points[(i + 1) % points.length]] as const);
+  const perimeter = edgesOf(ring);
+  const cuts = [0, 1];
+  for (const [start, end] of [...perimeter, ...holes.flatMap(edgesOf)]) {
+    const ex = end[0] - start[0], ey = end[1] - start[1];
+    const denominator = dx * ey - dy * ex;
+    if (Math.abs(denominator) <= EPS) continue;
+    const sx = start[0] - a[0], sy = start[1] - a[1];
+    const along = (sx * ey - sy * ex) / denominator;
+    const across = (sx * dy - sy * dx) / denominator;
+    if (along > EPS && along < 1 - EPS && across >= -EPS && across <= 1 + EPS) cuts.push(along);
+  }
+  cuts.sort((left, right) => left - right);
+  // Between boundary crossings the segment cannot change sides of the ring.
+  const insideAt = (t: number) => {
+    const point: P = [a[0] + dx * t, a[1] + dy * t];
+    return (pointInPolygon(point, ring) || perimeter.some(([start, end]) => distanceToSegment(point, start, end) <= tolerance)) &&
+      holes.every((hole) => !pointInPolygon(point, hole) || edgesOf(hole).some(([start, end]) => distanceToSegment(point, start, end) <= tolerance));
+  };
+  return insideAt(0) && insideAt(1) && cuts.slice(1).every((end, i) => insideAt((cuts[i] + end) / 2));
+}
+
 const distanceToBoundary = (p: P, pts: P[]) =>
   Math.min(...pts.map((a, i) => distanceToSegment(p, a, pts[(i + 1) % pts.length])));
 

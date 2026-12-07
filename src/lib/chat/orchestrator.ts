@@ -397,7 +397,9 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
   }
 
   // 3. Deterministic Calculators
-  const calcIntent = attachments.length || (architecturalBrief && !input.toolPreference) || input.toolPreference === "3d"
+  const architecturalEdit = input.activeGeometry && /\b(add|place|insert|replace|remove|move|refine|develop|design)\b/i.test(q)
+    && !/\b(calculate|compute|estimate|how many|quantit(?:y|ies))\b/i.test(q);
+  const calcIntent = attachments.length || ((architecturalBrief || architecturalEdit) && !input.toolPreference) || input.toolPreference === "3d"
     ? null : detectCalculatorIntent(message, input.toolPreference);
   if (calcIntent) {
     const required: Record<string, string[]> = {

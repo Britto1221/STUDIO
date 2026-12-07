@@ -84,6 +84,38 @@
       "levelId": "level-1"
     },
     {
+      "id": "level-1-wall-5",
+      "a": [
+        -4,
+        0
+      ],
+      "b": [
+        -4,
+        8
+      ],
+      "thickness": 0.18,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-6",
+      "a": [
+        3,
+        0
+      ],
+      "b": [
+        3,
+        8
+      ],
+      "thickness": 0.18,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
       "id": "nursery-1-1",
       "a": [
         15.45,
@@ -285,6 +317,30 @@
       "provenance": "proposed"
     },
     {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "door",
+      "offset": 2.3,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-6-opening-1",
+      "wallId": "level-1-wall-6",
+      "kind": "door",
+      "offset": 2.3,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
       "id": "nursery-1-1-entry",
       "wallId": "nursery-1-1",
       "kind": "door",
@@ -383,6 +439,17 @@
       "offset": 6.052,
       "levelId": "level-1",
       "provenance": "proposed"
+    },
+    {
+      "id": "nursery-court-access",
+      "wallId": "nursery-court-1-1",
+      "kind": "door",
+      "offset": 1.35,
+      "width": 1.3,
+      "height": 2.25,
+      "sill": 0,
+      "levelId": "level-1",
+      "assembly": "glazed"
     }
   ],
   "furniture": [],
@@ -430,6 +497,868 @@
         "radius": 1.45,
         "count": 1
       }
+    },
+    {
+      "id": "component-3",
+      "label": "Workshop tables",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -8.5,
+        5.8
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 2,
+        "depth": 0.9,
+        "height": 0.75,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "Seed exchange counter",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -0.5,
+        5.6
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "reception-counter",
+        "width": 2.5,
+        "depth": 0.85,
+        "height": 1.05,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "Seed sorting bench",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        7,
+        5.6
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "workstation",
+        "width": 2.2,
+        "depth": 0.88,
+        "height": 0.9,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "Seed storage shelves",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        10.35,
+        7
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.65,
+        "depth": 0.43,
+        "height": 1.9,
+        "count": 2
+      }
+    },
+    {
+      "id": "prog.seedwalk.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk",
+      "kind": "extrude",
+      "outline": [
+        [
+          -13,
+          -3.65
+        ],
+        [
+          -9,
+          -3.65
+        ],
+        [
+          -9,
+          -0.25
+        ],
+        [
+          -13,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk",
+      "kind": "extrude",
+      "outline": [
+        [
+          -12.91,
+          -3.49
+        ],
+        [
+          -12.73,
+          -3.49
+        ],
+        [
+          -12.73,
+          -3.31
+        ],
+        [
+          -12.91,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk",
+      "kind": "extrude",
+      "outline": [
+        [
+          -12.91,
+          -0.5700000000000001
+        ],
+        [
+          -12.73,
+          -0.5700000000000001
+        ],
+        [
+          -12.73,
+          -0.3899999999999999
+        ],
+        [
+          -12.91,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-2.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-2",
+      "kind": "extrude",
+      "outline": [
+        [
+          -9,
+          -3.65
+        ],
+        [
+          -5,
+          -3.65
+        ],
+        [
+          -5,
+          -0.25
+        ],
+        [
+          -9,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-2.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-2",
+      "kind": "extrude",
+      "outline": [
+        [
+          -8.91,
+          -3.49
+        ],
+        [
+          -8.73,
+          -3.49
+        ],
+        [
+          -8.73,
+          -3.31
+        ],
+        [
+          -8.91,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-2.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-2",
+      "kind": "extrude",
+      "outline": [
+        [
+          -8.91,
+          -0.5700000000000001
+        ],
+        [
+          -8.73,
+          -0.5700000000000001
+        ],
+        [
+          -8.73,
+          -0.3899999999999999
+        ],
+        [
+          -8.91,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-3.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          -5,
+          -3.65
+        ],
+        [
+          -1,
+          -3.65
+        ],
+        [
+          -1,
+          -0.25
+        ],
+        [
+          -5,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-3.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          -4.91,
+          -3.49
+        ],
+        [
+          -4.73,
+          -3.49
+        ],
+        [
+          -4.73,
+          -3.31
+        ],
+        [
+          -4.91,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-3.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          -4.91,
+          -0.5700000000000001
+        ],
+        [
+          -4.73,
+          -0.5700000000000001
+        ],
+        [
+          -4.73,
+          -0.3899999999999999
+        ],
+        [
+          -4.91,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-4.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -1,
+          -3.65
+        ],
+        [
+          3,
+          -3.65
+        ],
+        [
+          3,
+          -0.25
+        ],
+        [
+          -1,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-4.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.9099999999999999,
+          -3.49
+        ],
+        [
+          -0.73,
+          -3.49
+        ],
+        [
+          -0.73,
+          -3.31
+        ],
+        [
+          -0.9099999999999999,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-4.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.9099999999999999,
+          -0.5700000000000001
+        ],
+        [
+          -0.73,
+          -0.5700000000000001
+        ],
+        [
+          -0.73,
+          -0.3899999999999999
+        ],
+        [
+          -0.9099999999999999,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-5.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-5",
+      "kind": "extrude",
+      "outline": [
+        [
+          3,
+          -3.65
+        ],
+        [
+          7,
+          -3.65
+        ],
+        [
+          7,
+          -0.25
+        ],
+        [
+          3,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-5.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-5",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.09,
+          -3.49
+        ],
+        [
+          3.27,
+          -3.49
+        ],
+        [
+          3.27,
+          -3.31
+        ],
+        [
+          3.09,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-5.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-5",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.09,
+          -0.5700000000000001
+        ],
+        [
+          3.27,
+          -0.5700000000000001
+        ],
+        [
+          3.27,
+          -0.3899999999999999
+        ],
+        [
+          3.09,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-6.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-6",
+      "kind": "extrude",
+      "outline": [
+        [
+          7,
+          -3.65
+        ],
+        [
+          11,
+          -3.65
+        ],
+        [
+          11,
+          -0.25
+        ],
+        [
+          7,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-6.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-6",
+      "kind": "extrude",
+      "outline": [
+        [
+          7.09,
+          -3.49
+        ],
+        [
+          7.27,
+          -3.49
+        ],
+        [
+          7.27,
+          -3.31
+        ],
+        [
+          7.09,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-6.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-6",
+      "kind": "extrude",
+      "outline": [
+        [
+          7.09,
+          -0.5700000000000001
+        ],
+        [
+          7.27,
+          -0.5700000000000001
+        ],
+        [
+          7.27,
+          -0.3899999999999999
+        ],
+        [
+          7.09,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-7.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-7",
+      "kind": "extrude",
+      "outline": [
+        [
+          11,
+          -3.65
+        ],
+        [
+          15,
+          -3.65
+        ],
+        [
+          15,
+          -0.25
+        ],
+        [
+          11,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-7.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-7",
+      "kind": "extrude",
+      "outline": [
+        [
+          11.09,
+          -3.49
+        ],
+        [
+          11.27,
+          -3.49
+        ],
+        [
+          11.27,
+          -3.31
+        ],
+        [
+          11.09,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-7.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-7",
+      "kind": "extrude",
+      "outline": [
+        [
+          11.09,
+          -0.5700000000000001
+        ],
+        [
+          11.27,
+          -0.5700000000000001
+        ],
+        [
+          11.27,
+          -0.3899999999999999
+        ],
+        [
+          11.09,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-8.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-8",
+      "kind": "extrude",
+      "outline": [
+        [
+          15,
+          -3.65
+        ],
+        [
+          19,
+          -3.65
+        ],
+        [
+          19,
+          -0.25
+        ],
+        [
+          15,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-8.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-8",
+      "kind": "extrude",
+      "outline": [
+        [
+          15.09,
+          -3.49
+        ],
+        [
+          15.27,
+          -3.49
+        ],
+        [
+          15.27,
+          -3.31
+        ],
+        [
+          15.09,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-8.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-8",
+      "kind": "extrude",
+      "outline": [
+        [
+          15.09,
+          -0.5700000000000001
+        ],
+        [
+          15.27,
+          -0.5700000000000001
+        ],
+        [
+          15.27,
+          -0.3899999999999999
+        ],
+        [
+          15.09,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-9.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-9",
+      "kind": "extrude",
+      "outline": [
+        [
+          19,
+          -3.65
+        ],
+        [
+          23,
+          -3.65
+        ],
+        [
+          23,
+          -0.25
+        ],
+        [
+          19,
+          -0.25
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.seedwalk-9.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-9",
+      "kind": "extrude",
+      "outline": [
+        [
+          19.09,
+          -3.49
+        ],
+        [
+          19.27,
+          -3.49
+        ],
+        [
+          19.27,
+          -3.31
+        ],
+        [
+          19.09,
+          -3.31
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.seedwalk-9.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.seedwalk-9",
+      "kind": "extrude",
+      "outline": [
+        [
+          19.09,
+          -0.5700000000000001
+        ],
+        [
+          19.27,
+          -0.5700000000000001
+        ],
+        [
+          19.27,
+          -0.3899999999999999
+        ],
+        [
+          19.09,
+          -0.3899999999999999
+        ]
+      ],
+      "height": 3.06
     }
   ],
   "design": {
@@ -469,6 +1398,21 @@
         -13,
         8
       ]
+    ],
+    "drainage": [
+      {
+        "label": "Rear gutter to east rainwater outlet",
+        "path": [
+          [
+            -10,
+            7.8
+          ],
+          [
+            13,
+            7.8
+          ]
+        ]
+      }
     ],
     "provenance": "proposed"
   },
@@ -669,28 +1613,106 @@
       "provenance": "proposed"
     }
   ],
-  "stairs": [],
-  "pergolas": [
+  "rooms": [
     {
-      "id": "pergola-1",
-      "label": "Teaching verandah",
-      "path": [
+      "id": "room-1",
+      "label": "Seed learning workshop",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "learning",
+      "outline": [
         [
-          -12.5,
-          -1.9
+          -13,
+          0
         ],
         [
-          12.5,
-          -1.9
+          -4,
+          0
+        ],
+        [
+          -4,
+          8
+        ],
+        [
+          -13,
+          8
         ]
       ],
-      "width": 3.6,
-      "height": 3.1,
-      "base": 0,
-      "provenance": "proposed",
-      "levelId": "level-1"
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-5",
+        "level-1-wall-3",
+        "level-1-wall-4"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-2",
+      "label": "Public seed exchange",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "hall",
+      "outline": [
+        [
+          -4,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          -4,
+          8
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-6",
+        "level-1-wall-3",
+        "level-1-wall-5"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-3",
+      "label": "Seed sorting and storage",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "sorting",
+      "outline": [
+        [
+          3,
+          0
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          13,
+          8
+        ],
+        [
+          3,
+          8
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-6"
+      ],
+      "provenance": "proposed"
     }
   ],
+  "stairs": [],
+  "pergolas": [],
   "columns": [],
   "facades": [],
   "elementMaterials": [
@@ -748,6 +1770,141 @@
       "elementId": "nursery-1-4",
       "material": "brick",
       "color": "#b5654a"
+    },
+    {
+      "elementId": "prog.seedwalk.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-2.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-2.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-2.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-3.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-3.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-3.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-4.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-4.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-4.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-5.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-5.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-5.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-6.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-6.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-6.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-7.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-7.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-7.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-8.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-8.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-8.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-9.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-9.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.seedwalk-9.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
     }
   ],
   "sourceLinks": [],
@@ -803,12 +1960,27 @@
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
     {
-      "elementId": "level-1-slab",
+      "elementId": "level-1-wall-5",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
     {
-      "elementId": "pergola-1",
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
@@ -819,6 +1991,26 @@
     },
     {
       "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-6",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
@@ -957,5 +2149,171 @@
       "fingerprint": "e51bd983764b1607"
     }
   ],
-  "revision": 2
+  "revision": 5,
+  "programs": {
+    "definitions": [
+      {
+        "key": "wetbay",
+        "label": "Covered pedestrian bay",
+        "forms": [
+          {
+            "key": "cover",
+            "form": {
+              "label": "Folded-edge cover",
+              "kind": "extrude",
+              "role": "canopy",
+              "offset": 3.06,
+              "height": 0.18,
+              "outline": [
+                [
+                  -2,
+                  -1.7
+                ],
+                [
+                  2,
+                  -1.7
+                ],
+                [
+                  2,
+                  1.7
+                ],
+                [
+                  -2,
+                  1.7
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          },
+          {
+            "key": "outerpost",
+            "form": {
+              "label": "Outer post",
+              "kind": "extrude",
+              "role": "colonnade",
+              "height": 3.06,
+              "outline": [
+                [
+                  -1.91,
+                  -1.54
+                ],
+                [
+                  -1.73,
+                  -1.54
+                ],
+                [
+                  -1.73,
+                  -1.36
+                ],
+                [
+                  -1.91,
+                  -1.36
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          },
+          {
+            "key": "innerpost",
+            "form": {
+              "label": "Inner post",
+              "kind": "extrude",
+              "role": "colonnade",
+              "height": 3.06,
+              "outline": [
+                [
+                  -1.91,
+                  1.38
+                ],
+                [
+                  -1.73,
+                  1.38
+                ],
+                [
+                  -1.73,
+                  1.56
+                ],
+                [
+                  -1.91,
+                  1.56
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "instances": [
+      {
+        "key": "seedwalk",
+        "definition": "wetbay",
+        "at": [
+          -11,
+          -1.95
+        ],
+        "linear": {
+          "count": 9,
+          "step": [
+            4,
+            0
+          ]
+        },
+        "level": 0
+      }
+    ]
+  },
+  "assemblies": [
+    {
+      "id": "prog.seedwalk",
+      "label": "Covered pedestrian bay 1",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-2",
+      "label": "Covered pedestrian bay 2",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-3",
+      "label": "Covered pedestrian bay 3",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-4",
+      "label": "Covered pedestrian bay 4",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-5",
+      "label": "Covered pedestrian bay 5",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-6",
+      "label": "Covered pedestrian bay 6",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-7",
+      "label": "Covered pedestrian bay 7",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-8",
+      "label": "Covered pedestrian bay 8",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.seedwalk-9",
+      "label": "Covered pedestrian bay 9",
+      "role": "repetitive-detail"
+    }
+  ]
 }

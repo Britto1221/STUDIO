@@ -62,6 +62,7 @@ if (process.env.EXTERIOR === "1") {
     { file: "street-level", kind: "eye" },
     { file: "aerial", kind: "aerial" },
     { file: "detail", kind: "detail" },
+    { file: "mobile-preview", kind: "perspective", mobile: true },
   ];
   for (const id of ids) {
     if (process.env.EXTERIOR_EVIDENCE === "1") {
@@ -75,8 +76,8 @@ if (process.env.EXTERIOR === "1") {
     const pdf = await page.evaluate((id) => window.studioDrawings(id, false, true), id);
     await writeFile(path.join(out, `${id}.vector.pdf`), Buffer.from(pdf.split(",")[1], "base64"));
     const frames = [];
-    if (process.env.EXTERIOR_VIEWS !== "0") for (const { file, kind } of views) {
-      const { image, ...stats } = await page.evaluate(([id, kind]) => window.studioExteriorFrame(id, kind), [id, kind]);
+    if (process.env.EXTERIOR_VIEWS !== "0") for (const { file, kind, mobile } of views) {
+      const { image, ...stats } = await page.evaluate(([id, kind, mobile]) => window.studioExteriorFrame(id, kind, mobile), [id, kind, mobile]);
       await writeFile(path.join(out, `${id}.${file}.jpg`), Buffer.from(image.split(",")[1], "base64"));
       frames.push({ kind: file, camera: kind, ...stats });
     }

@@ -1,11 +1,11 @@
 import polygon, { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
-import { validateGeometry, polygonArea } from "@/lib/geometry/validate";
+import { validateGeometry, polygonArea, segmentInsideRing, distanceToSegment } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
 import { roomBoundary, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { METRES_PER } from "@/lib/geometry/units";
 import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/schemas";
-import { DoorSwing, Programs } from "@/lib/vision/construction-schema";
+import { DoorSwing, Programs, RoofDrainage } from "@/lib/vision/construction-schema";
 import { compileProgramsToForms } from "@/lib/vision/construction";
 import { compileMasses } from "@/lib/vision/massing";
 import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles } from "@/lib/geometry/form-schema";
@@ -17,7 +17,7 @@ import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/for
 import { concept, expandConcept } from "@/lib/architecture/knowledge";
 import { applyEdit, isConfirmed } from "./canonical";
 import { MATERIAL_NAMES, materialColour, type MaterialName } from "./materials";
-import { EditableMass, MassRecipe } from "./mass-schema";
+import { EditableMass, MassRecipe, massFingerprint } from "./mass-schema";
 
 // Structured operations on the canonical model. A language model may propose these, but it never writes
 // geometry itself: every operation is checked against a closed list of kinds, against the current model, and
@@ -55,6 +55,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_opening"), openingId: Id }),
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
+  z.object({ kind: z.literal("set_roof_drainage"), routes: RoofDrainage.element.extend({ path: z.array(Point).min(2).max(16) }).array().max(16), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
   z.object({ kind: z.literal("set_surface_material"), surface: Surface, material: Material }),
   // Storeys
@@ -327,19 +328,6 @@ function elementIds(model: Geometry): string[] {
   return ELEMENT_LISTS.flatMap((key) => ((model[key] as { id: string }[] | undefined) ?? []).map((item) => item.id));
 }
 
-function massFingerprint(model: Geometry, ids: Set<string>) {
-  const groups = [model.walls, model.openings, model.slabs ?? [], model.forms ?? [], model.footprints ?? [], model.elementMaterials ?? []];
-  const json = JSON.stringify(groups.map((list) => list.filter((item) => ids.has("id" in item ? item.id : item.elementId))),
-    (_, value: unknown) => value && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : value);
-  let lo = 0x811c9dc5, hi = 0x9e3779b9;
-  for (let i = 0; i < json.length; i++) {
-    const code = json.charCodeAt(i);
-    lo = Math.imul(lo ^ code, 0x01000193);
-    hi = Math.imul(hi ^ code, 0x85ebca6b);
-  }
-  return [lo, hi].map((part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
-}
 
 function replaceForm(model: Geometry, formId: string, candidate: unknown, summary: string,
   guard: { origin: Geometry; acknowledge?: boolean; provenance: "confirmed" | "proposed" }): Step {
@@ -455,6 +443,22 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const next = structuredClone(model);
       next.openings = next.openings.filter((item) => item.id !== op.openingId);
       return { ok: true, model: next, targets: [op.openingId], summary: `Removed opening ${op.openingId}.` };
+    }
+    case "set_roof_drainage": {
+      if ((origin.roof.provenance === "confirmed" || origin.roof.provenance === "observed") && !op.acknowledge) {
+        return { ok: false, message: "Confirm the change to protected roof drainage first.", needsConfirmation: true, elementIds: ["roof"] };
+      }
+      if (model.roof.kind === "none") return { ok: false, message: "Add a native roof before assigning its drainage routes." };
+      const outline = model.roof.outline ?? model.floor;
+      const edgeDistance = (p: P) => Math.min(...outline.map((a, i) => distanceToSegment(p, a, outline[(i + 1) % outline.length])));
+      const tolerance = 0.15 / METRES_PER[model.units];
+      for (const { label, path } of op.routes) {
+        if (edgeDistance(path.at(-1)!) > tolerance || path.slice(1).some((point, i) =>
+          near(path[i], point) || !segmentInsideRing(path[i], point, outline, tolerance, model.roof.holes))) {
+          return { ok: false, message: `${label} needs a continuous path on the roof ending at a perimeter outlet.` };
+        }
+      }
+      return { ok: true, model: { ...model, roof: { ...model.roof, drainage: op.routes } }, targets: ["roof"], summary: "Updated the roof drainage intent." };
     }
     case "set_roof": {
       if (origin.roof.provenance === "confirmed" && !op.acknowledge) {
@@ -838,12 +842,12 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         window: op.window,
         roofFinish: op.roofFinish,
         thickness: op.thickness,
-        ...(op.material ? { finish: { material: op.material } } : {}),
+        ...(op.material ? { finish: { material: op.material, color: op.materialColor } } : {}),
         visibleIn: [],
       }, ...(op.courtyard ? [{ label: "courtyard", outline: op.courtyard.outline, from, to, subtract: true, glazed: op.courtyard.glazed }] : [])], {
         levels,
         primary,
-        slabThickness: levels.map(() => 0.25),
+        slabThickness: levels.map((_, i) => op.slabThicknesses?.[i] ?? 0.25),
         preservePrimary: true,
         evidence: () => "proposed",
         finish: (elementId, value) => {

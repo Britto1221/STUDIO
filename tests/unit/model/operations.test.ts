@@ -10,6 +10,19 @@ import { exteriorSide } from "@/lib/geometry/exterior-side";
 const base = (): Geometry => buildingFromSketch(SketchModel.parse(trace.model), [trace.aspect]).geometry!;
 
 describe("a plan changes only its own targets", () => {
+  it("rejects a drainage segment crossing a courtyard notch and accepts a route around it", () => {
+    const before = base();
+    before.roof = { kind: "flat", pitchDeg: 0, outline: [[0, 0], [10, 0], [10, 8], [8, 8], [8, 3], [6, 3], [6, 8], [0, 8]],
+      holes: [[[2, 0.7], [3.5, 0.7], [3.5, 1.8], [2, 1.8]]] };
+    const apply = (path: Geometry["floor"]) => applyOperations(before, [{ kind: "set_roof_drainage", routes: [{ label: "Drain", path }] }]);
+    expect(apply([[1, 5], [10, 5]])).toMatchObject({ ok: false, refusals: [{ message: expect.stringContaining("continuous path") }] });
+    expect(apply([[1, 1.2], [10, 1.2]])).toMatchObject({ ok: false, refusals: [{ message: expect.stringContaining("continuous path") }] });
+    const path: Geometry["floor"] = [[1, 5], [5.8, 2.5], [8.2, 2.5], [10, 5]];
+    const result = apply(path);
+    expect(result).toMatchObject({ ok: true, model: { roof: { drainage: [{ label: "Drain", path }] } } });
+    if (result.ok) expect(changedTargets(before, result.model)).toEqual(["roof"]);
+  });
+
   it("allows a selected façade wall to override the building's glazing without changing other walls", () => {
     const before = base();
     const wall = before.walls.find((item) => !item.curveOffset && exteriorSide(item, before))!;

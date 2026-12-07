@@ -10,6 +10,9 @@ type Footprint = NonNullable<Geometry["footprints"]>[number];
 type Slab = NonNullable<Geometry["slabs"]>[number];
 type Segment = [Point, Point];
 
+export const compiledMassId = (index: number, label: string) =>
+  `mass-${index + 1}-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 22)}`;
+
 /**
  * Compile the plan's masses (wings, interlocking blocks, terraces, cantilevers, voids and their roofs) into
  * ordinary walls, openings, floor plates and roof forms on the shared storey grid.
@@ -47,7 +50,7 @@ export function compileMasses(masses: Mass[], context: {
       issues.push(`Mass ${mass.label} needs a simple footprint of at least 4 m².`);
       continue;
     }
-    const id = `mass-${index + 1}-${mass.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 22)}`;
+    const id = compiledMassId(index, mass.label);
     for (let i = mass.from; i <= mass.to; i++) {
       const inset = (mass.setback ?? 0) * (i - mass.from);
       const insetOutline = inset ? offsetPolygon(ring, -inset) : ring;
@@ -233,7 +236,7 @@ export function offsetPolygon(ring: Point[], distance: number): Point[] {
   });
 }
 
-function touches(a: Point[], b: Polygon) {
+export function touches(a: Point[], b: Polygon) {
   const edges = b.flatMap((ring) => ring.map((p, i): Segment => [p, ring[(i + 1) % ring.length]]));
   return polygon.intersection([a], b).length > 0
     || a.some((p, i) => boundaryPieces(p, a[(i + 1) % a.length], edges, []).some(([x, y]) => segLength(x, y) >= 0.3));

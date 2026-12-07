@@ -25,7 +25,8 @@ import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
 import { applyOperations, ModelOperation, normaliseOperation, selectionScope, WireOperation } from "@/lib/model/operations";
 import { MATERIAL_NAMES, type MaterialName } from "@/lib/model/materials";
-import { compileConstruction, compileProgramsToForms } from "./construction";
+import { compiledMassRecipes, compileConstruction, compileProgramsToForms } from "./construction";
+import { massFingerprint } from "../model/mass-schema";
 import { ConstructionPlan, Programs } from "./construction-schema";
 import { Geometry, LightingPreset, type Analysis, type SketchModel, type SpecFact } from "./schemas";
 import { evaluateSpatialFulfillment, SpatialProgram, validateSpatialProgram } from "./spatial-program";
@@ -137,13 +138,22 @@ function stagePlanFields(ctx: ArchitecturalToolContext, patch: Partial<Construct
 
 function applyArchitecturalEdits(ctx: ArchitecturalToolContext, operations: ModelOperation[], selection?: string[]): ToolCallResult {
   if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+  let model = ctx.model;
+  const missingMasses = operations.flatMap((op) => op.kind === "edit_mass" && !model.editableMasses?.some(({ id }) => id === op.massId) ? [op.massId] : []);
+  if (missingMasses.length && ctx.savedPlan) {
+    const sources = Math.max(0, ...ctx.savedPlan.references.map(({ source }) => source + 1));
+    const original = compileConstruction(ctx.savedPlan, sources, ctx.facts, ctx.spatialProgram).geometry;
+    const recoverable = original?.editableMasses?.filter((mass) => missingMasses.includes(mass.id) &&
+      mass.units === model.units && massFingerprint(model, new Set(mass.memberIds)) === mass.fingerprint) ?? [];
+    if (recoverable.length) model = { ...model, editableMasses: [...(model.editableMasses ?? []), ...recoverable] };
+  }
   const ops = operations.map((op): ModelOperation => {
     if (op.kind !== "add_program" || !op.definitionKey || ctx.model?.programs?.definitions.some(({ key }) => key === op.definitionKey)) return op;
     const definition = [...(ctx.pendingDefinitions ?? []), ...(ctx.plan?.programs?.definitions ?? []), ...(ctx.savedDefinitions ?? [])]
       .find(({ key }) => key === op.definitionKey);
     return definition ? { ...op, definition } : op;
   });
-  const applied = applyOperations(ctx.model, ops, { selection, provenance: "proposed" });
+  const applied = applyOperations(model, ops, { selection, provenance: "proposed" });
   if (!applied.ok) return { ok: false, error: applied.refusals.map(({ message }) => message).join(" | ") };
   const review = { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram };
   const before = inspectModel(ctx.model, review);
@@ -300,10 +310,12 @@ const TOOLS: AnyToolSpec[] = [
       if (ctx.vectorDrawing) return { ok: false, error: "One vector drawing per Chat turn. Request additional views in the Drawing Studio or another turn." };
       const title = SKETCH_VIEWS[view];
       try {
-        const svg = modelSketchSvg(ctx.model, title, view, scale, undefined, style ? style === "expressive" : undefined);
+        const full = modelSketchSvg(ctx.model, title, view, scale, undefined, style ? style === "expressive" : undefined);
+        const compact = full.length > 500_000;
+        const svg = compact ? modelSketchSvg(ctx.model, title, view, scale, undefined, false, true) : full;
         if (svg.length > 500_000) return { ok: false, error: "The drawing exceeds the Chat attachment limit. Use the Drawing Studio export for this model." };
         ctx.vectorDrawing = { title, url: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`, geometry: ctx.model };
-        return { ok: true, data: { title, format: "SVG", view } };
+        return { ok: true, data: { title, format: "SVG", view, ...(compact ? { detail: "Compact technical linework" } : {}) } };
       } catch {
         return { ok: false, error: "This view could not be projected. Try another view or open the Drawing Studio." };
       }
@@ -394,7 +406,7 @@ const TOOLS: AnyToolSpec[] = [
           components,
           sourceBuilders,
           customAssemblies,
-          ...(cat === "all" || cat === "furniture" ? { visualAssets: Object.values(STUDIO_ASSETS) } : {}),
+          ...(cat === "all" || cat === "furniture" || cat === "landscape" ? { visualAssets: Object.values(STUDIO_ASSETS).filter(({ type }) => cat === "all" || cat === type) } : {}),
           ...(cat === "all" || cat === "opening" ? { nativeOpenings: {
             operation: "add_opening", types: ["door", "window", "passage"], host: "wallId", placement: "Offset along the wall from its start, with width, height and sill."
           } } : {}),
@@ -616,6 +628,8 @@ const TOOLS: AnyToolSpec[] = [
             formIds: (m.forms ?? []).slice(0, 40).map((f) => ({ id: f.id, label: f.label, kind: f.kind, role: f.role })),
             editableMasses: (m.editableMasses ?? []).map(({ id, recipe, memberIds }) => ({ id, label: recipe.label ?? id, memberCount: memberIds.length,
               ...(id === args.massId ? { recipe, memberIds: memberIds.slice(0, 160) } : {}) })),
+            legacyMassCandidates: ctx.savedPlan ? compiledMassRecipes(m, ctx.savedPlan).filter(({ id }) => !m.editableMasses?.some((mass) => mass.id === id))
+              .map(({ id, recipe }) => ({ id, label: recipe.label ?? id, verification: "Recompile and match existing members before editing" })) : [],
           },
           validation: { ...validation, errors: validation.errors.slice(0, 6), warnings: validation.warnings.slice(0, 6) },
         },

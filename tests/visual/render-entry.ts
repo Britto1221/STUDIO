@@ -572,6 +572,6 @@ Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editShe
       ...(states ? { operations, evolution: modelEvolutionSeriesSvg(states) } : {}) };
   },
   studioExteriorInspection: (id: string) => inspectModel(compiled(id, true).result.geometry!),
-  studioExteriorFrame: (id: string, kind: Hero) => hero(id, kind, "realistic", 960, 600, false, true),
+  studioExteriorFrame: (id: string, kind: Hero, mobile = false) => hero(id, kind, "realistic", mobile ? 480 : 960, mobile ? 300 : 600, mobile, true),
   studioDevelopedAudit: audit, studioDevelopedFrame: (id: string, kind: Hero) =>
     hero(id, kind, "realistic", kind === "final" ? 1680 : 840, kind === "final" ? 1050 : 525, false, true) });

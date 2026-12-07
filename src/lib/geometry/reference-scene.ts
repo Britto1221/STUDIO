@@ -97,7 +97,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   };
 
   const detail = options.detail ?? 4;
-  const assets = sceneAssets(detail === 4 && (options.assets ?? Boolean(options.library)));
+  const assets = sceneAssets(options.assets ?? Boolean(options.library), detail);
   const styles = geometry.design?.styles ?? [];
   const defaultFacade = geometry.facade || styles.length ? facadeFor(styles, geometry.facade ?? {}) : null;
   const levelBases = [...new Set(geometry.walls.map(({ base }) => Math.round((base ?? 0) * 100) / 100))].sort((a, b) => a - b);

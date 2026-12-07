@@ -336,19 +336,24 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
       const area = `${centreline.toFixed(1)} m² centreline${clear ? ` / ${planArea(clear).toFixed(1)} m² clear` : ""}`;
       const halfLabel = Math.min(width / 8, Math.max(pdf.getTextWidth(room.label), pdf.getTextWidth(area)) / 2);
       const centre = insidePoint(outline);
-      const step = Math.max(halfLabel + 3, 10) / scale;
-      const candidates: Point[] = [centre, [centre[0] + step, centre[1] + step], [centre[0] - step, centre[1] + step],
-        [centre[0] + step, centre[1] - step], [centre[0] - step, centre[1] - step]];
-      const position = candidates.find((point) => pointInPolygon(point, outline) &&
-        cuts.every(({ axis, at: cut }) => Math.abs(point[axis === "x" ? 0 : 1] - cut) * scale > (axis === "x" ? halfLabel + 1 : 6)) &&
-        wallPaths.every(({ wall, path }) => (path.project(point).distance - wall.thickness / 2) * scale > halfLabel + 1)) ?? centre;
+      const dx = (halfLabel + 3) / scale, dy = 13 / scale;
+      const candidates: Point[] = [centre, [centre[0], centre[1] - dy], [centre[0], centre[1] + dy],
+        [centre[0] + dx, centre[1]], [centre[0] - dx, centre[1]], [centre[0] + dx, centre[1] - dy], [centre[0] - dx, centre[1] - dy],
+        [centre[0] + dx, centre[1] + dy], [centre[0] - dx, centre[1] + dy]];
+      const clearPosition = candidates.find((point) => pointInPolygon(point, outline) &&
+        cuts.every(({ axis, at: cut }) => Math.abs(point[axis === "x" ? 0 : 1] - cut) * scale > (axis === "x" ? halfLabel + 1 : 10)) &&
+        wallPaths.every(({ wall, path }) => (path.project(point).distance - wall.thickness / 2) * scale > halfLabel + 1));
+      const position = clearPosition ?? centre;
       const [x, y] = at(position);
+      const [horizontal, vertical] = clear?.length ? clearSpans(clear, position) : [];
+      const spans = horizontal && vertical ? `Clear spans here: ${horizontal.toFixed(2)} × ${vertical.toFixed(2)} m` : undefined;
+      if (!clearPosition && cuts.length) {
+        const textWidth = Math.max(2 * halfLabel, spans ? pdf.getTextWidth(spans) : 0);
+        pdf.setFillColor(colour ? "#eeeae0" : "#ffffff").rect(x - textWidth / 2 - 0.8, y - 3, textWidth + 1.6, spans ? 12 : 8, "F");
+      }
       pdf.text(room.label, x, y, { align: "center", maxWidth: width / 4 });
       pdf.text(area, x, y + 4, { align: "center" });
-      if (clear?.length) {
-        const [horizontal, vertical] = clearSpans(clear, position);
-        if (horizontal && vertical) pdf.text(`Clear spans here: ${horizontal.toFixed(2)} × ${vertical.toFixed(2)} m`, x, y + 8, { align: "center" });
-      }
+      if (spans) pdf.text(spans, x, y + 8, { align: "center" });
     }
   }
   scaleBar(pdf, 16, height - 16, scale, width / 5);

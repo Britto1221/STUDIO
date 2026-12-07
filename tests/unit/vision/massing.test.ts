@@ -37,6 +37,24 @@ const plan = ConstructionPlan.parse({
 });
 
 describe("massing composition", () => {
+  it("recovers a source-backed isolated legacy recipe and refuses a geometry mismatch", () => {
+    const source = ConstructionPlan.parse({ ...plan, masses: [
+      { label: "Isolated studio", outline: rect(42, 1, 53, 9), from: 0, to: 1, detached: true },
+      { label: "Attached room", outline: rect(24, 2, 35, 10), from: 0, to: 0 },
+    ] });
+    const baseline = compileConstruction(source, 1).geometry!;
+    expect(baseline.editableMasses?.map(({ id }) => id)).toEqual(["mass-1-isolated-studio"]);
+    const legacy = { ...baseline, editableMasses: undefined };
+    const operation = { operation: { kind: "edit_mass", massId: "mass-1-isolated-studio", transform: { translate: [0, 2] } } };
+    const changed = { ...legacy, walls: legacy.walls.map((wall) => wall.id === "mass-1-isolated-studio-1-1" ? { ...wall, thickness: 0.55 } : wall) };
+    const unsafe: ArchitecturalToolContext = { sourceCount: 0, model: changed, savedPlan: source, requestedEditKind: "edit_mass" };
+    expect(executeArchitecturalTool("apply_architectural_operation", operation, unsafe).ok).toBe(false);
+    const safe: ArchitecturalToolContext = { sourceCount: 0, model: legacy, savedPlan: source, requestedEditKind: "edit_mass" };
+    const result = executeArchitecturalTool("apply_architectural_operation", operation, safe);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(safe.model?.footprints?.find(({ id }) => id === "mass-1-isolated-studio-1")?.outline[0]).toEqual([42, 3]);
+    expect(safe.model!.walls.filter(({ id }) => !id.startsWith("mass-1-"))).toEqual(legacy.walls.filter(({ id }) => !id.startsWith("mass-1-")));
+  });
   it("adds transformed plates to the active model through a discovered canonical edit", () => {
     const existing = compileConstruction({ ...plan, masses: undefined }, 1).geometry!;
     const context: ArchitecturalToolContext = { model: existing, sourceCount: 0 };

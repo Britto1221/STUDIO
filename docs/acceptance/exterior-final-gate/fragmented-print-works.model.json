@@ -504,6 +504,350 @@
           ]
         }
       ]
+    },
+    {
+      "id": "prog.printwalk.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk",
+      "kind": "extrude",
+      "outline": [
+        [
+          1,
+          -4.7
+        ],
+        [
+          5,
+          -4.7
+        ],
+        [
+          5,
+          -1.3
+        ],
+        [
+          1,
+          -1.3
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.printwalk.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk",
+      "kind": "extrude",
+      "outline": [
+        [
+          1.09,
+          -4.54
+        ],
+        [
+          1.27,
+          -4.54
+        ],
+        [
+          1.27,
+          -4.36
+        ],
+        [
+          1.09,
+          -4.36
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk",
+      "kind": "extrude",
+      "outline": [
+        [
+          1.09,
+          -1.62
+        ],
+        [
+          1.27,
+          -1.62
+        ],
+        [
+          1.27,
+          -1.44
+        ],
+        [
+          1.09,
+          -1.44
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk-2.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-2",
+      "kind": "extrude",
+      "outline": [
+        [
+          5,
+          -4.7
+        ],
+        [
+          9,
+          -4.7
+        ],
+        [
+          9,
+          -1.3
+        ],
+        [
+          5,
+          -1.3
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.printwalk-2.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-2",
+      "kind": "extrude",
+      "outline": [
+        [
+          5.09,
+          -4.54
+        ],
+        [
+          5.27,
+          -4.54
+        ],
+        [
+          5.27,
+          -4.36
+        ],
+        [
+          5.09,
+          -4.36
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk-2.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-2",
+      "kind": "extrude",
+      "outline": [
+        [
+          5.09,
+          -1.62
+        ],
+        [
+          5.27,
+          -1.62
+        ],
+        [
+          5.27,
+          -1.44
+        ],
+        [
+          5.09,
+          -1.44
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk-3.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          9,
+          -4.7
+        ],
+        [
+          13,
+          -4.7
+        ],
+        [
+          13,
+          -1.3
+        ],
+        [
+          9,
+          -1.3
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.printwalk-3.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          9.09,
+          -4.54
+        ],
+        [
+          9.27,
+          -4.54
+        ],
+        [
+          9.27,
+          -4.36
+        ],
+        [
+          9.09,
+          -4.36
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk-3.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          9.09,
+          -1.62
+        ],
+        [
+          9.27,
+          -1.62
+        ],
+        [
+          9.27,
+          -1.44
+        ],
+        [
+          9.09,
+          -1.44
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk-4.cover",
+      "label": "Covered pedestrian bay / Folded-edge cover",
+      "role": "canopy",
+      "base": 3.06,
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          13,
+          -4.7
+        ],
+        [
+          17,
+          -4.7
+        ],
+        [
+          17,
+          -1.3
+        ],
+        [
+          13,
+          -1.3
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "prog.printwalk-4.outerpost",
+      "label": "Covered pedestrian bay / Outer post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          13.09,
+          -4.54
+        ],
+        [
+          13.27,
+          -4.54
+        ],
+        [
+          13.27,
+          -4.36
+        ],
+        [
+          13.09,
+          -4.36
+        ]
+      ],
+      "height": 3.06
+    },
+    {
+      "id": "prog.printwalk-4.innerpost",
+      "label": "Covered pedestrian bay / Inner post",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.printwalk-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          13.09,
+          -1.62
+        ],
+        [
+          13.27,
+          -1.62
+        ],
+        [
+          13.27,
+          -1.44
+        ],
+        [
+          13.09,
+          -1.44
+        ]
+      ],
+      "height": 3.06
     }
   ],
   "design": {
@@ -743,6 +1087,66 @@
       "elementId": "studio-atelier-1-4",
       "material": "corten",
       "color": "#a05235"
+    },
+    {
+      "elementId": "prog.printwalk.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-2.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-2.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-2.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-3.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-3.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-3.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-4.cover",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-4.outerpost",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.printwalk-4.innerpost",
+      "material": "metal",
+      "color": "#8d8a84"
     }
   ],
   "sourceLinks": [],
@@ -914,5 +1318,146 @@
       "fingerprint": "2414a41200ab4116"
     }
   ],
-  "revision": 2
+  "revision": 3,
+  "programs": {
+    "definitions": [
+      {
+        "key": "wetbay",
+        "label": "Covered pedestrian bay",
+        "forms": [
+          {
+            "key": "cover",
+            "form": {
+              "label": "Folded-edge cover",
+              "kind": "extrude",
+              "role": "canopy",
+              "offset": 3.06,
+              "height": 0.18,
+              "outline": [
+                [
+                  -2,
+                  -1.7
+                ],
+                [
+                  2,
+                  -1.7
+                ],
+                [
+                  2,
+                  1.7
+                ],
+                [
+                  -2,
+                  1.7
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          },
+          {
+            "key": "outerpost",
+            "form": {
+              "label": "Outer post",
+              "kind": "extrude",
+              "role": "colonnade",
+              "height": 3.06,
+              "outline": [
+                [
+                  -1.91,
+                  -1.54
+                ],
+                [
+                  -1.73,
+                  -1.54
+                ],
+                [
+                  -1.73,
+                  -1.36
+                ],
+                [
+                  -1.91,
+                  -1.36
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          },
+          {
+            "key": "innerpost",
+            "form": {
+              "label": "Inner post",
+              "kind": "extrude",
+              "role": "colonnade",
+              "height": 3.06,
+              "outline": [
+                [
+                  -1.91,
+                  1.38
+                ],
+                [
+                  -1.73,
+                  1.38
+                ],
+                [
+                  -1.73,
+                  1.56
+                ],
+                [
+                  -1.91,
+                  1.56
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "instances": [
+      {
+        "key": "printwalk",
+        "definition": "wetbay",
+        "at": [
+          3,
+          -3
+        ],
+        "linear": {
+          "count": 4,
+          "step": [
+            4,
+            0
+          ]
+        },
+        "level": 0
+      }
+    ]
+  },
+  "assemblies": [
+    {
+      "id": "prog.printwalk",
+      "label": "Covered pedestrian bay 1",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.printwalk-2",
+      "label": "Covered pedestrian bay 2",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.printwalk-3",
+      "label": "Covered pedestrian bay 3",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.printwalk-4",
+      "label": "Covered pedestrian bay 4",
+      "role": "repetitive-detail"
+    }
+  ]
 }

@@ -163,8 +163,10 @@ test("exports two named floor plans and the roof-off view with the incomplete-de
   const drawing = await drawingDownload;
   expect(drawing.suggestedFilename()).toBe("Studio drawing check-drawing-set.pdf");
   const drawingBytes = await readFile((await drawing.path())!);
-  expect(drawingBytes.toString("latin1")).toMatch(/\/Count\s*11\b/);
-  expect(drawingBytes.toString("latin1")).not.toMatch(/\/Subtype\s*\/Image\b/);
+  const technicalPdf = drawingBytes.toString("latin1");
+  // Technical mode now includes the exterior perspective, façade study and exploded storeys.
+  expect(Number(/\/Type\s*\/Pages\b[\s\S]*?\/Count\s*(\d+)/.exec(technicalPdf)?.[1])).toBe(14);
+  expect(technicalPdf).not.toMatch(/\/Subtype\s*\/Image\b/);
   await writeFile(info.outputPath("model-drawing-set.pdf"), drawingBytes);
   await page.getByLabel("Drawing style", { exact: true }).selectOption("colour");
   await page.getByLabel("Drawing scale", { exact: true }).selectOption("");

@@ -434,6 +434,50 @@
         "radius": 1.45,
         "count": 1
       }
+    },
+    {
+      "id": "component-4",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -9,
+        -12.25
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        9,
+        -12.25
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
     }
   ],
   "design": {
@@ -560,6 +604,62 @@
         [
           -6.9,
           0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-2",
+      "spaceId": "west-court-edge",
+      "label": "West planted court edge",
+      "outline": [
+        [
+          -11,
+          -13.4
+        ],
+        [
+          -7.2,
+          -13.4
+        ],
+        [
+          -7.2,
+          -3.9
+        ],
+        [
+          -11,
+          -3.9
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-3",
+      "spaceId": "east-court-edge",
+      "label": "East planted court edge",
+      "outline": [
+        [
+          7.2,
+          -13.4
+        ],
+        [
+          11,
+          -13.4
+        ],
+        [
+          11,
+          -3.9
+        ],
+        [
+          7.2,
+          -3.9
         ]
       ],
       "role": "site",
@@ -722,6 +822,16 @@
       "color": "#ddd4c0"
     },
     {
+      "elementId": "site-area-2",
+      "material": "grass",
+      "color": "#68754e"
+    },
+    {
+      "elementId": "site-area-3",
+      "material": "grass",
+      "color": "#68754e"
+    },
+    {
       "elementId": "east-store-1-slab",
       "material": "brick",
       "color": "#b5654a"
@@ -836,6 +946,16 @@
     },
     {
       "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-5",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },

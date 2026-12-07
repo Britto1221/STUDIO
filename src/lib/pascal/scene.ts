@@ -57,7 +57,7 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   const [y0, y1] = [Math.min(...plan.map((p) => p[1])) - margin, Math.max(...plan.map((p) => p[1])) + margin];
   const site = SiteNode.parse({
     id: "site_main", parentId: null, children: [building.id],
-    ...(plan.length ? { polygon: { type: "polygon", points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] } } : {}),
+    ...(g.siteEvidence?.boundary || plan.length ? { polygon: { type: "polygon", points: g.siteEvidence?.boundary ?? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] } } : {}),
   });
   nodes[site.id] = site;
   nodes[building.id] = { ...building, parentId: site.id } as AnyNode;
@@ -106,9 +106,11 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     const host = levels.findLast(({ base }) => base <= slab.base + 1e-6) ?? levels[0];
     const level = levelId(host.base);
     const id = `slab_${safe(slab.id)}`;
+    const finish = materialOf.get(slab.id);
     // Pascal slabs are flat polygons; the walking surface sits at elevation above the level plane.
     const node = SlabNode.parse({
       id, parentId: level, polygon: slab.outline, holes: slab.holes ?? [], elevation: slab.base - host.base, thickness: slab.thickness,
+      ...(finish ? { material: pascalMaterial(finish.material, finish.color) } : {}),
     });
     nodes[id] = node as AnyNode;
     add(level, id);
@@ -141,9 +143,9 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
   }
   // Canonical fields this preview does not draw are reported here, never dropped silently.
   for (const facade of g.facades ?? []) unsupported.push({ id: `facade-${facade.side}`, kind: "facade", reason: "Façade description is kept in the model; the Pascal preview does not draw façades yet." });
-  const wallIds = new Set(g.walls.map((wall) => wall.id));
+  const nativeFinishes = new Set([...g.walls.filter((wall) => !wall.facade), ...(g.slabs ?? [])].map(({ id }) => id));
   for (const item of g.elementMaterials ?? []) {
-    if (!wallIds.has(item.elementId)) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is saved; Pascal draws it on walls only.` });
+    if (!nativeFinishes.has(item.elementId)) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is retained by Studio outside Pascal's native wall and slab mapping.` });
   }
 
   for (const [level, ids] of childrenOf) {

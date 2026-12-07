@@ -17,6 +17,7 @@ import { appendChatMessage, createConversation, getArtifact, getConversation, li
 import { loadConfirmedDesignFacts } from "@/features/projects/specs";
 import { ChatTurnRequest, type ChatTurnResponse, type ToolCallSummary } from "@/lib/chat/schema";
 import { runChatOrchestrator } from "@/lib/chat/orchestrator";
+import { modelHistoryRequest, reviewModelHistory } from "@/lib/chat/model-history";
 
 export const maxDuration = 60;
 
@@ -222,7 +223,9 @@ export async function POST(request: Request) {
   }
   const savedDefinitions = [...savedDefMap.values()].slice(0, 24);
 
-  const result = await runChatOrchestrator({
+  const historyRequest = modelHistoryRequest(req.message);
+  const revisionResult = historyRequest && sb ? await reviewModelHistory(historyRequest, activeArtifact, (id) => getArtifact(sb, id)) : undefined;
+  const result = revisionResult ?? await runChatOrchestrator({
     message: req.message,
     attachments: req.attachments,
     activeGeometry,
@@ -306,13 +309,14 @@ export async function POST(request: Request) {
         ? { ...previousSource, subsequentOperations: [...(previousSource as { subsequentOperations: unknown[] }).subsequentOperations, ...result.createdOperations],
           ...(result.createdInspection ? { inspection: result.createdInspection } : {}) }
         : undefined;
-      const source = result.createdSource ?? inheritedSource;
+      const source = revisionResult?.restored?.payload.source ?? result.createdSource ?? inheritedSource;
       artifact = {
         kind: "3d_model",
         parentId: activeArtifact?.id,
         title: result.createdTitle ?? "Studio 3D Concept",
         summary: `${result.architecturalStatus === "incomplete_draft" ? "Incomplete draft · " : ""}${result.createdGeometry.walls.length} walls · ${result.createdGeometry.forms?.length ?? 0} parametric forms`,
         payload: { geometry: result.createdGeometry, ...(source ? { source } : {}), ...(result.createdDraft ? { architecturalDraft: result.createdDraft } : {}),
+          ...(revisionResult?.restored ? { restoredFrom: revisionResult.restored.id, architecturalStatus: revisionResult.restored.payload.architecturalStatus ?? "incomplete_draft" } : {}),
           ...(result.architecturalStatus ? { architecturalStatus: result.architecturalStatus } : {}) },
         thumbnailUrl: result.thumbnailUrl ?? null,
       };

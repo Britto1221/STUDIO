@@ -20,6 +20,7 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: `http://${synthetic ? "127.0.0.1" : "localhost"}:${PORT}`,
+    ...(synthetic && process.env.STUDIO_CHROMIUM_EXECUTABLE ? { launchOptions: { executablePath: process.env.STUDIO_CHROMIUM_EXECUTABLE } } : {}),
     serviceWorkers: synthetic ? "block" : "allow",
     actionTimeout: 15_000,
     trace: "retain-on-failure",

@@ -40,6 +40,18 @@ describe("Pascal scene from Studio geometry", () => {
     }
   });
 
+  it("maps a surveyed site polygon and an authored slab finish without changing canonical geometry", () => {
+    const boundary: [number, number][] = [[-5, -5], [40, -3], [38, 30], [-6, 29]];
+    const slab = geometry!.slabs![0];
+    const input = { ...geometry!, siteEvidence: { source: "Measured field reference", provenance: "confirmed" as const, boundary },
+      elementMaterials: [{ elementId: slab.id, material: "brick", color: "#aa644f" }] };
+    const mapped = pascalSceneFromGeometry(input);
+    expect(mapped.nodes.site_main).toMatchObject({ polygon: { points: boundary } });
+    expect(mapped.nodes[`slab_${slab.id.replace(/[^A-Za-z0-9_-]/g, "_")}`]).toMatchObject({ material: { preset: "brick" } });
+    expect(mapped.unsupported.some(({ id, kind }) => id === slab.id && kind === "material")).toBe(false);
+    expect(input.siteEvidence.boundary).toEqual(boundary);
+  });
+
   it("reports what Pascal does not model instead of dropping it", () => {
     const kinds = new Set(scene.unsupported.map((u) => u.kind));
     expect(kinds.has("stair")).toBe(true);

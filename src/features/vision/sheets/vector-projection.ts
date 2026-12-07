@@ -166,6 +166,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
   for (const item of object.children) if (item.userData.role === "roof") roofBounds.expandByObject(item);
   const finishByElement = new Map(model.elementMaterials?.map(({ elementId, material }) => [elementId, material]));
   const edgeCache = new Map<THREE.BufferGeometry, THREE.EdgesGeometry>();
+  const smoothCurves = new Set(model.forms?.filter((form) => form.kind === "loft" && form.smooth).map(({ id }) => id));
   return {
     bounds,
     roofHeight: roofBounds.isEmpty() ? undefined : roofBounds.max.y,
@@ -225,6 +226,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
         const twoSided = surfaces.some((material) => material.side !== THREE.FrontSide);
         const mirrored = transform.determinant() < 0;
         const finish = finishByElement.get(mesh.userData.id ?? "") ?? finishByElement.get(mesh.parent?.userData.id ?? mesh.parent?.name ?? "");
+        const smooth = smoothCurves.has(mesh.userData.id);
         const matrix = new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, transform);
         if (!extent) matrix.premultiply(camera.projectionMatrix);
         const project = (coordinates: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number): Point => {
@@ -251,12 +253,15 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
           for (let i = 0, count = index?.count ?? vertices.length; i + 2 < count; i += 3) {
             const ids = index ? [index.getX(i), index.getX(i + 1), index.getX(i + 2)] : [i, i + 1, i + 2];
             const corners = ids.map((id) => vertices[id]) as Triangle;
-            const front = area(...corners) > 0;
-            for (const [j, id] of ids.entries()) {
-              const k = (j + 1) % 3;
-              const key = [vertexKeys[id], vertexKeys[ids[k]]].sort().join("|");
-              if (silhouettes.has(key) && silhouettes.get(key) !== front) addEdge(corners[j], corners[k], "silhouette");
-              silhouettes.set(key, front);
+            const signedArea = area(...corners);
+            const front = signedArea > 0;
+            if (!smooth || Math.abs(signedArea) > tolerance) {
+              for (const [j, id] of ids.entries()) {
+                const k = (j + 1) % 3;
+                const key = [vertexKeys[id], vertexKeys[ids[k]]].sort().join("|");
+                if (silhouettes.has(key) && silhouettes.get(key) !== front) addEdge(corners[j], corners[k], "silhouette");
+                silhouettes.set(key, front);
+              }
             }
             const facesCamera = twoSided || front !== mirrored;
             const clipped = plane && (facesCamera || openRoof) ? clip(corners, depth) : corners;
@@ -271,7 +276,9 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
               for (let j = 1; j + 1 < clipped.length; j++) {
                 const triangle: Triangle = [clipped[0], clipped[j], clipped[j + 1]];
                 triangles.push(triangle);
-                if (materialHatch && !extent && finish && !surfaces.some(({ transparent }) => transparent) && hatch.size < 16_000) {
+                // Smooth skins use tone and silhouette. Hatch on their triangulated, grazing faces
+                // creates a dense patch of overdraw where almost coplanar layers meet.
+                if (materialHatch && !extent && !smooth && finish && !surfaces.some(({ transparent }) => transparent) && hatch.size < 16_000) {
                   faceHatch(triangle, finish, (a, b) => { if (hatch.size < 16_000) addEdge(a, b, "hatch"); });
                 }
               }
@@ -280,7 +287,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
         }
         let features = edgeCache.get(geometry);
         if (!features) {
-          features = new THREE.EdgesGeometry(geometry, 18);
+          features = new THREE.EdgesGeometry(geometry, smooth ? 36 : 18);
           edgeCache.set(geometry, features);
         }
         const endpoints = features.getAttribute("position");
