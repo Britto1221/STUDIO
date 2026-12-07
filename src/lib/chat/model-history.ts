@@ -36,7 +36,7 @@ export async function reviewModelHistory(request: Request, active: ArtifactRow |
     const states = entries.flatMap(({ row, geometry }, i) => geometry ? [{ model: geometry, title: `${i + 1}. ${row.title}` }] : []).reverse();
     if (states.length >= 2 && states.every(({ model }) => model.walls.length < 160 && (model.forms?.length ?? 0) < 40)) {
       try {
-        const svg = modelEvolutionSeriesSvg(states);
+        const svg = modelEvolutionSeriesSvg(states, true);
         if (svg.length <= 500_000) result.blocks.push({ type: "artifact_3d", id: "saved-design-evolution", previewOnly: true,
           title: "Saved design evolution", summary: "Recorded model revisions, oldest to newest", provenance: "suggested",
           thumbnailUrl: renderGeometryThumbnailSvg(current, active.title), sketchLabel: "Download revision diagram",

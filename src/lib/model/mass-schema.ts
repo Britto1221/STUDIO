@@ -14,6 +14,7 @@ export const MassRecipe = ConstructionPlan.shape.masses.unwrap().element.pick({
   fromLevelId: id.optional(), toLevelId: id.optional(),
   material: z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]).optional(),
   materialColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  topWallHeight: z.number().positive().max(1_000_000).optional(),
   slabThicknesses: z.array(z.number().positive()).max(8).optional(),
   courtyard: z.object({ outline, glazed: z.boolean().optional() }).nullable().optional().describe("An open court within this mass across its full storey range. Use null to close a previously authored court."),
 });

@@ -196,7 +196,8 @@ export async function POST(request: Request) {
   const parsedDraft = ArchitecturalDraft.safeParse(recentDraft?.payload.architecturalDraft ?? activeArtifact?.payload.architecturalDraft);
   const activeDraft = parsedDraft.success ? {
     ...parsedDraft.data,
-    plan: parsedDraft.data.plan?.references.length ? undefined : parsedDraft.data.plan,
+    plan: parsedDraft.data.plan?.references.length && (!parsedDraft.data.imageReferences?.length || imageParts.length) ? undefined : parsedDraft.data.plan,
+    conceptOptions: parsedDraft.data.plan?.references.length && (!parsedDraft.data.imageReferences?.length || imageParts.length) ? undefined : parsedDraft.data.conceptOptions,
   } : undefined;
 
   const savedDefMap = new Map<string, NonNullable<ConstructionPlan["programs"]>["definitions"][number]>();
@@ -303,10 +304,11 @@ export async function POST(request: Request) {
       };
     } else if (result.createdGeometry) {
       const previousSource = activeArtifact?.payload.source;
+      const previousOperations = (previousSource as { subsequentOperations?: unknown } | undefined)?.subsequentOperations;
       const inheritedSource = previousSource && typeof previousSource === "object" && !Array.isArray(previousSource)
-        && Array.isArray((previousSource as { subsequentOperations?: unknown }).subsequentOperations)
-        && result.createdOperations
-        ? { ...previousSource, subsequentOperations: [...(previousSource as { subsequentOperations: unknown[] }).subsequentOperations, ...result.createdOperations],
+        && result.createdOperations && (result.revisedConstructionSource || Array.isArray(previousOperations))
+        ? { ...previousSource, subsequentOperations: [...(Array.isArray(previousOperations) ? previousOperations : []), ...result.createdOperations],
+          ...(result.revisedConstructionSource ? { constructionPlan: result.revisedConstructionSource } : {}),
           ...(result.createdInspection ? { inspection: result.createdInspection } : {}) }
         : undefined;
       const source = revisionResult?.restored?.payload.source ?? result.createdSource ?? inheritedSource;

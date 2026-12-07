@@ -54,6 +54,10 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("add_opening"), id: Id.optional(), wallId: Id, openingKind: z.enum(["door", "window", "passage"]), offset: z.number().min(0), width: Length, height: Length, sill: z.number().min(0),
     assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_opening"), openingId: Id }),
+  z.object({ kind: z.literal("add_entry_canopy"), id: z.string().min(1).max(50), openingId: Id,
+    width: z.number().positive().optional(), depth: z.number().positive(), thickness: z.number().positive(),
+    height: z.number().positive().optional(), postSize: z.number().positive().optional(), material: Material.optional(),
+  }).describe("Add an editable canopy aligned to a straight exterior door or passage. Width, depth, underside height above the storey, and optional post size use model units."),
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_roof_drainage"), routes: RoofDrainage.element.extend({ path: z.array(Point).min(2).max(16) }).array().max(16), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
@@ -144,6 +148,7 @@ export const WireOperation = z.object({
   to: Point.nullable().optional(),
   end: z.enum(["a", "b"]).nullable().optional(),
   thickness: z.number().nullable().optional(),
+  postSize: z.number().nullable().optional(),
   height: z.number().nullable().optional(),
   base: z.number().nullable().optional(),
   wallId: z.string().nullable().optional(),
@@ -443,6 +448,49 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const next = structuredClone(model);
       next.openings = next.openings.filter((item) => item.id !== op.openingId);
       return { ok: true, model: next, targets: [op.openingId], summary: `Removed opening ${op.openingId}.` };
+    }
+    case "add_entry_canopy": {
+      const portal = model.openings.find(({ id }) => id === op.openingId);
+      const wall = model.walls.find(({ id }) => id === portal?.wallId);
+      const outside = wall && !wall.curveOffset ? exteriorSide(wall, model) : 0;
+      if (!portal || portal.kind === "window" || !wall || !outside) {
+        return { ok: false, message: "Choose a door or passage on a straight exterior wall." };
+      }
+      const metre = 1 / METRES_PER[model.units];
+      const path = wallPath(wall, model.units);
+      const mid = portal.offset + portal.width / 2;
+      const span = op.width ?? portal.width + 1.2 * metre;
+      const underside = op.height ?? portal.height + portal.sill + 0.22 * metre;
+      const post = op.postSize ?? 0;
+      if (span < portal.width + (post ? 2 * post + 0.3 * metre : 0.2 * metre) || mid - span / 2 < 0 || mid + span / 2 > path.length ||
+          underside < portal.height + portal.sill + 0.1 * metre || underside + op.thickness > wall.height ||
+          op.depth < Math.max(0.6 * metre, 3 * post) || op.depth > 10 * metre || op.thickness > 0.8 * metre || post > 0.6 * metre) {
+        return { ok: false, message: "Fit the canopy to its host wall, keep it above the opening and preserve clear space between the posts." };
+      }
+      const { point, tangent } = path.frame(mid / path.length);
+      const at = (x: number, y: number): P => [point[0] + tangent.x * x + outside * tangent.y * y,
+        point[1] + tangent.y * x - outside * tangent.x * y];
+      const rect = (left: number, right: number, back: number, front: number) => [at(left, back), at(right, back), at(right, front), at(left, front)];
+      const base = wall.base ?? 0, front = wall.thickness / 2 + op.depth;
+      const roofId = `${op.id}-cover`;
+      const columns = post ? [0, 1].map((side): ParametricForm => {
+        const left = side ? span / 2 - post : -span / 2;
+        return { id: `${op.id}-post-${side + 1}`, label: `Entry canopy post ${side + 1}`, kind: "extrude", role: "colonnade",
+          base, levelId: wall.levelId, provenance, assemblyId: op.id, height: underside, outline: rect(left, left + post, front - 2 * post, front - post) };
+      }) : [];
+      const forms: ParametricForm[] = [{ id: roofId, label: "Entry canopy cover", kind: "extrude", role: "canopy", base: base + underside,
+        ...(columns[0] ? { restsOn: columns[0].id } : {}),
+        provenance, assemblyId: op.id, height: op.thickness, outline: rect(-span / 2, span / 2, 0, front) }, ...columns];
+      const ids = [op.id, ...forms.map(({ id }) => id)];
+      const existing = new Set([...elementIds(model), ...model.openings.map(({ id }) => id), ...(model.assemblies ?? []).map(({ id }) => id)]);
+      if (ids.some((id) => existing.has(id)) || (model.forms?.length ?? 0) + forms.length > 160) {
+        return { ok: false, message: "Choose a unique entry canopy id within the model's component limits." };
+      }
+      const material = op.material ?? "metal";
+      const next: Geometry = { ...model, forms: [...(model.forms ?? []), ...forms],
+        assemblies: [...(model.assemblies ?? []), { id: op.id, label: "Entry canopy", role: "circulation" }],
+        elementMaterials: [...(model.elementMaterials ?? []), ...forms.map(({ id }) => ({ elementId: id, material, color: materialColour(material) }))] };
+      return { ok: true, model: next, targets: [portal.id, ...ids], summary: `Added an editable canopy at opening ${portal.id}.` };
     }
     case "set_roof_drainage": {
       if ((origin.roof.provenance === "confirmed" || origin.roof.provenance === "observed") && !op.acknowledge) {
@@ -809,6 +857,9 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const from = op.fromLevelId ? levels.findIndex((l) => l.id === op.fromLevelId) : 0;
       const to = op.toLevelId ? levels.findIndex((l) => l.id === op.toLevelId) : from;
       if (from < 0 || to < 0 || from > to) return { ok: false, message: "Specify valid ground-to-top levels for the added mass." };
+      if (op.topWallHeight !== undefined && op.topWallHeight * METRES_PER[model.units] < 2.4) {
+        return { ok: false, message: "The highest occupied storey needs at least 2.4 m in this mass operation." };
+      }
       const taken = new Set([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id),
         ...(model.editableMasses ?? []).map((mass) => mass.id)]);
       const prefix = op.id ?? nextId([...taken], "mass");
@@ -833,6 +884,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         setback: op.setback,
         roof: op.roof,
         rise: op.rise,
+        topWallHeight: op.topWallHeight,
         glazed: op.glazed,
         detached: op.detached,
         bay: op.bay,

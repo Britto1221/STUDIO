@@ -9,6 +9,7 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   const rows = rings.map((ring) => ring.map(point3));
   const n = rows[0].length;
   const vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const profileEdges: number[] = [];
   const seams: [number, number][] = [];
   const tile = Math.max(textureTile, 1e-6);
   const center = (row: T.Vector3[]) => row.reduce((sum, p) => sum.add(p), new T.Vector3()).multiplyScalar(1 / n);
@@ -86,7 +87,12 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
       };
       for (const [j, row] of rows.entries()) {
         if (j > 0) travel += rows[j - 1][edge].distanceTo(row[edge]);
+        const rowStart = vertices.length / 3;
         addRow(row);
+        if (j === 0 || j === rows.length - 1 || creases.has(j)) {
+          for (let k = 0; k < steps; k++) profileEdges.push(rowStart + k, rowStart + k + 1);
+        }
+        if (j > 0) profileEdges.push(rowStart - steps - 1, rowStart, rowStart - 1, rowStart + steps);
         if (creases.has(j)) {
           grid(start, steps + 1, steps, j - stripStart);
           start = vertices.length / 3;
@@ -131,6 +137,7 @@ export function ruledSurface(rings: Vertex[][], closed: boolean, textureTile: nu
   mesh.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
   mesh.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   mesh.setIndex(indices);
+  if (profileEdges.length) mesh.userData.profileEdges = profileEdges;
   mesh.computeVertexNormals();
   const normals = mesh.getAttribute("normal");
   for (const [a, b] of seams) {

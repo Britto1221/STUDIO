@@ -21,7 +21,8 @@
       ]
     ],
     "material": "brick",
-    "entryEdge": 0
+    "entryEdge": 0,
+    "topWallHeight": 4.9
   },
   {
     "kind": "add_mass",
@@ -45,7 +46,8 @@
       ]
     ],
     "material": "brick",
-    "entryEdge": 0
+    "entryEdge": 0,
+    "topWallHeight": 4.9
   },
   {
     "kind": "edit_mass",
@@ -105,6 +107,126 @@
           "pattern": "paired"
         }
       ]
+    }
+  },
+  {
+    "kind": "add_opening",
+    "id": "hall-east-archive",
+    "wallId": "level-1-wall-2",
+    "openingKind": "door",
+    "offset": 9.2,
+    "width": 1.5,
+    "height": 2.4,
+    "sill": 0,
+    "assembly": "solid"
+  },
+  {
+    "kind": "add_opening",
+    "id": "hall-west-archive",
+    "wallId": "level-1-wall-4",
+    "openingKind": "door",
+    "offset": 3.05,
+    "width": 1.5,
+    "height": 2.4,
+    "sill": 0,
+    "assembly": "solid"
+  },
+  {
+    "kind": "add_room",
+    "levelId": "level-1",
+    "name": "Archive reading room",
+    "programSpaceId": "research",
+    "outline": [
+      [
+        13,
+        4.5
+      ],
+      [
+        20.4,
+        4.5
+      ],
+      [
+        20.4,
+        12.5
+      ],
+      [
+        13,
+        12.5
+      ]
+    ]
+  },
+  {
+    "kind": "add_room",
+    "levelId": "level-1",
+    "name": "Collection processing",
+    "programSpaceId": "storage",
+    "outline": [
+      [
+        -20.4,
+        4.5
+      ],
+      [
+        -13,
+        4.5
+      ],
+      [
+        -13,
+        12.5
+      ],
+      [
+        -20.4,
+        12.5
+      ]
+    ]
+  },
+  {
+    "kind": "add_form",
+    "form": {
+      "id": "archive-read",
+      "label": "Archive reading tables",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "center": [
+        17,
+        8
+      ],
+      "rotation": 0,
+      "provenance": "proposed",
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.7,
+        "depth": 0.88,
+        "height": 0.75,
+        "count": 2
+      }
+    }
+  },
+  {
+    "kind": "add_form",
+    "form": {
+      "id": "archive-shelves",
+      "label": "Collection shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "center": [
+        -17.1,
+        11.5
+      ],
+      "rotation": 0,
+      "provenance": "proposed",
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.75,
+        "depth": 0.46,
+        "height": 1.95,
+        "count": 2
+      }
     }
   }
 ]

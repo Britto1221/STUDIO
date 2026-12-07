@@ -69,6 +69,7 @@ export function renderQuality(device: DeviceInfo): RenderQuality {
     : mobile || device.softwareGpu || cores <= 4 || memory <= 4 ? "medium" : "high";
   const ratio = Math.max(1, device.devicePixelRatio || 1);
   if (tier === "low") return { tier, pixelRatio: 1, antialias: false, shadows: false, shadowMapSize: 0, interiorLights: 0, ambientOcclusion: false, textures: false, relief: false };
+  if (device.softwareGpu) return { tier, pixelRatio: 1, antialias: false, shadows: true, shadowMapSize: 512, interiorLights: 2, ambientOcclusion: false, textures: true, relief: false };
   if (tier === "medium") return { tier, pixelRatio: Math.min(ratio, 1.5), antialias: true, shadows: true, shadowMapSize: 1024, interiorLights: 4, ambientOcclusion: false, textures: true, relief: false };
   return { tier, pixelRatio: Math.min(ratio, 2), antialias: true, shadows: true, shadowMapSize: 2048, interiorLights: 8, ambientOcclusion: true, textures: true, relief: true };
 }

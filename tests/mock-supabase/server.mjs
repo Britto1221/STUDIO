@@ -90,16 +90,24 @@ function splitTop(text) {
 const unquote = (v) => (v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v);
 
 // ---------------------------------------------------------------- server
-/** @param {{ port?: number, host?: string, log?: boolean }} [options] */
-export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABASE_PORT ?? 54329), host, log = true } = {}) {
-  const db = new PGlite();
-  await db.exec(STUBS);
-  const dir = join(ROOT, "supabase", "migrations");
-  for (const f of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
-  await db.exec(GRANTS);
-  for (const u of TEST_USERS) {
-    await db.query("insert into auth.users (id, email, raw_user_meta_data, password_hash) values ($1, $2, $3, $4)",
-      [randomUUID(), u.email, JSON.stringify({ display_name: u.name }), hashPassword(u.password)]);
+/** @param {{ port?: number, host?: string, log?: boolean, dataDir?: string }} [options] */
+export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABASE_PORT ?? 54329), host, log = true, dataDir } = {}) {
+  const db = new PGlite(dataDir);
+  try {
+    const { rows: [state] } = await db.query("select to_regclass('auth.users') as users");
+    if (!state.users) await db.transaction(async (tx) => {
+      await tx.exec(STUBS);
+      const dir = join(ROOT, "supabase", "migrations");
+      for (const f of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) await tx.exec(readFileSync(join(dir, f), "utf8"));
+      await tx.exec(GRANTS);
+      for (const u of TEST_USERS) {
+        await tx.query("insert into auth.users (id, email, raw_user_meta_data, password_hash) values ($1, $2, $3, $4)",
+          [randomUUID(), u.email, JSON.stringify({ display_name: u.name }), hashPassword(u.password)]);
+      }
+    });
+  } catch (error) {
+    await db.close();
+    throw error;
   }
 
   // PGlite has one connection: serialise every unit of work.

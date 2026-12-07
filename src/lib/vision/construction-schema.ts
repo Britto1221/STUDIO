@@ -254,6 +254,7 @@ export const ConstructionPlan = z.object({
       pivot: point,
     }).optional().describe("Cumulative change per storey above from. Setback is applied first, then rotation about pivot, then translation by shift in metres."),
     roof: z.enum(MASS_ROOFS).optional(), rise: z.number().min(0.5).max(40).optional(),
+    topWallHeight: z.number().min(2.4).max(30).optional().describe("Wall height above the highest occupied storey datum. Lower it to give a secondary mass its own eave and roof datum."),
     roofFinish: finish.optional(),
     entryEdge: z.number().int().min(0).max(23).optional(),
     glazed: z.boolean().optional(), bay: z.number().min(1.5).max(12).optional(),

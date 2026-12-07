@@ -56,11 +56,11 @@ export function modelEvolutionSvg(before: Geometry, selected: Geometry, choice: 
 }
 
 /** Draw recorded model states in order. Each panel fits its own bounds and is labelled with its source edit. */
-export function modelEvolutionSeriesSvg(states: readonly { model: Geometry; title: string }[]) {
+export function modelEvolutionSeriesSvg(states: readonly { model: Geometry; title: string }[], compact = false) {
   if (states.length < 2 || states.length > 6) throw new Error("Compare between two and six recorded design states.");
   const columns = Math.min(3, states.length), width = 270 * columns, height = 16 + Math.ceil(states.length / columns) * 194;
   const panels = states.map(({ model, title }, index) => {
-    const drawing = modelSketchSvg(model, title, "isometric");
+    const drawing = modelSketchSvg(model, title, "isometric", 100, undefined, false, compact);
     const start = drawing.indexOf(">");
     const bounds = /viewBox="([^"]+)"/.exec(drawing.slice(0, start))?.[1];
     if (!bounds) throw new Error("The model projection has no vector extent.");

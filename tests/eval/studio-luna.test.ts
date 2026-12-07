@@ -1,17 +1,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Content } from "@google/genai";
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { z } from "zod";
 import { POST } from "@/app/api/chat/route";
 import { createConversation, saveArtifact } from "@/features/chat/store";
 import { renderModelViews } from "@/lib/geometry/software-render";
 import type { ChatTurnResponse } from "@/lib/chat/schema";
-import { ConstructionPlan, Programs } from "@/lib/vision/construction-schema";
-import { SpatialProgram } from "@/lib/vision/spatial-program";
 import { startMockSupabase, TEST_USERS } from "../mock-supabase/server.mjs";
+import { lunaInput, type GoogleRequest } from "./support/luna-wire";
 
 const auth = vi.hoisted(() => ({ database: null as SupabaseClient | null, id: "" }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -28,24 +25,10 @@ const costRates = (tokens: number) => tokens <= shortInput ? { inputRate: 138, o
 const ceiling = 490_000_000; // $0.49.
 const maximumInput = 1_050_000;
 
-// Gemini strips JSON Schema size limits to stay within its schema complexity limits.
-// Luna can use the original constraints for the three large structured arguments.
-const fullSchemas = new Map(Object.entries({
-  create_architectural_program: z.object({ plan: ConstructionPlan }),
-  create_spatial_program: z.object({ program: SpatialProgram }),
-  create_reusable_assembly: z.object({ definition: Programs.shape.definitions.element }),
-}).map(([name, schema]) => [name, z.toJSONSchema(schema, { io: "input" })]));
-
 type Usage = { input_tokens: number; output_tokens: number; output_tokens_details?: { reasoning_tokens?: number } };
 type ResultItem = {
   type: string; name?: string; call_id?: string; arguments?: string; content?: { type: string; text?: string }[];
 };
-type GoogleRequest = {
-  contents: Content[];
-  systemInstruction: Content;
-  tools?: { functionDeclarations?: { name: string; description?: string; parametersJsonSchema?: object }[] }[];
-};
-
 const briefs: [string, string][] = [
   ["school", "I have no concept for a primary school on a 60 m by 42 m corner site. It needs four classrooms, a library, office, accessible toilet and outdoor teaching space. Give me two different concepts with trade-offs. Wait before building."],
   ["residential", "Create an editable two-storey courtyard home for a three-generation family on a 14 by 22 metre plot. Include a downstairs accessible bedroom, compact wet core, and two upstairs bedrooms."],
@@ -64,26 +47,6 @@ const briefs: [string, string][] = [
   ["custom-component", "Create an editable lakeside waiting pavilion with a folded reed-inspired shade module. If no existing component fits, create a reusable custom assembly and repeat it around the waiting area."],
 ];
 const cinemaCorrection = "Inspect this cinema model and capture an exterior and interior view. Add a public entrance to the existing lobby wall without replacing the building. Save the edited model and report what remains missing from the brief.";
-
-function openAiInput(contents: Content[]) {
-  return contents.flatMap((content) => {
-    const items: object[] = [];
-    for (const part of content.parts ?? []) {
-      if (part.functionCall) {
-        const call = part.functionCall;
-        items.push({ type: "function_call", name: call.name, call_id: call.id, arguments: JSON.stringify(call.args ?? {}) });
-      } else if (part.functionResponse) {
-        const response = part.functionResponse;
-        items.push({ type: "function_call_output", call_id: response.id, output: JSON.stringify(response.response ?? {}) });
-      } else if (part.inlineData?.data) {
-        items.push({ role: "user", content: [{ type: "input_image", image_url: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`, detail: "low" }] });
-      } else if (part.text) {
-        items.push({ role: content.role === "model" ? "assistant" : "user", content: part.text });
-      }
-    }
-    return items;
-  });
-}
 
 it.skipIf(process.env.STUDIO_LUNA_LIVE !== "1")("evaluates live Luna in Studio's chat route against an isolated Supabase database", async () => {
   const key = process.env.OPENAI_API_KEY;
@@ -156,14 +119,7 @@ it.skipIf(process.env.STUDIO_LUNA_LIVE !== "1")("evaluates live Luna in Studio's
     if (url.hostname !== "generativelanguage.googleapis.com" || !url.pathname.endsWith(":generateContent")) throw new Error("Unexpected evaluation network destination.");
     if (providerStopped || budgetStopped) return denied(429);
     const body = JSON.parse(String(init?.body)) as GoogleRequest;
-    const input = {
-      model, instructions: body.systemInstruction.parts?.map(({ text }) => text).filter(Boolean).join("\n"),
-      input: openAiInput(body.contents),
-      tools: (body.tools ?? []).flatMap((tool) => (tool.functionDeclarations ?? []).map((declaration) => ({
-        type: "function", name: declaration.name, description: declaration.description,
-        parameters: fullSchemas.get(declaration.name) ?? declaration.parametersJsonSchema, strict: false,
-      }))),
-    };
+    const input = lunaInput(body, model);
     const start = performance.now();
     const counted = await api("/input_tokens", input, init?.signal);
     if (!counted.ok) { providerStopped = true; return denied(400); }

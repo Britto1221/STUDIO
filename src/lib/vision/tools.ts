@@ -23,9 +23,10 @@ import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/
 import { STUDIO_ASSETS } from "@/lib/geometry/studio-asset-catalog";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
-import { applyOperations, ModelOperation, normaliseOperation, selectionScope, WireOperation } from "@/lib/model/operations";
+import { applyOperations, changedTargets, ModelOperation, normaliseOperation, selectionScope, WireOperation } from "@/lib/model/operations";
 import { MATERIAL_NAMES, type MaterialName } from "@/lib/model/materials";
 import { compiledMassRecipes, compileConstruction, compileProgramsToForms } from "./construction";
+import { compiledMassCandidates, editCompiledMass } from "./compiled-mass-edit";
 import { massFingerprint } from "../model/mass-schema";
 import { ConstructionPlan, Programs } from "./construction-schema";
 import { Geometry, LightingPreset, type Analysis, type SketchModel, type SpecFact } from "./schemas";
@@ -43,8 +44,9 @@ export type ArchitecturalToolContext = {
   model?: Geometry;
   /** Immutable snapshot of the program actually compiled into the current model. */
   compiledPlan?: ConstructionPlan;
-  /** Validated source of an existing saved model, available for inspection only. */
+  /** Validated source of an existing saved model. */
   savedPlan?: ConstructionPlan;
+  revisedSavedPlan?: ConstructionPlan;
   /** Validated reusable assembly definitions discovered across prior saved models in the project/workspace. */
   savedDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
   pendingDefinitions?: NonNullable<ConstructionPlan["programs"]>["definitions"];
@@ -71,12 +73,14 @@ const conceptPatch = ConstructionPlan.pick({ strategy: true, design: true, level
   roof: true, stairs: true, siteAreas: true }).partial();
 const conceptOptionsSchema = z.array(z.object({ name: z.string().trim().min(1).max(60), rationale: z.string().trim().min(1).max(240),
   changes: conceptPatch })).min(2).max(3);
+export const DraftImageReferences = z.array(z.object({ id: z.string().max(100), name: z.string().max(200), mime: z.string().max(80) })).max(4);
 
 export const ArchitecturalDraft = z.object({
   spatialProgram: SpatialProgram.optional(),
   plan: ConstructionPlan.optional(),
   definitions: Programs.shape.definitions.optional(),
   conceptOptions: conceptOptionsSchema.optional(),
+  imageReferences: DraftImageReferences.optional(),
 });
 
 type AnyToolSpec = {
@@ -120,6 +124,12 @@ function occupiedStoreys(model: Geometry) {
   }
   return plates;
 }
+
+function preservesReferenceGeometry(before: Geometry, after: Geometry) {
+  const protectedIds = new Set(before.sourceLinks?.map(({ elementId }) => elementId));
+  return JSON.stringify(before.sourceLinks ?? []) === JSON.stringify(after.sourceLinks ?? []) &&
+    !changedTargets(before, after).some((id) => protectedIds.has(id) || id === "siteEvidence");
+}
 function editSchema(kind: ModelOperation["kind"]) {
   const option = ModelOperation.options.find(({ shape }) => shape.kind.value === kind);
   if (!option) return undefined;
@@ -153,7 +163,15 @@ function applyArchitecturalEdits(ctx: ArchitecturalToolContext, operations: Mode
       .find(({ key }) => key === op.definitionKey);
     return definition ? { ...op, definition } : op;
   });
-  const applied = applyOperations(model, ops, { selection, provenance: "proposed" });
+  const operation = ops[0];
+  const source = ctx.compiledPlan ?? ctx.revisedSavedPlan ?? ctx.savedPlan;
+  const coupled = ops.length === 1 && operation?.kind === "edit_mass" && source && !model.editableMasses?.some(({ id }) => id === operation.massId) &&
+    (!selection?.length || (selection.length === 1 && selection[0] === operation.massId)) ?
+    editCompiledMass(model, source, operation, ctx.facts, ctx.compiledSpatialProgram ?? ctx.spatialProgram) : undefined;
+  if (coupled && !coupled.ok) return coupled;
+  const applied = coupled ? { ok: true as const, model: coupled.model,
+    applied: [{ index: 0, kind: "edit_mass", summary: coupled.summary, targets: coupled.targets }] } :
+    applyOperations(model, ops, { selection, provenance: "proposed" });
   if (!applied.ok) return { ok: false, error: applied.refusals.map(({ message }) => message).join(" | ") };
   const review = { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram };
   const before = inspectModel(ctx.model, review);
@@ -162,6 +180,10 @@ function applyArchitecturalEdits(ctx: ArchitecturalToolContext, operations: Mode
     after.spatial?.spaces.some((space) => space.id === id && space.missing.length)) ?? [];
   if (regressed.length) return { ok: false, error: `This correction would undo fulfilled requirements for ${regressed.slice(0, 4).map(({ name }) => name).join(", ")}. Keep their geometry and connections intact.` };
   ctx.model = applied.model;
+  if (coupled) {
+    if (ctx.compiledPlan) ctx.compiledPlan = coupled.source;
+    else ctx.revisedSavedPlan = coupled.source;
+  }
   recordAppliedOperations(ctx, ops);
   return { ok: true, data: { applied: applied.applied, beforeCounts: before.counts, ...inspectionFeedback(after) } };
 }
@@ -326,16 +348,17 @@ const TOOLS: AnyToolSpec[] = [
     description: "Compile two or three alternative massing strategies against a shared staged building. Supply only the construction fields that differ. Each option must produce distinct occupied geometry. The user reviews the options before selection.",
     schema: z.object({ options: conceptOptionsSchema }),
     run: ({ options }, ctx) => {
-      if (!ctx.plan || ctx.model || ctx.sourceCount || ctx.plan.references.length) {
-        return { ok: false, error: "Stage a text-only construction plan before exploring massing alternatives." };
-      }
+      if (!ctx.plan || ctx.model) return { ok: false, error: "Stage a construction plan before exploring massing alternatives." };
+      const baseline = ctx.plan.references.length ? compileConstruction(ctx.plan, ctx.sourceCount, ctx.facts, ctx.spatialProgram).geometry : undefined;
+      if (ctx.plan.references.length && !baseline) return { ok: false, error: "Validate the reference-backed baseline before generating alternatives." };
       const previews: NonNullable<ArchitecturalToolContext["conceptPreviews"]> = [];
       const signatures: Map<number, MultiPolygon>[] = [];
       for (const { name, rationale, changes } of options) {
         const candidate = ConstructionPlan.safeParse({ ...ctx.plan, ...changes });
         if (!candidate.success) return { ok: false, error: `${name}: ${candidate.error.issues[0]?.message}` };
-        const result = compileConstruction(candidate.data, 0, ctx.facts, ctx.spatialProgram);
+        const result = compileConstruction(candidate.data, ctx.sourceCount, ctx.facts, ctx.spatialProgram);
         if (!result.geometry) return { ok: false, error: `${name}: ${result.issues.join(" | ")}` };
+        if (baseline && !preservesReferenceGeometry(baseline, result.geometry)) return { ok: false, error: `${name} changes observed geometry or its source links. Develop the unobserved volumes instead.` };
         if (result.geometry.walls.length > 160 || (result.geometry.forms?.length ?? 0) > 40) return { ok: false, error: `${name} is too detailed for a massing preview. Simplify it before comparison.` };
         const signature = occupiedStoreys(result.geometry);
         const duplicate = signatures.some((other) => other.size === signature.size && [...signature].every(([base, shape]) => {
@@ -630,6 +653,10 @@ const TOOLS: AnyToolSpec[] = [
               ...(id === args.massId ? { recipe, memberIds: memberIds.slice(0, 160) } : {}) })),
             legacyMassCandidates: ctx.savedPlan ? compiledMassRecipes(m, ctx.savedPlan).filter(({ id }) => !m.editableMasses?.some((mass) => mass.id === id))
               .map(({ id, recipe }) => ({ id, label: recipe.label ?? id, verification: "Recompile and match existing members before editing" })) : [],
+            coupledMassCandidates: (ctx.compiledPlan ?? ctx.revisedSavedPlan ?? ctx.savedPlan) ?
+              compiledMassCandidates((ctx.compiledPlan ?? ctx.revisedSavedPlan ?? ctx.savedPlan)!).filter(({ id }) =>
+                !m.editableMasses?.some((mass) => mass.id === id) && m.footprints?.some((footprint) => footprint.id.startsWith(`${id}-`)))
+                .map(({ id, label }) => ({ id, label, verification: "Edit one source mass at a time. Shared boundaries and saved dependencies are checked before changes." })) : [],
           },
           validation: { ...validation, errors: validation.errors.slice(0, 6), warnings: validation.warnings.slice(0, 6) },
         },
@@ -954,6 +981,10 @@ const TOOLS: AnyToolSpec[] = [
       if (!compiled.geometry) {
         return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
       }
+      if (candidateSelection?.baseline.references.length) {
+        const baseline = compileConstruction(candidateSelection.baseline, ctx.sourceCount, ctx.facts, ctx.spatialProgram).geometry;
+        if (!baseline || !preservesReferenceGeometry(baseline, compiled.geometry)) return { ok: false, error: "The selected option would change protected reference geometry." };
+      }
       const model: Geometry = { ...compiled.geometry, ...(ctx.spatialProgram && !compiled.geometry.design ? { design: {
         typology: ctx.spatialProgram.typology, composition: "freeform", intent: ctx.spatialProgram.intent.slice(0, 240),
       } } : {}) };
@@ -1139,7 +1170,7 @@ export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boo
     if (ctx.plan && !ctx.model) names.add("stage_construction_assemblies");
   }
   if (canEdit && ctx.plan && !ctx.model && ctx.requestedCapability === "envelope") names.add("stage_construction_envelope");
-  if (canEdit && ctx.plan && !ctx.model && !ctx.sourceCount && ctx.requestedCapability === "concepts") names.add("explore_architectural_concepts");
+  if (canEdit && ctx.plan && !ctx.model && ctx.requestedCapability === "concepts") names.add("explore_architectural_concepts");
   if (ctx.model && ctx.reference && ctx.requestedCapability === "reference-review") names.add("compare_model_against_reference");
   if (ctx.model && ctx.requestedCapability === "drawing") for (const tool of capabilityTools.drawing) names.add(tool);
   if (canEdit && ctx.model) for (const name of ctx.requestedSourceTools ?? []) names.add(name);

@@ -52,6 +52,19 @@ describe("Pascal scene from Studio geometry", () => {
     expect(input.siteEvidence.boundary).toEqual(boundary);
   });
 
+  it("uses a native glazed door leaf, open passage and hosted column elevation and finish", () => {
+    const host = geometry!.levels![0];
+    const [door, second] = geometry!.openings.filter(({ kind }) => kind === "door");
+    const input = { ...geometry!, openings: geometry!.openings.map((opening) => opening.id === door.id ? { ...opening, assembly: "glazed" as const }
+      : opening.id === second.id ? { ...opening, assembly: "open" as const } : opening),
+      columns: [{ id: "raised-post", at: [2, 3] as [number, number], levelId: host.id, radius: 0.2, height: 2.3, base: host.base + 0.4, provenance: "proposed" as const }],
+      elementMaterials: [{ elementId: "raised-post", material: "timber", color: "#8a6a50" }] };
+    const mapped = pascalSceneFromGeometry(input);
+    expect(mapped.nodes[`door_${door.id.replace(/[^A-Za-z0-9_-]/g, "_")}`]).toMatchObject({ segments: [{ type: "glass", heightRatio: 1 }] });
+    expect(mapped.nodes[`door_${second.id.replace(/[^A-Za-z0-9_-]/g, "_")}`]).toMatchObject({ openingKind: "opening", threshold: false });
+    expect(mapped.nodes["column_raised-post"]).toMatchObject({ parentId: `level_${host.id}`, position: [2, 0.4, 3], material: { preset: "wood" } });
+  });
+
   it("reports what Pascal does not model instead of dropping it", () => {
     const kinds = new Set(scene.unsupported.map((u) => u.kind));
     expect(kinds.has("stair")).toBe(true);

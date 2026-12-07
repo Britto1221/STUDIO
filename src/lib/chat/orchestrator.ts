@@ -57,6 +57,7 @@ export type ChatOrchestratorOutput = {
   createdTitle?: string;
   thumbnailUrl?: string;
   createdOperations?: ModelOperation[];
+  revisedConstructionSource?: ConstructionPlan;
   createdInspection?: InspectionReport;
   createdSource?: {
     constructionPlan: ConstructionPlan;
@@ -524,8 +525,10 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
       styles: input.activeGeometry?.design?.styles, requirements: input.activeSpatialProgram?.spaces.slice(0, 8).map(({ name }) => name),
       findings: activeInspection?.findings.slice(0, 6).map(({ message }) => message) });
     const knowledgeDigest = [contextual.digest, refIntel.digest, describeMonuments(retrieveMonuments(message))].filter(Boolean).join("\n\n");
+    const imageReferences = sourceImages ? attachments.filter((a) => a.kind === "image").map(({ id, name, mime }) => ({ id, name, mime }))
+      : input.activeDraft?.plan?.references.length ? input.activeDraft.imageReferences ?? [] : [];
     const ctx: ArchitecturalToolContext = {
-      sourceCount: sourceImages,
+      sourceCount: imageReferences.length,
       facts: input.confirmedFacts,
       model: input.activeGeometry ?? undefined,
       spatialProgram: structuredClone(input.activeDraft?.spatialProgram ?? input.activeSpatialProgram),
@@ -572,7 +575,8 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
               forms: geometry.forms?.length ?? 0, openings: geometry.openings.length, levels: Math.max(1, geometry.levels?.length ?? 0) } });
         }
         const draft = { spatialProgram: ctx.spatialProgram, plan: ctx.compiledPlan ? undefined : ctx.plan,
-          definitions: ctx.pendingDefinitions, conceptOptions: ctx.compiledPlan ? undefined : ctx.conceptOptions };
+          definitions: ctx.pendingDefinitions, conceptOptions: ctx.compiledPlan ? undefined : ctx.conceptOptions,
+          ...(ctx.plan?.references.length && imageReferences.length ? { imageReferences } : {}) };
         const draftChanged = Boolean(draft.spatialProgram || draft.plan || draft.definitions?.length) &&
           JSON.stringify(draft) !== JSON.stringify(input.activeDraft ?? { spatialProgram: input.activeSpatialProgram });
         if (ctx.model && ctx.model !== input.activeGeometry) {
@@ -592,7 +596,7 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
           if (!textOnly) {
             let evolutionUrl: string | undefined;
             if (ctx.conceptSelection) {
-              const before = compileConstruction(ctx.conceptSelection.baseline, 0, ctx.facts, spatial).geometry;
+              const before = compileConstruction(ctx.conceptSelection.baseline, ctx.sourceCount, ctx.facts, spatial).geometry;
               if (before) try {
                 const svg = modelEvolutionSvg(before, ctx.model, ctx.conceptSelection.name);
                 if (svg.length <= 500_000) evolutionUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
@@ -630,12 +634,13 @@ export async function runChatOrchestrator(input: ChatOrchestratorInput): Promise
             ...(draftChanged && !ctx.compiledPlan ? { createdDraft: draft } : {}),
             ...(ctx.compiledPlan && draft.definitions?.length ? { createdDraft: { definitions: draft.definitions } } : {}),
             ...(!ctx.compiledPlan && ctx.appliedOperations?.length ? { createdOperations: ctx.appliedOperations } : {}),
+            ...(ctx.revisedSavedPlan ? { revisedConstructionSource: ctx.revisedSavedPlan } : {}),
             ...(ctx.compiledPlan ? { createdSource: {
               constructionPlan: ctx.compiledPlan,
               ...(ctx.compiledSpatialProgram ? { spatialProgram: ctx.compiledSpatialProgram } : {}),
               subsequentOperations: ctx.editsSinceCompilation ?? [],
               referenceDigest: knowledgeDigest,
-              imageReferences: attachments.filter((a) => a.kind === "image").map(({ id, name, mime }) => ({ id, name, mime })),
+              imageReferences,
               inspection,
               ...(ctx.conceptSelection ? { conceptSelection: ctx.conceptSelection } : {}),
             } } : {}),

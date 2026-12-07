@@ -569,7 +569,8 @@ Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editShe
   studioEditableEvidence: (id: string) => {
     const { benchmark, result, states, operations } = compiled(id, true);
     return { model: result.geometry!, svg: modelSketchSvg(result.geometry!, benchmark.name, "human-eye"),
-      ...(states ? { operations, evolution: modelEvolutionSeriesSvg(states) } : {}) };
+      ...(states ? { operations, evolution: modelEvolutionSeriesSvg(states.length <= 6 ? states :
+        Array.from({ length: 6 }, (_, i) => states[Math.round(i * (states.length - 1) / 5)])) } : {}) };
   },
   studioExteriorInspection: (id: string) => inspectModel(compiled(id, true).result.geometry!),
   studioExteriorFrame: (id: string, kind: Hero, mobile = false) => hero(id, kind, "realistic", mobile ? 480 : 960, mobile ? 300 : 600, mobile, true),

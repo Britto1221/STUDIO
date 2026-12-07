@@ -4,7 +4,7 @@ import type { DrawingPreferences, Geometry } from "@/lib/vision/schemas";
 import { convertGeometry } from "@/lib/geometry/units";
 import { roomBoundary } from "@/lib/geometry/room-boundary";
 import { insidePoint } from "@/lib/geometry/lighting";
-import { isSelfIntersecting, pointInPolygon, polygonArea } from "@/lib/geometry/validate";
+import { isSelfIntersecting, pointInPolygon, polygonArea, segmentInsideRing } from "@/lib/geometry/validate";
 import { sampleSpine } from "@/lib/geometry/parametric-form";
 import type { SectionPlane } from "@/lib/geometry/camera-views";
 import { withModelCapture } from "./model-view";
@@ -123,7 +123,7 @@ function siteLinework(model: Geometry, ground: Level) {
       const centre = spec.shape === "bollard-row" ? Math.max(w, 2) * (i / (count - 1) - 0.5) :
         (i - (count - 1) / 2) * Math.max(w, d) * 1.35;
       const r = spec.shape === "bollard-row" ? 0.09 : spec.radius ?? Math.max(1.1, w * 0.45);
-      const shape: Point[] = spec.shape === "tree" || spec.shape === "bollard-row" ? Array.from({ length: 24 }, (_, j) => {
+      const shape: Point[] = spec.shape === "tree" || spec.shape === "shrub" || spec.shape === "bollard-row" ? Array.from({ length: 24 }, (_, j) => {
         const angle = j * Math.PI / 12;
         return [Math.cos(angle) * r, Math.sin(angle) * r];
       }) : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
@@ -191,10 +191,13 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
   }
   pdf.setFillColor("#51554e");
   for (const column of columns) pdf.circle(...at(column.at), column.radius * scale, "F");
+  const furnishedBounds: ReturnType<typeof extent>[] = [];
   const rectangle = (cx: number, cy: number, w: number, d: number, rotation: number) => {
     const theta = rotation * Math.PI / 180, c = Math.cos(theta), s = Math.sin(theta);
     const corners: Point[] = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
-    polyline(corners.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]), true, "FD");
+    const outline: Point[] = corners.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+    furnishedBounds.push(extent(outline));
+    polyline(outline, true, "FD");
   };
   if (!site) {
     pdf.setDrawColor(colour ? "#8a7662" : "#686868").setFillColor(options.style === "furnished" ? "#ae977c" : colour ? "#d5c9b6" : "#ededed").setLineWidth(0.24);
@@ -206,7 +209,11 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
         const { min, max } = projection.bounds;
         const cx = (min.x + max.x) / 2, cy = -(min.z + max.z) / 2;
         pdf.setLineWidth(0.18);
-        for (const [a, b] of projection.project("top", undefined, signal).edges) polyline([[cx + a[0], cy + a[1]], [cx + b[0], cy + b[1]]]);
+        for (const [a, b] of projection.project("top", undefined, signal).edges) {
+          const line: Point[] = [[cx + a[0], cy + a[1]], [cx + b[0], cy + b[1]]];
+          furnishedBounds.push(extent(line));
+          polyline(line);
+        }
       } finally {
         projection.dispose();
       }
@@ -334,16 +341,23 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
       const host = structuralFloor.find(({ id }) => id === boundary.slabId);
       const clear = host ? clearRoom(outline, [[host.outline, ...(host.holes ?? [])]], wallGeometry.envelope) : undefined;
       const area = `${centreline.toFixed(1)} m² centreline${clear ? ` / ${planArea(clear).toFixed(1)} m² clear` : ""}`;
-      const halfLabel = Math.min(width / 8, Math.max(pdf.getTextWidth(room.label), pdf.getTextWidth(area)) / 2);
+      const halfLabel = Math.max(Math.min(width / 4, pdf.getTextWidth(room.label)), pdf.getTextWidth(area),
+        clear?.length ? pdf.getTextWidth("Clear spans here: 99.99 × 99.99 m") : 0) / 2;
       const centre = insidePoint(outline);
       const dx = (halfLabel + 3) / scale, dy = 13 / scale;
       const candidates: Point[] = [centre, [centre[0], centre[1] - dy], [centre[0], centre[1] + dy],
         [centre[0] + dx, centre[1]], [centre[0] - dx, centre[1]], [centre[0] + dx, centre[1] - dy], [centre[0] - dx, centre[1] - dy],
-        [centre[0] + dx, centre[1] + dy], [centre[0] - dx, centre[1] + dy]];
-      const clearPosition = candidates.find((point) => pointInPolygon(point, outline) &&
-        cuts.every(({ axis, at: cut }) => Math.abs(point[axis === "x" ? 0 : 1] - cut) * scale > (axis === "x" ? halfLabel + 1 : 10)) &&
-        wallPaths.every(({ wall, path }) => (path.project(point).distance - wall.thickness / 2) * scale > halfLabel + 1));
-      const position = clearPosition ?? centre;
+        [centre[0] + dx, centre[1] + dy], [centre[0] - dx, centre[1] + dy], [centre[0], centre[1] - dy * 2], [centre[0], centre[1] + dy * 2]];
+      const roomLabels = candidates.filter(([u, v]) => {
+        const left = u - (halfLabel + 1) / scale, right = u + (halfLabel + 1) / scale;
+        const bottom = v - 10 / scale, top = v + 4 / scale;
+        const corners: Point[] = [[left, bottom], [right, bottom], [right, top], [left, top]];
+        const obstruction = furnishedBounds.some(({ x0, x1, y0, y1 }) => x0 <= right && x1 >= left && y0 <= top && y1 >= bottom);
+        return !obstruction && corners.every((p, i) => segmentInsideRing(p, corners[(i + 1) % corners.length], outline, 0));
+      });
+      const clearPosition = roomLabels.find(([u, v]) => cuts.every(({ axis, at: cut }) => axis === "x"
+        ? Math.abs(u - cut) * scale > halfLabel + 1 : (cut - v) * scale > 4 || (v - cut) * scale > 10));
+      const position = clearPosition ?? roomLabels[0] ?? centre;
       const [x, y] = at(position);
       const [horizontal, vertical] = clear?.length ? clearSpans(clear, position) : [];
       const spans = horizontal && vertical ? `Clear spans here: ${horizontal.toFixed(2)} × ${vertical.toFixed(2)} m` : undefined;

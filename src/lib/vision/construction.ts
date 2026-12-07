@@ -159,7 +159,8 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
         const id = `${levels[i].id}-wall-${j + 1}`;
         const index = walls.findIndex((wall) => wall.id === id);
         const wall = walls[index];
-        const pieces = composed.exterior(i, wall.a, wall.b, wall.provenance === "observed" || Boolean(wall.curveOffset));
+        const pieces = composed.exterior(i, wall.a, wall.b,
+          wall.provenance === "observed" || Boolean(wall.curveOffset) || composed.joinsLowerWing(i, wall.a, wall.b));
         if (pieces.length === 1 && segLength(wall.a, pieces[0][0]) < 1e-6 && segLength(wall.b, pieces[0][1]) < 1e-6) continue;
         const hosted = openings.filter((opening) => opening.wallId === id);
         for (let k = openings.length - 1; k >= 0; k--) if (openings[k].wallId === id) openings.splice(k, 1);

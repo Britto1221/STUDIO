@@ -24,23 +24,33 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
     const project = await db.from("projects").insert({ name }).select("id").single();
     expect(project.error).toBeNull();
     for (const [key, value] of Object.entries({ NEXT_PUBLIC_SUPABASE_URL: server.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-key",
-      GEMINI_API_KEY: "offline-acceptance-only", GEMINI_MODEL: "gemini-4-hydrogen", STUDIO_SYNTHETIC_E2E: "0", AI_DAILY_REQUEST_LIMIT: "60", AI_SESSION_REQUEST_LIMIT: "45" })) vi.stubEnv(key, value);
+      GEMINI_API_KEY: "offline-acceptance-only", GEMINI_MODEL: "gemini-4-hydrogen", STUDIO_SYNTHETIC_E2E: "0", AI_DAILY_REQUEST_LIMIT: "70", AI_SESSION_REQUEST_LIMIT: "60" })) vi.stubEnv(key, value);
 
     let conversationId: string | undefined;
     const pending: Part[][] = [];
     const call = (name: string, args: Record<string, unknown> = {}) => [{ functionCall: { name, args } }];
     const stop = [{ text: "Controlled offline response." }];
     let sawExteriorImage = false;
+    let omittedTool: string | undefined;
+    let databaseFailure: string | undefined;
     vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof request === "string" ? request : request instanceof URL ? request.href : request.url);
-      if (url.origin === server.url) return fetchLocal(request, init);
+      if (url.origin === server.url) {
+        const response = await fetchLocal(request, init);
+        if (!response.ok) databaseFailure = `${url.pathname} ${response.status} ${await response.clone().text()}`;
+        return response;
+      }
       if (url.origin !== "https://generativelanguage.googleapis.com") throw new Error(`Unexpected offline host: ${url.origin}`);
       const body = JSON.parse(String(init?.body));
       if (body.contents?.some((item: { parts?: Part[] }) => item.parts?.some((part) => part.inlineData?.mimeType === "image/png"))) sawExteriorImage = true;
       const parts = pending.shift();
       if (!parts) throw new Error("Unexpected provider call during a local history or selection action.");
       for (const part of parts) if (part.functionCall?.name) {
-        expect(body.tools[0].functionDeclarations.map(({ name }: { name: string }) => name)).toContain(part.functionCall.name);
+        const exposed = body.tools[0].functionDeclarations.map(({ name }: { name: string }) => name);
+        if (!exposed.includes(part.functionCall.name)) {
+          omittedTool = part.functionCall.name;
+          throw new Error(`Controlled provider did not receive ${omittedTool}.`);
+        }
       }
       return Response.json({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] });
     });
@@ -49,8 +59,9 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
       const response = await POST(new Request("http://127.0.0.1/api/chat", { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ projectId: project.data!.id, conversationId, message }) }));
       const reply = await response.json() as ChatTurnResponse;
-      expect(response.status).toBe(200);
-      expect(pending).toHaveLength(0);
+      expect(response.status, JSON.stringify({ reply, databaseFailure })).toBe(200);
+      expect(omittedTool).toBeUndefined();
+      expect(pending, JSON.stringify({ error: reply.assistantMessage.errorCode, tools: reply.assistantMessage.toolCalls, text: reply.assistantMessage.content })).toHaveLength(0);
       expect(reply.assistantMessage.toolCalls.filter(({ status }) => status === "error")).toEqual([]);
       conversationId = reply.conversationId;
       return reply;

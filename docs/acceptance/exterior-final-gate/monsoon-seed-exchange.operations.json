@@ -90,7 +90,7 @@
           "form": {
             "kind": "extrude",
             "role": "canopy",
-            "label": "Folded-edge cover",
+            "label": "Wall-side drip overlap",
             "outline": [
               [
                 -2,
@@ -102,11 +102,11 @@
               ],
               [
                 2,
-                1.7
+                1.95
               ],
               [
                 -2,
-                1.7
+                1.95
               ]
             ],
             "height": 0.18,

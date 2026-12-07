@@ -1074,6 +1074,9 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
               parts.add("accent", crown(r * (0.42 - 0.045 * (branch % 3)), canopyH * 0.28), at(cx + end.x, end.y + canopyH * 0.09, end.z));
             }
           }
+        } else if (spec.shape === "shrub") {
+          parts.add("accent", new T.IcosahedronGeometry(1, detail >= 3 ? 2 : 0).scale(w * 0.37, spec.height * 0.5, d * 0.48), at(cx - w * 0.1, spec.height / 2, 0));
+          parts.add("accent", new T.IcosahedronGeometry(1, detail >= 3 ? 1 : 0).scale(w * 0.26, spec.height * 0.36, d * 0.35), at(cx + w * 0.24, spec.height * 0.36, d * 0.08));
         } else if (spec.shape === "water-basin") {
           const rim = Math.min(0.35, Math.min(w, d) * 0.08);
           for (const side of [-1, 1]) {

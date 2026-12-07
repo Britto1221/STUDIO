@@ -27,7 +27,7 @@ export const STAIRCASE_SHAPES = ["straight", "l-shaped", "u-shaped", "spiral"] a
 export const FURNITURE_SHAPES = ["desk-chair", "table-group", "bench", "reception-counter", "bookshelf", "bed", "workstation", "exhibition-plinth", "lounge-chair", "kitchen-run", "washbasin", "wc"] as const;
 export const FIXTURE_SHAPES = ["screen", "lectern", "acoustic-baffle", "pendant-light", "kiosk", "check-in-island", "sanitary-pod"] as const;
 export const fixtureSpacing = (width: number) => width * 1.25;
-export const LANDSCAPE_SHAPES = ["tree", "planter", "water-basin", "stepped-terrace", "bollard-row", "paved-plaza"] as const;
+export const LANDSCAPE_SHAPES = ["tree", "shrub", "planter", "water-basin", "stepped-terrace", "bollard-row", "paved-plaza"] as const;
 export const COMPONENT_TYPES = [
   "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress", "seating",
   "truss", "canopy", "louver", "balcony", "skylight", "staircase", "ramp", "furniture", "fixture", "landscape",

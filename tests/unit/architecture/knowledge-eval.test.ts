@@ -239,7 +239,12 @@ describe("independent architectural knowledge evaluation", () => {
     expect(stadium.blueprints[0]?.id).toBe("ref-stadium");
     expect(stadium.digest).toContain("IfcSite -> IfcBuilding");
     expect(stadium.digest).toContain("Multi-scale layers:");
+    expect(stadium.documentedPrecedents).toContainEqual(expect.objectContaining({ id: "munich-olympic-stadium", source: expect.stringContaining("wikidata.org") }));
     const cinema = retrieveReferenceIntelligence("multiplex cinema with foyer and raked screening auditoria");
     expect(cinema.blueprints[0]?.id).toBe("ref-cinema");
+    const library = retrieveReferenceIntelligence("public library with quiet study and shared learning");
+    expect(library.blueprints[0]).toMatchObject({ id: "ref-public-library", sources: [expect.objectContaining({ url: expect.stringContaining("ifla.org") }), expect.anything()] });
+    expect(library.blueprints[0]?.modelDecisions?.[0].capabilities).toContain("explore_architectural_concepts");
+    expect(retrieveReferenceIntelligence("civic archive with protected records storage").blueprints[0]?.id).toBe("ref-archive");
   });
 });

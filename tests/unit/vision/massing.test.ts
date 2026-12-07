@@ -37,6 +37,59 @@ const plan = ConstructionPlan.parse({
 });
 
 describe("massing composition", () => {
+  it("derives competing massing options from the same observed frontage and refuses an observed wall move", () => {
+    const source = ConstructionPlan.parse({ ...plan, masses: undefined });
+    const optionA = { name: "Retained frontage", rationale: "Use the source frontage as the baseline.", changes: {} };
+    const optionB = { name: "Detached side pavilion", rationale: "Add a facility away from the observed façade.", changes: { masses: [
+      { label: "Side pavilion", outline: rect(36, 1, 44, 9), from: 0, to: 0, detached: true },
+    ] } };
+    const ctx: ArchitecturalToolContext = { sourceCount: 1, plan: source, requestedCapability: "concepts" };
+    expect(chatToolDeclarations(ctx, true).some(({ name }) => name === "explore_architectural_concepts")).toBe(true);
+    const bad = structuredClone(source.levels);
+    bad[0].perimeter[0].at[0] += 1;
+    const invalid = executeArchitecturalTool("explore_architectural_concepts", { options: [optionA, {
+      name: "Altered frontage", rationale: "Moves a source-backed corner.", changes: { levels: bad },
+    }] }, ctx);
+    expect(invalid).toMatchObject({ ok: false, error: expect.stringContaining("observed geometry") });
+    const valid = executeArchitecturalTool("explore_architectural_concepts", { options: [optionA, optionB] }, ctx);
+    expect(valid.ok, JSON.stringify(valid)).toBe(true);
+    ctx.requestedConceptIndex = 1;
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    expect(ctx.model?.walls[0]).toMatchObject({ a: [0, 0], b: [30, 0], provenance: "observed" });
+    expect(ctx.model?.footprints?.some(({ id }) => id.startsWith("mass-1-side-pavilion"))).toBe(true);
+  });
+  it("edits a source-backed attached wing through Chat and preserves unrelated edited geometry", () => {
+    const source = ConstructionPlan.parse({ ...plan, references: [], levels: [{ ...storey("Ground", rect(0, 0, 30, 12)),
+      perimeter: rect(0, 0, 30, 12).map((at) => ({ at, thickness: 0.3 })) }],
+      masses: [{ label: "Attached wing", outline: rect(27, 2, 38, 10), from: 0, to: 0, finish: { material: "brick" } }] });
+    const current = Geometry.parse(JSON.parse(JSON.stringify(compileConstruction(source, 0).geometry)));
+    current.walls[0].height = 3.75;
+    const ctx: ArchitecturalToolContext = { sourceCount: 0, model: current, savedPlan: source, requestedEditKind: "edit_mass" };
+    const edit = (operation: object) => executeArchitecturalTool("apply_architectural_operation", { operation: {
+      kind: "edit_mass", massId: "mass-1-attached-wing", ...operation } }, ctx);
+    const result = edit({ changes: { material: "timber" }, transform: { translate: [0, 1] } });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(ctx.model?.walls[0]).toEqual(current.walls[0]);
+    expect(ctx.model?.footprints?.find(({ id }) => id === "mass-1-attached-wing-1")?.outline[0]).toEqual([27, 3]);
+    expect(ctx.revisedSavedPlan?.masses?.[0].finish).toMatchObject({ material: "timber" });
+    const member = ctx.model!.walls.find(({ id }) => id.startsWith("mass-1-attached-wing-"))!;
+    member.thickness += 0.1;
+    const resultWithConflict = edit({ transform: { translate: [0, -1] } });
+    expect(resultWithConflict).toMatchObject({ ok: false, error: expect.stringContaining(member.id) });
+    expect(ctx.model?.walls.find(({ id }) => id === member.id)).toEqual(member);
+  });
+  it("sets the eaves of an attached wing independently of the principal wall and roof datums", () => {
+    const source = ConstructionPlan.parse({ ...plan, references: [], levels: [{ ...storey("Ground", rect(0, 0, 30, 12)),
+      height: 7, perimeter: rect(0, 0, 30, 12).map((at) => ({ at, thickness: 0.3 })) }],
+      masses: [{ label: "Attached wing", outline: rect(30, 2, 38, 10), from: 0, to: 0, topWallHeight: 4.2 }] });
+    const result = compileConstruction(source, 0);
+    const model = result.geometry;
+    expect(model, result.issues.join(" | ")).toBeDefined();
+    expect(model?.slabs?.find(({ id }) => id === "mass-1-attached-wing-roof")?.base).toBe(4.2);
+    expect(model?.walls.find(({ id }) => id === "mass-1-attached-wing-1-1")?.height).toBe(4.2);
+    expect(model?.walls[0].height).toBe(7);
+    expect(model?.walls.find(({ id }) => id === "level-1-wall-2")).toMatchObject({ height: 7, a: [30, 0], b: [30, 12] });
+  });
   it("recovers a source-backed isolated legacy recipe and refuses a geometry mismatch", () => {
     const source = ConstructionPlan.parse({ ...plan, masses: [
       { label: "Isolated studio", outline: rect(42, 1, 53, 9), from: 0, to: 1, detached: true },

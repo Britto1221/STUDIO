@@ -14,6 +14,14 @@ type Face = {
 };
 const tolerance = 1e-5;
 
+function pointKey(point: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number) {
+  return [point.getX(i), point.getY(i), point.getZ(i)].map((value) => Math.round(value * 10_000)).join(",");
+}
+
+function profileKey(point: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, a: number, b: number) {
+  return [pointKey(point, a), pointKey(point, b)].sort().join("|");
+}
+
 function at(a: Point, b: Point, t: number): Point {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
@@ -166,6 +174,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
   for (const item of object.children) if (item.userData.role === "roof") roofBounds.expandByObject(item);
   const finishByElement = new Map(model.elementMaterials?.map(({ elementId, material }) => [elementId, material]));
   const edgeCache = new Map<THREE.BufferGeometry, THREE.EdgesGeometry>();
+  const profileCache = new Map<THREE.BufferGeometry, Set<string>>();
   const smoothCurves = new Set(model.forms?.filter((form) => form.kind === "loft" && form.smooth).map(({ id }) => id));
   return {
     bounds,
@@ -291,7 +300,18 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
           edgeCache.set(geometry, features);
         }
         const endpoints = features.getAttribute("position");
-        for (let i = 0; i + 1 < endpoints.count; i += 2) addEdge(project(endpoints, i), project(endpoints, i + 1));
+        const authored = smooth ? geometry.userData.profileEdges as number[] | undefined : undefined;
+        let profile = profileCache.get(geometry);
+        if (authored && !profile) {
+          profile = new Set();
+          for (let i = 0; i + 1 < authored.length; i += 2) profile.add(profileKey(position, authored[i], authored[i + 1]));
+          profileCache.set(geometry, profile);
+        }
+        // Dihedral tests can flag the diagonal inside a warped loft panel. Only its profile
+        // boundaries and explicit creases can be features. View-dependent silhouettes remain separate.
+        for (let i = 0; i + 1 < endpoints.count; i += 2) {
+          if (!profile || profile.has(profileKey(endpoints, i, i + 1))) addEdge(project(endpoints, i), project(endpoints, i + 1));
+        }
       }
 
       const instance = new THREE.Matrix4();

@@ -85,8 +85,10 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
         parentId: id, wallId: id, width: opening.width, height: opening.height, rotation: [0, 0, 0] as [number, number, number],
         position: [centre, opening.sill + opening.height / 2, 0] as [number, number, number], name: opening.id,
       };
+      const openingOnly = opening.kind === "passage" || (opening.kind === "door" && opening.assembly === "open");
       const node = opening.kind !== "window"
-        ? DoorNode.parse({ ...common, id: `door_${safe(opening.id)}`, type: "door", ...(opening.kind === "passage" ? { openingKind: "opening" } : {}) })
+        ? DoorNode.parse({ ...common, id: `door_${safe(opening.id)}`, type: "door", ...(openingOnly ? { openingKind: "opening", threshold: false } : {}),
+          ...(!openingOnly && opening.assembly === "glazed" ? { segments: [{ type: "glass", heightRatio: 1 }] } : {}) })
         : WindowNode.parse({ ...common, id: `window_${safe(opening.id)}`, type: "window" });
       nodes[node.id] = node as AnyNode;
       return node.id;
@@ -120,10 +122,13 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
     unsupported.push({ id: stair.id, kind: "stair", reason: stair.path.length > 2 ? "Drawn stair path: Pascal stairs are parametric (straight, curved, spiral). Studio draws it in this view." : "Stair path, drawn by Studio in this view." });
   }
   for (const column of g.columns ?? []) {
-    const level = levelId(column.base);
+    const host = levels.find(({ id }) => id === column.levelId) ?? levels.findLast(({ base }) => base <= column.base + 1e-6) ?? levels[0];
+    const level = levelId(host.base);
+    const finish = materialOf.get(column.id);
     const node = ColumnNode.parse({
-      id: `column_${safe(column.id)}`, parentId: level, name: column.id, position: [column.at[0], 0, column.at[1]],
+      id: `column_${safe(column.id)}`, parentId: level, name: column.id, position: [column.at[0], column.base - host.base, column.at[1]],
       crossSection: "round", radius: column.radius, height: column.height,
+      ...(finish ? { material: pascalMaterial(finish.material, finish.color) } : {}),
     });
     nodes[node.id] = node as AnyNode;
     add(level, node.id);
@@ -137,13 +142,13 @@ export function pascalSceneFromGeometry(input: Geometry): PascalScene {
       : "Pascal has no matching native node; Studio draws it from its editable parameters inside this view.",
   });
   for (const opening of g.openings) {
-    if (opening.assembly !== undefined || opening.recess) unsupported.push({
-      id: opening.id, kind: "opening_finish", reason: "The custom leaf and recess are shown in 3D studio. Pascal uses its standard opening assembly.",
+    if ((opening.kind === "window" && opening.assembly !== undefined && opening.assembly !== "glazed") || opening.recess || opening.swing) unsupported.push({
+      id: opening.id, kind: "opening_finish", reason: "Studio retains this opening's custom window assembly, recess or swing detail.",
     });
   }
   // Canonical fields this preview does not draw are reported here, never dropped silently.
   for (const facade of g.facades ?? []) unsupported.push({ id: `facade-${facade.side}`, kind: "facade", reason: "Façade description is kept in the model; the Pascal preview does not draw façades yet." });
-  const nativeFinishes = new Set([...g.walls.filter((wall) => !wall.facade), ...(g.slabs ?? [])].map(({ id }) => id));
+  const nativeFinishes = new Set([...g.walls.filter((wall) => !wall.facade), ...(g.slabs ?? []), ...(g.columns ?? [])].map(({ id }) => id));
   for (const item of g.elementMaterials ?? []) {
     if (!nativeFinishes.has(item.elementId)) unsupported.push({ id: item.elementId, kind: "material", reason: `Material "${item.material}" is retained by Studio outside Pascal's native wall and slab mapping.` });
   }

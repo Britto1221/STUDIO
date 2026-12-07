@@ -4,6 +4,8 @@
 
 `kenney-tree.glb` is the 6,852-byte Tree Default from the [Kenney Nature Kit](https://kenney.nl/assets/nature-kit), credited as CC0 1.0 by the publisher and the [individual asset mirror](https://3d.verdagris.com/assets/tree-default). It contains 114 triangles across two material primitives. Studio retains the original GLB SHA-256 `24c5ceac2da9d0bd177f65cff682f5a147747e704ad37d76a60bc7e9668f7a8c`. The developed material preview lazily decodes the mesh, fits it to the editable tree dimensions, and uses muted bark and leaf colours. The other detail levels and vector views use procedural trees, including denser foliage in the high-fidelity perspective.
 
+`kenney-plant-bush.glb` is the 3,448-byte [Plant Bush](https://3d.verdagris.com/assets/plant-bush), from the same CC0 1.0 kit. It has one material primitive and 32 triangles. Studio retains SHA-256 `a0ee683127bda793cf789ca603e66ee3fbac026d08cd64d55fba960e7910edcb`. The lightweight preview uses the dimensioned, instanced mesh. Drawings and final renders use its editable procedural counterpart.
+
 ## Bundled
 
 [Mid Century Lounge Chair](https://polyhaven.com/a/mid_century_lounge_chair) by Kuutti Siitonen, [CC0 1.0](https://polyhaven.com/license). Studio checked the published glTF, buffer and three image hashes, embedded them in one GLB and resized its maps to 512 px. The GLB is 306,240 bytes and its index accessor contains 18,444 indices for 6,148 triangles. The bundled SHA-256 is `e975835748688e8d3c033b80b89d08e12385de83d9b8d889f2a0327daa39a852`.
@@ -12,7 +14,7 @@ The canonical lounge-chair component controls placement and dimensions. A high-f
 
 ## Sources reviewed for further coverage
 
-Licence review checked on 2026-12-07. Poly Haven covers the models below under its library-wide CC0 terms. The linked Kenney kit pages and OpenGameArt Building Kit record list CC0 for those specific kits. Tree Default is the only component from these candidates included in Studio. Each future import should retain the exact downloaded file and licence notice.
+Licence review checked on 2026-12-07. Poly Haven covers the models below under its library-wide CC0 terms. The linked Kenney kit pages and OpenGameArt Building Kit record list CC0 for those specific kits. Studio imports Tree Default and Plant Bush from the nature kit. Each future import should retain the exact downloaded file and licence notice.
 
 | Family | Candidate and licence | Studio geometry today |
 | --- | --- | --- |

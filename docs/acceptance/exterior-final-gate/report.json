@@ -3,82 +3,70 @@
     "id": "fragmented-print-works",
     "inspection": {
       "ok": true,
-      "findings": [
-        {
-          "category": "missing-detail",
-          "severity": "note",
-          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
-          "elementIds": [
-            "level-1-slab",
-            "site-area-1",
-            "studio-atelier-1-slab"
-          ],
-          "basis": "inferred"
-        }
-      ],
+      "findings": [],
       "counts": {
         "error": 0,
         "issue": 0,
-        "note": 1
+        "note": 0
       },
       "dimensions": {
         "width": 37.65,
-        "depth": 19.45,
+        "depth": 20.95,
         "height": 7.07,
         "storeys": 1,
         "wallCount": 9,
         "openingCount": 13,
-        "formCount": 16
+        "formCount": 21
       }
     },
     "frames": [
       {
         "kind": "perspective",
         "camera": "perspective",
-        "milliseconds": 10891,
+        "milliseconds": 11771,
         "width": 960,
         "height": 600,
-        "triangles": 7636,
+        "triangles": 10512,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "street-level",
         "camera": "eye",
-        "milliseconds": 5517,
+        "milliseconds": 5708,
         "width": 960,
         "height": 600,
-        "triangles": 7636,
+        "triangles": 10512,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "aerial",
         "camera": "aerial",
-        "milliseconds": 5418,
+        "milliseconds": 5463,
         "width": 960,
         "height": 600,
-        "triangles": 7636,
+        "triangles": 10512,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "detail",
         "camera": "detail",
-        "milliseconds": 6394,
+        "milliseconds": 7881,
         "width": 960,
         "height": 600,
-        "triangles": 7636,
+        "triangles": 10512,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "mobile-preview",
         "camera": "perspective",
-        "milliseconds": 4009,
+        "milliseconds": 4464,
         "width": 480,
         "height": 300,
-        "triangles": 2968,
+        "triangles": 5844,
         "licensedMeshes": 4,
         "mobile": true
       }
@@ -96,63 +84,63 @@
       },
       "dimensions": {
         "width": 36.45,
-        "depth": 15.65,
+        "depth": 17.24,
         "height": 4.9,
         "storeys": 1,
         "wallCount": 14,
         "openingCount": 18,
-        "formCount": 33
+        "formCount": 34
       }
     },
     "frames": [
       {
         "kind": "perspective",
         "camera": "perspective",
-        "milliseconds": 9788,
+        "milliseconds": 10356,
         "width": 960,
         "height": 600,
-        "triangles": 15338,
+        "triangles": 16378,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "street-level",
         "camera": "eye",
-        "milliseconds": 5544,
+        "milliseconds": 6089,
         "width": 960,
         "height": 600,
-        "triangles": 15338,
+        "triangles": 16378,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "aerial",
         "camera": "aerial",
-        "milliseconds": 5657,
+        "milliseconds": 5828,
         "width": 960,
         "height": 600,
-        "triangles": 15338,
+        "triangles": 16378,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "detail",
         "camera": "detail",
-        "milliseconds": 9641,
+        "milliseconds": 10167,
         "width": 960,
         "height": 600,
-        "triangles": 15338,
+        "triangles": 16378,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "mobile-preview",
         "camera": "perspective",
-        "milliseconds": 4731,
+        "milliseconds": 5181,
         "width": 480,
         "height": 300,
-        "triangles": 10670,
-        "licensedMeshes": 4,
+        "triangles": 10798,
+        "licensedMeshes": 8,
         "mobile": true
       }
     ]
@@ -161,23 +149,11 @@
     "id": "civic-memory-archive",
     "inspection": {
       "ok": true,
-      "findings": [
-        {
-          "category": "missing-detail",
-          "severity": "note",
-          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
-          "elementIds": [
-            "level-1-slab",
-            "site-area-1",
-            "site-area-2"
-          ],
-          "basis": "inferred"
-        }
-      ],
+      "findings": [],
       "counts": {
         "error": 0,
         "issue": 0,
-        "note": 1
+        "note": 0
       },
       "dimensions": {
         "width": 40.8,
@@ -185,58 +161,58 @@
         "height": 7.4,
         "storeys": 1,
         "wallCount": 10,
-        "openingCount": 14,
-        "formCount": 6
+        "openingCount": 16,
+        "formCount": 9
       }
     },
     "frames": [
       {
         "kind": "perspective",
         "camera": "perspective",
-        "milliseconds": 6248,
+        "milliseconds": 6605,
         "width": 960,
         "height": 600,
-        "triangles": 27256,
+        "triangles": 32832,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "street-level",
         "camera": "eye",
-        "milliseconds": 5969,
+        "milliseconds": 3448,
         "width": 960,
         "height": 600,
-        "triangles": 27256,
+        "triangles": 32832,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "aerial",
         "camera": "aerial",
-        "milliseconds": 5543,
+        "milliseconds": 2895,
         "width": 960,
         "height": 600,
-        "triangles": 27256,
+        "triangles": 32832,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "detail",
         "camera": "detail",
-        "milliseconds": 7617,
+        "milliseconds": 3903,
         "width": 960,
         "height": 600,
-        "triangles": 27256,
+        "triangles": 32832,
         "licensedMeshes": 0,
         "mobile": false
       },
       {
         "kind": "mobile-preview",
         "camera": "perspective",
-        "milliseconds": 4118,
+        "milliseconds": 2491,
         "width": 480,
         "height": 300,
-        "triangles": 6496,
+        "triangles": 13200,
         "licensedMeshes": 8,
         "mobile": true
       }

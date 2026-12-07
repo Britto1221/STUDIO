@@ -72,7 +72,7 @@
           "form": {
             "kind": "extrude",
             "role": "canopy",
-            "label": "Folded-edge cover",
+            "label": "Wall-side drip overlap",
             "outline": [
               [
                 -2,
@@ -84,11 +84,11 @@
               ],
               [
                 2,
-                1.7
+                1.95
               ],
               [
                 -2,
-                1.7
+                1.95
               ]
             ],
             "height": 0.18,
@@ -168,5 +168,95 @@
       "count": 4
     },
     "levelId": "level-1"
+  },
+  {
+    "kind": "add_entry_canopy",
+    "id": "atelier-entry",
+    "openingId": "studio-atelier-1-1-entry",
+    "width": 5,
+    "depth": 2.8,
+    "height": 3.15,
+    "thickness": 0.18,
+    "postSize": 0.18
+  },
+  {
+    "kind": "add_site_area",
+    "name": "Covered transfer court",
+    "programSpaceId": "covered-court",
+    "outline": [
+      [
+        -4,
+        -4.65
+      ],
+      [
+        20.5,
+        -4.65
+      ],
+      [
+        20.5,
+        -1.90742
+      ],
+      [
+        13.3,
+        0.7
+      ],
+      [
+        13.3,
+        0
+      ],
+      [
+        -4,
+        0
+      ]
+    ]
+  },
+  {
+    "kind": "add_room",
+    "levelId": "level-1",
+    "name": "Teaching atelier",
+    "programSpaceId": "atelier",
+    "outline": [
+      [
+        13.3,
+        0.7
+      ],
+      [
+        21.843439,
+        -2.39389
+      ],
+      [
+        26.649087,
+        5.785704
+      ],
+      [
+        17.491346,
+        10.799263
+      ]
+    ]
+  },
+  {
+    "kind": "add_form",
+    "form": {
+      "id": "atelier-teaching",
+      "label": "Teaching tables",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "center": [
+        19.4,
+        5.2
+      ],
+      "rotation": 0,
+      "provenance": "proposed",
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.8,
+        "depth": 0.9,
+        "height": 0.75,
+        "count": 2
+      }
+    }
   }
 ]

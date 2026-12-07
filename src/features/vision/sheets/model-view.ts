@@ -115,6 +115,7 @@ export async function withModelCapture<T>(
   render: (capture: ModelCapture, bounds: THREE.Box3, hideRoof: () => void) => Promise<T>,
   technical = false,
 ): Promise<T> {
+  signal?.throwIfAborted();
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   const scene = new THREE.Scene();
   const geometries = new Set<THREE.BufferGeometry>();
@@ -123,9 +124,6 @@ export async function withModelCapture<T>(
   try {
     const model = buildReferenceScene(geometry, { textures: !technical, relief: !technical, library: "/materials", detail: technical ? 2 : 3 });
     built = model;
-    built.object.traverse((node) => {
-      if (node instanceof THREE.Mesh) geometries.add(node.geometry);
-    });
     renderer.setPixelRatio(1);
     renderer.setSize(1280, 960, false);
     renderer.setClearColor(0xf2efe9);
@@ -138,6 +136,7 @@ export async function withModelCapture<T>(
     const bounds = new THREE.Box3().setFromObject(built.object);
     if (bounds.isEmpty()) throw new Error("The model has no visible geometry to capture.");
     await built.ready();
+    signal?.throwIfAborted();
     const capture: ModelCapture = async (view, requestedCut) => {
       signal?.throwIfAborted();
       const cut = requestedCut ?? { axis: "z", position: 50, flipped: false };
@@ -181,7 +180,11 @@ export async function withModelCapture<T>(
       }
     });
   } finally {
-    built?.object.traverse((node) => { if (node instanceof THREE.InstancedMesh) node.dispose(); });
+    built?.releaseAssets();
+    built?.object.traverse((node) => {
+      if (node instanceof THREE.Mesh) geometries.add(node.geometry);
+      if (node instanceof THREE.InstancedMesh) node.dispose();
+    });
     geometries.forEach((item) => item.dispose());
     cutMaterial.dispose();
     built?.materials.forEach((item) => item.dispose());

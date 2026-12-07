@@ -94,7 +94,7 @@
         4.5
       ],
       "base": 0,
-      "height": 7.4,
+      "height": 4.9,
       "thickness": 0.3,
       "levelId": "level-1",
       "provenance": "proposed"
@@ -110,7 +110,7 @@
         12.5
       ],
       "base": 0,
-      "height": 7.4,
+      "height": 4.9,
       "thickness": 0.3,
       "levelId": "level-1",
       "provenance": "proposed"
@@ -126,7 +126,7 @@
         12.5
       ],
       "base": 0,
-      "height": 7.4,
+      "height": 4.9,
       "thickness": 0.3,
       "levelId": "level-1",
       "provenance": "proposed"
@@ -142,7 +142,7 @@
         4.5
       ],
       "base": 0,
-      "height": 7.4,
+      "height": 4.9,
       "thickness": 0.3,
       "levelId": "level-1",
       "provenance": "proposed"
@@ -158,7 +158,7 @@
         12.5
       ],
       "base": 0,
-      "height": 7.4,
+      "height": 4.9,
       "thickness": 0.3,
       "levelId": "level-1",
       "provenance": "proposed"
@@ -174,7 +174,7 @@
         4.5
       ],
       "base": 0,
-      "height": 7.4,
+      "height": 4.9,
       "thickness": 0.3,
       "levelId": "level-1",
       "provenance": "proposed"
@@ -265,7 +265,7 @@
       "wallId": "east-store-1-2",
       "kind": "window",
       "width": 1.4,
-      "height": 4.07,
+      "height": 2.6950000000000003,
       "sill": 0.9,
       "offset": 1.5000000000000002,
       "levelId": "level-1",
@@ -276,7 +276,7 @@
       "wallId": "east-store-1-2",
       "kind": "window",
       "width": 1.4,
-      "height": 4.07,
+      "height": 2.6950000000000003,
       "sill": 0.9,
       "offset": 5.1000000000000005,
       "levelId": "level-1",
@@ -287,7 +287,7 @@
       "wallId": "east-store-1-3",
       "kind": "window",
       "width": 1.4,
-      "height": 4.07,
+      "height": 2.6950000000000003,
       "sill": 0.9,
       "offset": 2.999999999999999,
       "levelId": "level-1",
@@ -310,7 +310,7 @@
       "wallId": "west-store-1-3",
       "kind": "window",
       "width": 1.4,
-      "height": 4.07,
+      "height": 2.6950000000000003,
       "sill": 0.9,
       "offset": 2.999999999999999,
       "levelId": "level-1",
@@ -321,7 +321,7 @@
       "wallId": "west-store-1-4",
       "kind": "window",
       "width": 1.4,
-      "height": 4.07,
+      "height": 2.6950000000000003,
       "sill": 0.9,
       "offset": 1.5000000000000002,
       "levelId": "level-1",
@@ -332,11 +332,33 @@
       "wallId": "west-store-1-4",
       "kind": "window",
       "width": 1.4,
-      "height": 4.07,
+      "height": 2.6950000000000003,
       "sill": 0.9,
       "offset": 5.1000000000000005,
       "levelId": "level-1",
       "provenance": "proposed"
+    },
+    {
+      "id": "hall-east-archive",
+      "wallId": "level-1-wall-2",
+      "kind": "door",
+      "offset": 9.2,
+      "width": 1.5,
+      "height": 2.4,
+      "sill": 0,
+      "levelId": "level-1",
+      "assembly": "solid"
+    },
+    {
+      "id": "hall-west-archive",
+      "wallId": "level-1-wall-4",
+      "kind": "door",
+      "offset": 3.05,
+      "width": 1.5,
+      "height": 2.4,
+      "sill": 0,
+      "levelId": "level-1",
+      "assembly": "solid"
     }
   ],
   "furniture": [],
@@ -400,7 +422,7 @@
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        -9,
+        -10,
         -9
       ],
       "rotation": 0,
@@ -422,7 +444,7 @@
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        9,
+        10,
         -9
       ],
       "rotation": 0,
@@ -444,7 +466,7 @@
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        -9,
+        -10,
         -12.25
       ],
       "rotation": 0,
@@ -466,7 +488,7 @@
       "provenance": "proposed",
       "kind": "component",
       "center": [
-        9,
+        10,
         -12.25
       ],
       "rotation": 0,
@@ -477,6 +499,72 @@
         "height": 4.9,
         "radius": 1.45,
         "count": 1
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "Archive enquiry desk",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        4.2,
+        4.7
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "reception-counter",
+        "width": 3,
+        "depth": 0.85,
+        "height": 1.05,
+        "count": 1
+      }
+    },
+    {
+      "id": "archive-read",
+      "label": "Archive reading tables",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "center": [
+        17,
+        8
+      ],
+      "rotation": 0,
+      "provenance": "proposed",
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.7,
+        "depth": 0.88,
+        "height": 0.75,
+        "count": 2
+      }
+    },
+    {
+      "id": "archive-shelves",
+      "label": "Collection shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "center": [
+        -17.1,
+        11.5
+      ],
+      "rotation": 0,
+      "provenance": "proposed",
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.75,
+        "depth": 0.46,
+        "height": 1.95,
+        "count": 2
       }
     }
   ],
@@ -720,7 +808,7 @@
       ],
       "holes": [],
       "role": "roof",
-      "base": 7.4,
+      "base": 4.9,
       "thickness": 0.25,
       "provenance": "proposed"
     },
@@ -776,8 +864,106 @@
       ],
       "holes": [],
       "role": "roof",
-      "base": 7.4,
+      "base": 4.9,
       "thickness": 0.25,
+      "provenance": "proposed"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-1",
+      "label": "Public memory hall",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "hall",
+      "outline": [
+        [
+          -13,
+          0
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          -13,
+          14
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-4"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-2",
+      "label": "Archive reading room",
+      "programSpaceId": "research",
+      "outline": [
+        [
+          13,
+          4.5
+        ],
+        [
+          20.4,
+          4.5
+        ],
+        [
+          20.4,
+          12.5
+        ],
+        [
+          13,
+          12.5
+        ]
+      ],
+      "levelId": "level-1",
+      "wallIds": [
+        "east-store-1-1",
+        "east-store-1-2",
+        "east-store-1-3",
+        "level-1-wall-2"
+      ],
+      "slabId": "east-store-1-slab",
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-3",
+      "label": "Collection processing",
+      "programSpaceId": "storage",
+      "outline": [
+        [
+          -20.4,
+          4.5
+        ],
+        [
+          -13,
+          4.5
+        ],
+        [
+          -13,
+          12.5
+        ],
+        [
+          -20.4,
+          12.5
+        ]
+      ],
+      "levelId": "level-1",
+      "wallIds": [
+        "west-store-1-1",
+        "level-1-wall-4",
+        "west-store-1-3",
+        "west-store-1-4"
+      ],
+      "slabId": "west-store-1-slab",
       "provenance": "proposed"
     }
   ],
@@ -960,6 +1146,11 @@
       "reason": "Proposed from the architectural context; no direct reference was identified."
     },
     {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
       "elementId": "roof",
       "level": "high",
       "reason": "Proposed from the architectural context; no direct reference was identified."
@@ -987,7 +1178,7 @@
         ]
       ],
       "base": 0,
-      "height": 7.4
+      "height": 4.9
     },
     {
       "id": "west-store-1",
@@ -1010,7 +1201,7 @@
         ]
       ],
       "base": 0,
-      "height": 7.4
+      "height": 4.9
     }
   ],
   "editableMasses": [
@@ -1043,7 +1234,8 @@
             12.5
           ]
         ],
-        "material": "brick"
+        "material": "brick",
+        "topWallHeight": 4.9
       },
       "memberIds": [
         "east-store-1-1",
@@ -1057,7 +1249,7 @@
         "east-store-roof",
         "east-store-1"
       ],
-      "fingerprint": "daee34990c00062d"
+      "fingerprint": "d106eddd144b1281"
     },
     {
       "id": "west-store",
@@ -1088,7 +1280,8 @@
             12.5
           ]
         ],
-        "material": "brick"
+        "material": "brick",
+        "topWallHeight": 4.9
       },
       "memberIds": [
         "west-store-1-1",
@@ -1102,8 +1295,8 @@
         "west-store-roof",
         "west-store-1"
       ],
-      "fingerprint": "f7d70a95ecbf3b89"
+      "fingerprint": "94216ac553d4d189"
     }
   ],
-  "revision": 4
+  "revision": 10
 }

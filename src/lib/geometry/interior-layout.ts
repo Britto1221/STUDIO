@@ -3,7 +3,7 @@ import type { SpatialProgram } from "@/lib/vision/spatial-program";
 import { componentExtent, type ComponentSpec } from "./component-schema";
 import type { Form } from "./form-schema";
 import { roomOverlap } from "./room-boundary";
-import { polygonArea, segLength } from "./validate";
+import { pointInPolygon, polygonArea, segLength, segmentInsideRing } from "./validate";
 import { wallPath } from "./wall-path";
 import { isFurnitureForm } from "./form-schema";
 
@@ -17,6 +17,16 @@ const reading: Item = ["table-group", "Reading table", 1.65, 0.82, 0.75, 5];
 const stacks: Item = ["bookshelf", "Open-access shelving", 1.55, 0.43, 1.45, 8];
 const lounge: Item = ["lounge-chair", "Lounge chair", 0.89, 1.05, 1.03, 3];
 const bench: Item = ["bench", "Visitor bench", 1.65, 0.44, 0.46, 4];
+
+function fitsInside(zone: Point[], ring: Point[], holes: Point[][] = []) {
+  return zone.every((a, i) => segmentInsideRing(a, zone[(i + 1) % zone.length], ring, 0.00001, holes)) &&
+    !holes.some((hole) => hole.length && pointInPolygon(hole[0], zone));
+}
+
+function occupied(zone: Point[], obstacle: Point[]) {
+  try { return roomOverlap(zone, obstacle) > 0.0001; }
+  catch { return true; } // An ambiguous intersection is reserved as occupied.
+}
 
 function roomItems(label: string): Item[] {
   if (/corridor|circulation|stair|storage|plant room|service shaft/.test(label)) return [];
@@ -140,12 +150,10 @@ export function composeInteriors(model: Geometry, program?: SpatialProgram): Com
       const [minX, minY, maxX, maxY] = bounds(zone);
       return obstacles.some(({ outline: obstacle, bounds: [x0, y0, x1, y1] }) => {
         if (!(x0 < maxX && x1 > minX && y0 < maxY && y1 > minY)) return false;
-        try { return roomOverlap(zone, obstacle) > 0.0001; }
-        catch { return true; } // A numerically ambiguous intersection is reserved as occupied; never abort layout or place through it.
+        return occupied(zone, obstacle);
       });
     };
-    const authored = existing.filter(isFurnitureForm).filter((f) => f.levelId === room.levelId
-      && roomOverlap(rectangle(f.center, 0.02, 0.02, 0), outline) > 0.0001);
+    const authored = existing.filter(isFurnitureForm).filter((f) => f.levelId === room.levelId && pointInPolygon(f.center, outline));
     for (const [shape, label, width, depth, height, limit] of items) {
       if (height > level.height - 0.25) continue;
       const chairs = shape === "desk-chair" || shape === "table-group" || shape === "workstation";
@@ -164,10 +172,9 @@ export function composeInteriors(model: Geometry, program?: SpatialProgram): Com
         const front: Point = [at[0] + Math.sin(rotation) * (depth / 2 + 0.63), at[1] - Math.cos(rotation) * (depth / 2 + 0.63)];
         const access = perimeter ? rectangle(front, width, 1.25, rotation) : margin;
         if ([footprint, access].some((zone) =>
-          roomOverlap(zone, outline) < Math.abs(polygonArea(zone)) - 0.0001 ||
-          roomOverlap(zone, slab.outline, slab.holes) < Math.abs(polygonArea(zone)) - 0.0001 ||
+          !fitsInside(zone, outline) || !fitsInside(zone, slab.outline, slab.holes) ||
           collides(zone))) continue;
-        if (area > 36 && roomOverlap(footprint, aisle) > 0.0001) continue;
+        if (area > 36 && occupied(footprint, aisle)) continue;
         const id = `interior-${room.id}-${shape}-${count + 1}`;
         if (occupiedIds.has(id)) continue;
         occupiedIds.add(id);

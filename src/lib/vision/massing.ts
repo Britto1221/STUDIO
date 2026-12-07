@@ -40,6 +40,10 @@ export function compileMasses(masses: Mass[], context: {
       issues.push(`Mass ${mass.label} needs storeys that exist (${mass.from + 1} to ${mass.to + 1}).`);
       continue;
     }
+    if (mass.topWallHeight !== undefined && (mass.subtract || mass.topWallHeight > levels[mass.to].height)) {
+      issues.push(`Mass ${mass.label} needs a top wall height within its final storey height.`);
+      continue;
+    }
     const edgeIndices = mass.facadeEdges?.map(({ edge }) => edge) ?? [];
     if (new Set(edgeIndices).size !== edgeIndices.length || edgeIndices.some((edge) => edge >= mass.outline.length)) {
       issues.push(`Mass ${mass.label} needs a unique façade treatment for each specified outline edge.`);
@@ -82,6 +86,11 @@ export function compileMasses(masses: Mass[], context: {
     claimed.push(...pieces);
     return pieces;
   };
+  const joinsLowerWing = (i: number, a: Point, b: Point) => {
+    const { entries, level } = storeys[i];
+    return entries.some(({ mass, outline }) => i === mass.to && mass.topWallHeight !== undefined && mass.topWallHeight < level.height &&
+      boundaryPieces(a, b, outline.map((p, j): Segment => [p, outline[(j + 1) % outline.length]]), []).length > 0);
+  };
   for (const [i, storey] of storeys.entries()) {
     const { level, primary, entries, voids } = storey;
     primary.forEach(([outline, ...holes], index) => footprints.push({
@@ -89,6 +98,14 @@ export function compileMasses(masses: Mass[], context: {
       ...(holes.length ? { holes } : {}), base: level.base, height: level.height,
     }));
     const solids = entries.filter(({ mass }) => !mass.subtract);
+    for (const { mass, outline } of solids) {
+      if (i !== mass.to || mass.topWallHeight === undefined || mass.topWallHeight >= level.height) continue;
+      if (primary.some((shape) => polygon.intersection([outline], shape).length) ||
+          solids.some((other) => other.mass !== mass && touches(outline, [other.outline])) ||
+          voids.some((ring) => touches(outline, [ring]))) {
+        issues.push(`Lower outer mass ${mass.label} needs a separate or edge-adjoining volume without overlapping connected mass or void geometry.`);
+      }
+    }
     const occupied = polygon.union(primary, ...solids.map(({ outline }) => [outline]));
     storey.occupied = polygon.difference(occupied, ...voids.map((outline) => [outline]));
     storey.boundary = storey.occupied.flatMap((part) =>
@@ -118,13 +135,14 @@ export function compileMasses(masses: Mass[], context: {
     }
     for (const { mass, id, outline } of entries) {
       const floorId = `${id}-${i + 1}`;
-      footprints.push({ id: floorId, outline, base: level.base, height: level.height, ...(mass.subtract ? { void: true } : {}) });
+      const height = i === mass.to ? mass.topWallHeight ?? level.height : level.height;
+      footprints.push({ id: floorId, outline, base: level.base, height, ...(mass.subtract ? { void: true } : {}) });
       if (mass.subtract) continue;
       const slabId = `${floorId}-slab`;
       context.finish(slabId, mass.finish);
       floors.push({ id: slabId, spaceId: slabId, label: `${mass.label} floor plate, storey ${i + 1}`, outline,
         base: level.base, thickness: context.slabThickness[i] ?? 0.25, levelId: level.id, provenance: context.evidence(slabId, mass.visibleIn) });
-      const top = level.base + level.height;
+      const top = level.base + height;
       const above = levels[i + 1];
       const roofId = `${id}-roof${i === mass.to ? "" : `-${i + 1}`}`;
       if (i === mass.to && (mass.roof === "barrel" || mass.roof === "shell")) {
@@ -137,7 +155,7 @@ export function compileMasses(masses: Mass[], context: {
         context.finish(roofId, mass.roofFinish);
         roofs.push({ id: roofId, spaceId: roofId, label: `${mass.label} ${i < mass.to ? "terrace" : "roof"}`, outline, holes: [],
           role: "roof", base: top, thickness: context.slabThickness[i + 1] ?? context.slabThickness[i],
-          ...(above ? { levelId: above.id } : {}), provenance: "proposed" });
+          ...(above && Math.abs(above.base - top) < 1e-6 ? { levelId: above.id } : {}), provenance: "proposed" });
       }
     }
   }
@@ -145,6 +163,7 @@ export function compileMasses(masses: Mass[], context: {
   function buildWalls() {
     for (const [i, { level, entries }] of storeys.entries()) {
       for (const { mass, id, outline } of entries) outline.forEach((a, edge) => {
+        const height = i === mass.to ? mass.topWallHeight ?? level.height : level.height;
         const b = outline[(edge + 1) % outline.length];
         const pieces = exterior(i, a, b);
         const sourceEdge = polygonArea(mass.outline) < 0 ? (outline.length * 2 - 2 - edge) % outline.length : edge;
@@ -156,13 +175,13 @@ export function compileMasses(masses: Mass[], context: {
         pieces.forEach(([pa, pb], k) => {
           const wallId = `${id}-${i + 1}-${edge + 1}${k ? `-${k + 1}` : ""}`;
           context.finish(wallId, treatment?.finish ?? mass.finish);
-          walls.push({ id: wallId, a: pa, b: pb, base: level.base, height: level.height, thickness: mass.thickness ?? 0.3,
+          walls.push({ id: wallId, a: pa, b: pb, base: level.base, height, thickness: mass.thickness ?? 0.3,
             glazed, levelId: level.id, provenance: context.evidence(wallId, mass.visibleIn) });
           if (k === entry) {
             const width = Math.min(2.4, segLength(pa, pb) - 0.6);
-            openings.push({ id: `${wallId}-entry`, wallId, kind: "door", width, height: Math.min(2.8, level.height - 0.3),
+            openings.push({ id: `${wallId}-entry`, wallId, kind: "door", width, height: Math.min(2.8, height - 0.3),
               offset: (segLength(pa, pb) - width) / 2, sill: 0, assembly: "glazed", levelId: level.id, provenance: "proposed" });
-          } else if (!glazed && treatment?.pattern !== "blank") openings.push(...bays(wallId, pa, pb, level, mass, treatment?.pattern === "paired"));
+          } else if (!glazed && treatment?.pattern !== "blank") openings.push(...bays(wallId, pa, pb, { ...level, height }, mass, treatment?.pattern === "paired"));
         });
       });
     }
@@ -193,7 +212,7 @@ export function compileMasses(masses: Mass[], context: {
       }));
     });
   }
-  return { walls, openings, forms, footprints, issues, exterior, buildWalls, plates };
+  return { walls, openings, forms, footprints, issues, exterior, joinsLowerWing, buildWalls, plates };
 }
 
 /** Windows on a regular bay rhythm along a wall piece, centred on it. */

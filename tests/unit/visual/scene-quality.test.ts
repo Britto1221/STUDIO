@@ -109,7 +109,7 @@ describe("lighting and quality", () => {
     expect(weak).toMatchObject({ tier: "low", shadows: false, textures: false, interiorLights: 0 });
     // A CPU rasteriser on a strong machine still renders every fragment in software: no relief or AO.
     const software = renderQuality({ width: 1600, devicePixelRatio: 1, cores: 16, memoryGb: 16, coarsePointer: false, softwareGpu: true });
-    expect(software).toMatchObject({ tier: "medium", textures: true, relief: false, ambientOcclusion: false });
+    expect(software).toMatchObject({ tier: "medium", textures: true, relief: false, ambientOcclusion: false, shadowMapSize: 512, antialias: false, pixelRatio: 1 });
     expect(desktop.relief).toBe(true);
     expect(phone.relief).toBe(false);
   });

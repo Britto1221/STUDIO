@@ -38,7 +38,7 @@ An area is never marked 100% until every applicable requirement in its acceptanc
 
 The offline gate is incomplete. The earlier $0.49 run does not authorize a new live test. The Chennai library and community centre still needs a single independent Luna workflow after the local gate passes and a new spending limit is approved.
 
-The [three-brief exterior checkpoint](acceptance/exterior-final-gate/README.md) records the latest architectural and regression evidence. Controlled responses exercised the actual Chat route and saved model revisions, restoration, exterior captures and vector presentations. The saved geometry still lacks full functional programmes and resolved exterior junctions. The [single-run plan](acceptance/exterior-final-gate/luna-single-run-plan.md) records the proposed request limits and spending cap for a later authorization.
+The [three-brief exterior checkpoint](acceptance/exterior-final-gate/README.md) records the architectural and regression evidence. Controlled responses exercise the actual Chat route, named room programmes, model revisions, restoration, exterior captures and vector presentations. The latest models include essential fit-out, independent roof datums and a sheltered transfer court. Several exterior junctions remain schematic. The [single-run plan](acceptance/exterior-final-gate/luna-single-run-plan.md) records the offline-verified adapter, request limits and proposed spending cap for a later authorization.
 
 | Workstream | Implemented in this checkpoint | Acceptance still outstanding |
 | --- | --- | --- |

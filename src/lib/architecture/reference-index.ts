@@ -1,4 +1,4 @@
-import { concept } from "./knowledge";
+import { precedent } from "./precedents";
 
 /**
  * Curated Architectural Reference & Semantic BIM Intelligence Index.
@@ -24,6 +24,8 @@ export type TypologyReference = {
   ifcClass: string;
   styles: string[];
   precedentIds: string[];
+  sources?: { title: string; url: string }[];
+  modelDecisions?: { decision: string; capabilities: string[] }[];
   requiredZones: {
     key: string;
     label: string;
@@ -299,9 +301,54 @@ export const REFERENCE_BLUEPRINTS: TypologyReference[] = [
     ],
   },
   {
+    id: "ref-public-library",
+    typology: "Public Library and Learning Space",
+    aliases: ["public library", "neighbourhood library", "library", "reading room", "learning centre"],
+    ifcClass: "IfcBuilding (Cultural and Learning)", styles: [], precedentIds: [],
+    sources: [{ title: "IFLA Key Issues in Building Design", url: "https://www.ifla.org/publications/key-issues-in-building-design/" },
+      { title: "IFLA/UNESCO Public Library Service Guidelines", url: "https://www.ifla.org/wp-content/uploads/2019/05/assets/hq/publications/archive/the-public-library-service/publ97.pdf" }],
+    requiredZones: [
+      { key: "arrival", label: "Public welcome and orientation", zone: "public", daylight: "high", acoustics: "open", minAreaRatio: 0 },
+      { key: "collections", label: "Accessible collections and browsing", zone: "public", daylight: "filtered", acoustics: "buffered", minAreaRatio: 0 },
+      { key: "study", label: "Quiet reading and individual study", zone: "public", daylight: "controlled", acoustics: "isolated", minAreaRatio: 0 },
+      { key: "learning", label: "Group learning and events", zone: "semi-public", daylight: "filtered", acoustics: "buffered", minAreaRatio: 0 },
+    ],
+    circulationPattern: "Make the public route legible from the entrance. Arrange active and quiet destinations so event traffic need not cross quiet study.",
+    structuralStrategy: "Choose floor and structural bays that accommodate the collection loading and allow future rearrangement of reading and learning layouts.",
+    layers: { site: "Accessible approach from street and transit.", massing: "Articulate public arrival, quiet study and shared learning as distinct spatial conditions.",
+      structure: "Coordinate shelf planning and structural spans.", envelope: "Control glare and heat gain at reading spaces.", detailing: "Use readable entrances, legible shelving aisles and lighting for different reading tasks." },
+    criticalRequirements: ["Confirm space needs with the programme and users before fixing floor areas", "Keep quiet and active routes distinct"],
+    modelDecisions: [
+      { decision: "Compare massing and plan arrangements against distinct room adjacencies without assuming a style or a site geometry.", capabilities: ["create_spatial_program", "explore_architectural_concepts"] },
+      { decision: "Check that reading seats, shelving and doors fit their room boundaries.", capabilities: ["inspect_spatial_relationships", "validate_geometry"] },
+    ],
+  },
+  {
+    id: "ref-archive",
+    typology: "Public Archive and Collection Storage",
+    aliases: ["archive", "archives", "records storage", "archival research"],
+    ifcClass: "IfcBuilding (Cultural and Storage)", styles: [], precedentIds: [],
+    sources: [{ title: "NARA Archival Storage Standards", url: "https://www.archives.gov/foia/directives/nara1571" },
+      { title: "National Archives at College Park design account", url: "https://www.archives.gov/files/preservation/technical/tip13.pdf" }],
+    requiredZones: [
+      { key: "welcome", label: "Public arrival and orientation", zone: "public", daylight: "high", acoustics: "open", minAreaRatio: 0 },
+      { key: "reading", label: "Supervised reading room", zone: "semi-public", daylight: "controlled", acoustics: "buffered", minAreaRatio: 0 },
+      { key: "collections", label: "Restricted collections storage", zone: "restricted", daylight: "minimal", acoustics: "isolated", minAreaRatio: 0 },
+      { key: "handling", label: "Collection intake and processing", zone: "service", daylight: "controlled", acoustics: "buffered", minAreaRatio: 0 },
+    ],
+    circulationPattern: "Lead visitors to supervised public rooms. Route collection intake, processing and retrieval through a separate controlled staff path.",
+    structuralStrategy: "Separate storage loads and service access from the public hall. Confirm the storage system before sizing structure or assigning floor area.",
+    layers: { site: "Separate the public approach from collection delivery.", massing: "Give the public entrance a legible frontage and position secure storage along the staff route.",
+      structure: "Plan collection-supporting spans and bays.", envelope: "Give public rooms suitable daylight and storage a controlled envelope.", detailing: "Model controlled thresholds and collection handling clearances." },
+    criticalRequirements: ["Dedicated path for collection handling", "Supervised research remains accessible by the public route"],
+    modelDecisions: [
+      { decision: "Compare arrangements with distinct visitor and collection paths and a supervised connection at the research room.", capabilities: ["create_spatial_program", "explore_architectural_concepts", "inspect_spatial_relationships"] },
+    ],
+  },
+  {
     id: "ref-palace-monument",
-    typology: "Historical Palace, Library & Monumental Complex",
-    aliases: ["palace", "library", "monument", "mosque", "temple", "cathedral", "historic", "civic"],
+    typology: "Historical Palace and Monumental Complex",
+    aliases: ["palace", "monument", "mosque", "temple", "cathedral", "historic"],
     ifcClass: "IfcBuilding (Heritage / Civic)",
     styles: ["mughal", "gothic", "classical-roman", "neoclassical", "ottoman", "rajput"],
     precedentIds: ["barcelona-pavilion"],
@@ -369,14 +416,18 @@ export function retrieveReferenceIntelligence(query: string, options: {
   for (const bp of ranked) {
     lines.push(
       `REFERENCE BLUEPRINT [${bp.typology} | ${bp.ifcClass}]:`,
-      `  Zones: ${bp.requiredZones.map((z) => `${z.label} (${z.zone}, daylight ${z.daylight}, ~${Math.round(z.minAreaRatio * 100)}%)`).join("; ")}`,
+      `  Zones: ${bp.requiredZones.map((z) => `${z.label} (${z.zone}, daylight ${z.daylight}${z.minAreaRatio ? `, ~${Math.round(z.minAreaRatio * 100)}%` : ""})`).join("; ")}`,
       `  Circulation: ${bp.circulationPattern}`,
       `  Structure: ${bp.structuralStrategy}`,
+      ...(bp.modelDecisions?.slice(0, 1).map(({ decision, capabilities }) => `  Model decisions: ${decision} Tools: ${capabilities.join(", ")}.`) ?? []),
       `  Multi-scale layers: Site=${bp.layers.site} | Mass=${bp.layers.massing} | Frame=${bp.layers.structure} | Envelope=${bp.layers.envelope} | Detail=${bp.layers.detailing}`,
     );
-    const missingPrecedents = bp.precedentIds.filter((id) => !concept(id));
-    void missingPrecedents;
   }
+  const documentedPrecedents = [...new Set(ranked.flatMap(({ precedentIds }) => precedentIds))].flatMap((id) => {
+    const record = precedent(id);
+    return record ? [{ id, title: record.name, source: `https://www.wikidata.org/wiki/${record.wikidata}`,
+      strategies: record.strategies.slice(0, 2) }] : [];
+  }).slice(0, 4);
 
   let digest = "";
   const cap = options.maxChars ?? 2400;
@@ -388,6 +439,7 @@ export function retrieveReferenceIntelligence(query: string, options: {
   return {
     blueprints: ranked,
     bimRules: selectedRules,
+    documentedPrecedents,
     digest,
   };
 }
