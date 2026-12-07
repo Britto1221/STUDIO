@@ -1,0 +1,1195 @@
+[
+  {
+    "id": "O-tropical",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Wall-mounted teaching board\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "component-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Wall-mounted teaching board\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "component-5"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Teaching station\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-workstation-1"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-1"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-5"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-6"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-7"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-8"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-9"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-10"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-1-desk-chair-11"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Teaching station\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-workstation-1"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-1"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-5"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-6"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-7"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-8"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-9"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-10"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Verandah posts\" and \"Learning desk\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-1",
+            "interior-room-2-desk-chair-11"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 26,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 49.2,
+        "depth": 44.42,
+        "height": 7.08,
+        "storeys": 2,
+        "wallCount": 12,
+        "openingCount": 43,
+        "formCount": 63
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 19238,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 9155,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 14404,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "spatial-proportion",
+          "severity": "note",
+          "message": "5 windows on Ground differ strongly from the storey's typical proportion (height 2.3 × width).",
+          "elementIds": [
+            "level-1-wall-3-opening-1",
+            "level-1-wall-3-opening-2",
+            "level-1-wall-3-opening-3",
+            "level-1-wall-5-opening-1",
+            "level-1-wall-5-opening-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Reading room acoustic fins\" and \"Reading room acoustic fins\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-3",
+            "component-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Reading room acoustic fins\" and \"Reading room acoustic fins\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-4",
+            "component-5"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 2,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 56.99,
+        "depth": 56.99,
+        "height": 7.2,
+        "storeys": 1,
+        "wallCount": 7,
+        "openingCount": 19,
+        "formCount": 34
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 10464,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 10963,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 9234,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "F-courtyard",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-2",
+            "level-1-wall-3",
+            "level-1-wall-4"
+          ],
+          "basis": "inferred",
+          "fix": [
+            {
+              "kind": "set_facade",
+              "facadeField": "reveal",
+              "value": 0.2
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "sill",
+              "option": "slab"
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "cornice",
+              "option": "band"
+            }
+          ]
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-2",
+            "level-1-wall-3",
+            "level-1-wall-4"
+          ],
+          "basis": "inferred",
+          "fix": [
+            {
+              "kind": "set_facade",
+              "facadeField": "reveal",
+              "value": 0.2
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "sill",
+              "option": "slab"
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "cornice",
+              "option": "band"
+            }
+          ]
+        },
+        {
+          "category": "missing-detail",
+          "message": "The public entry has no modeled approach or outdoor room. Resolve the approach, ground level and threshold against available site evidence.",
+          "elementIds": [
+            "level-1-wall-1-opening-1",
+            "level-1-wall-1-opening-2",
+            "level-1-wall-1-opening-3",
+            "level-1-wall-1-opening-4"
+          ],
+          "severity": "note",
+          "basis": "inferred"
+        },
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Portico\" and \"Fountain kiosk columns\" overlap in plan/elevation.",
+          "elementIds": [
+            "component-4",
+            "component-14"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 3,
+        "note": 2
+      },
+      "dimensions": {
+        "width": 70,
+        "depth": 69.7,
+        "height": 36.5,
+        "storeys": 1,
+        "wallCount": 4,
+        "openingCount": 16,
+        "formCount": 18
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 4274,
+        "width": 960,
+        "height": 600,
+        "triangles": 61262,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 3907,
+        "width": 960,
+        "height": 600,
+        "triangles": 61262,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 5149,
+        "width": 960,
+        "height": 600,
+        "triangles": 61262,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "H-adaptive",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-2",
+            "level-1-wall-3",
+            "level-1-wall-4",
+            "level-2-wall-1",
+            "level-2-wall-2",
+            "level-2-wall-3",
+            "level-2-wall-4"
+          ],
+          "basis": "inferred",
+          "fix": [
+            {
+              "kind": "set_facade",
+              "facadeField": "reveal",
+              "value": 0.2
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "sill",
+              "option": "slab"
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "cornice",
+              "option": "band"
+            }
+          ]
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-2",
+            "level-1-wall-3",
+            "level-1-wall-4",
+            "level-2-wall-1",
+            "level-2-wall-2",
+            "level-2-wall-3",
+            "level-2-wall-4"
+          ],
+          "basis": "inferred",
+          "fix": [
+            {
+              "kind": "set_facade",
+              "facadeField": "reveal",
+              "value": 0.2
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "sill",
+              "option": "slab"
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "cornice",
+              "option": "band"
+            }
+          ]
+        },
+        {
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "message": "Multi-storey building has 2 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "elementIds": [
+            "level-1",
+            "level-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "level-2-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 3,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 18.25,
+        "depth": 22.22,
+        "height": 6.2,
+        "storeys": 2,
+        "wallCount": 8,
+        "openingCount": 11,
+        "formCount": 2
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 4015,
+        "width": 960,
+        "height": 600,
+        "triangles": 1320,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 3761,
+        "width": 960,
+        "height": 600,
+        "triangles": 1320,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 5077,
+        "width": 960,
+        "height": 600,
+        "triangles": 1320,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "mixed-use-complex",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "message": "Multi-storey building has 2 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "elementIds": [
+            "level-1",
+            "level-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "level-2-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 1,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 40,
+        "depth": 28,
+        "height": 43,
+        "storeys": 2,
+        "wallCount": 8,
+        "openingCount": 0,
+        "formCount": 3
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 2975,
+        "width": 960,
+        "height": 600,
+        "triangles": 5104,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 3198,
+        "width": 960,
+        "height": 600,
+        "triangles": 5104,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 3742,
+        "width": 960,
+        "height": 600,
+        "triangles": 5104,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "multistorey-hospital",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "level-2-slab",
+            "level-3-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 42,
+        "depth": 31.2,
+        "height": 13.5,
+        "storeys": 3,
+        "wallCount": 16,
+        "openingCount": 67,
+        "formCount": 3
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 13208,
+        "width": 960,
+        "height": 600,
+        "triangles": 22844,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 7578,
+        "width": 960,
+        "height": 600,
+        "triangles": 22844,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 16681,
+        "width": 960,
+        "height": 600,
+        "triangles": 22844,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "interlocking-shell-museum",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 36,
+        "depth": 20,
+        "height": 12,
+        "storeys": 1,
+        "wallCount": 4,
+        "openingCount": 1,
+        "formCount": 3
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 10416,
+        "width": 960,
+        "height": 600,
+        "triangles": 1259,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 3753,
+        "width": 960,
+        "height": 600,
+        "triangles": 1259,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 4923,
+        "width": 960,
+        "height": 600,
+        "triangles": 1259,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "airport-terminal",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "message": "The public entry has no modeled approach or outdoor room. Resolve the approach, ground level and threshold against available site evidence.",
+          "elementIds": [
+            "level-1-wall-1-opening-1"
+          ],
+          "severity": "note",
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 76,
+        "depth": 48.13,
+        "height": 12.6,
+        "storeys": 1,
+        "wallCount": 12,
+        "openingCount": 1,
+        "formCount": 16
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 5198,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 5494,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 7708,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "football-stadium",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "message": "Multi-storey building has 2 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "elementIds": [
+            "level-1",
+            "level-2"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 1,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 116,
+        "depth": 114.55,
+        "height": 29.8,
+        "storeys": 2,
+        "wallCount": 16,
+        "openingCount": 2,
+        "formCount": 37
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 11783,
+        "width": 960,
+        "height": 600,
+        "triangles": 1340640,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 10079,
+        "width": 960,
+        "height": 600,
+        "triangles": 1340640,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 13036,
+        "width": 960,
+        "height": 600,
+        "triangles": 1340640,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "historical-palace",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "message": "Durbar dome drum starts 0.12 m above the nearest support. Seat it on the element below it.",
+          "elementIds": [
+            "component-1"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "message": "Corner Chhatri base starts 0.12 m above the nearest support. Seat it on the element below it.",
+          "elementIds": [
+            "component-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "message": "Corner Chhatri base 2 starts 0.12 m above the nearest support. Seat it on the element below it.",
+          "elementIds": [
+            "component-2-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "message": "Corner Chhatri base 3 starts 0.12 m above the nearest support. Seat it on the element below it.",
+          "elementIds": [
+            "component-2-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "disconnected-assembly",
+          "severity": "issue",
+          "message": "Corner Chhatri base 4 starts 0.12 m above the nearest support. Seat it on the element below it.",
+          "elementIds": [
+            "component-2-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "message": "Multi-storey building has 2 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "elementIds": [
+            "level-1",
+            "level-2"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 6,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 44,
+        "depth": 40,
+        "height": 14.78,
+        "storeys": 2,
+        "wallCount": 11,
+        "openingCount": 33,
+        "formCount": 21
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 64371,
+        "width": 960,
+        "height": 600,
+        "triangles": 163696,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 10114,
+        "width": 960,
+        "height": 600,
+        "triangles": 163696,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 12502,
+        "width": 960,
+        "height": 600,
+        "triangles": 163696,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "organic-cultural-centre",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "unintended-intersection",
+          "severity": "issue",
+          "message": "Components \"Visitor bench\" and \"Visitor bench\" overlap in plan/elevation.",
+          "elementIds": [
+            "interior-room-1-bench-1",
+            "interior-room-2-bench-3"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 1,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 48,
+        "depth": 36,
+        "height": 13.49,
+        "storeys": 1,
+        "wallCount": 5,
+        "openingCount": 2,
+        "formCount": 17
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 11018,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 10296,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 11895,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "district-courthouse",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 34,
+        "depth": 28.04,
+        "height": 9.9,
+        "storeys": 2,
+        "wallCount": 9,
+        "openingCount": 33,
+        "formCount": 9
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "milliseconds": 28709,
+        "width": 960,
+        "height": 600,
+        "triangles": 17252,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "milliseconds": 13115,
+        "width": 960,
+        "height": 600,
+        "triangles": 17252,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "milliseconds": 25898,
+        "width": 960,
+        "height": 600,
+        "triangles": 17252,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

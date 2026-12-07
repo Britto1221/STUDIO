@@ -19,6 +19,18 @@ export const MATERIAL_COLOURS = {
   copper: "#6fa38f",
   bronze: "#7a5a36",
   lead: "#8b9096",
+  steel: "#78838a",
+  aluminium: "#9ca5a6",
+  corten: "#a05235",
+  "perforated-metal": "#67716f",
+  "ceramic-tile": "#b9b0a0",
+  "clay-roof-tile": "#a35d47",
+  "tensile-fabric": "#e2ded0",
+  gfrc: "#d5d3c8",
+  "exposed-concrete": "#a5a299",
+  "lime-finish": "#eee4cd",
+  "rammed-earth": "#b48359",
+  grass: "#68754e",
 } as const;
 
 export type MaterialName = keyof typeof MATERIAL_COLOURS;

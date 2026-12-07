@@ -1,0 +1,75 @@
+[
+  {
+    "id": "skyscraper-diagrid",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "message": "The public entry has no modeled approach or outdoor room. Resolve the approach, ground level and threshold against available site evidence.",
+          "elementIds": [
+            "level-1-wall-1-opening-1"
+          ],
+          "severity": "note",
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 37.36,
+        "depth": 36.88,
+        "height": 49.2,
+        "storeys": 8,
+        "wallCount": 52,
+        "openingCount": 66,
+        "formCount": 75
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 14243,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 8660,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 8906,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 9279,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

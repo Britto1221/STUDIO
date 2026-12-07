@@ -212,11 +212,12 @@ export const ConstructionPlan = z.object({
     slabThickness: z.number().min(0.08).max(1.5),
     visibleIn,
   })).min(1).max(8),
-  siteAreas: z.array(z.object({ spaceId, label, outline: z.array(point).min(3).max(32), level: levelIndex.optional() }))
+  siteAreas: z.array(z.object({ spaceId, label, outline: z.array(point).min(3).max(32), level: levelIndex.optional(), finish: finish.optional() }))
     .max(16).optional().describe("Outdoor areas. At grade, use an outline outside the occupied floor plate. Above grade, use an exposed portion of the storey's slab outside its enclosed perimeter."),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
     slopeAxis: z.enum(["x", "y"]).optional(),
+    finish: finish.optional(),
     drainage: RoofDrainage.optional().describe("Explicit roof drainage paths in plan coordinates, ending at the modelled outlet. Omit when unspecified."),
     visibleIn,
   }),
@@ -247,11 +248,22 @@ export const ConstructionPlan = z.object({
     subtract: z.boolean().optional(),
     detached: z.boolean().optional(),
     setback: z.number().min(0).max(10).optional(),
+    plateStep: z.object({
+      shift: z.tuple([z.number().min(-10).max(10), z.number().min(-10).max(10)]).optional(),
+      rotationDeg: z.number().min(-45).max(45).optional(),
+      pivot: point,
+    }).optional().describe("Cumulative change per storey above from. Setback is applied first, then rotation about pivot, then translation by shift in metres."),
     roof: z.enum(MASS_ROOFS).optional(), rise: z.number().min(0.5).max(40).optional(),
     roofFinish: finish.optional(),
     entryEdge: z.number().int().min(0).max(23).optional(),
     glazed: z.boolean().optional(), bay: z.number().min(1.5).max(12).optional(),
     window: z.object({ width: z.number().min(0.4).max(6), height: z.number().min(0.4).max(12), sill: z.number().min(0).max(4) }).optional(),
+    facadeEdges: z.array(z.object({
+      edge: z.number().int().min(0).max(23),
+      pattern: z.enum(["blank", "regular", "paired"]).optional(),
+      glazed: z.boolean().optional(),
+      finish: finish.optional(),
+    })).max(24).optional().describe("Façade treatment by original outline edge index, including after plate transformations."),
     thickness: z.number().min(0.1).max(2).optional(),
     rationale: brief.optional(),
     finish: finish.optional(), visibleIn, ...placement,

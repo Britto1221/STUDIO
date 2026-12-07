@@ -197,11 +197,16 @@ describe("chat persistence failures", () => {
     const model = compileConstruction(benchmarks[0].plan, benchmarks[0].sources).geometry;
     expect(model).toBeTruthy();
     mocks.config.mockReturnValue({ enabled: true, apiKey: "test-only", model: "test-model", dailyLimit: 4, sessionLimit: 2, timeoutMs: 10000 });
-    mocks.execute.mockReturnValue({ ok: true, data: { applied: [] } });
+    mocks.execute.mockImplementation((name, _args, context) => {
+      if (name === "list_available_components") context.requestedSourceTools = ["place_rakuraku_handrail"];
+      return { ok: true, data: { applied: [] } };
+    });
     mocks.generate.mockImplementation(async (input) => {
       expect(input.onToolCall("execute_construction_program", {})).toMatchObject({ ok: false });
       input.onToolCall("apply_targeted_correction", { operations: [{ kind: "set_surface_material", surface: "roof", material: "copper", acknowledge: true }] });
-      input.onToolCall("place_rakuraku_handrail", { id: "rail" });
+      expect(input.onToolCall("place_rakuraku_handrail", { id: "rail" })).toMatchObject({ ok: false });
+      input.onToolCall("list_available_components", { category: "circulation" });
+      expect(input.onToolCall("place_rakuraku_handrail", { id: "rail" })).toMatchObject({ ok: true });
       return { summary: "Updated model." };
     });
     mocks.orchestrate.mockImplementation(async (input) => {
@@ -213,10 +218,11 @@ describe("chat persistence failures", () => {
       body: JSON.stringify({ message: "Edit", activeGeometry: model }),
     });
     expect((await POST(req)).status).toBe(200);
-    expect(mocks.execute).toHaveBeenCalledTimes(2);
+    expect(mocks.execute).toHaveBeenCalledTimes(3);
     expect(mocks.execute.mock.calls[0][0]).toBe("apply_targeted_correction");
     expect(mocks.execute.mock.calls[0][1]).toMatchObject({ operations: [{ kind: "set_surface_material", acknowledge: undefined }] });
-    expect(mocks.execute.mock.calls[1][0]).toBe("place_rakuraku_handrail");
+    expect(mocks.execute.mock.calls[1][0]).toBe("list_available_components");
+    expect(mocks.execute.mock.calls[2][0]).toBe("place_rakuraku_handrail");
   });
 
   it("forwards validated image bytes to the budgeted model request and rejects mismatched files", async () => {

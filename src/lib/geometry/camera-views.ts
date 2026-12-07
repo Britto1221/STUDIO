@@ -5,9 +5,13 @@ import { convertGeometry } from "./units";
 import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
 import { roomBoundary } from "./room-boundary";
 import { wallPath } from "./wall-path";
+import { componentExtent } from "./component-schema";
+import type { Form } from "./form-schema";
+
+type InteriorForm = Extract<Form, { kind: "component" }>;
 
 /** Where the interior view stands: a point in the scene (x, z, metres) and the direction it faces (yaw, radians). */
-export type InteriorStation = { at: [number, number]; yaw: number; base: number };
+export type InteriorStation = { at: [number, number]; yaw: number; base: number; pitch?: number };
 
 /**
  * A place to stand inside the building: the largest room on the lowest storey, near one end of its long side,
@@ -17,13 +21,23 @@ export function interiorStation(input: Geometry): InteriorStation | null {
   const geometry = convertGeometry(input, "m");
   const floors = (geometry.slabs ?? []).filter((slab) => !slab.role);
   const lowest = Math.min(...floors.map((slab) => slab.base));
+  const furniture = (geometry.forms ?? []).filter((form): form is InteriorForm => form.kind === "component" &&
+    (form.component.type === "furniture" || form.component.type === "seating" || form.component.type === "fixture"));
   const namedRoomSlabs = new Set(geometry.rooms?.map((room) => room.slabId));
   const namedOutlines = (geometry.rooms ?? []).flatMap((room) => {
-    const slab = floors.find(({ id, base }) => id === room.slabId && base === lowest);
-    return room.outline && slab && roomBoundary(geometry, room.levelId, room.outline) ? [{ ...slab, outline: room.outline, holes: undefined }] : [];
+    const slab = floors.find(({ id }) => id === room.slabId);
+    return room.outline && slab && roomBoundary(geometry, room.levelId, room.outline) ? [{ ...slab, outline: room.outline }] : [];
   });
-  const room = (namedOutlines.length ? namedOutlines : floors.filter((slab) => slab.base === lowest))
-    .sort((a, b) => Number(namedRoomSlabs.has(b.id)) - Number(namedRoomSlabs.has(a.id)) ||
+  const openLandscape = (geometry.forms ?? []).flatMap((form) => {
+    if (form.kind !== "extrude" || form.role !== "landscape" || form.height > 0.4 || Math.abs(form.base - lowest) > 0.5) return [];
+    const focus = insidePoint(form.outline, form.holes);
+    const voidedFloor = floors.some((slab) => slab.base === lowest && (slab.holes ?? []).some((hole) => pointInPolygon(focus, hole)));
+    return voidedFloor ? [{ id: form.id, outline: form.outline, holes: form.holes, base: form.base + form.height }] : [];
+  });
+  const occupants = (outline: Geometry["floor"], base: number) => furniture.filter((form) =>
+    Math.abs(form.base - base) < (form.component.type === "seating" ? 0.5 : 0.1) && pointInPolygon(form.center, outline));
+  const room = (namedOutlines.length ? namedOutlines : openLandscape.length ? openLandscape : floors.filter((slab) => slab.base === lowest))
+    .sort((a, b) => occupants(b.outline, b.base).length - occupants(a.outline, a.base).length || Number(namedRoomSlabs.has(b.id)) - Number(namedRoomSlabs.has(a.id)) ||
       Math.abs(polygonArea(b.outline)) - Math.abs(polygonArea(a.outline)))[0];
   if (!room) return null;
   const [cx, cy] = insidePoint(room.outline, room.holes);
@@ -44,16 +58,46 @@ export function interiorStation(input: Geometry): InteriorStation | null {
     const base = wall.base ?? 0;
     return base <= room.base + 1.6 && base + wall.height >= room.base + 1.6;
   }).flatMap((wall) => {
-    const path = wallPath(wall).points();
-    return path.slice(1).map((b, i) => ({ a: path[i], b, radius: wall.thickness / 2 }));
+    const path = wallPath(wall);
+    const points = path.points();
+    const segmentLengths = points.slice(1).map((b, i) => Math.hypot(b[0] - points[i][0], b[1] - points[i][1]));
+    const chordLength = segmentLengths.reduce((sum, length) => sum + length, 0);
+    const scale = path.length > 0 ? chordLength / path.length : 1;
+    const openings = geometry.openings.filter((opening) => opening.wallId === wall.id && opening.kind !== "window"
+      && opening.height > 1.6 && opening.sill < 1.6)
+      .map(({ offset, width }) => [offset * scale, (offset + width) * scale] as const)
+      .sort(([a], [b]) => a - b);
+    let along = 0;
+    return segmentLengths.flatMap((length, index) => {
+      const a = points[index], b = points[index + 1];
+      const start = along, end = along + length;
+      along = end;
+      if (length < 1e-8) return [];
+      const pieces: { a: [number, number]; b: [number, number]; radius: number }[] = [];
+      let cursor = start;
+      for (const [openingStart, openingEnd] of openings) {
+        const cutStart = Math.max(start, openingStart), cutEnd = Math.min(end, openingEnd);
+        if (cutEnd <= cutStart || cutEnd <= cursor) continue;
+        const t0 = (cursor - start) / length, t1 = (cutStart - start) / length;
+        if (t1 > t0) pieces.push({ a: [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0],
+          b: [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1], radius: wall.thickness / 2 });
+        cursor = Math.max(cursor, cutEnd);
+      }
+      if (cursor < end) {
+        const t0 = (cursor - start) / length;
+        pieces.push({ a: [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], b, radius: wall.thickness / 2 });
+      }
+      return pieces;
+    });
   });
   const bounds = [room.outline, ...(room.holes ?? [])].flatMap((ring) =>
     ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length], radius: 0 })));
   const edges = [...blockers, ...bounds];
+  const subjects = occupants(room.outline, room.base);
   function clearDepth([x, y]: [number, number], direction: number) {
     const dx = Math.sin(direction), dy = -Math.cos(direction);
     let depth = span;
-    for (const { a, b, radius } of edges) {
+    for (const { a, b, radius } of blockers) {
       const sx = b[0] - a[0], sy = b[1] - a[1];
       const cross = dx * sy - dy * sx;
       if (Math.abs(cross) < 1e-8) continue;
@@ -64,12 +108,11 @@ export function interiorStation(input: Geometry): InteriorStation | null {
     }
     return depth;
   }
-  const station = (point: [number, number], turn: number): InteriorStation => ({ at: [point[0], -point[1]], yaw: turn, base: room.base });
-  const clear = (point: [number, number]) => edges.every(({ a, b, radius }) => distanceToSegment(point, a, b) > radius + 0.35);
-  if (clear(at) && clearDepth(at, yaw) >= Math.min(6, span * 0.62)
-      && Math.min(clearDepth(at, yaw - 0.33), clearDepth(at, yaw + 0.33)) >= Math.min(3, span * 0.26)) return station(at, yaw);
-
-  // A floor plate can span many unnamed rooms. Search clear stations inside it if a partition blocks the default shot.
+  const station = (point: [number, number], turn: number): InteriorStation =>
+    ({ at: [point[0], -point[1]], yaw: turn, base: room.base, ...(subjects.length ? { pitch: -0.075 } : {}) });
+  const clear = (point: [number, number]) => edges.every(({ a, b, radius }) => distanceToSegment(point, a, b) > radius + 0.35)
+    && subjects.every((form) => Math.hypot(point[0] - form.center[0], point[1] - form.center[1]) > componentExtent(form.component).radius + 0.23);
+  // Search clear stations and directions for the longest sightline, including useful views through doors.
   let best = station(at, yaw), score = -Infinity;
   const stations: [number, number][] = [at, [cx, cy]];
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -82,7 +125,15 @@ export function interiorStation(input: Geometry): InteriorStation | null {
       const turn = yaw + i * Math.PI / 6;
       const depth = clearDepth(point, turn);
       const width = Math.min(clearDepth(point, turn - 0.33), clearDepth(point, turn + 0.33));
-      const rank = Math.log1p(depth) + Math.log1p(width) * 1.4;
+      const framed = subjects.reduce((count, { center }) => {
+        const dx = center[0] - point[0], dy = point[1] - center[1];
+        const distance = Math.hypot(dx, dy);
+        const direction = Math.atan2(dx, dy);
+        const alignment = Math.cos(direction - turn);
+        return alignment > 0.92 && distance > 1.2 && distance < Math.min(16, clearDepth(point, direction))
+          ? count + 1 / (1 + distance * 0.13) : count;
+      }, 0);
+      const rank = Math.log1p(depth) + Math.log1p(width) * 1.4 + Math.min(4, framed) * 4;
       if (rank > score) {
         score = rank;
         best = station(point, turn);
@@ -142,7 +193,7 @@ function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, 
   const yaw = (station?.yaw ?? 0) + THREE.MathUtils.degToRad(azimuth);
   const camera = new THREE.PerspectiveCamera(perspectiveFov, 1, 0.05, halfFrame * 50);
   camera.position.set(x, eye, z);
-  const look = new THREE.Vector3(x + Math.sin(yaw) * halfFrame, eye, z + Math.cos(yaw) * halfFrame);
+  const look = new THREE.Vector3(x + Math.sin(yaw) * halfFrame, eye + Math.tan(station?.pitch ?? 0) * halfFrame, z + Math.cos(yaw) * halfFrame);
   camera.lookAt(look);
   camera.updateMatrixWorld();
   return { camera, target: look, halfFrame, extent: undefined };

@@ -1,0 +1,898 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -14,
+      -10
+    ],
+    [
+      14,
+      -10
+    ],
+    [
+      14,
+      10
+    ],
+    [
+      -14,
+      10
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -14,
+        -10
+      ],
+      "b": [
+        14,
+        -10
+      ],
+      "thickness": 0.3,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        14,
+        -10
+      ],
+      "b": [
+        14,
+        10
+      ],
+      "thickness": 0.3,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        14,
+        10
+      ],
+      "b": [
+        -14,
+        10
+      ],
+      "thickness": 0.3,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        -14,
+        10
+      ],
+      "b": [
+        -14,
+        -10
+      ],
+      "thickness": 0.3,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-5",
+      "a": [
+        -14,
+        -4
+      ],
+      "b": [
+        14,
+        -4
+      ],
+      "thickness": 0.18,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 11.8,
+      "width": 4.4,
+      "height": 3.3,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "door",
+      "offset": 10.8,
+      "width": 6.4,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Continuous Undulating Roof Shell",
+      "role": "shell",
+      "base": 0.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "loft",
+      "profiles": [
+        {
+          "elevation": 4.58,
+          "outline": [
+            [
+              -20,
+              -14
+            ],
+            [
+              20,
+              -14
+            ],
+            [
+              22,
+              0
+            ],
+            [
+              18,
+              15
+            ],
+            [
+              -18,
+              15
+            ],
+            [
+              -22,
+              0
+            ]
+          ]
+        },
+        {
+          "elevation": 8.265,
+          "outline": [
+            [
+              -16,
+              -10
+            ],
+            [
+              16,
+              -10
+            ],
+            [
+              18,
+              1
+            ],
+            [
+              14,
+              11
+            ],
+            [
+              -14,
+              11
+            ],
+            [
+              -18,
+              -1
+            ]
+          ]
+        },
+        {
+          "elevation": 11.615,
+          "outline": [
+            [
+              -9,
+              -5
+            ],
+            [
+              9,
+              -5
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              -7,
+              6
+            ],
+            [
+              -11,
+              0
+            ]
+          ]
+        },
+        {
+          "elevation": 13.290000000000001,
+          "outline": [
+            [
+              -4,
+              -2
+            ],
+            [
+              4,
+              -2
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              -3,
+              3
+            ],
+            [
+              -5,
+              0
+            ]
+          ]
+        }
+      ],
+      "smooth": true,
+      "thickness": 0.4,
+      "openEnds": true
+    },
+    {
+      "id": "form-2",
+      "label": "Stepped Cultural Plaza",
+      "role": "landscape",
+      "base": -0.3,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -24,
+          -18
+        ],
+        [
+          24,
+          -18
+        ],
+        [
+          24,
+          18
+        ],
+        [
+          -24,
+          18
+        ]
+      ],
+      "height": 0.3
+    },
+    {
+      "id": "interior-room-1-reception-counter-1",
+      "label": "Reception desk",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -12.541666666666666,
+        -5.625000000000001
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "reception-counter",
+        "width": 1.8,
+        "depth": 0.72,
+        "height": 1.05
+      }
+    },
+    {
+      "id": "interior-room-1-bench-1",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -10.20833333333333,
+        -4.458333333333335
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-1-bench-2",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -7.874999999999996,
+        -4.458333333333335
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-1-bench-3",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -5.541666666666663,
+        -4.458333333333335
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-1-bench-4",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        4.375000000000004,
+        -4.458333333333335
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-2-exhibition-plinth-1",
+      "label": "Display case",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -12.541666666666666,
+        1.5416666666666674
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "exhibition-plinth",
+        "width": 1.25,
+        "depth": 0.62,
+        "height": 1.15
+      }
+    },
+    {
+      "id": "interior-room-2-exhibition-plinth-2",
+      "label": "Display case",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -10.20833333333333,
+        1.5416666666666674
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "exhibition-plinth",
+        "width": 1.25,
+        "depth": 0.62,
+        "height": 1.15
+      }
+    },
+    {
+      "id": "interior-room-2-exhibition-plinth-3",
+      "label": "Display case",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -7.874999999999996,
+        1.5416666666666674
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "exhibition-plinth",
+        "width": 1.25,
+        "depth": 0.62,
+        "height": 1.15
+      }
+    },
+    {
+      "id": "interior-room-2-exhibition-plinth-4",
+      "label": "Display case",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -5.541666666666663,
+        1.5416666666666674
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "exhibition-plinth",
+        "width": 1.25,
+        "depth": 0.62,
+        "height": 1.15
+      }
+    },
+    {
+      "id": "interior-room-2-exhibition-plinth-5",
+      "label": "Display case",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -3.2083333333333304,
+        1.5416666666666674
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "exhibition-plinth",
+        "width": 1.25,
+        "depth": 0.62,
+        "height": 1.15
+      }
+    },
+    {
+      "id": "interior-room-2-exhibition-plinth-6",
+      "label": "Display case",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -0.8749999999999966,
+        1.5416666666666674
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "exhibition-plinth",
+        "width": 1.25,
+        "depth": 0.62,
+        "height": 1.15
+      }
+    },
+    {
+      "id": "interior-room-2-bench-1",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -12.541666666666666,
+        -3.125
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-2-bench-2",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -12.541666666666666,
+        9.125
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-2-bench-3",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -10.20833333333333,
+        -3.125
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-2-bench-4",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -10.20833333333333,
+        9.125
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    }
+  ],
+  "design": {
+    "typology": "cultural centre",
+    "composition": "freeform",
+    "primary": "Main Gallery"
+  },
+  "assemblies": [
+    {
+      "id": "assembly-1",
+      "label": "Main Gallery",
+      "role": "primary-mass"
+    },
+    {
+      "id": "assembly-2",
+      "label": "Organic Shell",
+      "role": "roof-system"
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "none",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        -14,
+        -10
+      ],
+      [
+        14,
+        -10
+      ],
+      [
+        14,
+        10
+      ],
+      [
+        -14,
+        10
+      ]
+    ]
+  },
+  "materials": {
+    "floor": "#e3ded5",
+    "walls": "#98aebf",
+    "ceiling": "#f7f5f0",
+    "roof": "#eae6de"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Gallery Hall",
+      "base": 0,
+      "height": 5
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Gallery Hall floor plate",
+      "outline": [
+        [
+          -14,
+          -10
+        ],
+        [
+          14,
+          -10
+        ],
+        [
+          14,
+          10
+        ],
+        [
+          -14,
+          10
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.35,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-1",
+      "label": "Arrival foyer",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "arrival",
+      "outline": [
+        [
+          -14,
+          -10
+        ],
+        [
+          14,
+          -10
+        ],
+        [
+          14,
+          -4
+        ],
+        [
+          -14,
+          -4
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-2",
+        "level-1-wall-5",
+        "level-1-wall-4"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-2",
+      "label": "Main exhibition gallery",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "exhibition",
+      "outline": [
+        [
+          -14,
+          -4
+        ],
+        [
+          14,
+          -4
+        ],
+        [
+          14,
+          10
+        ],
+        [
+          -14,
+          10
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-5",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-4"
+      ],
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [
+    {
+      "id": "column-1",
+      "at": [
+        -15,
+        -9
+      ],
+      "radius": 0.24,
+      "base": 0,
+      "height": 5,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "column-2",
+      "at": [
+        15,
+        -9
+      ],
+      "radius": 0.24,
+      "base": 0,
+      "height": 5,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "column-3",
+      "at": [
+        -15,
+        8
+      ],
+      "radius": 0.24,
+      "base": 0,
+      "height": 5,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "column-4",
+      "at": [
+        15,
+        8
+      ],
+      "radius": 0.24,
+      "base": 0,
+      "height": 5,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "form-1",
+      "material": "plaster",
+      "color": "#f1ede4"
+    },
+    {
+      "elementId": "form-2",
+      "material": "stone",
+      "color": "#c9c2b5"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "column-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "column-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "column-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "column-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

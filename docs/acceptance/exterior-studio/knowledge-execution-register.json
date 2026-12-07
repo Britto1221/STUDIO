@@ -1,0 +1,5651 @@
+[
+  {
+    "id": "ancient-egyptian",
+    "term": "Ancient Egyptian",
+    "category": "style",
+    "synonyms": [
+      "egyptian",
+      "pharaonic"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "mesopotamian",
+    "term": "Mesopotamian",
+    "category": "style",
+    "synonyms": [
+      "sumerian",
+      "babylonian",
+      "assyrian"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "classical-greek",
+    "term": "Classical Greek",
+    "category": "style",
+    "synonyms": [
+      "greek",
+      "hellenic",
+      "greek temple"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "classical-roman",
+    "term": "Classical Roman",
+    "category": "style",
+    "synonyms": [
+      "roman",
+      "ancient roman"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "byzantine",
+    "term": "Byzantine",
+    "category": "style",
+    "synonyms": [
+      "eastern roman",
+      "byzantine revival"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "persian",
+    "term": "Persian",
+    "category": "style",
+    "synonyms": [
+      "iranian",
+      "safavid",
+      "timurid"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "islamic",
+    "term": "Islamic",
+    "category": "style",
+    "synonyms": [
+      "islamic architecture",
+      "muslim architecture"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "indo-islamic",
+    "term": "Indo-Islamic",
+    "category": "style",
+    "synonyms": [
+      "sultanate architecture",
+      "deccan"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "mughal",
+    "term": "Mughal",
+    "category": "style",
+    "synonyms": [
+      "mughal architecture",
+      "indo-persian"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "ottoman",
+    "term": "Ottoman",
+    "category": "style",
+    "synonyms": [
+      "turkish",
+      "ottoman imperial"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "moroccan",
+    "term": "Moroccan",
+    "category": "style",
+    "synonyms": [
+      "maghrebi",
+      "moroccan islamic"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "moorish",
+    "term": "Moorish",
+    "category": "style",
+    "synonyms": [
+      "andalusian",
+      "hispano-moorish",
+      "mudejar"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "rajput",
+    "term": "Rajput",
+    "category": "style",
+    "synonyms": [
+      "rajasthani",
+      "rajput palace"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "romanesque",
+    "term": "Romanesque",
+    "category": "style",
+    "synonyms": [
+      "norman",
+      "romanesque revival"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "gothic",
+    "term": "Gothic",
+    "category": "style",
+    "synonyms": [
+      "gothic architecture",
+      "gothic revival",
+      "neo-gothic"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "renaissance",
+    "term": "Renaissance",
+    "category": "style",
+    "synonyms": [
+      "italian renaissance",
+      "renaissance revival"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "baroque",
+    "term": "Baroque",
+    "category": "style",
+    "synonyms": [
+      "baroque architecture"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "rococo",
+    "term": "Rococo",
+    "category": "style",
+    "synonyms": [
+      "late baroque"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "neoclassical",
+    "term": "Neoclassical",
+    "category": "style",
+    "synonyms": [
+      "neo-classical",
+      "classical revival",
+      "greek revival"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "colonial",
+    "term": "Colonial",
+    "category": "style",
+    "synonyms": [
+      "colonial architecture",
+      "georgian colonial",
+      "bungalow"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "indo-saracenic",
+    "term": "Indo-Saracenic",
+    "category": "style",
+    "synonyms": [
+      "indo-gothic",
+      "saracenic revival"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "art-nouveau",
+    "term": "Art Nouveau",
+    "category": "style",
+    "synonyms": [
+      "jugendstil",
+      "modernisme",
+      "secession"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "art-deco",
+    "term": "Art Deco",
+    "category": "style",
+    "synonyms": [
+      "deco",
+      "streamline moderne"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "bauhaus",
+    "term": "Bauhaus",
+    "category": "style",
+    "synonyms": [
+      "bauhaus school"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "modernism",
+    "term": "Modernism",
+    "category": "style",
+    "synonyms": [
+      "modern architecture",
+      "modernist"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "international-style",
+    "term": "International Style",
+    "category": "style",
+    "synonyms": [
+      "international modernism",
+      "corporate modernism"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "brutalism",
+    "term": "Brutalism",
+    "category": "style",
+    "synonyms": [
+      "brutalist",
+      "new brutalism",
+      "beton brut"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "postmodernism",
+    "term": "Postmodernism",
+    "category": "style",
+    "synonyms": [
+      "postmodern",
+      "pomo"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "deconstructivism",
+    "term": "Deconstructivism",
+    "category": "style",
+    "synonyms": [
+      "deconstructivist",
+      "decon"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "minimalism",
+    "term": "Minimalism",
+    "category": "style",
+    "synonyms": [
+      "minimalist"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "high-tech",
+    "term": "High-tech",
+    "category": "style",
+    "synonyms": [
+      "high tech",
+      "structural expressionism"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "organic",
+    "term": "Organic architecture",
+    "category": "style",
+    "synonyms": [
+      "organic",
+      "biomorphic",
+      "organic modern"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "parametricism",
+    "term": "Parametricism",
+    "category": "style",
+    "synonyms": [
+      "parametric",
+      "parametric architecture"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "contemporary",
+    "term": "Contemporary",
+    "category": "style",
+    "synonyms": [
+      "contemporary architecture",
+      "current architecture"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "japanese",
+    "term": "Japanese timber traditions",
+    "category": "style",
+    "synonyms": [
+      "japanese architecture",
+      "japanese timber architecture",
+      "japanese-inspired architecture"
+    ],
+    "sources": [
+      "https://www.metmuseum.org/exhibitions/listings/2019/tale-of-genji/exhibition-galleries",
+      "https://www.metmuseum.org/art/collection/search/640986",
+      "https://smarthistory.org/todai-ji/"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "tropical",
+    "term": "Tropical architecture",
+    "category": "style",
+    "synonyms": [
+      "tropical modernism",
+      "tropical modern"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "vernacular",
+    "term": "Vernacular",
+    "category": "style",
+    "synonyms": [
+      "traditional",
+      "folk architecture",
+      "indigenous"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "climate-responsive",
+    "term": "Climate-responsive architecture",
+    "category": "style",
+    "synonyms": [
+      "bioclimatic",
+      "passive design",
+      "climate responsive"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "sustainable",
+    "term": "Sustainable architecture",
+    "category": "style",
+    "synonyms": [
+      "green architecture",
+      "eco architecture",
+      "sustainable design"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "futuristic",
+    "term": "Futuristic architecture",
+    "category": "style",
+    "synonyms": [
+      "futurism",
+      "space age",
+      "googie",
+      "neo-futurism"
+    ],
+    "path": "advisory"
+  },
+  {
+    "id": "podium",
+    "term": "Podium",
+    "category": "massing",
+    "synonyms": [
+      "base block",
+      "platform building",
+      "plinth storey"
+    ],
+    "related": [
+      "plinth",
+      "setback"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "A lower storey with a larger perimeter than the storeys above; upper storeys inside it get a roof terrace."
+    },
+    "path": "native",
+    "aat": "300000976"
+  },
+  {
+    "id": "plinth",
+    "term": "Plinth",
+    "category": "massing",
+    "synonyms": [
+      "platform",
+      "raised base",
+      "terrace base",
+      "stylobate",
+      "crepidoma",
+      "chabutra"
+    ],
+    "relations": {
+      "supports": [
+        "colonnade",
+        "chhatri",
+        "minaret"
+      ]
+    },
+    "parameters": [
+      "width",
+      "depth",
+      "steps",
+      "step height",
+      "inset"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "plinth",
+      "preset": {
+        "shape": "rectangle",
+        "count": 2,
+        "stepHeight": 0.5,
+        "inset": 0.6
+      }
+    },
+    "path": "component",
+    "aat": "300001749"
+  },
+  {
+    "id": "pedestal",
+    "term": "Pedestal",
+    "category": "massing",
+    "synonyms": [
+      "base",
+      "statue base"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "plinth",
+      "preset": {
+        "shape": "rectangle",
+        "count": 1,
+        "stepHeight": 1,
+        "inset": 0,
+        "width": 1,
+        "depth": 1
+      }
+    },
+    "path": "component",
+    "aat": "300001744"
+  },
+  {
+    "id": "cantilever",
+    "term": "Cantilever",
+    "category": "massing",
+    "synonyms": [
+      "overhanging floor",
+      "projecting volume",
+      "floating volume"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "An upper storey whose perimeter extends beyond the storey below, or a balcony/canopy sweep projecting from a wall."
+    },
+    "path": "native",
+    "aat": "300001845"
+  },
+  {
+    "id": "setback",
+    "term": "Setback",
+    "category": "massing",
+    "synonyms": [
+      "stepped back storey",
+      "step back"
+    ],
+    "related": [
+      "terraced-massing"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "Each upper storey uses a smaller perimeter inside the one below; Studio roofs the exposed part as a terrace."
+    },
+    "path": "native",
+    "aat": "300081341"
+  },
+  {
+    "id": "pilotis",
+    "term": "Pilotis",
+    "category": "massing",
+    "synonyms": [
+      "stilt columns",
+      "raised building on columns",
+      "open ground-floor columns"
+    ],
+    "related": [
+      "cantilever",
+      "plinth"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "column",
+      "how": "Place a regular column grid below the elevated slab or upper mass. Keep the ground-level route and intended open space clear; align columns with the loads they support."
+    },
+    "check": "Verify that the elevated floor is supported by the modeled columns and that circulation remains clear between them.",
+    "path": "native"
+  },
+  {
+    "id": "overhang",
+    "term": "Overhang",
+    "category": "massing",
+    "synonyms": [
+      "eaves",
+      "deep eaves",
+      "projecting roof",
+      "canopy edge",
+      "overhanging",
+      "overhanging block",
+      "jutting out"
+    ],
+    "related": [
+      "chhajja",
+      "brise-soleil"
+    ],
+    "parameters": [
+      "run",
+      "projection",
+      "elevation",
+      "slope"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "canopy",
+      "preset": {
+        "width": 10,
+        "depth": 2,
+        "height": 0.16,
+        "thickness": 0.08,
+        "columns": false
+      },
+      "size": 10,
+      "sizeMeans": "façade run"
+    },
+    "limits": "A standalone canopy component; attach it at the roof edge and check its supports and drainage against the host building.",
+    "path": "component",
+    "aat": "300002713"
+  },
+  {
+    "id": "entrance-canopy",
+    "term": "Entrance canopy",
+    "category": "element",
+    "synonyms": [
+      "entrance canopy",
+      "entry canopy",
+      "arrival canopy",
+      "door canopy",
+      "canopy over main entrance",
+      "canopy over entry"
+    ],
+    "related": [
+      "overhang",
+      "threshold"
+    ],
+    "parameters": [
+      "entry width",
+      "projection",
+      "clear height",
+      "support count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "canopy",
+      "preset": {
+        "width": 5,
+        "depth": 2.5,
+        "height": 3.5,
+        "thickness": 0.22,
+        "columns": true,
+        "count": 2
+      },
+      "size": 5,
+      "sizeMeans": "entrance bay width"
+    },
+    "placement": "Centre over the public door, preserve head clearance, keep posts beyond the clear doorway and landing, and fit the projection inside the forecourt. Use a wall-supported cantilever only when the plan specifies it.",
+    "check": "Compare canopy and door centres, keep supports outside the door clear width, and verify the canopy fits the forecourt with its wall attachment and drainage edge.",
+    "limits": "The component provides visible supports or a cantilevered slab; structural capacity, wind and snow loads, waterproofing and drainage are not analysed.",
+    "path": "component"
+  },
+  {
+    "id": "atrium",
+    "term": "Atrium",
+    "category": "massing",
+    "synonyms": [
+      "central hall",
+      "light well",
+      "multi-storey void"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "void",
+      "how": "Matching slab voids on each upper storey, with a glazed roof form or skylight over."
+    },
+    "path": "native",
+    "aat": "300080798"
+  },
+  {
+    "id": "courtyard",
+    "term": "Courtyard",
+    "category": "massing",
+    "synonyms": [
+      "court",
+      "sahn",
+      "patio",
+      "cloister",
+      "quadrangle",
+      "open court"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "courtyard",
+      "how": "A ring of wings around an open centre: perimeter walls on the outside, arcades or glazed walls facing in, nothing roofed over the centre."
+    },
+    "path": "composition",
+    "aat": "300004095"
+  },
+  {
+    "id": "verandah",
+    "term": "Verandah",
+    "category": "massing",
+    "synonyms": [
+      "veranda",
+      "shaded verandah",
+      "covered porch",
+      "shaded gallery"
+    ],
+    "related": [
+      "colonnade",
+      "overhang"
+    ],
+    "parameters": [
+      "frontage",
+      "depth",
+      "bay count",
+      "roof slope"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 6,
+      "sizeMeans": "frontage width",
+      "parts": [
+        {
+          "key": "base",
+          "label": "raised verandah edge",
+          "type": "plinth",
+          "preset": {
+            "shape": "rectangle",
+            "width": 1,
+            "depth": 0.34,
+            "count": 1,
+            "stepHeight": 0.03,
+            "inset": 0
+          }
+        },
+        {
+          "key": "columns",
+          "label": "verandah colonnade",
+          "type": "colonnade",
+          "on": "base",
+          "preset": {
+            "length": 0.9,
+            "count": 6,
+            "radius": 0.025,
+            "height": 0.52,
+            "shape": "plain",
+            "depth": 0.32
+          }
+        },
+        {
+          "key": "roof",
+          "label": "verandah canopy",
+          "type": "canopy",
+          "on": "columns",
+          "preset": {
+            "width": 1.04,
+            "depth": 0.38,
+            "height": 0.06,
+            "thickness": 0.02,
+            "columns": false,
+            "slopeDeg": 3
+          }
+        }
+      ]
+    },
+    "path": "recipe"
+  },
+  {
+    "id": "pavilion",
+    "term": "Pavilion",
+    "category": "massing",
+    "synonyms": [
+      "kiosk",
+      "garden pavilion",
+      "small hall"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 6,
+      "sizeMeans": "overall width",
+      "parts": [
+        {
+          "key": "base",
+          "label": "platform",
+          "type": "plinth",
+          "preset": {
+            "shape": "rectangle",
+            "width": 1,
+            "depth": 1,
+            "count": 1,
+            "stepHeight": 0.08,
+            "inset": 0
+          }
+        },
+        {
+          "key": "columns",
+          "label": "columns",
+          "type": "colonnade",
+          "on": "base",
+          "preset": {
+            "ring": 0.42,
+            "count": 8,
+            "radius": 0.035,
+            "height": 0.55,
+            "shape": "plain",
+            "entablature": 0.06
+          }
+        },
+        {
+          "key": "roof",
+          "label": "roof",
+          "type": "dome",
+          "on": "columns",
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.47,
+            "rise": 0.32
+          }
+        }
+      ]
+    },
+    "path": "recipe",
+    "aat": "300448947"
+  },
+  {
+    "id": "rotunda",
+    "term": "Rotunda",
+    "category": "massing",
+    "synonyms": [
+      "round building",
+      "circular hall",
+      "tholos"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 16,
+      "sizeMeans": "outer diameter",
+      "parts": [
+        {
+          "key": "base",
+          "label": "podium",
+          "type": "plinth",
+          "preset": {
+            "shape": "circle",
+            "width": 1.1,
+            "depth": 1.1,
+            "count": 3,
+            "stepHeight": 0.03,
+            "inset": 0.025
+          }
+        },
+        {
+          "key": "peristyle",
+          "label": "peristyle",
+          "type": "colonnade",
+          "on": "base",
+          "preset": {
+            "ring": 0.46,
+            "count": 16,
+            "radius": 0.022,
+            "height": 0.5,
+            "shape": "corinthian",
+            "entablature": 0.07
+          }
+        },
+        {
+          "key": "drum",
+          "label": "drum",
+          "type": "drum",
+          "on": "base",
+          "preset": {
+            "radius": 0.36,
+            "height": 0.7,
+            "count": 8,
+            "arch": "semicircular",
+            "openingWidth": 0.06,
+            "openingHeight": 0.22
+          }
+        },
+        {
+          "key": "dome",
+          "label": "dome",
+          "type": "dome",
+          "on": "drum",
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.38,
+            "rise": 0.34,
+            "finial": 0.06
+          }
+        }
+      ]
+    },
+    "path": "recipe",
+    "aat": "300004842"
+  },
+  {
+    "id": "portico",
+    "term": "Portico",
+    "category": "massing",
+    "synonyms": [
+      "porch",
+      "temple front",
+      "columned porch",
+      "entrance porch"
+    ],
+    "relations": {
+      "contains": [
+        "colonnade",
+        "entablature",
+        "pediment"
+      ]
+    },
+    "geometry": {
+      "kind": "recipe",
+      "size": 14,
+      "sizeMeans": "width of the front",
+      "parts": [
+        {
+          "key": "steps",
+          "label": "steps",
+          "type": "plinth",
+          "preset": {
+            "shape": "rectangle",
+            "width": 1,
+            "depth": 0.5,
+            "count": 3,
+            "stepHeight": 0.035,
+            "inset": 0.025
+          }
+        },
+        {
+          "key": "columns",
+          "label": "columns",
+          "type": "colonnade",
+          "on": "steps",
+          "preset": {
+            "length": 0.84,
+            "count": 6,
+            "radius": 0.04,
+            "height": 0.6,
+            "shape": "ionic",
+            "entablature": 0.08,
+            "fluted": true,
+            "depth": 0.36,
+            "pediment": 0.14
+          }
+        }
+      ]
+    },
+    "limits": "Capitals are simplified solids (volutes as scroll drums, acanthus as leaf blocks); carving is not modelled.",
+    "path": "recipe",
+    "aat": "300004145"
+  },
+  {
+    "id": "loggia",
+    "term": "Loggia",
+    "category": "massing",
+    "synonyms": [
+      "open gallery",
+      "covered gallery",
+      "arcaded gallery"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "arcade",
+      "preset": {
+        "count": 5,
+        "arch": "semicircular",
+        "depth": 0.6,
+        "height": 5,
+        "springing": 2.8,
+        "pierWidth": 0.6,
+        "columns": true
+      }
+    },
+    "path": "component",
+    "aat": "300004137"
+  },
+  {
+    "id": "colonnade",
+    "term": "Colonnade",
+    "category": "massing",
+    "synonyms": [
+      "row of columns",
+      "peristyle",
+      "stoa",
+      "columned walk"
+    ],
+    "relations": {
+      "restsOn": [
+        "plinth",
+        "podium"
+      ],
+      "supports": [
+        "entablature",
+        "hemispherical-dome"
+      ]
+    },
+    "parameters": [
+      "length or ring",
+      "count",
+      "column radius",
+      "height",
+      "order"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "length": 10,
+        "count": 8,
+        "radius": 0.4,
+        "height": 6,
+        "shape": "tuscan",
+        "entablature": 0.8
+      }
+    },
+    "path": "component",
+    "aat": "300002613"
+  },
+  {
+    "id": "arcade",
+    "term": "Arcade",
+    "category": "massing",
+    "synonyms": [
+      "row of arches",
+      "arched gallery",
+      "riwaq",
+      "cloister walk",
+      "arches along"
+    ],
+    "relations": {
+      "restsOn": [
+        "plinth"
+      ],
+      "supports": [
+        "barrel-vault"
+      ]
+    },
+    "parameters": [
+      "length",
+      "bays",
+      "arch shape",
+      "springing",
+      "pier width",
+      "columns"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "arcade",
+      "preset": {
+        "count": 7,
+        "arch": "semicircular",
+        "depth": 0.7,
+        "height": 6,
+        "springing": 3.2,
+        "pierWidth": 0.8
+      }
+    },
+    "path": "component",
+    "aat": "300002580"
+  },
+  {
+    "id": "clerestory",
+    "term": "Clerestory",
+    "category": "massing",
+    "synonyms": [
+      "high windows",
+      "clerestory windows",
+      "upper windows",
+      "high-level glazing",
+      "upper daylight windows"
+    ],
+    "related": [
+      "daylighting",
+      "stack-ventilation"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "opening",
+      "how": "Cut aligned high-level glazed openings into the host wall above the occupied zone. Keep lintels, roof structure, weathering and any ventilation route explicit."
+    },
+    "check": "Verify that each high-level opening belongs to a wall and clears the roof structure.",
+    "path": "native",
+    "aat": "300002655"
+  },
+  {
+    "id": "monumental-gateway",
+    "term": "Monumental gateway",
+    "category": "massing",
+    "synonyms": [
+      "gate",
+      "darwaza",
+      "torana",
+      "triumphal arch",
+      "grand entrance",
+      "gatehouse"
+    ],
+    "related": [
+      "pishtaq",
+      "pylon"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "pointed",
+        "width": 14,
+        "height": 18,
+        "depth": 4,
+        "span": 6,
+        "springing": 7
+      }
+    },
+    "path": "component",
+    "aat": "300069189"
+  },
+  {
+    "id": "ziggurat",
+    "term": "Ziggurat",
+    "category": "massing",
+    "synonyms": [
+      "stepped pyramid",
+      "temple mound"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "plinth",
+      "preset": {
+        "shape": "rectangle",
+        "width": 40,
+        "depth": 30,
+        "count": 4,
+        "stepHeight": 4,
+        "inset": 4
+      }
+    },
+    "path": "component",
+    "aat": "300007626"
+  },
+  {
+    "id": "pylon",
+    "term": "Pylon",
+    "category": "massing",
+    "synonyms": [
+      "temple gateway towers",
+      "battered gateway"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "Each tower is a loft from a wide rectangle to a narrower one (battered sides); the portal between is a gateway with a flat lintel."
+    },
+    "path": "form",
+    "aat": "300005091"
+  },
+  {
+    "id": "obelisk",
+    "term": "Obelisk",
+    "category": "massing",
+    "synonyms": [
+      "needle monument"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "tower",
+      "preset": {
+        "sides": 4,
+        "radius": 1,
+        "topRadius": 0.65,
+        "height": 20,
+        "shape": "cone",
+        "capHeight": 1.4
+      }
+    },
+    "path": "component",
+    "aat": "300007021"
+  },
+  {
+    "id": "hypostyle-hall",
+    "term": "Hypostyle hall",
+    "category": "massing",
+    "synonyms": [
+      "hall of columns",
+      "pillared hall",
+      "forest of columns"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "column",
+      "how": "Native columns on a regular grid inside the perimeter, or several parallel colonnade components; flat roof over."
+    },
+    "path": "native",
+    "aat": "300004425"
+  },
+  {
+    "id": "balcony",
+    "term": "Balcony",
+    "category": "massing",
+    "synonyms": [
+      "jharokha",
+      "terrace balcony",
+      "projecting balcony"
+    ],
+    "relations": {
+      "restsOn": [
+        "cantilever"
+      ]
+    },
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "A balcony sweep along the wall at floor level (role balcony) with a rail sweep along its edge."
+    },
+    "limits": "Covered jharokha bay windows are approximated by a balcony and a small dome or chhajja above.",
+    "path": "form",
+    "aat": "300002588"
+  },
+  {
+    "id": "exposed-concrete",
+    "term": "Exposed concrete",
+    "category": "massing",
+    "synonyms": [
+      "beton brut",
+      "raw concrete",
+      "board-marked concrete",
+      "fair-faced concrete"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "wall",
+      "how": "Walls and forms finished in the concrete material; thick sections and deep reveals."
+    },
+    "path": "native"
+  },
+  {
+    "id": "chhatri",
+    "term": "Chhatri",
+    "category": "element",
+    "synonyms": [
+      "chattri",
+      "chatri",
+      "small domed pavilion",
+      "domed kiosk",
+      "umbrella pavilion",
+      "rooftop pavilion",
+      "domed turret"
+    ],
+    "relations": {
+      "restsOn": [
+        "plinth",
+        "podium"
+      ],
+      "contains": [
+        "colonnade",
+        "onion-dome",
+        "finial"
+      ]
+    },
+    "parameters": [
+      "size",
+      "columns",
+      "dome profile"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 4,
+      "sizeMeans": "width of the pavilion",
+      "parts": [
+        {
+          "key": "base",
+          "label": "base",
+          "type": "plinth",
+          "preset": {
+            "shape": "octagon",
+            "width": 1,
+            "depth": 1,
+            "count": 1,
+            "stepHeight": 0.12,
+            "inset": 0
+          }
+        },
+        {
+          "key": "columns",
+          "label": "columns",
+          "type": "colonnade",
+          "on": "base",
+          "preset": {
+            "ring": 0.38,
+            "count": 8,
+            "radius": 0.045,
+            "height": 0.8,
+            "shape": "lotus",
+            "entablature": 0.08
+          }
+        },
+        {
+          "key": "dome",
+          "label": "dome",
+          "type": "dome",
+          "on": "columns",
+          "preset": {
+            "shape": "onion",
+            "radius": 0.4,
+            "rise": 0.48,
+            "finial": 0.22
+          }
+        }
+      ]
+    },
+    "path": "recipe",
+    "aat": "300458703"
+  },
+  {
+    "id": "iwan",
+    "term": "Iwan",
+    "category": "element",
+    "synonyms": [
+      "ivan",
+      "eyvan",
+      "vaulted hall open at one end",
+      "deep arched recess"
+    ],
+    "related": [
+      "pishtaq"
+    ],
+    "relations": {
+      "partOf": [
+        "pishtaq"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "pointed",
+        "width": 12,
+        "height": 16,
+        "depth": 5,
+        "span": 7,
+        "springing": 8,
+        "blind": true,
+        "layers": 2
+      }
+    },
+    "limits": "The iwan's half-vault is read through the gateway's deep, stepped arched opening; muqarnas cells in the hood are not modelled.",
+    "path": "component",
+    "aat": "300075830"
+  },
+  {
+    "id": "pishtaq",
+    "term": "Pishtaq",
+    "category": "element",
+    "synonyms": [
+      "pishtak",
+      "portal frame",
+      "arched portal",
+      "rectangular portal frame",
+      "framed arch"
+    ],
+    "relations": {
+      "contains": [
+        "iwan"
+      ]
+    },
+    "parameters": [
+      "width",
+      "height",
+      "depth",
+      "arch",
+      "layers",
+      "framed"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "pointed",
+        "width": 11,
+        "height": 15.5,
+        "depth": 2.4,
+        "span": 6.4,
+        "springing": 7.5,
+        "blind": true,
+        "layers": 2,
+        "framed": true
+      }
+    },
+    "path": "component",
+    "aat": "300127083"
+  },
+  {
+    "id": "muqarnas",
+    "term": "Muqarnas",
+    "category": "element",
+    "synonyms": [
+      "stalactite vault",
+      "honeycomb vault",
+      "mocarabe"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "A stepped cornice moulding or a drum transition",
+      "limitation": "Individual muqarnas cells are not generated; tiers are represented by stepped mouldings."
+    },
+    "path": "approximate",
+    "aat": "300081762"
+  },
+  {
+    "id": "mashrabiya",
+    "term": "Mashrabiya",
+    "category": "element",
+    "synonyms": [
+      "mashrabiyya",
+      "musharabieh",
+      "wooden lattice window",
+      "lattice bay"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "screen",
+      "preset": {
+        "shape": "grid",
+        "width": 2,
+        "height": 2.4,
+        "depth": 0.12,
+        "cell": 0.12
+      }
+    },
+    "path": "component",
+    "aat": "300002696"
+  },
+  {
+    "id": "jaali",
+    "term": "Jaali",
+    "category": "element",
+    "synonyms": [
+      "jali",
+      "jālī",
+      "lattice screen",
+      "perforated screen",
+      "pierced stone screen",
+      "latticed window",
+      "geometric screen"
+    ],
+    "related": [
+      "star-and-cross"
+    ],
+    "parameters": [
+      "width",
+      "height",
+      "pattern",
+      "cell",
+      "arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "screen",
+      "preset": {
+        "shape": "star-cross",
+        "width": 1.8,
+        "height": 2.6,
+        "depth": 0.08,
+        "cell": 0.3,
+        "arch": "multifoil"
+      }
+    },
+    "path": "component",
+    "aat": "300250984"
+  },
+  {
+    "id": "star-and-cross",
+    "term": "Star-and-cross pattern",
+    "category": "element",
+    "synonyms": [
+      "star and cross",
+      "eight-pointed star pattern",
+      "geometric star pattern",
+      "islamic star pattern",
+      "strapwork"
+    ],
+    "parameters": [
+      "width",
+      "height",
+      "cell"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "screen",
+      "preset": {
+        "shape": "star-cross",
+        "width": 2.4,
+        "height": 2.4,
+        "depth": 0.1,
+        "cell": 0.4
+      }
+    },
+    "limits": "One eight-fold lattice; the interlace's over-and-under weave is not modelled.",
+    "path": "component"
+  },
+  {
+    "id": "minaret",
+    "term": "Minaret",
+    "category": "element",
+    "synonyms": [
+      "minar",
+      "prayer tower",
+      "slender tower",
+      "tall thin tower"
+    ],
+    "relations": {
+      "restsOn": [
+        "plinth"
+      ],
+      "contains": [
+        "balcony",
+        "finial"
+      ]
+    },
+    "parameters": [
+      "height",
+      "radius",
+      "taper",
+      "balconies",
+      "cap",
+      "faceted sides"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 4,
+      "sizeMeans": "base diameter",
+      "parts": [
+        {
+          "key": "base",
+          "label": "base",
+          "type": "plinth",
+          "preset": {
+            "shape": "octagon",
+            "width": 1.4,
+            "depth": 1.4,
+            "count": 1,
+            "stepHeight": 0.6,
+            "inset": 0
+          }
+        },
+        {
+          "key": "shaft",
+          "label": "shaft",
+          "type": "tower",
+          "on": "base",
+          "preset": {
+            "radius": 0.5,
+            "topRadius": 0.4,
+            "height": 9,
+            "sides": 0,
+            "bands": 3,
+            "shape": "dome",
+            "capHeight": 0.8,
+            "finial": 0.4,
+            "balconies": [
+              {
+                "height": 3.4,
+                "projection": 0.25
+              },
+              {
+                "height": 6.6,
+                "projection": 0.22
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "path": "recipe",
+    "aat": "300007535"
+  },
+  {
+    "id": "mihrab",
+    "term": "Mihrab",
+    "category": "element",
+    "synonyms": [
+      "prayer niche",
+      "qibla niche"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "pointed",
+        "width": 2.4,
+        "height": 4,
+        "depth": 0.6,
+        "span": 1.5,
+        "springing": 2,
+        "blind": true
+      }
+    },
+    "path": "component",
+    "aat": "300076155"
+  },
+  {
+    "id": "finial",
+    "term": "Finial",
+    "category": "element",
+    "synonyms": [
+      "kalasha",
+      "pinnacle ornament",
+      "top ornament",
+      "spike on top"
+    ],
+    "relations": {
+      "restsOn": [
+        "onion-dome",
+        "hemispherical-dome",
+        "spire"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "spire",
+      "preset": {
+        "shape": "finial",
+        "radius": 0.3,
+        "height": 2
+      }
+    },
+    "path": "component",
+    "aat": "300002280"
+  },
+  {
+    "id": "dome-drum",
+    "term": "Dome drum",
+    "category": "element",
+    "synonyms": [
+      "drum",
+      "tambour",
+      "dome base",
+      "cylindrical base of a dome"
+    ],
+    "relations": {
+      "supports": [
+        "onion-dome",
+        "hemispherical-dome",
+        "pointed-dome"
+      ],
+      "restsOn": [
+        "pendentive",
+        "squinch"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "drum",
+      "preset": {
+        "radius": 8,
+        "height": 5,
+        "count": 8,
+        "arch": "pointed"
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "pendentive",
+    "term": "Pendentive",
+    "category": "element",
+    "synonyms": [
+      "spherical triangle"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "The drum or dome base seated directly on the square hall",
+      "limitation": "The curved triangular transition itself is not modelled; the dome sits on a drum or directly on the hall."
+    },
+    "path": "approximate",
+    "aat": "300001319"
+  },
+  {
+    "id": "squinch",
+    "term": "Squinch",
+    "category": "element",
+    "synonyms": [
+      "corner arch"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "An octagonal drum (drum with 8 sides) on the square hall",
+      "limitation": "Corner arches are implied by the octagonal transition rather than modelled."
+    },
+    "path": "approximate",
+    "aat": "300001322"
+  },
+  {
+    "id": "cornice",
+    "term": "Cornice",
+    "category": "element",
+    "synonyms": [
+      "crown moulding",
+      "eaves moulding",
+      "top moulding",
+      "projecting ledge"
+    ],
+    "relations": {
+      "partOf": [
+        "entablature"
+      ]
+    },
+    "parameters": [
+      "outline",
+      "size",
+      "profile"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "moulding",
+      "preset": {
+        "shape": "cornice",
+        "size": 0.6
+      }
+    },
+    "path": "component",
+    "aat": "300001788"
+  },
+  {
+    "id": "chhajja",
+    "term": "Chhajja",
+    "category": "element",
+    "synonyms": [
+      "chajja",
+      "sloping eave",
+      "stone eave",
+      "sunshade ledge"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "moulding",
+      "preset": {
+        "shape": "chhajja",
+        "size": 0.6
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "entablature",
+    "term": "Entablature",
+    "category": "element",
+    "synonyms": [
+      "beam above columns",
+      "trabeation"
+    ],
+    "relations": {
+      "restsOn": [
+        "colonnade"
+      ],
+      "contains": [
+        "architrave",
+        "frieze",
+        "cornice"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "entablature": 1
+      }
+    },
+    "limits": "Built over the colonnade as an architrave in two fasciae, a frieze (triglyphs for Doric) and a projecting cornice (dentils for Ionic, Corinthian, Composite).",
+    "path": "component",
+    "aat": "300001770"
+  },
+  {
+    "id": "architrave",
+    "term": "Architrave",
+    "category": "element",
+    "synonyms": [
+      "main beam",
+      "epistyle"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "The colonnade's entablature band",
+      "limitation": "Architrave, frieze and cornice are not separate parts."
+    },
+    "path": "approximate",
+    "aat": "300001780"
+  },
+  {
+    "id": "frieze",
+    "term": "Frieze",
+    "category": "element",
+    "synonyms": [
+      "decorative band"
+    ],
+    "relations": {
+      "partOf": [
+        "entablature"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "entablature": 1
+      }
+    },
+    "limits": "Built as the entablature's middle band (with triglyphs over a Doric order); relief carving is not modelled. Along a plain wall use a fillet or cyma moulding.",
+    "path": "component",
+    "aat": "300001816"
+  },
+  {
+    "id": "dentil",
+    "term": "Dentil",
+    "category": "element",
+    "synonyms": [
+      "dentils",
+      "tooth moulding",
+      "row of small blocks"
+    ],
+    "relations": {
+      "partOf": [
+        "cornice"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "moulding",
+      "preset": {
+        "shape": "dentil",
+        "size": 0.6
+      }
+    },
+    "path": "component",
+    "aat": "300458729"
+  },
+  {
+    "id": "archivolt",
+    "term": "Archivolt",
+    "category": "element",
+    "synonyms": [
+      "receding arches",
+      "stepped arch rings",
+      "concentric arches",
+      "recessed arches",
+      "nested arches"
+    ],
+    "parameters": [
+      "layers",
+      "depth",
+      "arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "pointed",
+        "width": 6,
+        "height": 9,
+        "depth": 2,
+        "span": 3.6,
+        "springing": 4,
+        "layers": 3
+      }
+    },
+    "path": "component",
+    "aat": "300001152"
+  },
+  {
+    "id": "pediment",
+    "term": "Pediment",
+    "category": "element",
+    "synonyms": [
+      "gable front",
+      "triangular pediment",
+      "temple gable",
+      "triangular roof end",
+      "triangle above the columns",
+      "triangular top"
+    ],
+    "relations": {
+      "restsOn": [
+        "entablature"
+      ]
+    },
+    "parameters": [
+      "pediment height",
+      "portico depth"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "count": 6,
+        "radius": 0.45,
+        "height": 7,
+        "shape": "ionic",
+        "entablature": 1.3,
+        "pediment": 2.4,
+        "depth": 4
+      }
+    },
+    "limits": "Built over a colonnade's entablature with raking cornices; tympanum sculpture is not modelled. Over a whole building, a low gable roof facing the front does the same.",
+    "path": "component",
+    "aat": "300002726"
+  },
+  {
+    "id": "pilaster",
+    "term": "Pilaster",
+    "category": "element",
+    "synonyms": [
+      "flat column",
+      "engaged pier",
+      "wall column"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "Repeated vertical sweep strips along the wall (repeat spacing = bay), shallow width; or a buttress with one stage and small depth."
+    },
+    "path": "form",
+    "aat": "300002737"
+  },
+  {
+    "id": "buttress",
+    "term": "Buttress",
+    "category": "element",
+    "synonyms": [
+      "pier",
+      "wall support",
+      "counterfort"
+    ],
+    "relations": {
+      "supports": [
+        "ribbed-vault",
+        "barrel-vault"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "buttress",
+      "preset": {
+        "height": 12,
+        "width": 0.9,
+        "depth": 1.6,
+        "count": 3
+      }
+    },
+    "path": "component",
+    "aat": "300000891"
+  },
+  {
+    "id": "flying-buttress",
+    "term": "Flying buttress",
+    "category": "element",
+    "synonyms": [
+      "arc-boutant",
+      "flying arch support",
+      "arched supports on the outside",
+      "outside arched support",
+      "external arched support",
+      "arched prop"
+    ],
+    "relations": {
+      "supports": [
+        "ribbed-vault"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "buttress",
+      "preset": {
+        "height": 18,
+        "width": 0.8,
+        "depth": 1.6,
+        "count": 2,
+        "span": 5
+      }
+    },
+    "path": "component",
+    "aat": "300000905"
+  },
+  {
+    "id": "pinnacle",
+    "term": "Pinnacle",
+    "category": "element",
+    "synonyms": [
+      "small spire",
+      "turret top"
+    ],
+    "relations": {
+      "restsOn": [
+        "buttress"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "spire",
+      "preset": {
+        "shape": "crocketed",
+        "radius": 0.4,
+        "height": 3.2
+      }
+    },
+    "limits": "Crockets are small blocks along the arrises, not carved foliage.",
+    "path": "component",
+    "aat": "300002351"
+  },
+  {
+    "id": "spire",
+    "term": "Spire",
+    "category": "element",
+    "synonyms": [
+      "steeple",
+      "tapering roof",
+      "pointed tower roof",
+      "needle spire"
+    ],
+    "relations": {
+      "restsOn": [
+        "tower"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "spire",
+      "preset": {
+        "shape": "needle",
+        "radius": 3,
+        "height": 18,
+        "sides": 8
+      }
+    },
+    "path": "component",
+    "aat": "300002360"
+  },
+  {
+    "id": "tower",
+    "term": "Tower",
+    "category": "element",
+    "synonyms": [
+      "turret",
+      "campanile",
+      "bell tower",
+      "clock tower",
+      "keep"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "tower",
+      "preset": {
+        "radius": 2.5,
+        "topRadius": 2.3,
+        "height": 24,
+        "sides": 4,
+        "shape": "flat"
+      }
+    },
+    "path": "component",
+    "aat": "300004847"
+  },
+  {
+    "id": "tracery",
+    "term": "Tracery",
+    "category": "element",
+    "synonyms": [
+      "window tracery",
+      "gothic window pattern",
+      "stone tracery",
+      "rose window"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "screen",
+      "preset": {
+        "shape": "tracery",
+        "arch": "pointed",
+        "width": 3,
+        "height": 6,
+        "depth": 0.2,
+        "cell": 0.2
+      }
+    },
+    "limits": "Two lancet lights under an oculus; rose windows and flowing tracery are not generated.",
+    "path": "component",
+    "aat": "300003184"
+  },
+  {
+    "id": "quoin",
+    "term": "Quoin",
+    "category": "element",
+    "synonyms": [
+      "corner stones",
+      "corner blocks"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "A material change on the corner walls",
+      "limitation": "Individual alternating quoin blocks are not modelled."
+    },
+    "path": "approximate",
+    "aat": "300002748"
+  },
+  {
+    "id": "balustrade",
+    "term": "Balustrade",
+    "category": "element",
+    "synonyms": [
+      "railing of balusters",
+      "parapet rail",
+      "banister"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "screen",
+      "preset": {
+        "shape": "balusters",
+        "width": 6,
+        "height": 1.1,
+        "depth": 0.2,
+        "cell": 0.3
+      }
+    },
+    "path": "component",
+    "aat": "300001989"
+  },
+  {
+    "id": "crenellation",
+    "term": "Crenellation",
+    "category": "element",
+    "synonyms": [
+      "battlements",
+      "merlons",
+      "castellated parapet",
+      "kangura"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "moulding",
+      "preset": {
+        "shape": "crenellation",
+        "size": 0.8
+      }
+    },
+    "path": "component",
+    "aat": "300002595"
+  },
+  {
+    "id": "semicircular-arch",
+    "term": "Semicircular arch",
+    "category": "arch",
+    "synonyms": [
+      "round arch",
+      "roman arch",
+      "half-round arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "semicircular",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001062"
+  },
+  {
+    "id": "segmental-arch",
+    "term": "Segmental arch",
+    "category": "arch",
+    "synonyms": [
+      "shallow arch",
+      "low arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "segmental",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001059"
+  },
+  {
+    "id": "pointed-arch",
+    "term": "Pointed arch",
+    "category": "arch",
+    "synonyms": [
+      "gothic arch",
+      "equilateral arch",
+      "pointy arch",
+      "ogival arch",
+      "peaked arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "pointed",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001072"
+  },
+  {
+    "id": "lancet-arch",
+    "term": "Lancet arch",
+    "category": "arch",
+    "synonyms": [
+      "lancet",
+      "sharp pointed arch",
+      "narrow pointed arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "lancet",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001081"
+  },
+  {
+    "id": "horseshoe-arch",
+    "term": "Horseshoe arch",
+    "category": "arch",
+    "synonyms": [
+      "moorish arch",
+      "keyhole arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "horseshoe",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001053"
+  },
+  {
+    "id": "ogee-arch",
+    "term": "Ogee arch",
+    "category": "arch",
+    "synonyms": [
+      "keel arch",
+      "onion arch",
+      "s-curve arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "ogee",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001032"
+  },
+  {
+    "id": "tudor-arch",
+    "term": "Tudor arch",
+    "category": "arch",
+    "synonyms": [
+      "four-centred arch",
+      "four centered arch",
+      "flattened pointed arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "tudor",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001040"
+  },
+  {
+    "id": "trefoil-arch",
+    "term": "Trefoil arch",
+    "category": "arch",
+    "synonyms": [
+      "three-lobed arch",
+      "trilobed arch",
+      "cusped arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "trefoil",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "multifoil-arch",
+    "term": "Multifoil arch",
+    "category": "arch",
+    "synonyms": [
+      "cusped arch",
+      "scalloped arch",
+      "polylobed arch",
+      "lobed arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "multifoil",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300438623"
+  },
+  {
+    "id": "elliptical-arch",
+    "term": "Elliptical arch",
+    "category": "arch",
+    "synonyms": [
+      "basket arch",
+      "oval arch",
+      "three-centred arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "elliptical",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001013"
+  },
+  {
+    "id": "parabolic-arch",
+    "term": "Parabolic arch",
+    "category": "arch",
+    "synonyms": [
+      "catenary arch",
+      "tall curved arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "parabolic",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300457758"
+  },
+  {
+    "id": "flat-arch",
+    "term": "Flat arch",
+    "category": "arch",
+    "synonyms": [
+      "jack arch",
+      "lintel",
+      "straight arch"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "arch": "flat",
+        "width": 4,
+        "height": 5.5,
+        "depth": 0.8,
+        "span": 2.4,
+        "springing": 2.6
+      }
+    },
+    "path": "component",
+    "aat": "300001015"
+  },
+  {
+    "id": "custom-arch",
+    "term": "Custom arch profile",
+    "category": "arch",
+    "synonyms": [
+      "free arch",
+      "bespoke arch"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "The nearest named arch shape",
+      "limitation": "Arbitrary arch curves are not accepted; Studio uses the closest of its twelve arch shapes."
+    },
+    "path": "approximate"
+  },
+  {
+    "id": "hemispherical-dome",
+    "term": "Hemispherical dome",
+    "category": "dome",
+    "synonyms": [
+      "round dome",
+      "half-sphere dome",
+      "dome",
+      "cupola",
+      "saucer dome"
+    ],
+    "relations": {
+      "restsOn": [
+        "dome-drum"
+      ],
+      "supports": [
+        "finial"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "preset": {
+        "shape": "hemispherical",
+        "radius": 8,
+        "rise": 8
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "ottoman-dome-assembly",
+    "term": "Ottoman dome assembly",
+    "category": "dome",
+    "synonyms": [
+      "ottoman dome system",
+      "ottoman-inspired central dome",
+      "central dome with semidomes",
+      "central dome cascading semidomes",
+      "cascading mosque domes"
+    ],
+    "related": [
+      "hemispherical-dome",
+      "half-dome",
+      "dome-drum"
+    ],
+    "parameters": [
+      "central diameter",
+      "drum height",
+      "semidome radius",
+      "orientation"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 10,
+      "sizeMeans": "central dome diameter",
+      "parts": [
+        {
+          "key": "drum",
+          "label": "windowed dome drum",
+          "type": "drum",
+          "preset": {
+            "radius": 0.4,
+            "height": 0.3,
+            "count": 12,
+            "openingWidth": 0.07,
+            "openingHeight": 0.12
+          }
+        },
+        {
+          "key": "central",
+          "label": "central dome",
+          "type": "dome",
+          "on": "drum",
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.4,
+            "rise": 0.4,
+            "finial": 0.04
+          }
+        },
+        {
+          "key": "north",
+          "label": "north semidome",
+          "type": "dome",
+          "on": "drum",
+          "at": [
+            0,
+            0.4
+          ],
+          "rotation": 180,
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.24,
+            "rise": 0.24,
+            "half": true
+          }
+        },
+        {
+          "key": "south",
+          "label": "south semidome",
+          "type": "dome",
+          "on": "drum",
+          "at": [
+            0,
+            -0.4
+          ],
+          "rotation": 0,
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.24,
+            "rise": 0.24,
+            "half": true
+          }
+        },
+        {
+          "key": "east",
+          "label": "east semidome",
+          "type": "dome",
+          "on": "drum",
+          "at": [
+            0.4,
+            0
+          ],
+          "rotation": 270,
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.24,
+            "rise": 0.24,
+            "half": true
+          }
+        },
+        {
+          "key": "west",
+          "label": "west semidome",
+          "type": "dome",
+          "on": "drum",
+          "at": [
+            -0.4,
+            0
+          ],
+          "rotation": 90,
+          "preset": {
+            "shape": "hemispherical",
+            "radius": 0.24,
+            "rise": 0.24,
+            "half": true
+          }
+        }
+      ]
+    },
+    "limits": "A reusable conceptual dome assembly. Pendentives, buttress thrust paths and structural sizing still need explicit design and review.",
+    "path": "recipe"
+  },
+  {
+    "id": "half-dome",
+    "term": "Semidome",
+    "category": "dome",
+    "synonyms": [
+      "half dome",
+      "half-dome",
+      "semi-dome",
+      "semi dome",
+      "conch",
+      "exedra dome",
+      "apse dome"
+    ],
+    "relations": {
+      "restsOn": [
+        "arcade"
+      ]
+    },
+    "parameters": [
+      "radius",
+      "rise",
+      "rotation (its open face points back)"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "preset": {
+        "shape": "hemispherical",
+        "radius": 7,
+        "rise": 7,
+        "half": true
+      }
+    },
+    "path": "component",
+    "aat": "300001297"
+  },
+  {
+    "id": "onion-dome",
+    "term": "Onion dome",
+    "category": "dome",
+    "synonyms": [
+      "bulbous dome",
+      "onion-shaped dome",
+      "bulb dome",
+      "mughal dome"
+    ],
+    "relations": {
+      "restsOn": [
+        "dome-drum"
+      ],
+      "supports": [
+        "finial"
+      ]
+    },
+    "parameters": [
+      "radius",
+      "rise",
+      "finial"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "size": 8,
+      "sizeMeans": "springing radius",
+      "preset": {
+        "shape": "onion",
+        "radius": 8,
+        "rise": 11,
+        "finial": 3
+      }
+    },
+    "path": "component",
+    "aat": "300001285"
+  },
+  {
+    "id": "pointed-dome",
+    "term": "Pointed dome",
+    "category": "dome",
+    "synonyms": [
+      "ogival dome",
+      "tall dome"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "preset": {
+        "shape": "pointed",
+        "radius": 8,
+        "rise": 11
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "ribbed-dome",
+    "term": "Ribbed dome",
+    "category": "dome",
+    "synonyms": [
+      "melon dome",
+      "fluted dome",
+      "dome with ribs"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "preset": {
+        "shape": "hemispherical",
+        "radius": 8,
+        "rise": 8,
+        "count": 16
+      }
+    },
+    "path": "component",
+    "aat": "300001308"
+  },
+  {
+    "id": "ellipsoidal-dome",
+    "term": "Ellipsoidal dome",
+    "category": "dome",
+    "synonyms": [
+      "elliptical dome",
+      "oval dome",
+      "flattened dome",
+      "low dome"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "preset": {
+        "shape": "elliptical",
+        "radius": 8,
+        "rise": 5
+      }
+    },
+    "limits": "Elliptical in section; the plan stays circular, so oval-plan domes are not built.",
+    "path": "component"
+  },
+  {
+    "id": "geodesic-dome",
+    "term": "Geodesic dome",
+    "category": "dome",
+    "synonyms": [
+      "geodesic sphere",
+      "faceted dome",
+      "polyhedral dome"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "dome",
+      "preset": {
+        "shape": "faceted",
+        "radius": 10,
+        "rise": 10
+      }
+    },
+    "limits": "Built as a faceted dome of flat panels, not a true triangulated geodesic network.",
+    "path": "component",
+    "aat": "300001288"
+  },
+  {
+    "id": "vault",
+    "term": "Vault",
+    "category": "vault",
+    "synonyms": [
+      "vaulted ceiling",
+      "arched ceiling",
+      "vaulted roof"
+    ],
+    "related": [
+      "barrel-vault",
+      "pointed-vault",
+      "groin-vault",
+      "ribbed-vault"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "vault",
+      "preset": {
+        "shape": "barrel",
+        "length": 12,
+        "span": 6,
+        "thickness": 0.4
+      },
+      "size": 12,
+      "sizeMeans": "vault length"
+    },
+    "limits": "The generic preset is a barrel vault; choose a named concept for a different vault geometry.",
+    "path": "component"
+  },
+  {
+    "id": "barrel-vault",
+    "term": "Barrel vault",
+    "category": "vault",
+    "synonyms": [
+      "tunnel vault",
+      "wagon vault",
+      "semicircular vault",
+      "curved roof"
+    ],
+    "relations": {
+      "restsOn": [
+        "arcade"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "vault",
+      "preset": {
+        "shape": "barrel",
+        "length": 12,
+        "span": 6,
+        "thickness": 0.4
+      }
+    },
+    "path": "component",
+    "aat": "300001363"
+  },
+  {
+    "id": "pointed-vault",
+    "term": "Pointed barrel vault",
+    "category": "vault",
+    "synonyms": [
+      "pointed vault",
+      "ogival vault"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "vault",
+      "preset": {
+        "shape": "pointed",
+        "length": 12,
+        "span": 6,
+        "thickness": 0.4
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "groin-vault",
+    "term": "Groin vault",
+    "category": "vault",
+    "synonyms": [
+      "cross vault",
+      "intersecting vault"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "vault",
+      "preset": {
+        "shape": "groin",
+        "length": 6,
+        "span": 6,
+        "thickness": 0.35
+      }
+    },
+    "path": "component",
+    "aat": "300001347"
+  },
+  {
+    "id": "ribbed-vault",
+    "term": "Ribbed vault",
+    "category": "vault",
+    "synonyms": [
+      "rib vault",
+      "gothic vault",
+      "quadripartite vault"
+    ],
+    "relations": {
+      "restsOn": [
+        "buttress"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "vault",
+      "preset": {
+        "shape": "ribbed",
+        "length": 8,
+        "span": 8,
+        "thickness": 0.3
+      }
+    },
+    "path": "component",
+    "aat": "300001393"
+  },
+  {
+    "id": "cloister-vault",
+    "term": "Cloister vault",
+    "category": "vault",
+    "synonyms": [
+      "domical vault",
+      "coved vault",
+      "closed vault"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "vault",
+      "preset": {
+        "shape": "cloister",
+        "length": 8,
+        "span": 8,
+        "thickness": 0.3
+      }
+    },
+    "path": "component",
+    "aat": "300001341"
+  },
+  {
+    "id": "fan-vault",
+    "term": "Fan vault",
+    "category": "vault",
+    "synonyms": [
+      "fan tracery vault"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "A ribbed vault",
+      "limitation": "The conoid fans and their dense ribs are not generated."
+    },
+    "path": "approximate",
+    "aat": "300001396"
+  },
+  {
+    "id": "doric",
+    "term": "Doric order",
+    "category": "order",
+    "synonyms": [
+      "doric column",
+      "doric"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "shape": "doric"
+      }
+    },
+    "path": "component",
+    "aat": "300067406"
+  },
+  {
+    "id": "tuscan",
+    "term": "Tuscan order",
+    "category": "order",
+    "synonyms": [
+      "tuscan column"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "shape": "tuscan"
+      }
+    },
+    "path": "component",
+    "aat": "300067420"
+  },
+  {
+    "id": "ionic",
+    "term": "Ionic order",
+    "category": "order",
+    "synonyms": [
+      "ionic column",
+      "scroll capital"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "shape": "ionic"
+      }
+    },
+    "path": "component",
+    "aat": "300067423"
+  },
+  {
+    "id": "corinthian",
+    "term": "Corinthian order",
+    "category": "order",
+    "synonyms": [
+      "corinthian column",
+      "acanthus capital"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "shape": "corinthian"
+      }
+    },
+    "limits": "The capital is a turned bell; acanthus carving is not modelled.",
+    "path": "component",
+    "aat": "300067417"
+  },
+  {
+    "id": "composite",
+    "term": "Composite order",
+    "category": "order",
+    "synonyms": [
+      "composite column"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "shape": "composite"
+      }
+    },
+    "path": "component",
+    "aat": "300067415"
+  },
+  {
+    "id": "lotus-column",
+    "term": "Lotus column",
+    "category": "order",
+    "synonyms": [
+      "papyrus column",
+      "bell capital column",
+      "indian pillar"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "shape": "lotus"
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "column-shaft",
+    "term": "Column shaft",
+    "category": "column-part",
+    "synonyms": [
+      "shaft"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "Part of the colonnade's turned column profile",
+      "limitation": "Shaft, base and capital are one turned profile."
+    },
+    "path": "approximate",
+    "aat": "300001754"
+  },
+  {
+    "id": "capital",
+    "term": "Capital",
+    "category": "column-part",
+    "synonyms": [
+      "column head",
+      "column top"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "Set by the colonnade's order",
+      "limitation": "Capital shape follows the order; it cannot be edited separately."
+    },
+    "path": "approximate",
+    "aat": "300001662"
+  },
+  {
+    "id": "column-base",
+    "term": "Column base",
+    "category": "column-part",
+    "synonyms": [
+      "base moulding",
+      "torus base"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "Set by the colonnade's order",
+      "limitation": "Base mouldings follow the order."
+    },
+    "path": "approximate"
+  },
+  {
+    "id": "fluting",
+    "term": "Fluting",
+    "category": "column-part",
+    "synonyms": [
+      "flutes",
+      "grooved shaft",
+      "fluted column"
+    ],
+    "relations": {
+      "partOf": [
+        "column-shaft"
+      ]
+    },
+    "geometry": {
+      "kind": "component",
+      "type": "colonnade",
+      "preset": {
+        "fluted": true,
+        "shape": "doric"
+      }
+    },
+    "limits": "Twenty (Doric) or twenty-four channels round a tapering shaft.",
+    "path": "component",
+    "aat": "300010233"
+  },
+  {
+    "id": "entasis",
+    "term": "Entasis",
+    "category": "column-part",
+    "synonyms": [
+      "column swelling",
+      "tapered shaft"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "Built into every column profile",
+      "limitation": "Entasis is fixed, not a parameter."
+    },
+    "path": "approximate",
+    "aat": "300056268"
+  },
+  {
+    "id": "curtain-wall",
+    "term": "Curtain wall",
+    "category": "contemporary",
+    "synonyms": [
+      "glass facade",
+      "glazed facade",
+      "glass wall",
+      "window wall"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "glazed-wall",
+      "how": "Perimeter walls marked glazed (straight or curved); add mullion sweeps for a visible grid."
+    },
+    "path": "native",
+    "aat": "300002563"
+  },
+  {
+    "id": "mullion",
+    "term": "Mullion",
+    "category": "contemporary",
+    "synonyms": [
+      "vertical glazing bar",
+      "window divider"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "A sweep along the façade with a small width and repeat spacing equal to the module, height = storey."
+    },
+    "path": "form",
+    "aat": "300003092"
+  },
+  {
+    "id": "transom",
+    "term": "Transom",
+    "category": "contemporary",
+    "synonyms": [
+      "horizontal glazing bar",
+      "transom bar"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "A thin horizontal sweep along the façade at the transom height."
+    },
+    "path": "form",
+    "aat": "300069796"
+  },
+  {
+    "id": "double-skin-facade",
+    "term": "Double-skin façade",
+    "category": "contemporary",
+    "synonyms": [
+      "double facade",
+      "second skin",
+      "ventilated facade"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "A glazed wall plus an offset screen or fin sweep outside it",
+      "limitation": "The cavity's ventilation is not simulated."
+    },
+    "path": "approximate"
+  },
+  {
+    "id": "ribbon-window",
+    "term": "Ribbon window",
+    "category": "contemporary",
+    "synonyms": [
+      "horizontal window band",
+      "continuous horizontal glazing",
+      "strip window"
+    ],
+    "related": [
+      "curtain-wall",
+      "rhythm",
+      "datum"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "opening",
+      "how": "Place repeated aligned window cuts at one sill and head datum along a host wall. Split the band at corners, structure and expansion joints."
+    },
+    "check": "Check that the opening width fits its host wall and that each segment shares the intended sill and head heights.",
+    "path": "native"
+  },
+  {
+    "id": "green-roof",
+    "term": "Green roof",
+    "category": "contemporary",
+    "synonyms": [
+      "vegetated roof",
+      "planted roof",
+      "roof garden",
+      "living roof"
+    ],
+    "related": [
+      "landscaped-plaza"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "roof",
+      "how": "Model a roof slab with an explicit planted finish or landscape layer, drainage edge and safe access or guard where occupied."
+    },
+    "limits": "Waterproofing, drainage capacity, planting loads and maintenance access are not certified by the visual model.",
+    "path": "native"
+  },
+  {
+    "id": "layered-timber-facade",
+    "term": "Layered timber façade",
+    "category": "contemporary",
+    "synonyms": [
+      "japanese layered timber facade",
+      "timber screen and louvers",
+      "layered wood screen"
+    ],
+    "parameters": [
+      "bay width",
+      "screen depth",
+      "louver count",
+      "layer separation"
+    ],
+    "geometry": {
+      "kind": "recipe",
+      "size": 4,
+      "sizeMeans": "façade bay width",
+      "parts": [
+        {
+          "key": "inner",
+          "label": "inner timber lattice",
+          "type": "screen",
+          "preset": {
+            "width": 1,
+            "height": 0.75,
+            "depth": 0.015,
+            "shape": "grid",
+            "cell": 0.12
+          }
+        },
+        {
+          "key": "outer",
+          "label": "outer timber louvers",
+          "type": "louver",
+          "at": [
+            0,
+            0.06
+          ],
+          "preset": {
+            "width": 1,
+            "height": 0.75,
+            "depth": 0.025,
+            "count": 12,
+            "shape": "horizontal",
+            "tiltDeg": 0
+          }
+        }
+      ]
+    },
+    "limits": "The layers are reusable geometry; timber species, weathering and ventilation performance are not simulated.",
+    "path": "recipe"
+  },
+  {
+    "id": "brise-soleil",
+    "term": "Brise-soleil",
+    "category": "contemporary",
+    "synonyms": [
+      "sun breaker",
+      "sunshade fins",
+      "shading fins",
+      "solar shading"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "Repeated vertical or horizontal fin sweeps along the façade (repeat = spacing, width = fin depth)."
+    },
+    "path": "form",
+    "aat": "300003113"
+  },
+  {
+    "id": "louvers",
+    "term": "Louvres",
+    "category": "contemporary",
+    "synonyms": [
+      "louvers",
+      "louver",
+      "louvre",
+      "slats",
+      "fins",
+      "blades"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "A screen-role sweep with repeat spacing for the slats along a façade or opening."
+    },
+    "path": "form",
+    "aat": "300003166"
+  },
+  {
+    "id": "diagrid",
+    "term": "Diagrid",
+    "category": "contemporary",
+    "synonyms": [
+      "diagonal grid",
+      "diagonal structure"
+    ],
+    "related": [
+      "exoskeleton",
+      "curtain-wall",
+      "space-frame"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "truss",
+      "preset": {
+        "shape": "diagrid",
+        "length": 9,
+        "span": 0.2,
+        "depth": 0.2,
+        "height": 6,
+        "count": 3
+      },
+      "size": 9,
+      "sizeMeans": "panel length"
+    },
+    "placement": "Align a panel to the host façade and offset it beyond the glass. Repeat at storey datums. Use a 3D sweep program for nonplanar faces.",
+    "check": "Check the panel ends and floor datums against modeled supports and verify that entrance bays stay clear.",
+    "limits": "Planar geometry only. Member sizes, connections and load capacity require structural analysis.",
+    "path": "component",
+    "aat": "300310120"
+  },
+  {
+    "id": "exoskeleton",
+    "term": "Exoskeleton",
+    "category": "contemporary",
+    "synonyms": [
+      "external structure",
+      "expressed frame"
+    ],
+    "related": [
+      "diagrid",
+      "curtain-wall"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "truss",
+      "preset": {
+        "shape": "diagrid",
+        "length": 9,
+        "span": 9,
+        "depth": 0.2,
+        "height": 6,
+        "count": 3
+      },
+      "size": 9,
+      "sizeMeans": "façade panel width"
+    },
+    "placement": "Set the panel outside the envelope, align its ends with primary supports and repeat it by storey and façade bay. Keep entrances clear.",
+    "check": "Verify panel edges land on structural supports and that the façade remains connected to the floor and lateral system.",
+    "limits": "The direct builder makes a planar panel; it does not size members, design connections or prove global building stability.",
+    "path": "component"
+  },
+  {
+    "id": "space-frame",
+    "term": "Space frame",
+    "category": "contemporary",
+    "synonyms": [
+      "space truss",
+      "3d truss"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "truss",
+      "preset": {
+        "shape": "space-frame",
+        "length": 12,
+        "span": 8,
+        "depth": 8,
+        "height": 1.2,
+        "count": 6
+      },
+      "size": 12,
+      "sizeMeans": "long roof dimension"
+    },
+    "placement": "Seat the lattice on modeled perimeter beams, trusses or walls and keep skylight openings out of its nodes.",
+    "limits": "The direct builder makes a regular rectangular lattice; member sizing, node design and structural analysis are not included.",
+    "path": "component",
+    "aat": "300001249"
+  },
+  {
+    "id": "shell-structure",
+    "term": "Shell structure",
+    "category": "contemporary",
+    "synonyms": [
+      "thin shell",
+      "concrete shell",
+      "shell roof"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A smooth `loft` (`thickness`, `openEnds`) or `revolve` (`thickness`) or custom `mesh` with role `shell` or `roof`."
+    },
+    "path": "form",
+    "aat": "300001276"
+  },
+  {
+    "id": "tensile-membrane",
+    "term": "Tensile membrane",
+    "category": "contemporary",
+    "synonyms": [
+      "fabric roof",
+      "tent structure",
+      "membrane canopy"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "mesh",
+      "how": "Model a doubly curved saddle surface via `mesh` (`doubleSided: true`) or smooth `loft` anchored to perimeter mast sweeps."
+    },
+    "limits": "Anticlastic form-finding equilibrium is not simulated.",
+    "path": "form",
+    "aat": "300124728"
+  },
+  {
+    "id": "gridshell",
+    "term": "Gridshell",
+    "category": "contemporary",
+    "synonyms": [
+      "lattice shell",
+      "timber gridshell"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "Build a smooth `loft` or `revolve` surface paired with expressed meridian/floor-ring struts (detail >= 3) or a `surfaceArray` lattice."
+    },
+    "path": "form"
+  },
+  {
+    "id": "parametric-envelope",
+    "term": "Parametric envelope",
+    "category": "contemporary",
+    "synonyms": [
+      "parametric facade",
+      "rule-based skin",
+      "adaptive facade"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "Fin sweeps whose width/height vary with endWidth/endHeight, or lofted envelopes with changing profiles."
+    },
+    "path": "form"
+  },
+  {
+    "id": "curved-wall",
+    "term": "Curved wall",
+    "category": "contemporary",
+    "synonyms": [
+      "curving facade",
+      "rounded wall",
+      "arc wall",
+      "bowed facade"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "curved-wall",
+      "how": "A perimeter wall with a curve offset (signed bulge from the chord midpoint); split large arcs into several walls."
+    },
+    "path": "native"
+  },
+  {
+    "id": "axis",
+    "term": "Axis",
+    "category": "principle",
+    "synonyms": [
+      "central axis",
+      "main axis",
+      "axial line",
+      "processional axis"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "axial-symmetric",
+      "how": "If the drawn façade has a central axis (portal, dome or tower on the centre line), continue it through the depth of the plan: the main mass, dome and rear elevation stay centred on it."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "datum",
+    "term": "Datum",
+    "category": "principle",
+    "synonyms": [
+      "reference line",
+      "common line",
+      "datum line"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Keep shared heights continuous around the building: cornice, parapet, sill and string-course levels drawn on one elevation run round all developed elevations."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "rhythm",
+    "term": "Rhythm",
+    "category": "principle",
+    "synonyms": [
+      "cadence",
+      "beat",
+      "bay rhythm",
+      "pattern of bays"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Measure the drawn bay spacing and opening sizes and continue the same bay module along developed walls, centring the bays on each wall."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "repetition",
+    "term": "Repetition",
+    "category": "principle",
+    "synonyms": [
+      "repeated elements",
+      "module repeated"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Repeat drawn elements (arches, windows, fins, chhatris) at the same module; repeat symmetric elements by mirror or radial copies rather than redrawing them."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "hierarchy",
+    "term": "Hierarchy",
+    "category": "principle",
+    "synonyms": [
+      "importance",
+      "dominance",
+      "primary and secondary"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Keep the most important element (dome, portal, tower) the largest and most central; developed sides should be subordinate to the principal façade unless the design is equal on all sides."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "balance",
+    "term": "Balance",
+    "category": "principle",
+    "synonyms": [
+      "visual balance",
+      "equilibrium"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Where the design is asymmetric, balance a large mass with several smaller ones or a tower against a long low wing rather than forcing symmetry."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "proportion",
+    "term": "Proportion",
+    "category": "principle",
+    "synonyms": [
+      "ratio",
+      "proportions",
+      "harmonic proportion",
+      "golden ratio"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Use drawn or confirmed dimensions where available; label inferred depth, opening heights and dome proportions as assumptions for review."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "scale",
+    "term": "Scale",
+    "category": "principle",
+    "synonyms": [
+      "human scale",
+      "monumental scale",
+      "size relationship"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Hold storey heights and door sizes to human scale; monumental elements may be larger, but stairs, doors and parapets stay at human dimensions."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "threshold",
+    "term": "Threshold",
+    "category": "principle",
+    "synonyms": [
+      "architectural threshold",
+      "spatial threshold",
+      "entry threshold",
+      "threshold space"
+    ],
+    "related": [
+      "axis",
+      "spatial-continuity",
+      "courtyard"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "opening",
+      "how": "Create an opening in its host wall and compose the approach, door or portal and receiving space around it. Keep the route continuous across both sides."
+    },
+    "path": "native"
+  },
+  {
+    "id": "unity",
+    "term": "Unity",
+    "category": "principle",
+    "synonyms": [
+      "coherence",
+      "consistency",
+      "one language"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Use the same architectural language, materials and details on developed sides as on the drawn ones; avoid introducing foreign elements."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "harmony",
+    "term": "Harmony",
+    "category": "principle",
+    "synonyms": [
+      "agreement",
+      "fit"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Choose developed forms that share the drawn ones' shapes: the same arch type, dome profile and mouldings."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "contrast",
+    "term": "Contrast",
+    "category": "principle",
+    "synonyms": [
+      "opposition",
+      "juxtaposition"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Keep intended contrasts: a glazed volume against a solid one stays glazed when extended."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "emphasis",
+    "term": "Emphasis",
+    "category": "principle",
+    "synonyms": [
+      "focal point",
+      "accent"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Do not add competing focal elements on developed sides; the emphasised portal or dome stays unique unless repeated by design."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "symmetry",
+    "term": "Symmetry",
+    "category": "principle",
+    "synonyms": [
+      "mirror symmetry",
+      "bilateral symmetry",
+      "symmetrical"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "bilateral",
+      "how": "If the drawn façade is symmetric about its axis, keep developed elevations symmetric about theirs; a fourfold-symmetric monument repeats its principal elevation on every side."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "asymmetry",
+    "term": "Asymmetry",
+    "category": "principle",
+    "synonyms": [
+      "asymmetrical",
+      "irregular balance",
+      "informal balance"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "asymmetric",
+      "how": "Never mirror an intentionally asymmetric design; continue its offset masses and the direction of its movement into the developed sides."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "solid-and-void",
+    "term": "Solid and void",
+    "category": "principle",
+    "synonyms": [
+      "mass and opening",
+      "solid void",
+      "figure ground"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Hold the drawn ratio of opening to wall on developed sides; a heavily massed front should not be followed by fully glazed sides unless the design calls for it."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "spatial-continuity",
+    "term": "Spatial continuity",
+    "category": "principle",
+    "synonyms": [
+      "flowing space",
+      "continuity",
+      "open flow"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Continue curved and glazed envelopes around corners rather than ending them at the drawn façade's edge."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "additive-transformation",
+    "term": "Additive transformation",
+    "category": "principle",
+    "synonyms": [
+      "addition",
+      "adding volumes",
+      "additive form"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Develop wings, towers and pavilions as attached secondary masses subordinate to the main one."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "subtractive-transformation",
+    "term": "Subtractive transformation",
+    "category": "principle",
+    "synonyms": [
+      "subtraction",
+      "carving",
+      "cut away"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Express recesses, courtyards and loggias as voids cut from the main mass (recessed openings, courtyard ring, arcades)."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "dimensional-transformation",
+    "term": "Dimensional transformation",
+    "category": "principle",
+    "synonyms": [
+      "stretching",
+      "elongation",
+      "scaling"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Extend a drawn module in length or height rather than inventing a new one."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "modular-organisation",
+    "term": "Modular organisation",
+    "category": "principle",
+    "synonyms": [
+      "module",
+      "modular",
+      "modular grid"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Use the drawn bay as the module for plan depth and developed façades."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "centralised-organisation",
+    "term": "Centralised organisation",
+    "category": "principle",
+    "synonyms": [
+      "central plan",
+      "centralised plan",
+      "centralized"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "radial",
+      "how": "Centre the dome or main volume; place secondary elements radially or at the corners."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "linear-organisation",
+    "term": "Linear organisation",
+    "category": "principle",
+    "synonyms": [
+      "linear plan",
+      "series of spaces"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "linear",
+      "how": "Extend along the length; developed ends close the line."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "radial-organisation",
+    "term": "Radial organisation",
+    "category": "principle",
+    "synonyms": [
+      "radial plan",
+      "radiating",
+      "star plan"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "radial",
+      "how": "Repeat arms or elements by radial copies about the centre."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "clustered-organisation",
+    "term": "Clustered organisation",
+    "category": "principle",
+    "synonyms": [
+      "cluster",
+      "grouped forms",
+      "clustered"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "clustered",
+      "how": "Develop additional masses close to the existing ones, varied in size, without forcing alignment."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "grid-organisation",
+    "term": "Grid organisation",
+    "category": "principle",
+    "synonyms": [
+      "grid plan",
+      "structural grid",
+      "column grid"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Place columns, bays and openings on one grid continued from the drawn bays."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "courtyard-organisation",
+    "term": "Courtyard organisation",
+    "category": "principle",
+    "synonyms": [
+      "court plan",
+      "around a courtyard",
+      "introverted plan"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "courtyard",
+      "how": "Develop the rear as a courtyard: wings or arcades enclosing an open centre behind the principal mass."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "extruded-form",
+    "term": "Extruded form",
+    "category": "form",
+    "synonyms": [
+      "extrusion",
+      "prism",
+      "extruded volume"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "A storey's perimeter walls and slabs: the plan outline extruded by the storey height."
+    },
+    "path": "native"
+  },
+  {
+    "id": "interlocking-volumes",
+    "term": "Interlocking volumes",
+    "category": "form",
+    "synonyms": [
+      "interpenetrating volumes",
+      "interlocked masses"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "Overlapping perimeters on different storeys or an added loft mass that overlaps the main perimeter."
+    },
+    "path": "native"
+  },
+  {
+    "id": "intersecting-forms",
+    "term": "Intersecting forms",
+    "category": "form",
+    "synonyms": [
+      "colliding volumes",
+      "crossing forms"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "Loft forms set at angles to the main perimeter, crossing it; non-orthogonal perimeters."
+    },
+    "path": "form"
+  },
+  {
+    "id": "offset-volumes",
+    "term": "Offset volumes",
+    "category": "form",
+    "synonyms": [
+      "shifted volumes",
+      "staggered volumes",
+      "stacked boxes"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "Upper storeys with perimeters shifted from those below; overhanging parts become cantilevers."
+    },
+    "path": "native"
+  },
+  {
+    "id": "tapered-form",
+    "term": "Tapered form",
+    "category": "form",
+    "synonyms": [
+      "taper",
+      "tapering",
+      "battered"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A loft whose upper profiles are scaled down; or a tower with a smaller top radius."
+    },
+    "path": "form"
+  },
+  {
+    "id": "twisted-form",
+    "term": "Twisted form",
+    "category": "form",
+    "synonyms": [
+      "twisting tower",
+      "twist",
+      "rotating floors",
+      "helical"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A loft of the same floor outline rotated by equal increments at each profile; up to six profiles, Studio keeps vertices corresponding."
+    },
+    "path": "form"
+  },
+  {
+    "id": "folded-surface",
+    "term": "Folded surface",
+    "category": "form",
+    "synonyms": [
+      "folded plate",
+      "origami roof",
+      "pleated"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A loft with zig-zag profiles; folded roof lofts."
+    },
+    "path": "form"
+  },
+  {
+    "id": "terraced-massing",
+    "term": "Terraced massing",
+    "category": "form",
+    "synonyms": [
+      "stepped massing",
+      "terraces",
+      "stepped building",
+      "ziggurat-like"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "level",
+      "how": "Each storey's perimeter inside the one below; Studio roofs exposed parts as terraces. Plinth components for solid stepped bases."
+    },
+    "path": "native"
+  },
+  {
+    "id": "radial-form",
+    "term": "Radial form",
+    "category": "form",
+    "synonyms": [
+      "radiating form",
+      "rotational symmetry"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "composition": "radial",
+      "how": "Radial copies of components about a centre point; revolves for continuous forms."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "revolved-profile",
+    "term": "Revolved profile",
+    "category": "form",
+    "synonyms": [
+      "revolution",
+      "lathe",
+      "rotational form"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "revolve",
+      "how": "A revolve with centre, [radius, height] profile and sweep angle; domes and drums are revolved components."
+    },
+    "path": "form"
+  },
+  {
+    "id": "swept-profile",
+    "term": "Swept profile",
+    "category": "form",
+    "synonyms": [
+      "sweep",
+      "extruded along a path",
+      "ribbon"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "A sweep along a polyline, arc, Bézier or ellipse spine with width and height, optionally varying."
+    },
+    "path": "form"
+  },
+  {
+    "id": "lofted-envelope",
+    "term": "Lofted envelope",
+    "category": "form",
+    "synonyms": [
+      "loft",
+      "skinned form",
+      "transitioning section"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A loft through two to six corresponding profiles at rising elevations."
+    },
+    "path": "form"
+  },
+  {
+    "id": "ruled-surface",
+    "term": "Ruled surface",
+    "category": "form",
+    "synonyms": [
+      "hyperbolic paraboloid",
+      "hypar",
+      "ruled form"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A two-profile loft whose profiles are rotated or offset: straight lines join corresponding vertices."
+    },
+    "path": "form"
+  },
+  {
+    "id": "double-curved-surface",
+    "term": "Double-curved surface",
+    "category": "form",
+    "synonyms": [
+      "doubly curved",
+      "synclastic",
+      "anticlastic",
+      "compound curve"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "revolve",
+      "how": "A revolve (synclastic domes) or a multi-profile loft with curved outlines; curved-spline sweeps."
+    },
+    "path": "form"
+  },
+  {
+    "id": "freeform-shell",
+    "term": "Freeform shell",
+    "category": "form",
+    "synonyms": [
+      "blob",
+      "free-form roof",
+      "organic shell",
+      "sculptural shell"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "loft",
+      "how": "A loft with smooth curved profiles (role shell or roof); revolves for rounded parts."
+    },
+    "path": "form"
+  },
+  {
+    "id": "voronoi-pattern",
+    "term": "Voronoi pattern",
+    "category": "form",
+    "synonyms": [
+      "voronoi",
+      "cellular pattern",
+      "organic cells"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "A hex screen pattern",
+      "limitation": "Irregular Voronoi cells are not generated; screens use regular grid, diagonal, hex or star cells."
+    },
+    "path": "approximate"
+  },
+  {
+    "id": "tessellated-surface",
+    "term": "Tessellated surface",
+    "category": "form",
+    "synonyms": [
+      "tessellation",
+      "faceted surface",
+      "tiled facets"
+    ],
+    "geometry": {
+      "kind": "approximate",
+      "using": "Faceted domes, screens with regular cells, or folded lofts",
+      "limitation": "Arbitrary tiling of curved surfaces is not generated."
+    },
+    "path": "approximate"
+  },
+  {
+    "id": "modular-system",
+    "term": "Modular system",
+    "category": "form",
+    "synonyms": [
+      "prefabricated modules",
+      "repeated units",
+      "modular"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Repeat storeys (add_level copying a layout), repeated fins and identical components at a fixed module."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "mosque",
+    "term": "Mosque",
+    "category": "typology",
+    "synonyms": [
+      "masjid",
+      "jama masjid",
+      "friday mosque"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Prayer hall across the qibla side of a courtyard; dome over the mihrab bay; arcaded riwaqs; minarets at corners or the entrance."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "mausoleum",
+    "term": "Mausoleum",
+    "category": "typology",
+    "synonyms": [
+      "tomb",
+      "maqbara",
+      "rauza",
+      "memorial tomb"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Centralised mass on a plinth, equal façades on all sides, dome on drum, corner towers or chhatris."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "temple",
+    "term": "Temple",
+    "category": "typology",
+    "synonyms": [
+      "shrine",
+      "mandir",
+      "sanctuary"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Axial sequence from entrance to sanctum; heights rising or falling toward the sanctum."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "church",
+    "term": "Church",
+    "category": "typology",
+    "synonyms": [
+      "cathedral",
+      "basilica",
+      "chapel"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Long nave of repeated bays, cross axis at the transept, towers at the west front."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "palace",
+    "term": "Palace",
+    "category": "typology",
+    "synonyms": [
+      "mahal",
+      "royal residence"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Courtyards in sequence, a principal façade, pavilions at corners."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "fort",
+    "term": "Fort",
+    "category": "typology",
+    "synonyms": [
+      "fortress",
+      "citadel",
+      "qila",
+      "castle"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Thick perimeter walls with towers at corners, crenellated parapets, a monumental gate."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "school",
+    "term": "School",
+    "category": "typology",
+    "synonyms": [
+      "primary school",
+      "classroom block",
+      "educational building"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Classroom wings with corridors, a hall, courtyards or play spaces, generous windows."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "museum",
+    "term": "Museum",
+    "category": "typology",
+    "synonyms": [
+      "gallery",
+      "exhibition building"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Entrance hall and sequences of galleries; large solid walls with controlled openings."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "cultural-centre",
+    "term": "Cultural centre",
+    "category": "typology",
+    "synonyms": [
+      "cultural building",
+      "arts centre",
+      "performing arts centre",
+      "concert hall"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "A large hall volume with foyers and smaller rooms, expressive envelope."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "house",
+    "term": "House",
+    "category": "typology",
+    "synonyms": [
+      "residence",
+      "villa",
+      "home",
+      "bungalow"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Living spaces on the ground floor, bedrooms above or to one side, a roof suited to climate."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "apartment-block",
+    "term": "Apartment block",
+    "category": "typology",
+    "synonyms": [
+      "housing block",
+      "flats",
+      "residential building",
+      "multistorey housing"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Repeated storeys, stair cores, balconies in rhythm, a ground-floor entrance."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "office-tower",
+    "term": "Office tower",
+    "category": "typology",
+    "synonyms": [
+      "high-rise",
+      "skyscraper",
+      "tower block",
+      "commercial tower"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Podium, repeated floor plates with curtain walls, a crown."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "football-stadium",
+    "term": "Football stadium",
+    "category": "typology",
+    "synonyms": [
+      "football ground",
+      "soccer stadium",
+      "stadium"
+    ],
+    "relations": {
+      "contains": [
+        "seating-bowl",
+        "concourse",
+        "vomitory"
+      ]
+    },
+    "sources": [
+      "https://football-technology.fifa.com/innovation/stadium-guidelines/general-process-guidelines/design/stadium-bowl",
+      "https://www.access-board.gov/ada/"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Lay out the actual field and clearance first, then stepped seating blocks, under-stand circulation, vertical cores and a roof following the stands."
+    },
+    "check": "Count generated seats. Check views of the near touchline and separate concept routes for the public and teams.",
+    "limits": "Crowd safety, accessibility, evacuation and structural checks require specialist review.",
+    "path": "composition"
+  },
+  {
+    "id": "seating-bowl",
+    "term": "Seating bowl",
+    "category": "element",
+    "synonyms": [
+      "spectator bowl",
+      "tiered bowl",
+      "stadium bowl"
+    ],
+    "relations": {
+      "partOf": [
+        "football-stadium"
+      ],
+      "contains": [
+        "seating-block",
+        "vomitory"
+      ]
+    },
+    "sources": [
+      "https://football-technology.fifa.com/innovation/stadium-guidelines/general-process-guidelines/design/stadium-bowl",
+      "https://www.access-board.gov/ada/"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Arrange separate seating components around the viewing area; leave regular stepped access gaps and concourse connections. Give upper tiers an independent base and supporting structure."
+    },
+    "check": "Check front-row clearance, near-field sightlines, paths from blocks to circulation and positions for wheelchair users and companions.",
+    "path": "composition"
+  },
+  {
+    "id": "seating-block",
+    "term": "Seating block",
+    "category": "element",
+    "synonyms": [
+      "spectator seating block",
+      "tiered seating",
+      "stepped seat rows",
+      "raked seating"
+    ],
+    "relations": {
+      "partOf": [
+        "seating-bowl",
+        "cinema-auditorium",
+        "performing-arts-theatre"
+      ]
+    },
+    "sources": [
+      "https://football-technology.fifa.com/innovation/stadium-guidelines/general-process-guidelines/design/stadium-bowl",
+      "https://legacy.wbdg.org/space-types/auditorium",
+      "https://www.access-board.gov/ada/"
+    ],
+    "parameters": [
+      "rows",
+      "rowSpacing",
+      "stepHeight",
+      "seatSpacing",
+      "seatWidth",
+      "aisleWidth",
+      "ring",
+      "sweep"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "seating",
+      "preset": {
+        "width": 8,
+        "rows": 10,
+        "rowSpacing": 0.9,
+        "stepHeight": 0.27,
+        "aisleWidth": 0.6
+      }
+    },
+    "placement": "Keep the row fronts toward the viewing area. In a curved block, the plan anchor is the common viewing focus.",
+    "check": "Leave a clear path from row ends to the aisles. Inspect representative sightlines at low, middle and high rows.",
+    "limits": "Preset dimensions are illustrative. The primitive provides treads, chairs and edge clearance. Dedicated platforms, stairs, rails and portals remain separate model elements.",
+    "path": "component"
+  },
+  {
+    "id": "vomitory",
+    "term": "Vomitory",
+    "category": "element",
+    "synonyms": [
+      "vomitorium",
+      "stadium access tunnel",
+      "passage into the stands",
+      "concourse portal into seating"
+    ],
+    "relations": {
+      "partOf": [
+        "seating-bowl"
+      ],
+      "supports": [
+        "seating-block"
+      ]
+    },
+    "sources": [
+      "https://football-technology.fifa.com/innovation/stadium-guidelines/general-process-guidelines/design/stadium-bowl"
+    ],
+    "geometry": {
+      "kind": "native",
+      "element": "opening",
+      "how": "Align a through-opening in a stand enclosure, a break in the seating components and a passage from the concourse; add a stair where the levels differ."
+    },
+    "check": "Trace the route through the opening into the spectator aisle. Keep seating and solid slabs clear of that route.",
+    "path": "native"
+  },
+  {
+    "id": "concourse",
+    "term": "Concourse",
+    "category": "element",
+    "synonyms": [
+      "spectator circulation hall",
+      "stadium concourse",
+      "public circulation spine"
+    ],
+    "sources": [
+      "https://football-technology.fifa.com/innovation/stadium-guidelines/general-process-guidelines/design/stadium-bowl"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Connect occupied floor plates with public routes and passage openings, placing stairs, lifts and facilities where visitors can reach them."
+    },
+    "check": "Follow the public route through each junction and keep service access distinct where required by the brief.",
+    "path": "composition"
+  },
+  {
+    "id": "multiplex-cinema",
+    "term": "Multiplex cinema",
+    "category": "typology",
+    "synonyms": [
+      "movie theatre",
+      "multiscreen cinema",
+      "multiplex"
+    ],
+    "relations": {
+      "contains": [
+        "cinema-auditorium",
+        "concourse"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Group screening halls of different sizes around a public access spine. Model each room, its screen, stepped seating, entrance vestibule and service access separately."
+    },
+    "check": "Keep routes from the lobby to each hall continuous. Check for unwanted openings into screening rooms.",
+    "limits": "Acoustic separation and egress design require review beyond the geometry.",
+    "path": "composition"
+  },
+  {
+    "id": "cinema-auditorium",
+    "term": "Cinema auditorium",
+    "category": "element",
+    "synonyms": [
+      "screening room",
+      "screening hall",
+      "film auditorium"
+    ],
+    "relations": {
+      "partOf": [
+        "multiplex-cinema"
+      ],
+      "contains": [
+        "seating-block"
+      ]
+    },
+    "sources": [
+      "https://legacy.wbdg.org/space-types/auditorium",
+      "https://www.access-board.gov/ada/"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Place the screen at the low end of the seating. Use a straight or gently fanned seating block facing it, with row breaks for aisles and projection and acoustic elements."
+    },
+    "check": "Inspect sightlines to the lower screen edge and the view from side seats.",
+    "path": "composition"
+  },
+  {
+    "id": "performing-arts-theatre",
+    "term": "Performing arts theatre",
+    "category": "typology",
+    "synonyms": [
+      "stage theatre",
+      "live theatre",
+      "playhouse"
+    ],
+    "relations": {
+      "contains": [
+        "seating-block",
+        "proscenium",
+        "concourse"
+      ]
+    },
+    "sources": [
+      "https://legacy.wbdg.org/space-types/auditorium",
+      "https://www.access-board.gov/ada/"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Join the foyer to orchestra and balcony seating. Model the live stage, side wings and backstage route as their own volumes. Add stagehouse height where flying scenery is needed."
+    },
+    "check": "Inspect views of the stage from under the balcony. Trace performer and scenery routes separately from audience paths.",
+    "path": "composition"
+  },
+  {
+    "id": "proscenium",
+    "term": "Proscenium",
+    "category": "element",
+    "synonyms": [
+      "proscenium opening",
+      "proscenium arch",
+      "stage opening"
+    ],
+    "relations": {
+      "partOf": [
+        "performing-arts-theatre"
+      ]
+    },
+    "sources": [
+      "https://legacy.wbdg.org/space-types/auditorium"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "gateway",
+      "preset": {
+        "width": 14,
+        "span": 10,
+        "height": 8,
+        "springing": 6,
+        "depth": 0.6,
+        "arch": "flat"
+      }
+    },
+    "placement": "Centre on the stage line. Match the indicated head shape and leave clear space behind the frame for the performance.",
+    "path": "component"
+  },
+  {
+    "id": "airport-terminal",
+    "term": "Airport terminal",
+    "category": "typology",
+    "synonyms": [
+      "terminal building",
+      "aviation terminal",
+      "departure hall",
+      "concourse terminal"
+    ],
+    "relations": {
+      "contains": [
+        "concourse",
+        "truss",
+        "clerestory",
+        "vertical-core"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Separate landside check-in hall from airside pier/gate wings via a central processing zone; span the main hall with branching columns or long-span truss assemblies and continuous clerestory daylighting."
+    },
+    "check": "Verify clear axial flow from entry to concourse and unobstructed gate pier circulation.",
+    "limits": "Aviation security, baggage-handling and life-safety codes are jurisdiction-dependent and not certified here.",
+    "path": "composition"
+  },
+  {
+    "id": "railway-station",
+    "term": "Railway station",
+    "category": "typology",
+    "synonyms": [
+      "train station",
+      "rail terminal",
+      "transit station",
+      "train shed"
+    ],
+    "relations": {
+      "contains": [
+        "concourse",
+        "barrel-vault",
+        "truss",
+        "skybridge"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Pair a civic headhouse/concourse mass with parallel platform canopies or a wide vaulted train shed built via arched custom-section sweeps or pathArray trusses along the track axis."
+    },
+    "check": "Check platform clearances, over-track footbridge/underpass links, and daylight penetration.",
+    "path": "composition"
+  },
+  {
+    "id": "hospital",
+    "term": "Hospital",
+    "category": "typology",
+    "synonyms": [
+      "medical centre",
+      "clinic complex",
+      "healthcare building",
+      "ward block"
+    ],
+    "relations": {
+      "contains": [
+        "podium",
+        "courtyard",
+        "vertical-core",
+        "functional-zoning"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Place wide diagnostic/emergency podium levels below narrower ward wings arranged around landscaped light courts (`subtract: true`) so patient rooms receive daylight; anchor with distinct public and clinical vertical cores."
+    },
+    "check": "Check daylight court widths against wall height, ambulance canopy clearance, and separated service/public entries.",
+    "limits": "Clinical infection control, medical gases and healthcare codes vary by jurisdiction and are not certified.",
+    "path": "composition"
+  },
+  {
+    "id": "shopping-mall",
+    "term": "Shopping mall",
+    "category": "typology",
+    "synonyms": [
+      "retail galleria",
+      "shopping centre",
+      "atrium mall",
+      "commercial galleria"
+    ],
+    "relations": {
+      "contains": [
+        "atrium",
+        "concourse",
+        "skybridge",
+        "gridshell"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Stack multi-storey retail plates around continuous slab voids (`voids` / subtracted atrium masses), link opposing galleries with `bridge` sweeps, and top with a glazed gridshell or barrel skylight."
+    },
+    "check": "Ensure upper-level balconies and bridges align with atrium voids and stair/escalator arrivals.",
+    "path": "composition"
+  },
+  {
+    "id": "exhibition-pavilion",
+    "term": "Exhibition pavilion",
+    "category": "typology",
+    "synonyms": [
+      "expo pavilion",
+      "display pavilion",
+      "open pavilion"
+    ],
+    "relations": {
+      "contains": [
+        "shell-structure",
+        "cantilever",
+        "landscaped-plaza"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Compose an unobstructed display volume using a thin shell, hypar mesh, or branching canopy program with perimeter glazing and shaded external terraces."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "observation-tower",
+    "term": "Observation tower",
+    "category": "typology",
+    "synonyms": [
+      "viewing tower",
+      "lookout tower",
+      "spire tower"
+    ],
+    "relations": {
+      "contains": [
+        "exoskeleton",
+        "diagrid",
+        "vertical-core",
+        "plinth"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Combine a grounded public base/plinth, a central circulation core (lift + stair), a tapered/twisted structural shaft or exoskeleton via `programs`, and a wider glazed observation deck at the summit."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "mixed-use-complex",
+    "term": "Mixed-use complex",
+    "category": "typology",
+    "synonyms": [
+      "mixed use",
+      "hybrid building",
+      "podium tower"
+    ],
+    "relations": {
+      "contains": [
+        "podium",
+        "setback",
+        "vertical-core",
+        "landscaped-plaza"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Articulate the ground/podium levels for public porosity and distinct entries, set upper residential/office volumes back on landscaped roof terraces, and provide separate vertical cores per use."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "underground-space",
+    "term": "Underground space",
+    "category": "typology",
+    "synonyms": [
+      "subterranean",
+      "underground hall",
+      "sunken building",
+      "buried",
+      "earth-sheltered"
+    ],
+    "relations": {
+      "contains": [
+        "atrium",
+        "courtyard"
+      ]
+    },
+    "geometry": {
+      "kind": "composition",
+      "how": "Place subterranean storeys or forms using negative `offset` / excavated courtyard walls below a surface datum, linked upward via a prominent entrance pavilion, stair void, and top-lit skylight."
+    },
+    "check": "Check ramp/stair descent path from grade and daylight entry into lower levels.",
+    "path": "composition"
+  },
+  {
+    "id": "truss",
+    "term": "Structural truss",
+    "category": "element",
+    "synonyms": [
+      "roof truss",
+      "steel truss",
+      "warren truss",
+      "pratt truss",
+      "truss girder"
+    ],
+    "relations": {
+      "partOf": [
+        "airport-terminal",
+        "railway-station"
+      ]
+    },
+    "parameters": [
+      "length",
+      "span",
+      "height",
+      "depth",
+      "count",
+      "shape"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "truss",
+      "preset": {
+        "length": 16,
+        "span": 16,
+        "height": 1.8,
+        "depth": 1.2,
+        "count": 8,
+        "shape": "warren"
+      }
+    },
+    "check": "Check that trusses bear on columns or walls; structural sizing requires engineering analysis.",
+    "path": "component"
+  },
+  {
+    "id": "skybridge",
+    "term": "Skybridge",
+    "category": "element",
+    "synonyms": [
+      "pedestrian bridge",
+      "link bridge",
+      "elevated walkway",
+      "atrium bridge"
+    ],
+    "relations": {
+      "partOf": [
+        "shopping-mall",
+        "railway-station"
+      ]
+    },
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "Use a `bridge`-role sweep or boxed loft between wings at an upper storey datum, optionally glazed with side rails."
+    },
+    "check": "Ensure both ends meet occupied floor plates or openings at the same storey elevation.",
+    "path": "form"
+  },
+  {
+    "id": "branching-canopy",
+    "term": "Branching canopy",
+    "category": "contemporary",
+    "synonyms": [
+      "tree column",
+      "dendritic column",
+      "branching roof",
+      "canopy tree"
+    ],
+    "relations": {
+      "partOf": [
+        "airport-terminal"
+      ]
+    },
+    "geometry": {
+      "kind": "form",
+      "form": "sweep",
+      "how": "Define a single column-and-branch module in `programs.definitions` with 3D `sweep` arms (`elevations`) and radial/nested instances, then array across the hall."
+    },
+    "path": "form"
+  },
+  {
+    "id": "cable-net",
+    "term": "Suspended roof / cable net",
+    "category": "contemporary",
+    "synonyms": [
+      "cable roof",
+      "suspended canopy",
+      "tension roof",
+      "catenary roof"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "mesh",
+      "how": "Model a doubly curved catenary/saddle membrane via `mesh` or smooth `loft` (`thickness`, `openEnds: true`) suspended between expressed perimeter masts/rings."
+    },
+    "limits": "Pre-stress equilibrium and cable sizing require specialist structural engineering.",
+    "path": "form"
+  },
+  {
+    "id": "vertical-core",
+    "term": "Vertical core",
+    "category": "element",
+    "synonyms": [
+      "elevator core",
+      "lift core",
+      "stair core",
+      "service core"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "extrude",
+      "how": "Model as continuous aligned slab `voids` across all storeys paired with enclosing core walls or an `extrude` (`role: core`, `thickness`) shaft and `stairs`."
+    },
+    "path": "form"
+  },
+  {
+    "id": "mezzanine",
+    "term": "Mezzanine",
+    "category": "element",
+    "synonyms": [
+      "intermediate floor",
+      "gallery deck",
+      "balcony tier"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "extrude",
+      "how": "Place an upper-level floor plate covering part of the ground footprint with a `rail` sweep along the open edge and a stair connecting from below."
+    },
+    "path": "form"
+  },
+  {
+    "id": "daylighting",
+    "term": "Daylighting",
+    "category": "principle",
+    "synonyms": [
+      "natural light",
+      "top lighting",
+      "skylight",
+      "sawtooth roof",
+      "light well"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Consider court proportions, clerestories or glazed atrium roofs for deep floor plates, and shade exposed glazing. Assess daylight and glare for the actual site."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "cross-ventilation",
+    "term": "Cross-ventilation",
+    "category": "principle",
+    "synonyms": [
+      "natural ventilation",
+      "passive cooling",
+      "breezeway"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Consider operable openings on opposing or adjacent façades and assess the actual wind, room depth and obstructions before relying on cross-flow."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "stack-ventilation",
+    "term": "Stack ventilation",
+    "category": "principle",
+    "synonyms": [
+      "thermal chimney",
+      "solar chimney",
+      "buoyancy ventilation"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Include a high-level lantern, clerestory monitor, or atrium exhaust above occupied halls."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "solar-orientation",
+    "term": "Solar orientation & shading",
+    "category": "principle",
+    "synonyms": [
+      "sun control",
+      "passive solar",
+      "shading",
+      "climate-responsive"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Pair large glazed walls in warm climates with deep overhangs, pergolas, brise-soleil sweeps, or jaali screens."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "functional-zoning",
+    "term": "Functional zoning",
+    "category": "principle",
+    "synonyms": [
+      "spatial zoning",
+      "public private separation",
+      "service separation",
+      "circulation zoning"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Separate public concourses/foyers from quiet/back-of-house or clinical zones with dedicated entries and clear transitional thresholds."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "universal-access",
+    "term": "Universal accessibility",
+    "category": "principle",
+    "synonyms": [
+      "accessibility",
+      "accessible route",
+      "step-free access",
+      "wheelchair ramp"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Ensure ground entrances with `entrySteps` pair with an accessible ramp/level route, keep door approaches clear of columns, and include lift cores in multi-storey buildings. Compliance standards depend on local jurisdiction."
+    },
+    "path": "composition"
+  },
+  {
+    "id": "acoustic-baffle",
+    "term": "Acoustic baffle / canopy",
+    "category": "element",
+    "synonyms": [
+      "acoustic cloud",
+      "sound reflector",
+      "acoustic panel",
+      "baffle ceiling"
+    ],
+    "relations": {
+      "partOf": [
+        "cinema-auditorium",
+        "performing-arts-theatre"
+      ]
+    },
+    "parameters": [
+      "width",
+      "depth",
+      "height",
+      "count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "fixture",
+      "preset": {
+        "shape": "acoustic-baffle",
+        "width": 8,
+        "depth": 10,
+        "height": 0.45,
+        "count": 6
+      }
+    },
+    "limits": "Reverberation time (RT60) and acoustic isolation require specialist acoustic analysis.",
+    "path": "component"
+  },
+  {
+    "id": "ceiling-baffle-grid",
+    "term": "Ceiling baffle system",
+    "category": "element",
+    "synonyms": [
+      "slatted ceiling",
+      "ceiling fins",
+      "coffered ceiling"
+    ],
+    "geometry": {
+      "kind": "form",
+      "form": "extrude",
+      "how": "Create a single baffle profile in `programs.definitions` and repeat across the hall ceiling with `linear` or `surfaceArray` (`instanced: true`)."
+    },
+    "path": "form"
+  },
+  {
+    "id": "landscaped-plaza",
+    "term": "Landscaped plaza",
+    "category": "element",
+    "synonyms": [
+      "civic plaza",
+      "forecourt",
+      "terraced landscape",
+      "courtyard garden",
+      "paving terrace"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "landscape",
+      "preset": {
+        "shape": "paved-plaza",
+        "width": 14,
+        "depth": 10,
+        "height": 0.25
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "skylight",
+    "term": "Roof skylight / lantern",
+    "category": "element",
+    "synonyms": [
+      "roof monitor",
+      "glazed skylight",
+      "lantern roof",
+      "daylight lantern"
+    ],
+    "parameters": [
+      "width",
+      "length",
+      "height",
+      "count",
+      "shape"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "skylight",
+      "preset": {
+        "shape": "gable",
+        "width": 4,
+        "length": 8,
+        "height": 1.2,
+        "count": 4
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "accessible-ramp",
+    "term": "Accessible ramp",
+    "category": "element",
+    "synonyms": [
+      "wheelchair ramp",
+      "step-free ramp",
+      "sloped walkway"
+    ],
+    "parameters": [
+      "width",
+      "height",
+      "length",
+      "railing"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "ramp",
+      "preset": {
+        "width": 1.5,
+        "height": 0.9,
+        "length": 10.8,
+        "railing": true
+      }
+    },
+    "check": "Check ramp gradient and landings against local accessibility codes.",
+    "path": "component"
+  },
+  {
+    "id": "staircase-flight",
+    "term": "Parametric staircase",
+    "category": "element",
+    "synonyms": [
+      "feature stair",
+      "monumental stair",
+      "spiral stair",
+      "u-shaped stair"
+    ],
+    "parameters": [
+      "width",
+      "height",
+      "length",
+      "shape",
+      "railing"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "staircase",
+      "preset": {
+        "shape": "straight",
+        "width": 1.6,
+        "height": 3.2,
+        "length": 4.8,
+        "railing": true
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "classroom-furniture",
+    "term": "Classroom desk & chair cluster",
+    "category": "element",
+    "synonyms": [
+      "school desks",
+      "study desks",
+      "classroom seating",
+      "learning cluster"
+    ],
+    "parameters": [
+      "width",
+      "depth",
+      "height",
+      "count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "furniture",
+      "preset": {
+        "shape": "desk-chair",
+        "width": 1.2,
+        "depth": 0.7,
+        "height": 0.75,
+        "count": 4
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "library-shelving",
+    "term": "Library shelving / stacks",
+    "category": "element",
+    "synonyms": [
+      "bookstacks",
+      "bookshelves",
+      "archive shelving"
+    ],
+    "relations": {
+      "partOf": [
+        "public-library"
+      ]
+    },
+    "parameters": [
+      "width",
+      "depth",
+      "height",
+      "count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "furniture",
+      "preset": {
+        "shape": "bookshelf",
+        "width": 2.4,
+        "depth": 0.45,
+        "height": 2.1,
+        "count": 2
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "reception-desk",
+    "term": "Reception / ticketing counter",
+    "category": "element",
+    "synonyms": [
+      "front desk",
+      "concierge counter",
+      "ticketing desk",
+      "lobby counter"
+    ],
+    "parameters": [
+      "width",
+      "depth",
+      "height"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "furniture",
+      "preset": {
+        "shape": "reception-counter",
+        "width": 3.6,
+        "depth": 0.9,
+        "height": 1.05,
+        "count": 1
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "check-in-counter",
+    "term": "Check-in island",
+    "category": "element",
+    "synonyms": [
+      "check-in desks",
+      "airport counter",
+      "baggage drop counter"
+    ],
+    "relations": {
+      "partOf": [
+        "airport-terminal"
+      ]
+    },
+    "parameters": [
+      "width",
+      "depth",
+      "height",
+      "count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "fixture",
+      "preset": {
+        "shape": "check-in-island",
+        "width": 2.2,
+        "depth": 1.2,
+        "height": 1.15,
+        "count": 4
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "projection-screen",
+    "term": "Projection / display screen",
+    "category": "element",
+    "synonyms": [
+      "cinema screen",
+      "auditorium screen",
+      "lecture screen"
+    ],
+    "relations": {
+      "partOf": [
+        "cinema-auditorium"
+      ]
+    },
+    "parameters": [
+      "width",
+      "height",
+      "depth"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "fixture",
+      "preset": {
+        "shape": "screen",
+        "width": 10,
+        "depth": 0.4,
+        "height": 5.2,
+        "count": 1
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "pendant-lighting",
+    "term": "Pendant luminaire cluster",
+    "category": "element",
+    "synonyms": [
+      "hanging lights",
+      "pendant lights",
+      "chandelier cluster"
+    ],
+    "parameters": [
+      "width",
+      "depth",
+      "height",
+      "count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "fixture",
+      "preset": {
+        "shape": "pendant-light",
+        "width": 0.8,
+        "depth": 0.8,
+        "height": 1.8,
+        "count": 4
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "courtyard-tree",
+    "term": "Courtyard tree",
+    "category": "element",
+    "synonyms": [
+      "planted tree",
+      "shade tree",
+      "landscape tree"
+    ],
+    "parameters": [
+      "height",
+      "radius",
+      "count"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "landscape",
+      "preset": {
+        "shape": "tree",
+        "width": 3.6,
+        "depth": 3.6,
+        "height": 5.5,
+        "radius": 1.8,
+        "count": 1
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "water-basin",
+    "term": "Reflecting water basin",
+    "category": "element",
+    "synonyms": [
+      "water court",
+      "fountain pool",
+      "reflecting pool",
+      "water channel"
+    ],
+    "parameters": [
+      "width",
+      "depth",
+      "height"
+    ],
+    "geometry": {
+      "kind": "component",
+      "type": "landscape",
+      "preset": {
+        "shape": "water-basin",
+        "width": 8,
+        "depth": 4,
+        "height": 0.45,
+        "count": 1
+      }
+    },
+    "path": "component"
+  },
+  {
+    "id": "public-library",
+    "term": "Public library",
+    "category": "typology",
+    "synonyms": [
+      "library",
+      "library building",
+      "reading library",
+      "community library"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Stage entry, reading, collections, staff and service areas as spaces with circulation links; place furniture and equipment in the model without blocking doors or routes."
+    },
+    "check": "Trace the public route from entrance to reading areas and check staff and collection access separately.",
+    "limits": "The required spaces, storage, environmental controls and accessible clearances depend on the brief and applicable local requirements.",
+    "path": "composition"
+  },
+  {
+    "id": "human-clearance",
+    "term": "Human clearance",
+    "category": "principle",
+    "synonyms": [
+      "anthropometry",
+      "body clearance",
+      "furniture clearance",
+      "turning space"
+    ],
+    "sources": [
+      "https://www.access-board.gov/ada/"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Place furniture and equipment at the requested dimensions, retain clear approach areas, and check the route between door openings and occupied spaces."
+    },
+    "check": "Review clear approaches and turning locations against the actual brief and applicable local requirements.",
+    "limits": "Body dimensions and accessibility requirements vary by users and jurisdiction; no compliance is established by this conceptual check.",
+    "path": "composition"
+  },
+  {
+    "id": "acoustic-separation",
+    "term": "Acoustic separation",
+    "category": "principle",
+    "synonyms": [
+      "noise isolation",
+      "acoustic buffer",
+      "sound isolation",
+      "quiet rooms"
+    ],
+    "sources": [
+      "https://legacy.wbdg.org/space-types/auditorium"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Place a buffer or vestibule between incompatible spaces, enclose rooms with walls and openings, and avoid routing noisy circulation through quiet rooms."
+    },
+    "check": "Inspect adjacency, intervening partitions and openings between the noisy and quiet spaces.",
+    "limits": "Geometry alone does not establish sound isolation, reverberation performance or regulatory compliance.",
+    "path": "composition"
+  },
+  {
+    "id": "equipment-access",
+    "term": "Equipment access",
+    "category": "principle",
+    "synonyms": [
+      "maintenance clearance",
+      "equipment maintenance",
+      "service access",
+      "plant access"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Represent the equipment and its access route as separate spaces or fixtures, with door openings and an unobstructed approach from the service circulation."
+    },
+    "check": "Inspect whether the equipment can be approached and removed through the modelled openings.",
+    "limits": "Clearance depends on the specified equipment, safe-work requirements and local rules; do not assume a generic value.",
+    "path": "composition"
+  },
+  {
+    "id": "circulation-continuity",
+    "term": "Circulation continuity",
+    "category": "principle",
+    "synonyms": [
+      "continuous route",
+      "connected route",
+      "accessible path",
+      "arrival sequence"
+    ],
+    "sources": [
+      "https://www.access-board.gov/ada/"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Stage the route and room adjacencies in the spatial program, then connect them with openings, circulation areas and vertical elements in the construction plan."
+    },
+    "check": "Trace each intended route through doors and between levels; report unmodelled or obstructed connections.",
+    "limits": "A geometric route check is not an evacuation, fire-safety or accessibility certification.",
+    "path": "composition"
+  },
+  {
+    "id": "drawing-annotation",
+    "term": "Drawing annotation",
+    "category": "principle",
+    "synonyms": [
+      "drawing scale",
+      "dimension annotation",
+      "drawing title block",
+      "sheet scale"
+    ],
+    "geometry": {
+      "kind": "composition",
+      "how": "Place drawing views and confirmed labels in the presentation sheet; keep scale and dimensions editable and omit values not established by the model or brief."
+    },
+    "check": "Compare each displayed dimension and scale with its source and identify conceptual or unverified drawings.",
+    "limits": "A presentation sheet does not replace checked construction documents.",
+    "path": "composition"
+  },
+  {
+    "id": "tadao-ando",
+    "term": "Tadao Ando",
+    "category": "architectural-reference",
+    "synonyms": [
+      "Ando concrete architecture",
+      "Tadao Andō"
+    ],
+    "related": [
+      "courtyard",
+      "clerestory",
+      "threshold"
+    ],
+    "sources": [
+      "https://www.pritzkerprize.com/biography-tadao-ando"
+    ],
+    "placement": "Model the entrance turn and light slot as actual walls and openings. Review the approach and the occupied room in section.",
+    "limits": "Reference for original design work. Studio does not attribute generated work to the architect or reproduce a specific building.",
+    "path": "advisory"
+  },
+  {
+    "id": "balkrishna-doshi",
+    "term": "Balkrishna Doshi",
+    "category": "architectural-reference",
+    "synonyms": [
+      "B V Doshi",
+      "Balkrishna Vithaldas Doshi"
+    ],
+    "related": [
+      "courtyard",
+      "vault",
+      "plinth"
+    ],
+    "sources": [
+      "https://www.pritzkerprize.com/laureates/balkrishna-doshi"
+    ],
+    "placement": "Link repeated space modules through shaded shared thresholds and courts. Show access and transitions from public to private.",
+    "limits": "Reference for original design work. Studio does not attribute generated work to the architect or reproduce a specific building.",
+    "path": "advisory"
+  },
+  {
+    "id": "frei-otto",
+    "term": "Frei Otto",
+    "category": "architectural-reference",
+    "synonyms": [
+      "Otto tensile architecture"
+    ],
+    "related": [
+      "tensile-membrane",
+      "gridshell",
+      "space-frame"
+    ],
+    "sources": [
+      "https://www.pritzkerprize.com/laureates/frei-otto"
+    ],
+    "placement": "Place the mast and anchor geometry before shaping a bounded membrane or lattice. Record the envelope as conceptual without form-finding analysis.",
+    "limits": "Reference for original design work. Studio does not attribute generated work to the architect or reproduce a specific building.",
+    "path": "advisory"
+  },
+  {
+    "id": "glenn-murcutt",
+    "term": "Glenn Murcutt",
+    "category": "architectural-reference",
+    "synonyms": [
+      "Murcutt architecture"
+    ],
+    "related": [
+      "overhang",
+      "louvers",
+      "cross-ventilation"
+    ],
+    "sources": [
+      "https://www.pritzkerprize.com/node/248"
+    ],
+    "placement": "Resolve a raised floor, roof edge and screened openings against the supplied site before adding secondary detail.",
+    "limits": "Reference for original design work. Studio does not attribute generated work to the architect or reproduce a specific building.",
+    "path": "advisory"
+  }
+]

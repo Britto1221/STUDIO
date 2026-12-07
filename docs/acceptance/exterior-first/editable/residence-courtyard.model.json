@@ -1,0 +1,2129 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      0,
+      0
+    ],
+    [
+      12,
+      0
+    ],
+    [
+      12,
+      9
+    ],
+    [
+      0,
+      9
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        12,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 3,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        12,
+        0
+      ],
+      "b": [
+        12,
+        9
+      ],
+      "thickness": 0.3,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        12,
+        9
+      ],
+      "b": [
+        0,
+        9
+      ],
+      "thickness": 0.3,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        0,
+        9
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-5",
+      "a": [
+        6,
+        0
+      ],
+      "b": [
+        6,
+        5
+      ],
+      "thickness": 0.12,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-6",
+      "a": [
+        0.15,
+        5.5
+      ],
+      "b": [
+        6,
+        5.5
+      ],
+      "thickness": 0.12,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-7",
+      "a": [
+        0,
+        5.5
+      ],
+      "b": [
+        0.15,
+        5.5
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-8",
+      "a": [
+        6,
+        5
+      ],
+      "b": [
+        6,
+        9
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-9",
+      "a": [
+        6,
+        5.5
+      ],
+      "b": [
+        12,
+        5.5
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-10",
+      "a": [
+        3.4,
+        1.8
+      ],
+      "b": [
+        5.9,
+        1.8
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-11",
+      "a": [
+        5.9,
+        1.8
+      ],
+      "b": [
+        5.9,
+        4.8
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-12",
+      "a": [
+        5.9,
+        4.8
+      ],
+      "b": [
+        3.4,
+        4.8
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-13",
+      "a": [
+        3.4,
+        4.8
+      ],
+      "b": [
+        3.4,
+        1.8
+      ],
+      "thickness": 0.18,
+      "height": 3,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        12,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "observed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-2",
+      "a": [
+        12,
+        0
+      ],
+      "b": [
+        12,
+        9
+      ],
+      "thickness": 0.3,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-3",
+      "a": [
+        12,
+        9
+      ],
+      "b": [
+        0,
+        9
+      ],
+      "thickness": 0.3,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-4",
+      "a": [
+        0,
+        9
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-5",
+      "a": [
+        6,
+        0
+      ],
+      "b": [
+        6,
+        5.9
+      ],
+      "thickness": 0.18,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-6",
+      "a": [
+        0,
+        5.9
+      ],
+      "b": [
+        12,
+        5.9
+      ],
+      "thickness": 0.18,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-7",
+      "a": [
+        3.4,
+        0
+      ],
+      "b": [
+        3.4,
+        3.25
+      ],
+      "thickness": 0.18,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-8",
+      "a": [
+        0,
+        3.25
+      ],
+      "b": [
+        3.4,
+        3.25
+      ],
+      "thickness": 0.18,
+      "height": 2.9,
+      "base": 3,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 1.2,
+      "width": 1.6,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 4.7,
+      "width": 1.1,
+      "height": 2.3,
+      "sill": 0,
+      "assembly": "solid",
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 8.6,
+      "width": 2,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-2-opening-1",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 2.5,
+      "width": 1.4,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-2-opening-2",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 6,
+      "width": 1.4,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "door",
+      "offset": 4.05,
+      "width": 1.2,
+      "height": 2.4,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-2",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 7.5,
+      "width": 2,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 3,
+      "width": 1.4,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-4-opening-2",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 6.2,
+      "width": 1,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "door",
+      "offset": 1.6,
+      "width": 1.15,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-6-opening-1",
+      "wallId": "level-1-wall-6",
+      "kind": "door",
+      "offset": 3.6,
+      "width": 0.9,
+      "height": 2.1,
+      "sill": 0,
+      "assembly": "solid",
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-8-opening-1",
+      "wallId": "level-1-wall-8",
+      "kind": "door",
+      "offset": 2.45,
+      "width": 1.1,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-9-opening-1",
+      "wallId": "level-1-wall-9",
+      "kind": "door",
+      "offset": 2.2,
+      "width": 1.3,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-10-opening-1",
+      "wallId": "level-1-wall-10",
+      "kind": "door",
+      "offset": 0.65,
+      "width": 1.2,
+      "height": 2.1,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-2-wall-1-opening-1",
+      "wallId": "level-2-wall-1",
+      "kind": "window",
+      "offset": 1.3,
+      "width": 1.4,
+      "height": 1.3,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-2",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-2-wall-1-opening-2",
+      "wallId": "level-2-wall-1",
+      "kind": "window",
+      "offset": 5.3,
+      "width": 1.4,
+      "height": 1.3,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-2",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-2-wall-1-opening-3",
+      "wallId": "level-2-wall-1",
+      "kind": "window",
+      "offset": 9.3,
+      "width": 1.4,
+      "height": 1.3,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-2",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-2-wall-2-opening-1",
+      "wallId": "level-2-wall-2",
+      "kind": "window",
+      "offset": 3.8,
+      "width": 1.2,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-2",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-2-wall-3-opening-1",
+      "wallId": "level-2-wall-3",
+      "kind": "door",
+      "offset": 4.5,
+      "width": 1.8,
+      "height": 2.2,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-2",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-2-wall-3-opening-2",
+      "wallId": "level-2-wall-3",
+      "kind": "window",
+      "offset": 8.5,
+      "width": 1.4,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-2",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-2-wall-4-opening-1",
+      "wallId": "level-2-wall-4",
+      "kind": "window",
+      "offset": 3.8,
+      "width": 1.2,
+      "height": 1.5,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-2",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-2-wall-6-opening-1",
+      "wallId": "level-2-wall-6",
+      "kind": "door",
+      "offset": 7.8,
+      "width": 1.1,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-2",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-2-wall-8-opening-1",
+      "wallId": "level-2-wall-8",
+      "kind": "door",
+      "offset": 1.9,
+      "width": 1,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-2",
+      "provenance": "inferred"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Porch canopy",
+      "role": "canopy",
+      "base": 2.76,
+      "provenance": "observed",
+      "assemblyId": "assembly-3",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            4.3,
+            -0.9
+          ],
+          [
+            7.7,
+            -0.9
+          ]
+        ]
+      },
+      "width": 2,
+      "height": 0.24
+    },
+    {
+      "id": "form-2",
+      "label": "Rear balcony slab",
+      "role": "balcony",
+      "base": 3,
+      "levelId": "level-2",
+      "provenance": "inferred",
+      "assemblyId": "assembly-4",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            3.2,
+            9.75
+          ],
+          [
+            8.8,
+            9.75
+          ]
+        ]
+      },
+      "width": 1.5,
+      "height": 0.2
+    },
+    {
+      "id": "form-3",
+      "label": "Rear balcony rail",
+      "role": "rail",
+      "base": 3.2,
+      "provenance": "inferred",
+      "assemblyId": "assembly-4",
+      "restsOn": "form-2",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            3.2,
+            10.45
+          ],
+          [
+            8.8,
+            10.45
+          ]
+        ]
+      },
+      "width": 0.05,
+      "height": 1
+    },
+    {
+      "id": "form-4",
+      "label": "Courtyard roof wing 1",
+      "role": "roof",
+      "base": 5.72,
+      "provenance": "inferred",
+      "kind": "extrude",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          1.8
+        ],
+        [
+          0,
+          1.8
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "form-5",
+      "label": "Courtyard roof wing 2",
+      "role": "roof",
+      "base": 5.72,
+      "provenance": "inferred",
+      "kind": "extrude",
+      "outline": [
+        [
+          0,
+          4.8
+        ],
+        [
+          12,
+          4.8
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          0,
+          9
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "form-6",
+      "label": "Courtyard roof wing 3",
+      "role": "roof",
+      "base": 5.72,
+      "provenance": "inferred",
+      "kind": "extrude",
+      "outline": [
+        [
+          0,
+          1.8
+        ],
+        [
+          3.4,
+          1.8
+        ],
+        [
+          3.4,
+          4.8
+        ],
+        [
+          0,
+          4.8
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "form-7",
+      "label": "Courtyard roof wing 4",
+      "role": "roof",
+      "base": 5.72,
+      "provenance": "inferred",
+      "kind": "extrude",
+      "outline": [
+        [
+          5.9,
+          1.8
+        ],
+        [
+          12,
+          1.8
+        ],
+        [
+          12,
+          4.8
+        ],
+        [
+          5.9,
+          4.8
+        ]
+      ],
+      "height": 0.18
+    },
+    {
+      "id": "component-1",
+      "label": "Chimney",
+      "role": "tower",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "assemblyId": "assembly-5",
+      "kind": "component",
+      "center": [
+        10.4,
+        6.2
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "tower",
+        "radius": 0.5,
+        "topRadius": 0.5,
+        "height": 9.6,
+        "sides": 4,
+        "cap": "flat",
+        "capHeight": 0.15
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Front plinth",
+      "role": "plinth",
+      "base": -0.45,
+      "provenance": "inferred",
+      "assemblyId": "assembly-1",
+      "kind": "component",
+      "center": [
+        6,
+        4.5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "plinth",
+        "width": 12.4,
+        "depth": 9.4,
+        "steps": 1,
+        "stepHeight": 0.45,
+        "inset": 0,
+        "plan": "rectangle"
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "Eaves cornice",
+      "role": "ornament",
+      "base": 5.6,
+      "provenance": "inferred",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        6,
+        4.5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "moulding",
+        "outline": [
+          [
+            -6.15,
+            -4.65
+          ],
+          [
+            6.15,
+            -4.65
+          ],
+          [
+            6.15,
+            4.65
+          ],
+          [
+            -6.15,
+            4.65
+          ]
+        ],
+        "profile": "cornice",
+        "size": 0.3
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "Study desk",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        3.5,
+        4.3
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "desk-chair",
+        "width": 1.4,
+        "depth": 0.65,
+        "height": 0.74,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "Study bookcase",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        0.65,
+        2.2
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.9,
+        "depth": 0.32,
+        "height": 2.1,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "Primary bed",
+      "role": "fixture",
+      "base": 3,
+      "levelId": "level-2",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        8.6,
+        4.5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bed",
+        "width": 1.65,
+        "depth": 2.1,
+        "height": 1,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-7",
+      "label": "Garden shade trees",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        10,
+        12
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.6,
+        "height": 4,
+        "radius": 1.3,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-8",
+      "label": "Courtyard olive",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        4.05,
+        3.3
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 1.3,
+        "depth": 1.3,
+        "height": 3.4,
+        "radius": 0.62,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-9",
+      "label": "Courtyard water basin",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        5.25,
+        3.25
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "water-basin",
+        "width": 0.6,
+        "depth": 1.5,
+        "height": 0.24,
+        "count": 1
+      }
+    },
+    {
+      "id": "interior-room-1-table-group-1",
+      "label": "Dining table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        8.600000000000001,
+        2.5999999999999996
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.45,
+        "depth": 0.76,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-1-lounge-chair-1",
+      "label": "Lounge chair",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        10.600000000000003,
+        2.5999999999999996
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "lounge-chair",
+        "width": 0.89,
+        "depth": 1.05,
+        "height": 1.03
+      }
+    },
+    {
+      "id": "interior-room-2-kitchen-run-1",
+      "label": "Sink, hob and cabinetry",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        9.800000000000002,
+        8.500000000000002
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "kitchen-run",
+        "width": 2.4,
+        "depth": 0.62,
+        "height": 0.91
+      }
+    },
+    {
+      "id": "interior-room-4-wc-1",
+      "label": "Water closet",
+      "kind": "component",
+      "role": "fixture",
+      "base": 3,
+      "levelId": "level-2",
+      "provenance": "proposed",
+      "center": [
+        0.6000000000000001,
+        0.6000000000000001
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "wc",
+        "width": 0.41,
+        "depth": 0.69,
+        "height": 0.81
+      }
+    },
+    {
+      "id": "interior-room-4-washbasin-1",
+      "label": "Washbasin",
+      "kind": "component",
+      "role": "fixture",
+      "base": 3,
+      "levelId": "level-2",
+      "provenance": "proposed",
+      "center": [
+        2.5999999999999996,
+        0.6000000000000001
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "washbasin",
+        "width": 0.56,
+        "depth": 0.45,
+        "height": 0.86
+      }
+    }
+  ],
+  "design": {
+    "typology": "Detached family house",
+    "composition": "bilateral",
+    "primary": "House",
+    "styles": [
+      "contemporary"
+    ],
+    "principles": [
+      "courtyard-organisation",
+      "threshold",
+      "solid-and-void"
+    ],
+    "intent": "A two-storey stone courtyard house organized around an open planted court. Living and dining spaces open to the garden; bedrooms remain upstairs behind a shaded loggia.",
+    "precedents": [
+      {
+        "id": "iim-ahmedabad",
+        "name": "Indian Institute of Management Ahmedabad building",
+        "wikidata": "Q128800442"
+      },
+      {
+        "id": "villa-savoye",
+        "name": "Villa Savoye",
+        "wikidata": "Q940746"
+      },
+      {
+        "id": "lotus-temple",
+        "name": "Lotus Temple",
+        "wikidata": "Q940843"
+      }
+    ]
+  },
+  "facade": {
+    "plinth": 0.6,
+    "cornice": "none",
+    "provenance": "proposed"
+  },
+  "assemblies": [
+    {
+      "id": "assembly-1",
+      "label": "House",
+      "role": "primary-mass"
+    },
+    {
+      "id": "assembly-2",
+      "label": "Roof",
+      "parentId": "assembly-1",
+      "role": "roof-system"
+    },
+    {
+      "id": "assembly-3",
+      "label": "Porch",
+      "parentId": "assembly-1",
+      "role": "circulation"
+    },
+    {
+      "id": "assembly-4",
+      "label": "Rear balcony",
+      "parentId": "assembly-1",
+      "role": "secondary-mass"
+    },
+    {
+      "id": "assembly-5",
+      "label": "Chimney",
+      "parentId": "assembly-1",
+      "role": "vertical-element"
+    },
+    {
+      "id": "assembly-6",
+      "label": "Garden",
+      "role": "landscape"
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "none",
+    "pitchDeg": 0,
+    "material": "limestone",
+    "outline": [
+      [
+        0,
+        0
+      ],
+      [
+        12,
+        0
+      ],
+      [
+        12,
+        9
+      ],
+      [
+        0,
+        9
+      ]
+    ]
+  },
+  "materials": {
+    "floor": "#b89a76",
+    "walls": "#ece4d6",
+    "ceiling": "#f2eee7",
+    "roof": "#4a4d52"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Ground floor",
+      "base": 0,
+      "height": 3
+    },
+    {
+      "id": "level-2",
+      "name": "Upper floor",
+      "base": 3,
+      "height": 2.9
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Ground floor floor plate",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          0,
+          9
+        ]
+      ],
+      "holes": [
+        [
+          [
+            3.4,
+            1.8
+          ],
+          [
+            5.9,
+            1.8
+          ],
+          [
+            5.9,
+            4.8
+          ],
+          [
+            3.4,
+            4.8
+          ]
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.25,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-slab",
+      "spaceId": "level-2-slab",
+      "label": "Upper floor floor plate and terrace",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          0,
+          9
+        ]
+      ],
+      "holes": [
+        [
+          [
+            1.2,
+            6
+          ],
+          [
+            5.4,
+            6
+          ],
+          [
+            5.4,
+            7.2
+          ],
+          [
+            1.2,
+            7.2
+          ]
+        ],
+        [
+          [
+            3.4,
+            1.8
+          ],
+          [
+            5.9,
+            1.8
+          ],
+          [
+            5.9,
+            4.8
+          ],
+          [
+            3.4,
+            4.8
+          ]
+        ]
+      ],
+      "base": 3,
+      "thickness": 0.22,
+      "provenance": "inferred",
+      "levelId": "level-2"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "open-courtyard",
+      "label": "Open planted courtyard",
+      "outline": [
+        [
+          3.4,
+          1.8
+        ],
+        [
+          5.9,
+          1.8
+        ],
+        [
+          5.9,
+          4.8
+        ],
+        [
+          3.4,
+          4.8
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-2",
+      "spaceId": "arrival-court",
+      "label": "Stone arrival court",
+      "outline": [
+        [
+          2,
+          -6
+        ],
+        [
+          10,
+          -6
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-1",
+      "label": "Living room",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "living",
+      "outline": [
+        [
+          6,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          6,
+          5.5
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-2",
+        "level-1-wall-9",
+        "level-1-wall-8",
+        "level-1-wall-5"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-2",
+      "label": "Kitchen",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "kitchen",
+      "outline": [
+        [
+          6,
+          5.5
+        ],
+        [
+          12,
+          5.5
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          6,
+          9
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-9",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-8"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-3",
+      "label": "Primary bedroom",
+      "levelId": "level-2",
+      "slabId": "level-2-slab",
+      "programSpaceId": "primary-bed",
+      "outline": [
+        [
+          6,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          5.9
+        ],
+        [
+          6,
+          5.9
+        ]
+      ],
+      "wallIds": [
+        "level-2-wall-1",
+        "level-2-wall-2",
+        "level-2-wall-6",
+        "level-2-wall-5"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-4",
+      "label": "Bathroom",
+      "levelId": "level-2",
+      "slabId": "level-2-slab",
+      "programSpaceId": "bathroom",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          3.4,
+          0
+        ],
+        [
+          3.4,
+          3.25
+        ],
+        [
+          0,
+          3.25
+        ]
+      ],
+      "wallIds": [
+        "level-2-wall-1",
+        "level-2-wall-7",
+        "level-2-wall-8",
+        "level-2-wall-4"
+      ],
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [
+    {
+      "id": "stair-1",
+      "label": "Main stair",
+      "path": [
+        [
+          1.4,
+          6.6
+        ],
+        [
+          5.1,
+          6.6
+        ]
+      ],
+      "width": 1,
+      "base": 0,
+      "top": 3,
+      "provenance": "inferred",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    },
+    {
+      "id": "level-1-wall-1-opening-2-steps",
+      "label": "Entrance steps",
+      "path": [
+        [
+          5.25,
+          -1.3499999999999999
+        ],
+        [
+          5.25,
+          -0.15
+        ]
+      ],
+      "width": 1.1,
+      "base": -0.45,
+      "top": 0,
+      "provenance": "observed",
+      "toLevelId": "level-1"
+    }
+  ],
+  "pergolas": [
+    {
+      "id": "pergola-1",
+      "label": "Garden pergola",
+      "path": [
+        [
+          13.9,
+          1.5
+        ],
+        [
+          13.9,
+          7.5
+        ]
+      ],
+      "width": 2.8,
+      "height": 2.5,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    }
+  ],
+  "columns": [
+    {
+      "id": "column-1",
+      "at": [
+        4.6,
+        -1.6
+      ],
+      "radius": 0.11,
+      "base": 0,
+      "height": 3,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "column-2",
+      "at": [
+        7.4,
+        -1.6
+      ],
+      "radius": 0.11,
+      "base": 0,
+      "height": 3,
+      "provenance": "observed",
+      "levelId": "level-1"
+    }
+  ],
+  "facades": [
+    {
+      "side": "front",
+      "description": "Front elevation: door, porch, three upper windows, gable roof, chimney.",
+      "source": 0,
+      "provenance": "observed"
+    }
+  ],
+  "elementMaterials": [
+    {
+      "elementId": "form-1",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "form-4",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "form-5",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "form-6",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "form-7",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "component-1",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "component-2",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "component-3",
+      "material": "plaster",
+      "color": "#f4f1ea"
+    },
+    {
+      "elementId": "component-8",
+      "material": "grass",
+      "color": "#68754e"
+    },
+    {
+      "elementId": "component-9",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "grass",
+      "color": "#68754e"
+    },
+    {
+      "elementId": "site-area-2",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    }
+  ],
+  "sourceLinks": [
+    {
+      "elementId": "level-1-wall-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2-steps",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-2-wall-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-2",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-3",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "column-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "column-2",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "form-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    }
+  ],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2-steps",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-8-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-9-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-10",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-10-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-11",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-12",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-13",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-2",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-3",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-2-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-2-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-6-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-8-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "column-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "column-2",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "pergola-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

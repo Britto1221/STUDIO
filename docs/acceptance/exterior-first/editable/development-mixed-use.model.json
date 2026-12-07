@@ -1,0 +1,1444 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -20,
+      -14
+    ],
+    [
+      20,
+      -14
+    ],
+    [
+      20,
+      14
+    ],
+    [
+      -20,
+      14
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -20,
+        -14
+      ],
+      "b": [
+        20,
+        -14
+      ],
+      "thickness": 0.35,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        20,
+        -14
+      ],
+      "b": [
+        20,
+        14
+      ],
+      "thickness": 0.35,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        20,
+        14
+      ],
+      "b": [
+        -20,
+        14
+      ],
+      "thickness": 0.35,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        -20,
+        14
+      ],
+      "b": [
+        -20,
+        -14
+      ],
+      "thickness": 0.35,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-1",
+      "a": [
+        -18,
+        -12
+      ],
+      "b": [
+        18,
+        -12
+      ],
+      "thickness": 0.35,
+      "height": 4.2,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-2",
+      "a": [
+        18,
+        -12
+      ],
+      "b": [
+        18,
+        12
+      ],
+      "thickness": 0.35,
+      "height": 4.2,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-3",
+      "a": [
+        18,
+        12
+      ],
+      "b": [
+        -18,
+        12
+      ],
+      "thickness": 0.35,
+      "height": 4.2,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-4",
+      "a": [
+        -18,
+        12
+      ],
+      "b": [
+        -18,
+        -12
+      ],
+      "thickness": 0.35,
+      "height": 4.2,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 18.4,
+      "width": 3.2,
+      "height": 3.3,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Residential Tower West",
+      "role": "tower",
+      "base": 9,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16,
+          -9
+        ],
+        [
+          -4,
+          -9
+        ],
+        [
+          -4,
+          9
+        ],
+        [
+          -16,
+          9
+        ]
+      ],
+      "height": 28,
+      "taper": 0.9
+    },
+    {
+      "id": "form-2",
+      "label": "Office Tower East",
+      "role": "tower",
+      "base": 9,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          4,
+          -9
+        ],
+        [
+          16,
+          -9
+        ],
+        [
+          16,
+          9
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "height": 34,
+      "twist": 20
+    },
+    {
+      "id": "form-3",
+      "label": "Skygarden Link Bridge",
+      "role": "bridge",
+      "base": 24.8,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -5,
+          -3
+        ],
+        [
+          5,
+          -3
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          -5,
+          3
+        ]
+      ],
+      "height": 3.2
+    },
+    {
+      "id": "form-4",
+      "label": "Retail arrival forecourt",
+      "role": "landscape",
+      "base": -0.1,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -10,
+          -23
+        ],
+        [
+          10,
+          -23
+        ],
+        [
+          10,
+          -14
+        ],
+        [
+          -10,
+          -14
+        ]
+      ],
+      "height": 0.1
+    },
+    {
+      "id": "form-5",
+      "label": "Residential tower west spandrel band 1",
+      "role": "custom",
+      "base": 13,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-6",
+      "label": "Residential tower west spandrel band 2",
+      "role": "custom",
+      "base": 17,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-7",
+      "label": "Residential tower west spandrel band 3",
+      "role": "custom",
+      "base": 21,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-8",
+      "label": "Residential tower west spandrel band 4",
+      "role": "custom",
+      "base": 25,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-9",
+      "label": "Residential tower west spandrel band 5",
+      "role": "custom",
+      "base": 29,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-10",
+      "label": "Residential tower west spandrel band 6",
+      "role": "custom",
+      "base": 33,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-11",
+      "label": "Residential tower west spandrel band 7",
+      "role": "custom",
+      "base": 37,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -16.15,
+          -9.15
+        ],
+        [
+          -3.85,
+          -9.15
+        ],
+        [
+          -3.85,
+          9.15
+        ],
+        [
+          -16.15,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-12",
+      "label": "Office tower east spandrel band 1",
+      "role": "custom",
+      "base": 13,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-13",
+      "label": "Office tower east spandrel band 2",
+      "role": "custom",
+      "base": 17,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-14",
+      "label": "Office tower east spandrel band 3",
+      "role": "custom",
+      "base": 21,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-15",
+      "label": "Office tower east spandrel band 4",
+      "role": "custom",
+      "base": 25,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-16",
+      "label": "Office tower east spandrel band 5",
+      "role": "custom",
+      "base": 29,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-17",
+      "label": "Office tower east spandrel band 6",
+      "role": "custom",
+      "base": 33,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-18",
+      "label": "Office tower east spandrel band 7",
+      "role": "custom",
+      "base": 37,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "form-19",
+      "label": "Office tower east spandrel band 8",
+      "role": "custom",
+      "base": 41,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          3.85,
+          -9.15
+        ],
+        [
+          16.15,
+          -9.15
+        ],
+        [
+          16.15,
+          9.15
+        ],
+        [
+          3.85,
+          9.15
+        ]
+      ],
+      "height": 0.14
+    },
+    {
+      "id": "component-1",
+      "label": "Residential south solar louver",
+      "role": "screen",
+      "base": 9,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -10,
+        -9.2
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "louver",
+        "width": 11.5,
+        "height": 28,
+        "depth": 0.38,
+        "count": 18,
+        "tiltDeg": 25,
+        "shape": "horizontal"
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Office south solar louver",
+      "role": "screen",
+      "base": 9,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        10,
+        -9.2
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "louver",
+        "width": 11.5,
+        "height": 32,
+        "depth": 0.42,
+        "count": 18,
+        "tiltDeg": 25,
+        "shape": "horizontal"
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "Residential balcony 1",
+      "role": "balcony",
+      "base": 13.14,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -10,
+        -9.65
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "balcony",
+        "width": 9.2,
+        "depth": 1.5,
+        "height": 1.05,
+        "thickness": 0.18,
+        "shape": "glass"
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "Residential balcony 2",
+      "role": "balcony",
+      "base": 21.14,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -10,
+        -9.65
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "balcony",
+        "width": 9.2,
+        "depth": 1.5,
+        "height": 1.05,
+        "thickness": 0.18,
+        "shape": "glass"
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "Residential balcony 3",
+      "role": "balcony",
+      "base": 29.14,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -10,
+        -9.65
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "balcony",
+        "width": 9.2,
+        "depth": 1.5,
+        "height": 1.05,
+        "thickness": 0.18,
+        "shape": "glass"
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "Retail arrival canopy",
+      "role": "canopy",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        -14.15
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "canopy",
+        "width": 8.5,
+        "depth": 2.6,
+        "height": 3.45,
+        "thickness": 0.2,
+        "columns": true,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-7",
+      "label": "Podium roof garden trees",
+      "role": "landscape",
+      "base": 5,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        0
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 1.8,
+        "depth": 1.8,
+        "height": 4.2,
+        "radius": 1.3,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-8",
+      "label": "Retail concourse seating",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.8,
+        "depth": 0.9,
+        "height": 0.75,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-9",
+      "label": "Retail information kiosk",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        -4
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "kiosk",
+        "width": 2.4,
+        "depth": 1.2,
+        "height": 1.3,
+        "count": 1
+      }
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        -18,
+        -12
+      ],
+      [
+        18,
+        -12
+      ],
+      [
+        18,
+        12
+      ],
+      [
+        -18,
+        12
+      ]
+    ],
+    "provenance": "proposed"
+  },
+  "materials": {
+    "floor": "#d7d2c8",
+    "walls": "#8aa3b5",
+    "ceiling": "#f1efe9",
+    "roof": "#67707a"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Retail Podium L1",
+      "base": 0,
+      "height": 4.8
+    },
+    {
+      "id": "level-2",
+      "name": "Podium Terrace L2",
+      "base": 4.8,
+      "height": 4.2
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Retail Podium L1 floor plate",
+      "outline": [
+        [
+          -20,
+          -14
+        ],
+        [
+          20,
+          -14
+        ],
+        [
+          20,
+          14
+        ],
+        [
+          -20,
+          14
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.35,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-slab",
+      "spaceId": "level-2-slab",
+      "label": "Podium Terrace L2 floor plate and terrace",
+      "outline": [
+        [
+          -20,
+          -14
+        ],
+        [
+          20,
+          -14
+        ],
+        [
+          20,
+          14
+        ],
+        [
+          -20,
+          14
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -1.5,
+            -1.5
+          ],
+          [
+            1.5,
+            -1.5
+          ],
+          [
+            1.5,
+            1.5
+          ],
+          [
+            -1.5,
+            1.5
+          ]
+        ]
+      ],
+      "base": 4.8,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-1",
+      "label": "Public retail concourse",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "retail-concourse",
+      "outline": [
+        [
+          -20,
+          -14
+        ],
+        [
+          20,
+          -14
+        ],
+        [
+          20,
+          14
+        ],
+        [
+          -20,
+          14
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-4"
+      ],
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [
+    {
+      "id": "stair-1",
+      "label": "Podium public stair",
+      "path": [
+        [
+          0,
+          -7
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "width": 1.6,
+      "base": 0,
+      "top": 4.8,
+      "provenance": "proposed",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    },
+    {
+      "id": "level-1-wall-1-opening-1-steps",
+      "label": "Entrance steps",
+      "path": [
+        [
+          0,
+          -15.375
+        ],
+        [
+          0,
+          -14.175
+        ]
+      ],
+      "width": 3.2,
+      "base": -0.3,
+      "top": 0,
+      "provenance": "proposed",
+      "toLevelId": "level-1"
+    }
+  ],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "form-1",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "form-2",
+      "material": "glass",
+      "color": "#cfe3ea"
+    },
+    {
+      "elementId": "form-3",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-4",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "form-5",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-6",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-7",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-8",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-9",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-10",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-11",
+      "material": "metal",
+      "color": "#7b7770"
+    },
+    {
+      "elementId": "form-12",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-13",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-14",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-15",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-16",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-17",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-18",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "form-19",
+      "material": "metal",
+      "color": "#65747b"
+    },
+    {
+      "elementId": "component-1",
+      "material": "metal",
+      "color": "#9a8e7c"
+    },
+    {
+      "elementId": "component-2",
+      "material": "metal",
+      "color": "#697d84"
+    },
+    {
+      "elementId": "component-3",
+      "material": "metal",
+      "color": "#444c4e"
+    },
+    {
+      "elementId": "component-4",
+      "material": "metal",
+      "color": "#444c4e"
+    },
+    {
+      "elementId": "component-5",
+      "material": "metal",
+      "color": "#444c4e"
+    },
+    {
+      "elementId": "component-6",
+      "material": "metal",
+      "color": "#596b72"
+    },
+    {
+      "elementId": "component-7",
+      "material": "grass",
+      "color": "#68754e"
+    },
+    {
+      "elementId": "component-8",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "component-9",
+      "material": "metal",
+      "color": "#8d8a84"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1-steps",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-10",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-11",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-12",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-13",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-14",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-15",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-16",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-17",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-18",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-19",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

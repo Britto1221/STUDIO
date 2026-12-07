@@ -488,11 +488,11 @@ export const stressBenchmarks: StressBenchmark[] = [
         { id: "jetway-2", label: "Boarding Jetway C1", role: "bridge", kind: "sweep", level: 0, offset: 3.4, curve: "polyline", points: [[16, 24], [16, 36]], width: 1.9, height: 2.3, finish: { material: "metal" } },
         { id: "jetway-3", label: "Boarding Jetway C2", role: "bridge", kind: "sweep", level: 0, offset: 3.4, curve: "polyline", points: [[32, 24], [32, 36]], width: 1.9, height: 2.3, finish: { material: "metal" } },
         { id: "jetway-4", label: "Boarding Jetway E1", role: "bridge", kind: "sweep", level: 0, offset: 3.4, curve: "polyline", points: [[56, 23], [56, 34]], width: 1.9, height: 2.3, finish: { material: "metal" } },
-        { id: "carousel-1", label: "Baggage Carousel East", role: "fixture", kind: "extrude", level: 0, offset: 0.4, outline: [[36, 15], [44, 15], [44, 21], [36, 21]], holes: [[[37.8, 16.5], [42.2, 16.5], [42.2, 19.5], [37.8, 19.5]]], height: 0.65, finish: { material: "concrete" } },
+        { id: "carousel-1", label: "Baggage Carousel East", role: "fixture", kind: "extrude", level: 0, offset: 0, outline: [[36, 15], [44, 15], [44, 21], [36, 21]], holes: [[[37.8, 16.5], [42.2, 16.5], [42.2, 19.5], [37.8, 19.5]]], height: 0.65, finish: { material: "concrete" } },
       ],
       components: [
-        { type: "seating", label: "Gate Lounge Seating W", level: 0, offset: 0.4, at: [14, 18], rotation: 0, width: 7, rows: 3, rowSpacing: 1.2, stepHeight: 0.05, seatSpacing: 0.7, finish: { material: "terracotta" } },
-        { type: "seating", label: "Gate Lounge Seating E", level: 0, offset: 0.4, at: [28, 18], rotation: 0, width: 7, rows: 3, rowSpacing: 1.2, stepHeight: 0.05, seatSpacing: 0.7, finish: { material: "terracotta" } },
+        { type: "seating", label: "Gate Lounge Seating W", level: 0, offset: 0, at: [14, 18], rotation: 0, width: 7, rows: 3, rowSpacing: 1.2, stepHeight: 0.05, seatSpacing: 0.7, finish: { material: "terracotta" } },
+        { type: "seating", label: "Gate Lounge Seating E", level: 0, offset: 0, at: [28, 18], rotation: 0, width: 7, rows: 3, rowSpacing: 1.2, stepHeight: 0.05, seatSpacing: 0.7, finish: { material: "terracotta" } },
       ],
       programs: {
         definitions: [
@@ -524,7 +524,7 @@ export const stressBenchmarks: StressBenchmark[] = [
         ],
         instances: [
           { key: "bays", definition: "treebay", assembly: "Branching Roof Canopy", level: 0, offset: 0, at: [6, 12], instanced: true, linear: { step: [9, 0], count: 5 } },
-          { key: "desks", definition: "checkdesk", assembly: "Main Headhouse", level: 0, offset: 0.4, at: [8, 5.5], instanced: true, linear: { step: [6, 0], count: 6 } },
+          { key: "desks", definition: "checkdesk", assembly: "Main Headhouse", level: 0, offset: 0, at: [8, 5.5], instanced: true, linear: { step: [6, 0], count: 6 } },
           { key: "louvers", definition: "sunblade", assembly: "Main Headhouse", level: 0, offset: 3.5, at: [8, -0.35], instanced: true, surfaceArray: { corners: [[0, 0, 0], [32, 0, 0], [32, 0, 4.5], [0, 0, 4.5]], uCount: 6, vCount: 3 } },
         ],
       },

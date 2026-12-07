@@ -44,6 +44,11 @@ const PLAIN: Facade = {
   rustication: false, joints: 0, fins: 0, spandrels: false,
 };
 
+/** Functional, style-neutral detailing for source-free conceptual designs; named traditions keep their own grammar. */
+export const FUNCTIONAL_FACADE: FacadeSpec = {
+  surround: "frame", doorSurround: "frame", sill: "slab", reveal: 0.16, glazing: "grid", plinth: 0.32, cornice: "band",
+};
+
 const islamic = (head: Facade["head"]): Partial<Facade> => ({
   head, doorHead: head, surround: "alfiz", doorSurround: "alfiz", sill: "slab", reveal: 0.35, glazing: "lattice",
   plinth: 0.9, stringCourse: true, cornice: "chhajja", niches: "arched",

@@ -2,9 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import polygon from "polygon-clipping";
 import { describe, expect, it } from "vitest";
-import { drawingSetPdf } from "@/features/vision/sheets/drawing-set";
+import { drawingSetPdf, furnishedPlanFormIds } from "@/features/vision/sheets/drawing-set";
 import { clearRoom, clearSpans, planArea, wallPlan } from "@/features/vision/sheets/plan-geometry";
 import { buildVectorDrawingScene } from "@/features/vision/sheets/vector-projection";
+import { modelSketchSvg } from "@/features/vision/sheets/vector-sketch";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import { roomBoundary } from "@/lib/geometry/room-boundary";
 import { convertGeometry } from "@/lib/geometry/units";
@@ -14,6 +15,46 @@ import { compileConstruction } from "@/lib/vision/construction";
 import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
 describe("technical drawing geometry", () => {
+  it("draws material hatch as vector strokes in an expressive perspective", () => {
+    const room = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const model = Geometry.parse({ ...room, elementMaterials: room.walls.map(({ id }) => ({ elementId: id, material: "brick", color: "#9f624c" })) });
+    const expressive = modelSketchSvg(model, "Brick room", "human-eye");
+    const technical = modelSketchSvg(model, "Brick room", "human-eye", 100, undefined, false);
+    expect(expressive).toMatch(/id="material-hatch"[^>]+><path d="M/);
+    expect(technical).not.toContain('id="material-hatch"');
+    expect(expressive).not.toContain("<image");
+  });
+  it("exports editable SVG paths at the requested physical scale", () => {
+    const model = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const oneTo100 = modelSketchSvg(model, "Room <study>", "front", 100);
+    const oneTo50 = modelSketchSvg(model, "Room", "front", 50);
+    const width = (svg: string) => Number(svg.match(/width="([\d.]+)mm"/)?.[1]);
+    expect(width(oneTo50) - 30).toBeCloseTo(2 * (width(oneTo100) - 30), 2);
+    expect(oneTo100).toContain("Room &lt;study&gt;");
+    expect(oneTo100).toContain('id="visible-edges"');
+    expect(oneTo100).not.toMatch(/<image|data:image/);
+    expect(modelSketchSvg(model, "Room", "isometric")).toMatch(/id="silhouette-edges"[^>]*><path d="M/);
+  });
+
+  it("includes floor-level fixture extrusions in the matching furnished plan", () => {
+    const base = roomFromDimensions({ length: 8, width: 6, height: 3, units: "m" });
+    const model = Geometry.parse({ ...base, forms: [
+      { id: "prayer-row", label: "Prayer carpet row", kind: "extrude", role: "fixture", base: 0.015,
+        provenance: "proposed", outline: [[1, 1], [7, 1], [7, 1.6], [1, 1.6]], height: 0.02 },
+      { id: "pitch-surface", label: "Playing pitch", kind: "extrude", role: "landscape", base: 0.02,
+        provenance: "proposed", outline: [[1, 2], [7, 2], [7, 5], [1, 5]], height: 0.2 },
+      { id: "pitch-marking", label: "Pitch line frame", kind: "extrude", role: "fixture", base: 0.22,
+        provenance: "proposed", outline: [[1.2, 2.2], [6.8, 2.2], [6.8, 4.8], [1.2, 4.8]], height: 0.04 },
+      { id: "gate-seating", label: "Gate lounge seating", kind: "component", role: "seating", base: 0.4, levelId: "ground",
+        provenance: "proposed", center: [3, 3], rotation: 0, component: { type: "seating", width: 3, rows: 2,
+          rowSpacing: 1, stepHeight: 0.08, seatSpacing: 0.6, seatWidth: 0.5, seatDepth: 0.5, seatHeight: 0.45, thickness: 0.1, aisleWidth: 0.8 } },
+      { id: "roof-ornament", label: "Roof ornament", kind: "extrude", role: "ornament", base: 3,
+        provenance: "proposed", outline: [[1, 1], [2, 1], [2, 2], [1, 2]], height: 0.3 },
+    ] });
+    expect(furnishedPlanFormIds(model, { id: "ground", name: "Ground", base: 0 }))
+      .toEqual(["prayer-row", "pitch-marking", "gate-seating"]);
+  });
+
   it("uses model thickness and joints, cuts door openings and deducts walls and voids from room area", () => {
     const outline: [number, number][] = [[0, 0], [10, 0], [10, 8], [0, 8]];
     const walls = outline.map((a, i) => ({ id: `w${i}`, a, b: outline[(i + 1) % outline.length], thickness: 0.4, height: 3 }));
@@ -46,6 +87,10 @@ describe("technical drawing geometry", () => {
       const hiddenColumn = withColumn.project("front");
       expect(elevation.edges.length).toBeGreaterThan(0);
       expect(hiddenColumn.edges).toEqual(elevation.edges);
+      const perspective = bare.project("human-eye");
+      expect(perspective.edges.length).toBeGreaterThan(0);
+      expect(perspective.tone.length).toBeGreaterThan(0);
+      expect(withColumn.project("human-eye").edges).toEqual(perspective.edges);
       const section = withColumn.project("section", { axis: "z", position: 50, flipped: false });
       expect(planArea(section.cutFill)).toBeGreaterThan(0);
       expect(section.edges).not.toEqual(elevation.edges);

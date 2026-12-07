@@ -143,6 +143,9 @@ export type TableBlock = z.infer<typeof TableBlock>;
 export const Artifact3dBlock = z.object({
   type: z.literal("artifact_3d"),
   id: z.string(),
+  previewOnly: z.boolean().optional(),
+  sketchUrl: z.string().startsWith("data:image/svg+xml;base64,").optional(),
+  sketchLabel: z.string().max(80).optional(),
   artifactId: z.string().optional(),
   title: z.string(),
   subtitle: z.string().optional(),
@@ -180,6 +183,7 @@ export const ArtifactSheetBlock = z.object({
   type: z.literal("artifact_sheet"),
   id: z.string(),
   artifactId: z.string().optional(),
+  pdfBase64: z.string().max(2_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/).optional(),
   title: z.string(),
   kind: z.string(),
   size: z.string(),

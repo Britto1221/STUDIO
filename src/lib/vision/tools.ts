@@ -1,7 +1,9 @@
 import type { FunctionDeclaration } from "@google/genai";
 import { z } from "zod";
+import polygon, { type MultiPolygon } from "polygon-clipping";
 import { toGeminiSchema } from "@/lib/gemini/policy";
 import { inspectModel } from "@/lib/architecture/inspect";
+import { exteriorGuidance } from "@/lib/architecture/exterior-guidance";
 import { AAT_ATTRIBUTION, aatFor, retrieveContextualKnowledge } from "@/lib/architecture/knowledge";
 import { retrieveReferenceIntelligence } from "@/lib/architecture/reference-index";
 import { describePrecedents, precedentsForText } from "@/lib/architecture/precedents";
@@ -15,10 +17,13 @@ import { canonicalRakurakuRoof, rakurakuRoofParameters } from "@/lib/architectur
 import { canonicalRakurakuParapet, rakurakuParapetParameters } from "@/lib/architecture/rakuraku-parapet";
 import { interiorStation, referenceViews, type ReferenceView } from "@/lib/geometry/camera-views";
 import { renderModelViews } from "@/lib/geometry/software-render";
+import { modelSketchSvg } from "@/features/vision/sheets/vector-sketch";
+import { SKETCH_VIEWS } from "@/features/vision/sheets/model";
 import { ComponentWire, componentExtent, seatingCapacity } from "@/lib/geometry/component-schema";
+import { STUDIO_ASSETS } from "@/lib/geometry/studio-asset-catalog";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { overlayFor, verifyAgainstReference } from "@/lib/geometry/verify";
-import { applyOperations, normaliseOperation, selectionScope, WireOperation, type ModelOperation } from "@/lib/model/operations";
+import { applyOperations, ModelOperation, normaliseOperation, selectionScope, WireOperation } from "@/lib/model/operations";
 import { MATERIAL_NAMES, type MaterialName } from "@/lib/model/materials";
 import { compileConstruction, compileProgramsToForms } from "./construction";
 import { ConstructionPlan, Programs } from "./construction-schema";
@@ -45,6 +50,14 @@ export type ArchitecturalToolContext = {
   compiledSpatialProgram?: SpatialProgram;
   needsAssemblyTools?: boolean;
   requestedSourceTools?: string[];
+  requestedCapability?: keyof typeof capabilityTools;
+  requestedEditKind?: ModelOperation["kind"];
+  conceptOptions?: z.infer<typeof conceptOptionsSchema>;
+  conceptPreviews?: { name: string; rationale: string; geometry: Geometry }[];
+  requestedConceptIndex?: number;
+  conceptSelection?: { index: number; name: string; rationale: string; baseline: ConstructionPlan };
+  vectorDrawing?: { title: string; url: string; geometry: Geometry };
+  presentation?: { title: string; geometry: Geometry };
   editsSinceCompilation?: ModelOperation[];
   appliedOperations?: ModelOperation[];
 };
@@ -53,10 +66,16 @@ export type ToolCallResult =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; error: string };
 
+const conceptPatch = ConstructionPlan.pick({ strategy: true, design: true, levels: true, masses: true,
+  roof: true, stairs: true, siteAreas: true }).partial();
+const conceptOptionsSchema = z.array(z.object({ name: z.string().trim().min(1).max(60), rationale: z.string().trim().min(1).max(240),
+  changes: conceptPatch })).min(2).max(3);
+
 export const ArchitecturalDraft = z.object({
   spatialProgram: SpatialProgram.optional(),
   plan: ConstructionPlan.optional(),
   definitions: Programs.shape.definitions.optional(),
+  conceptOptions: conceptOptionsSchema.optional(),
 });
 
 type AnyToolSpec = {
@@ -78,6 +97,64 @@ function defineTool<TArgs>(spec: {
 }
 
 const emptySchema = z.object({});
+const capabilityTools = {
+  assembly: ["stage_construction_assemblies", "create_reusable_assembly"],
+  envelope: ["stage_construction_envelope"],
+  "model-edit": ["apply_targeted_correction", "apply_architectural_operation"],
+  "reference-review": ["compare_model_against_reference"],
+  concepts: ["explore_architectural_concepts"],
+  drawing: ["generate_architectural_sketch", "export_architectural_presentation"],
+} as const;
+const stagedAssemblies = ConstructionPlan.pick({ components: true, concepts: true, forms: true, programs: true });
+const stagedEnvelope = ConstructionPlan.pick({ roof: true, design: true, masses: true, siteAreas: true, pergolas: true, alternatives: true }).partial();
+const editSelection = z.array(z.string().min(1).max(60)).max(12).optional();
+
+function occupiedStoreys(model: Geometry) {
+  const plates = new Map<number, MultiPolygon>();
+  for (const { role, base, outline, holes } of model.slabs ?? []) {
+    if (role) continue;
+    const datum = Math.round(base * 1e6);
+    const rings = [outline, ...(holes ?? [])];
+    plates.set(datum, polygon.union(plates.get(datum) ?? [], rings));
+  }
+  return plates;
+}
+function editSchema(kind: ModelOperation["kind"]) {
+  const option = ModelOperation.options.find(({ shape }) => shape.kind.value === kind);
+  if (!option) return undefined;
+  const schema: z.ZodObject = option;
+  return ("acknowledge" in schema.shape ? schema.omit({ acknowledge: true }) : schema).extend({ kind: z.enum([kind]) });
+}
+
+function stagePlanFields(ctx: ArchitecturalToolContext, patch: Partial<ConstructionPlan>): ToolCallResult {
+  if (!ctx.plan || ctx.model) return { ok: false, error: "Stage an editable construction plan before adding these fields." };
+  if (ctx.conceptOptions) return { ok: false, error: "Select a saved concept before refining the building." };
+  const next = ConstructionPlan.safeParse({ ...ctx.plan, ...patch });
+  if (!next.success) return { ok: false, error: next.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join(" | ") };
+  ctx.plan = next.data;
+  return { ok: true, data: { staged: Object.keys(patch), title: ctx.plan.title } };
+}
+
+function applyArchitecturalEdits(ctx: ArchitecturalToolContext, operations: ModelOperation[], selection?: string[]): ToolCallResult {
+  if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
+  const ops = operations.map((op): ModelOperation => {
+    if (op.kind !== "add_program" || !op.definitionKey || ctx.model?.programs?.definitions.some(({ key }) => key === op.definitionKey)) return op;
+    const definition = [...(ctx.pendingDefinitions ?? []), ...(ctx.plan?.programs?.definitions ?? []), ...(ctx.savedDefinitions ?? [])]
+      .find(({ key }) => key === op.definitionKey);
+    return definition ? { ...op, definition } : op;
+  });
+  const applied = applyOperations(ctx.model, ops, { selection, provenance: "proposed" });
+  if (!applied.ok) return { ok: false, error: applied.refusals.map(({ message }) => message).join(" | ") };
+  const review = { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram };
+  const before = inspectModel(ctx.model, review);
+  const after = inspectModel(applied.model, review);
+  const regressed = before.spatial?.spaces.filter(({ id, missing }) => missing.length === 0 &&
+    after.spatial?.spaces.some((space) => space.id === id && space.missing.length)) ?? [];
+  if (regressed.length) return { ok: false, error: `This correction would undo fulfilled requirements for ${regressed.slice(0, 4).map(({ name }) => name).join(", ")}. Keep their geometry and connections intact.` };
+  ctx.model = applied.model;
+  recordAppliedOperations(ctx, ops);
+  return { ok: true, data: { applied: applied.applied, beforeCounts: before.counts, ...inspectionFeedback(after) } };
+}
 
 function inspectionFeedback(report: ReturnType<typeof inspectModel>) {
   return {
@@ -86,6 +163,9 @@ function inspectionFeedback(report: ReturnType<typeof inspectModel>) {
     ...(report.spatial ? { spatialOk: report.spatial.ok,
       incompleteSpaces: report.spatial.spaces.filter(({ missing }) => missing.length).slice(0, 8).map(({ id, missing }) => ({ id, missing: missing.slice(0, 3) })) } : {}),
     counts: report.counts,
+    designNotes: report.findings.filter(({ severity, category }) => severity === "note" &&
+      (category === "spatial-proportion" || category === "missing-detail" || category === "roof-relationship"))
+      .slice(0, 4).map(({ category, message, elementIds }) => ({ category, message, elementIds })),
     findings: report.findings.filter(({ severity }) => severity !== "note").slice(0, 6).map(({ category, severity, message, elementIds, basis }) =>
       ({ category, severity, message, elementIds, basis })),
   };
@@ -145,7 +225,7 @@ type ComponentCatalogEntry = {
 const COMPONENT_CATALOG: ComponentCatalogEntry[] = [
   { type: "colonnade", category: "structure", summary: "Linear or radial column row with classical/lotus orders, optional entablature and pediment.", fields: ["type", "length", "count", "radius", "height", "shape", "entablature", "ring", "fluted", "depth", "pediment"] },
   { type: "buttress", category: "structure", summary: "Stepped masonry pier or flying buttress against a wall.", fields: ["type", "height", "width", "depth", "count", "span"] },
-  { type: "truss", category: "structure", summary: "Long-span structural truss or 3D space-frame (warren, pratt, bowstring, arched, space-frame).", fields: ["type", "length", "span", "height", "depth", "count", "shape"] },
+  { type: "truss", category: "structure", summary: "Long-span truss, spatial roof frame, or planar diagrid panel. Panel length and height follow the host façade.", fields: ["type", "length", "span", "height", "depth", "count", "shape"] },
   { type: "canopy", category: "roof", summary: "Cantilevered or column-supported architectural entrance canopy/shelter with underside ribs.", fields: ["type", "width", "depth", "height", "thickness", "slopeDeg", "columns", "count"] },
   { type: "arcade", category: "facade", summary: "Multi-bay arched gallery or colonnade opening.", fields: ["type", "length", "count", "depth", "height", "springing", "pierWidth", "arch", "columns"] },
   { type: "screen", category: "facade", summary: "Perforated jaali, mashrabiya, balustrade or Gothic tracery screen.", fields: ["type", "width", "height", "depth", "shape", "cell", "arch"] },
@@ -160,7 +240,7 @@ const COMPONENT_CATALOG: ComponentCatalogEntry[] = [
   { type: "staircase", category: "circulation", summary: "Articulated straight, L-shaped, U-shaped or spiral staircase with treads, stringer and guardrails.", fields: ["type", "width", "height", "length", "shape", "railing"] },
   { type: "ramp", category: "circulation", summary: "Accessible sloped ramp with edge curbs, posts and handrails.", fields: ["type", "width", "height", "length", "railing"] },
   { type: "seating", category: "interior", summary: "Tiered straight or radial spectator seating block with aisles and articulated chairs.", fields: ["type", "width", "rows", "rowSpacing", "stepHeight", "seatSpacing", "seatWidth", "seatDepth", "seatHeight", "thickness", "aisleWidth", "ring", "sweep"] },
-  { type: "furniture", category: "furniture", summary: "Parametric furniture & room clusters (desk-chair, table-group, bench, reception-counter, bookshelf, bed, workstation, exhibition-plinth).", fields: ["type", "shape", "width", "depth", "height", "count"] },
+  { type: "furniture", category: "furniture", summary: "Dimensioned desks, tables, seating, shelving, beds, display cases, cabinetry and sanitary fittings.", fields: ["type", "shape", "width", "depth", "height", "count"] },
   { type: "fixture", category: "equipment", summary: "Interior architectural fixtures & equipment (screen, lectern, acoustic-baffle, pendant-light, kiosk, check-in-island, sanitary-pod).", fields: ["type", "shape", "width", "depth", "height", "count"] },
   { type: "tower", category: "historical", summary: "Tapered shaft with bands, corbelled balconies, lantern and cap (minaret, campanile, obelisk).", fields: ["type", "radius", "topRadius", "height", "sides", "balconies", "bands", "shape", "capHeight", "finial"] },
   { type: "spire", category: "historical", summary: "Cone, pyramid, needle, finial or crocketed spire.", fields: ["type", "radius", "height", "shape", "sides"] },
@@ -182,6 +262,95 @@ function schemaForFields(type: string, fields: (keyof typeof ComponentWire.shape
 }
 
 const TOOLS: AnyToolSpec[] = [
+  defineTool({
+    name: "export_architectural_presentation",
+    description: "Prepare a landscape A3 vector PDF presentation from the active model, with exterior perspective, façade and materials, plans, elevations and sections. Chat attaches the document when it is ready.",
+    schema: z.object({ title: z.string().trim().min(1).max(120).optional() }),
+    run: ({ title }, ctx) => {
+      if (!ctx.model) return { ok: false, error: "Compile a model before exporting a presentation." };
+      if (ctx.presentation) return { ok: false, error: "A presentation is already requested for this turn." };
+      ctx.presentation = { title: title ?? ctx.compiledPlan?.title ?? ctx.savedPlan?.title ?? "Studio architectural presentation", geometry: ctx.model };
+      return { ok: true, data: { status: "queued", format: "vector PDF", size: "A3 landscape" } };
+    },
+  }),
+  defineTool({
+    name: "discover_architectural_capabilities",
+    description: "Discover architectural tool families for the current stage. Request one family to expose its applicable tools. Supply an edit kind to expose its exact canonical operation.",
+    schema: z.object({ family: z.enum(["assembly", "envelope", "model-edit", "reference-review", "concepts", "drawing"]).optional(), editKind: z.string().max(60).optional() }),
+    run: ({ family, editKind }, ctx) => {
+      const operation = editKind && ModelOperation.options.find(({ shape }) => shape.kind.value === editKind);
+      if (editKind && !operation) return { ok: false, error: `Unknown edit kind ${editKind}. Request model-edit without an edit kind for the list.` };
+      if (family) ctx.requestedCapability = family;
+      ctx.requestedEditKind = operation ? operation.shape.kind.value : undefined;
+      return { ok: true, data: {
+        families: capabilityTools,
+        stage: ctx.model ? "canonical model" : ctx.plan ? "staged construction" : "brief and spatial program",
+        ...(family === "model-edit" && !operation ? { editKinds: ModelOperation.options.map(({ shape }) => shape.kind.value) } : {}),
+        ...(operation ? { canonicalParameters: toGeminiSchema(editSchema(operation.shape.kind.value)!), invoke: "apply_architectural_operation" } : {}),
+      } };
+    },
+  }),
+  defineTool({
+    name: "generate_architectural_sketch",
+    description: "Generate a downloadable SVG using canonical model lines for a perspective, isometric, elevation, roof plan, floor plan or section. Orthographic views accept a print scale.",
+    schema: z.object({ view: z.enum(Object.keys(SKETCH_VIEWS) as [keyof typeof SKETCH_VIEWS, ...(keyof typeof SKETCH_VIEWS)[]]),
+      scale: z.number().int().min(20).max(2000).optional(), style: z.enum(["technical", "expressive"]).optional() }),
+    run: ({ view, scale, style }, ctx) => {
+      if (!ctx.model) return { ok: false, error: "Compile a model before preparing an architectural sketch." };
+      if (ctx.vectorDrawing) return { ok: false, error: "One vector drawing per Chat turn. Request additional views in the Drawing Studio or another turn." };
+      const title = SKETCH_VIEWS[view];
+      try {
+        const svg = modelSketchSvg(ctx.model, title, view, scale, undefined, style ? style === "expressive" : undefined);
+        if (svg.length > 500_000) return { ok: false, error: "The drawing exceeds the Chat attachment limit. Use the Drawing Studio export for this model." };
+        ctx.vectorDrawing = { title, url: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`, geometry: ctx.model };
+        return { ok: true, data: { title, format: "SVG", view } };
+      } catch {
+        return { ok: false, error: "This view could not be projected. Try another view or open the Drawing Studio." };
+      }
+    },
+  }),
+  defineTool({
+    name: "explore_architectural_concepts",
+    description: "Compile two or three alternative massing strategies against a shared staged building. Supply only the construction fields that differ. Each option must produce distinct occupied geometry. The user reviews the options before selection.",
+    schema: z.object({ options: conceptOptionsSchema }),
+    run: ({ options }, ctx) => {
+      if (!ctx.plan || ctx.model || ctx.sourceCount || ctx.plan.references.length) {
+        return { ok: false, error: "Stage a text-only construction plan before exploring massing alternatives." };
+      }
+      const previews: NonNullable<ArchitecturalToolContext["conceptPreviews"]> = [];
+      const signatures: Map<number, MultiPolygon>[] = [];
+      for (const { name, rationale, changes } of options) {
+        const candidate = ConstructionPlan.safeParse({ ...ctx.plan, ...changes });
+        if (!candidate.success) return { ok: false, error: `${name}: ${candidate.error.issues[0]?.message}` };
+        const result = compileConstruction(candidate.data, 0, ctx.facts, ctx.spatialProgram);
+        if (!result.geometry) return { ok: false, error: `${name}: ${result.issues.join(" | ")}` };
+        if (result.geometry.walls.length > 160 || (result.geometry.forms?.length ?? 0) > 40) return { ok: false, error: `${name} is too detailed for a massing preview. Simplify it before comparison.` };
+        const signature = occupiedStoreys(result.geometry);
+        const duplicate = signatures.some((other) => other.size === signature.size && [...signature].every(([base, shape]) => {
+          const existing = other.get(base);
+          return existing && polygon.xor(shape, existing).length === 0;
+        }));
+        if (duplicate) return { ok: false, error: `${name} repeats another option's occupied floor plates. Develop a different massing strategy.` };
+        signatures.push(signature);
+        previews.push({ name, rationale, geometry: result.geometry });
+      }
+      ctx.conceptOptions = options;
+      ctx.conceptPreviews = previews;
+      return { ok: true, data: { options: previews.map(({ name, rationale }, i) => ({ choice: i + 1, name, rationale })) } };
+    },
+  }),
+  defineTool({
+    name: "stage_construction_assemblies",
+    description: "Set only the supplied fields for components, named concepts, DSL forms or reusable programs on a staged building. Supplied fields replace their existing values. Omitted fields are retained.",
+    schema: stagedAssemblies,
+    run: (args, ctx) => stagePlanFields(ctx, args),
+  }),
+  defineTool({
+    name: "stage_construction_envelope",
+    description: "Refine only the supplied roof, design, masses, outdoor areas, pergolas or alternatives before compilation. Supplied fields replace their existing values. Omitted fields are retained.",
+    schema: stagedEnvelope,
+    run: (args, ctx) => stagePlanFields(ctx, args),
+  }),
   defineTool({
     name: "list_available_components",
     description: "Discover component families and source builders. Choose a category for exact parameters. Set needsCustomDefinition when you need the custom assembly authoring tool.",
@@ -225,6 +394,7 @@ const TOOLS: AnyToolSpec[] = [
           components,
           sourceBuilders,
           customAssemblies,
+          ...(cat === "all" || cat === "furniture" ? { visualAssets: Object.values(STUDIO_ASSETS) } : {}),
           ...(cat === "all" || cat === "opening" ? { nativeOpenings: {
             operation: "add_opening", types: ["door", "window", "passage"], host: "wallId", placement: "Offset along the wall from its start, with width, height and sill."
           } } : {}),
@@ -310,7 +480,19 @@ const TOOLS: AnyToolSpec[] = [
               parameters: toGeminiSchema(schema) };
           }),
           count: concepts.length,
+          designDirections: concepts.flatMap(({ id, profile }) => profile ? [{
+            id,
+            guidance: { massing: profile.forms, spatialOrganisation: profile.plan, proportions: profile.proportions,
+              structure: profile.structure, roof: profile.roofs, facade: profile.facade, openings: profile.openings },
+            executablePath: { massing: "create_architectural_program: strategy, levels, masses",
+              envelope: "stage_construction_envelope: roof, design, masses, siteAreas, pergolas",
+              structure: "stage_construction_assemblies: components, forms, programs" },
+            modelling: profile.modelling,
+          }] : []).slice(0, 3),
           concepts: concepts.map((c) => ({ id: c.id, term: c.term, category: c.category, geometry: c.geometry, definition: c.definition,
+            execution: !c.geometry ? "advisory" : { component: "place component", recipe: "place assembly", form: "author bounded geometry", native: "edit semantic model", composition: "compose model", approximate: "approximation" }[c.geometry.kind],
+            ...(c.related ? { related: c.related } : {}), ...(c.placement ? { placement: c.placement } : {}),
+            ...(c.check ? { inspection: c.check } : {}), ...(c.limits ? { limits: c.limits } : {}),
             provenance: "Studio-authored guidance; independent verification and professional review required",
             licence: "Studio-authored; project licence not specified here",
             references: c.sources ?? [],
@@ -328,6 +510,7 @@ const TOOLS: AnyToolSpec[] = [
       while (size() > 16_000 && payload.concepts.length) { payload.concepts.pop(); payload.truncated = true; }
       while (size() > 16_000 && payload.monuments.length) { payload.monuments.pop(); payload.truncated = true; }
       while (size() > 16_000 && payload.builders.length) { payload.builders.pop(); payload.truncated = true; }
+      while (size() > 16_000 && payload.designDirections.length) { payload.designDirections.pop(); payload.truncated = true; }
       payload.count = payload.concepts.length;
       return { ok: true, data: { ...payload, retrievalPayloadBytes: new TextEncoder().encode(JSON.stringify(payload)).length } };
     },
@@ -361,6 +544,7 @@ const TOOLS: AnyToolSpec[] = [
         ok: true,
         data: {
           typology: parsed.data.typology,
+          exteriorGuidance: exteriorGuidance(parsed.data.typology),
           spaceCount: parsed.data.spaces.length,
           totalTargetAreaM2: Math.round(parsed.data.spaces.reduce((s, x) => s + x.targetAreaM2, 0)),
           verticalCores: parsed.data.circulation.verticalCores,
@@ -411,8 +595,8 @@ const TOOLS: AnyToolSpec[] = [
   }),
   defineTool({
     name: "inspect_geometry",
-    description: "Inspect the current model inventory. Supply wall ids for their exact endpoints and dimensions, or omit ids for an overview.",
-    schema: z.object({ wallIds: z.array(z.string().max(60)).max(12).optional() }),
+    description: "Inspect the model inventory. Supply wall ids for dimensions or a mass id for its recorded recipe and member ids.",
+    schema: z.object({ wallIds: z.array(z.string().max(60)).max(12).optional(), massId: z.string().max(60).optional() }),
     run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet. Execute a construction program first." };
       const validation = validateGeometry(ctx.model);
@@ -430,6 +614,8 @@ const TOOLS: AnyToolSpec[] = [
             roomIds: (m.rooms ?? []).slice(0, 30).map((r) => ({ id: r.id, label: r.label, levelId: r.levelId })),
             stairIds: (m.stairs ?? []).map((s) => ({ id: s.id, label: s.label })),
             formIds: (m.forms ?? []).slice(0, 40).map((f) => ({ id: f.id, label: f.label, kind: f.kind, role: f.role })),
+            editableMasses: (m.editableMasses ?? []).map(({ id, recipe, memberIds }) => ({ id, label: recipe.label ?? id, memberCount: memberIds.length,
+              ...(id === args.massId ? { recipe, memberIds: memberIds.slice(0, 160) } : {}) })),
           },
           validation: { ...validation, errors: validation.errors.slice(0, 6), warnings: validation.warnings.slice(0, 6) },
         },
@@ -510,6 +696,7 @@ const TOOLS: AnyToolSpec[] = [
     description: "Stage the building structure. Model the perimeter, partitions, room outlines keyed by spatial program id, openings and levels before adding details. Include references, roof, materials and assumptions.",
     schema: z.object({ plan: ConstructionPlan }),
     run: (args, ctx) => {
+      if (ctx.conceptOptions) return { ok: false, error: "Select a saved concept before replacing the construction plan." };
       const parsed = ConstructionPlan.safeParse(args.plan);
       if (!parsed.success) {
         return { ok: false, error: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
@@ -517,6 +704,8 @@ const TOOLS: AnyToolSpec[] = [
       const merged = withPendingDefinitions(parsed.data, ctx.pendingDefinitions);
       if (!merged.success) return { ok: false, error: merged.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
       ctx.plan = merged.data;
+      ctx.conceptOptions = undefined;
+      ctx.conceptPreviews = undefined;
       ctx.pendingDefinitions = [];
       return {
         ok: true,
@@ -542,6 +731,7 @@ const TOOLS: AnyToolSpec[] = [
     }),
     run: ({ index, storey, outdoorAreas, arrivalStairs }, ctx) => {
       if (!ctx.plan || ctx.model) return { ok: false, error: "Stage a primary construction plan before editing uncompiled storeys." };
+      if (ctx.conceptOptions) return { ok: false, error: "Select a saved concept before revising storeys." };
       if (index > ctx.plan.levels.length) return { ok: false, error: "Storeys must be added in order without skipping an index." };
       if (index === 0 && arrivalStairs?.length) return { ok: false, error: "Stairs arriving from a lower storey require an upper storey index." };
       const levels = [...ctx.plan.levels];
@@ -723,6 +913,15 @@ const TOOLS: AnyToolSpec[] = [
     declarationSchema: emptySchema,
     run: (args, ctx) => {
       let plan = ctx.plan;
+      let candidateSelection: ArchitecturalToolContext["conceptSelection"];
+      if (ctx.conceptOptions?.length) {
+        const index = ctx.requestedConceptIndex;
+        const option = index === undefined ? undefined : ctx.conceptOptions[index];
+        if (!option || !plan || index === undefined) return { ok: false, error: "Ask the user to select a saved option with ‘Select concept 1’, ‘Select concept 2’ or ‘Select concept 3’." };
+        if (args.plan) return { ok: false, error: "Execute the saved option without providing a replacement plan." };
+        candidateSelection = { index, name: option.name, rationale: option.rationale, baseline: plan };
+        plan = { ...plan, ...option.changes };
+      }
       if (args.plan) {
         const parsed = ConstructionPlan.safeParse(args.plan);
         if (!parsed.success) {
@@ -737,7 +936,7 @@ const TOOLS: AnyToolSpec[] = [
       const checkedPlan = ConstructionPlan.safeParse(plan);
       if (!checkedPlan.success) return { ok: false, error: checkedPlan.error.issues.slice(0, 4).map(({ path, message }) => `${path.join(".")}: ${message}`).join(" | ") };
       plan = checkedPlan.data;
-      const compiled = compileConstruction(plan, ctx.sourceCount, ctx.facts ?? []);
+      const compiled = compileConstruction(plan, ctx.sourceCount, ctx.facts ?? [], ctx.spatialProgram);
       if (!compiled.geometry) {
         return { ok: false, error: compiled.issues.join(" | ") || "Construction plan failed compilation." };
       }
@@ -746,6 +945,7 @@ const TOOLS: AnyToolSpec[] = [
       } } : {}) };
       const report = inspectModel(model, { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.spatialProgram });
       ctx.model = model;
+      ctx.conceptSelection = candidateSelection;
       ctx.compiledPlan = structuredClone(plan);
       ctx.pendingDefinitions = [];
       ctx.compiledSpatialProgram = ctx.spatialProgram ? structuredClone(ctx.spatialProgram) : undefined;
@@ -824,11 +1024,23 @@ const TOOLS: AnyToolSpec[] = [
     },
   }),
   defineTool({
+    name: "apply_architectural_operation",
+    description: "Apply the exact canonical edit requested through capability discovery. The model validator and selection guards apply.",
+    schema: z.object({ operation: z.unknown(), selection: editSelection }),
+    run: ({ operation, selection }, ctx) => {
+      const kind = ctx.requestedEditKind;
+      if (!kind) return { ok: false, error: "Discover the operation by editKind first." };
+      const exact = editSchema(kind)?.safeParse(operation);
+      if (!exact?.success) return { ok: false, error: `Invalid ${kind} operation. ${exact?.error.issues.slice(0, 4).map(({ path, message }) => `${path.join(".")}: ${message}`).join(" | ") ?? ""}` };
+      return applyArchitecturalEdits(ctx, [ModelOperation.parse(exact.data)], selection);
+    },
+  }),
+  defineTool({
     name: "apply_targeted_correction",
     description: "Apply validated, atomic targeted edit operations to fix defects in the current 3D model while protecting unrelated or confirmed elements.",
     schema: z.object({
       operations: z.array(WireOperation).min(1).max(12),
-      selection: z.array(z.string().min(1).max(60)).max(12).optional(),
+      selection: editSelection,
     }),
     run: (args, ctx) => {
       if (!ctx.model) return { ok: false, error: "No compiled 3D geometry exists yet." };
@@ -836,33 +1048,9 @@ const TOOLS: AnyToolSpec[] = [
       for (const wire of args.operations) {
         const checked = normaliseOperation(wire);
         if (!checked.ok) return { ok: false, error: checked.message };
-        const op = checked.operation;
-        if (op.kind === "add_program" && op.definitionKey && !ctx.model.programs?.definitions.some(({ key }) => key === op.definitionKey)) {
-          const definition = [...(ctx.pendingDefinitions ?? []), ...(ctx.plan?.programs?.definitions ?? []), ...(ctx.savedDefinitions ?? [])]
-            .find(({ key }) => key === op.definitionKey);
-          ops.push(definition ? { ...op, definition } : op);
-        } else ops.push(op);
+        ops.push(checked.operation);
       }
-      const applied = applyOperations(ctx.model, ops, { selection: args.selection, provenance: "proposed" });
-      if (!applied.ok) {
-        return { ok: false, error: applied.refusals.map((r) => r.message).join(" | ") };
-      }
-      const review = { reference: ctx.reference, aspect: ctx.aspect, spatialProgram: ctx.compiledSpatialProgram ?? ctx.spatialProgram };
-      const before = inspectModel(ctx.model, review);
-      const after = inspectModel(applied.model, review);
-      const regressed = before.spatial?.spaces.filter(({ id, missing }) => missing.length === 0 &&
-        after.spatial?.spaces.some((space) => space.id === id && space.missing.length)) ?? [];
-      if (regressed.length) return { ok: false, error: `This correction would undo fulfilled requirements for ${regressed.slice(0, 4).map(({ name }) => name).join(", ")}. Keep their geometry and connections intact.` };
-      ctx.model = applied.model;
-      recordAppliedOperations(ctx, ops);
-      return {
-        ok: true,
-        data: {
-          applied: applied.applied,
-          beforeCounts: before.counts,
-          ...inspectionFeedback(after),
-        },
-      };
+      return applyArchitecturalEdits(ctx, ops, args.selection);
     },
   }),
   defineTool({
@@ -905,17 +1093,19 @@ export const ARCHITECTURAL_TOOL_DECLARATIONS: FunctionDeclaration[] = TOOLS.map(
 
 const chatStructureSchema = toGeminiSchema(z.object({ plan: ConstructionPlan.pick({
   title: true, references: true, levels: true, siteAreas: true, roof: true, materials: true, stairs: true, columns: true, assumptions: true,
+  strategy: true, masses: true, design: true,
 }).partial({ assumptions: true }) }));
 
 /** Chat exposes the operations needed for the current stage. Vision keeps the full DSL. */
 export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boolean) {
-  const names = new Set(["list_available_components", "retrieve_architectural_knowledge", "retrieve_reference_intelligence", "retrieve_precedents"]);
+  const names = new Set(["discover_architectural_capabilities", "list_available_components", "retrieve_architectural_knowledge", "retrieve_reference_intelligence", "retrieve_precedents"]);
   if (ctx.reference || ctx.analysis) names.add("inspect_reference");
   if (ctx.model) {
     for (const tool of ["inspect_geometry", "inspect_spatial_program", "inspect_spatial_relationships", "inspect_model_dimensions",
       "inspect_component_relationships", "inspect_selections", "capture_model_viewpoints", "validate_geometry"]) names.add(tool);
     if (canEdit) {
       for (const tool of ["apply_targeted_correction", "configure_render_settings", "inspect_reusable_assemblies"]) names.add(tool);
+      if (ctx.requestedEditKind) names.add("apply_architectural_operation");
       if (!ctx.spatialProgram) names.add("create_spatial_program");
     }
   } else if (canEdit) {
@@ -930,9 +1120,22 @@ export function chatToolDeclarations(ctx: ArchitecturalToolContext, canEdit: boo
   if (canEdit && ctx.needsAssemblyTools) {
     names.add("create_reusable_assembly");
   }
+  if (canEdit && ctx.requestedCapability === "assembly") {
+    names.add("create_reusable_assembly");
+    if (ctx.plan && !ctx.model) names.add("stage_construction_assemblies");
+  }
+  if (canEdit && ctx.plan && !ctx.model && ctx.requestedCapability === "envelope") names.add("stage_construction_envelope");
+  if (canEdit && ctx.plan && !ctx.model && !ctx.sourceCount && ctx.requestedCapability === "concepts") names.add("explore_architectural_concepts");
+  if (ctx.model && ctx.reference && ctx.requestedCapability === "reference-review") names.add("compare_model_against_reference");
+  if (ctx.model && ctx.requestedCapability === "drawing") for (const tool of capabilityTools.drawing) names.add(tool);
   if (canEdit && ctx.model) for (const name of ctx.requestedSourceTools ?? []) names.add(name);
-  return ARCHITECTURAL_TOOL_DECLARATIONS.filter((tool) => names.has(tool.name ?? "")).map((tool) =>
-    tool.name === "create_architectural_program" && !ctx.sourceCount ? { ...tool, parametersJsonSchema: chatStructureSchema } : tool);
+  const exactEdit = ctx.requestedEditKind && editSchema(ctx.requestedEditKind);
+  return ARCHITECTURAL_TOOL_DECLARATIONS.filter((tool) => names.has(tool.name ?? "")).map((tool) => {
+    if (tool.name === "create_architectural_program" && !ctx.sourceCount) return { ...tool, parametersJsonSchema: chatStructureSchema };
+    if (tool.name === "apply_architectural_operation" && exactEdit) return { ...tool,
+      parametersJsonSchema: toGeminiSchema(z.object({ operation: exactEdit, selection: editSelection })) };
+    return tool;
+  });
 }
 
 /** Deterministic dispatcher executing one architectural tool call with schema validation. */

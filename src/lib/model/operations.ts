@@ -1,4 +1,4 @@
-import { type MultiPolygon } from "polygon-clipping";
+import polygon, { type MultiPolygon } from "polygon-clipping";
 import { z } from "zod";
 import { validateGeometry, polygonArea } from "@/lib/geometry/validate";
 import { wallPath } from "@/lib/geometry/wall-path";
@@ -17,6 +17,7 @@ import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/for
 import { concept, expandConcept } from "@/lib/architecture/knowledge";
 import { applyEdit, isConfirmed } from "./canonical";
 import { MATERIAL_NAMES, materialColour, type MaterialName } from "./materials";
+import { EditableMass, MassRecipe } from "./mass-schema";
 
 // Structured operations on the canonical model. A language model may propose these, but it never writes
 // geometry itself: every operation is checked against a closed list of kinds, against the current model, and
@@ -96,12 +97,12 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     base: z.number().min(0).max(400).optional(), levelId: Id.optional(), restsOn: Id.optional(),
     option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
   }),
-  z.object({
-    kind: z.literal("add_mass"), id: Id.optional(), label: z.string().trim().min(1).max(60).optional(),
-    outline: z.array(Point).min(3).max(24), fromLevelId: Id.optional(), toLevelId: Id.optional(),
-    setback: z.number().min(0).max(10).optional(), roof: z.enum(["flat", "barrel", "shell", "none"]).optional(),
-    rise: z.number().min(0.5).max(40).optional(), glazed: z.boolean().optional(), detached: z.boolean().optional(),
-    bay: z.number().min(1.5).max(12).optional(), material: Material.optional(),
+  MassRecipe.extend({ kind: z.literal("add_mass"), id: Id.optional() }),
+  z.object({ kind: z.literal("edit_mass"), massId: Id,
+    changes: MassRecipe.partial().optional(),
+    transform: z.object({ translate: Point.optional(), pivot: Point.optional(), rotationDeg: z.number().min(-360).max(360).optional(),
+      planScale: z.number().min(0.25).max(4).optional() }).optional(),
+    acknowledge: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal("add_program"), key: Id, definitionKey: Id.optional(),
@@ -324,6 +325,20 @@ const wallOn = (wall: Geometry["walls"][number], level: { id: string; base: numb
 
 function elementIds(model: Geometry): string[] {
   return ELEMENT_LISTS.flatMap((key) => ((model[key] as { id: string }[] | undefined) ?? []).map((item) => item.id));
+}
+
+function massFingerprint(model: Geometry, ids: Set<string>) {
+  const groups = [model.walls, model.openings, model.slabs ?? [], model.forms ?? [], model.footprints ?? [], model.elementMaterials ?? []];
+  const json = JSON.stringify(groups.map((list) => list.filter((item) => ids.has("id" in item ? item.id : item.elementId))),
+    (_, value: unknown) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : value);
+  let lo = 0x811c9dc5, hi = 0x9e3779b9;
+  for (let i = 0; i < json.length; i++) {
+    const code = json.charCodeAt(i);
+    lo = Math.imul(lo ^ code, 0x01000193);
+    hi = Math.imul(hi ^ code, 0x85ebca6b);
+  }
+  return [lo, hi].map((part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
 function replaceForm(model: Geometry, formId: string, candidate: unknown, summary: string,
@@ -790,10 +805,13 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const from = op.fromLevelId ? levels.findIndex((l) => l.id === op.fromLevelId) : 0;
       const to = op.toLevelId ? levels.findIndex((l) => l.id === op.toLevelId) : from;
       if (from < 0 || to < 0 || from > to) return { ok: false, message: "Specify valid ground-to-top levels for the added mass." };
-      const prefix = op.id ?? nextId([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id)], "mass");
-      const taken = new Set([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id)]);
+      const taken = new Set([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id),
+        ...(model.editableMasses ?? []).map((mass) => mass.id)]);
+      const prefix = op.id ?? nextId([...taken], "mass");
       if (taken.has(prefix)) return { ok: false, message: `${prefix} is already used.` };
       const primary: MultiPolygon[] = levels.map((level, idx) => {
+        const slabs = (model.slabs ?? []).filter((slab) => !slab.role && same(slab.base, level.base));
+        if (slabs.length) return slabs.map(({ outline, holes }) => [outline, ...(holes ?? [])]);
         const fps = (model.footprints ?? []).filter((fp) => !fp.void && same(fp.base, level.base));
         if (fps.length) return fps.map((fp) => [polygonArea(fp.outline) < 0 ? [...fp.outline].reverse() : fp.outline, ...(fp.holes ?? [])]);
         if (idx === 0) {
@@ -814,9 +832,15 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         glazed: op.glazed,
         detached: op.detached,
         bay: op.bay,
+        plateStep: op.plateStep,
+        facadeEdges: op.facadeEdges,
+        entryEdge: op.entryEdge,
+        window: op.window,
+        roofFinish: op.roofFinish,
+        thickness: op.thickness,
         ...(op.material ? { finish: { material: op.material } } : {}),
         visibleIn: [],
-      }], {
+      }, ...(op.courtyard ? [{ label: "courtyard", outline: op.courtyard.outline, from, to, subtract: true, glazed: op.courtyard.glazed }] : [])], {
         levels,
         primary,
         slabThickness: levels.map(() => 0.25),
@@ -829,20 +853,28 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         },
       });
       if (composed.issues.length) return { ok: false, message: composed.issues[0] };
+      if (op.courtyard && (op.roof === "shell" || op.roof === "barrel")) return { ok: false, message: "Use a flat or open roof for an exposed courtyard." };
+      if (op.courtyard && composed.footprints.filter(({ id }) => id.startsWith("mass-1-")).some(({ outline, base }) =>
+        polygon.difference([op.courtyard!.outline], [outline]).length ||
+        primary[levels.findIndex((level) => same(level.base, base))].some((solid) => polygon.intersection(solid, [op.courtyard!.outline]).length))) {
+        return { ok: false, message: "The courtyard must stay inside this mass and clear of the surrounding occupied floor plates on every storey." };
+      }
       composed.buildWalls();
       const slug = (op.label ?? prefix).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 22);
       const rawSlugPrefix = `mass-1-${slug}`;
-      const rekey = (id: string) => id.startsWith(rawSlugPrefix) ? `${prefix}${id.slice(rawSlugPrefix.length)}` : id;
+      const rekey = (id: string) => id.startsWith(rawSlugPrefix) ? `${prefix}${id.slice(rawSlugPrefix.length)}`
+        : id.replace(/^mass-2-courtyard(?=-)/, `${prefix}-court`);
       const existingSlabs = model.slabs ?? [];
       const existingIds = new Set(existingSlabs.map((s) => s.id));
       const allPlates = composed.plates(existingSlabs);
+      if (composed.issues.length) return { ok: false, message: composed.issues[0] };
       const newSlabs = allPlates
         .filter((s) => !existingIds.has(s.id) && s.id.startsWith("mass-1-"))
         .map((s) => ({ ...s, id: rekey(s.id), spaceId: rekey(s.spaceId), provenance }));
       const newWalls = composed.walls.map((w) => ({ ...w, id: rekey(w.id), provenance }));
       const newOpenings = composed.openings.map((o) => ({ ...o, id: rekey(o.id), wallId: rekey(o.wallId), provenance }));
       const newForms = composed.forms.map((f) => ({ ...f, id: rekey(f.id), provenance }));
-      const newFootprints = composed.footprints.filter((fp) => fp.id.startsWith("mass-1-")).map((fp) => ({ ...fp, id: rekey(fp.id) }));
+      const newFootprints = composed.footprints.filter((fp) => /^mass-[12]-/.test(fp.id)).map((fp) => ({ ...fp, id: rekey(fp.id) }));
       const newMats = addedMaterials.map((m) => ({ ...m, elementId: rekey(m.elementId) }));
       const next = structuredClone(model);
       next.walls.push(...newWalls);
@@ -853,7 +885,68 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (newMats.length) next.elementMaterials = [...(next.elementMaterials ?? []), ...newMats];
       const targets = [...newWalls, ...newOpenings, ...newSlabs, ...newForms, ...newFootprints].map((item) => item.id);
       if (targets.some((id) => taken.has(id))) return { ok: false, message: `${prefix} collides with an existing element.` };
-      return { ok: true, model: next, targets, summary: `Added mass ${op.label ?? prefix} with ${newWalls.length} walls.` };
+      const recipe = MassRecipe.parse(op);
+      const record = EditableMass.safeParse({ id: prefix, units: model.units, recipe, memberIds: targets, fingerprint: massFingerprint(next, new Set(targets)) });
+      if (!record.success || (model.editableMasses?.length ?? 0) >= 32) return { ok: false, message: "The editable mass exceeds the canonical model limits." };
+      next.editableMasses = [...(model.editableMasses ?? []), record.data];
+      return { ok: true, model: next, targets: [...targets, prefix], summary: `Added mass ${op.label ?? prefix} with ${newWalls.length} walls.` };
+    }
+    case "edit_mass": {
+      const mass = model.editableMasses?.find(({ id }) => id === op.massId);
+      if (!mass || mass.units !== model.units) return { ok: false, message: "Select a mass with a recorded recipe in this model's units." };
+      const members = new Set(mass.memberIds);
+      const blocked = refuseAnyConfirmed(origin, mass.memberIds, op.acknowledge);
+      if (blocked) return blocked;
+      if (massFingerprint(model, members) !== mass.fingerprint) return { ok: false, message: "This mass has independently edited members. Keep those edits and refine their affected elements individually." };
+      if (model.rooms?.some(({ slabId, wallIds }) => (slabId && members.has(slabId)) || wallIds.some((id) => members.has(id))) ||
+          model.forms?.some(({ id, restsOn }) => !members.has(id) && restsOn && members.has(restsOn)) ||
+          model.openings.some(({ id, wallId }) => !members.has(id) && members.has(wallId))) {
+        return { ok: false, message: "A room, opening or supported form depends on this mass. Resolve that relationship before reshaping it." };
+      }
+      const recipe = { ...mass.recipe, ...op.changes };
+      if (op.transform) {
+        const { translate: [dx, dy] = [0, 0], rotationDeg = 0, planScale = 1, pivot = recipe.outline[0] } = op.transform;
+        const angle = rotationDeg * Math.PI / 180, c = Math.cos(angle) * planScale, s = Math.sin(angle) * planScale;
+        const vector = ([x, y]: P): P => [x * c - y * s, x * s + y * c];
+        const point = ([x, y]: P): P => {
+          const [tx, ty] = vector([x - pivot[0], y - pivot[1]]);
+          return [tx + pivot[0] + dx, ty + pivot[1] + dy];
+        };
+        recipe.outline = recipe.outline.map(point);
+        if (recipe.courtyard) recipe.courtyard = { ...recipe.courtyard, outline: recipe.courtyard.outline.map(point) };
+        if (recipe.plateStep) recipe.plateStep = { ...recipe.plateStep, pivot: point(recipe.plateStep.pivot),
+          shift: recipe.plateStep.shift && vector(recipe.plateStep.shift) };
+      }
+      const checked = MassRecipe.safeParse(recipe);
+      if (!checked.success) return { ok: false, message: checked.error.issues[0]?.message ?? "Invalid mass recipe." };
+      const keep = <T extends { id: string },>(list: T[]) => list.filter(({ id }) => !members.has(id));
+      const base = { ...model, walls: keep(model.walls), openings: keep(model.openings),
+        slabs: model.slabs && keep(model.slabs), forms: model.forms && keep(model.forms), footprints: model.footprints && keep(model.footprints),
+        elementMaterials: model.elementMaterials?.filter(({ elementId }) => !members.has(elementId)),
+        editableMasses: model.editableMasses?.filter(({ id }) => id !== mass.id) };
+      const rebuilt = applyOne(base, { kind: "add_mass", id: mass.id, ...checked.data }, origin, provenance);
+      if (!rebuilt.ok) return rebuilt;
+      const oldPlates = (model.slabs ?? []).filter(({ id, role }) => members.has(id) && !role);
+      const newIds = new Set(rebuilt.model.editableMasses?.find(({ id }) => id === mass.id)?.memberIds);
+      const newPlates = (rebuilt.model.slabs ?? []).filter(({ id, role }) => newIds.has(id) && !role);
+      const oldSolids = (model.footprints ?? []).filter(({ id, void: cut }) => members.has(id) && !cut);
+      const newSolids = (rebuilt.model.footprints ?? []).filter(({ id, void: cut }) => newIds.has(id) && !cut);
+      for (const slab of base.slabs ?? []) {
+        if (slab.role === "roof") continue;
+        const lower = model.levels?.find((level) => same(level.base + level.height, slab.base));
+        const shape = [slab.outline, ...(slab.holes ?? [])];
+        const oldOverlap = oldSolids.filter(({ base }) => same(base, slab.base)).map(({ outline }) => [outline]);
+        const newOverlap = newSolids.filter(({ base }) => same(base, slab.base)).map(({ outline }) => [outline]);
+        const intrusion = polygon.intersection(shape, newOverlap);
+        if (intrusion.length && polygon.difference(intrusion, oldOverlap).length) return { ok: false, message: `This change would create a new intersection with ${slab.label}.` };
+        const before = oldPlates.filter(({ base: datum }) => lower && same(datum, lower.base))
+          .map(({ outline, holes }) => [outline, ...(holes ?? [])]);
+        const after = newPlates.filter(({ base: datum }) => lower && same(datum, lower.base))
+          .map(({ outline, holes }) => [outline, ...(holes ?? [])]);
+        const lost = polygon.intersection(shape, before);
+        if (lost.length && polygon.difference(lost, after).length) return { ok: false, message: `This change would remove shared support beneath ${slab.label}.` };
+      }
+      return changed(model, rebuilt.model, `Rebuilt the editable mass ${mass.recipe.label ?? mass.id}.`);
     }
     case "add_program": {
       const currentPrograms = model.programs
@@ -979,6 +1072,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
 export function selectionScope(model: Geometry, selection: readonly string[]): Set<string> {
   const scope = new Set(selection);
   for (const id of selection) {
+    for (const member of model.editableMasses?.find((mass) => mass.id === id)?.memberIds ?? []) scope.add(member);
     const level = model.levels?.find((item) => item.id === id);
     if (level) {
       for (const wall of model.walls) if (wallOn(wall, level)) scope.add(wall.id);
@@ -1057,7 +1151,8 @@ export function applyOperations(model: Geometry, operations: ModelOperation[], o
     if (scope) {
       // Selected-element editing: a change may only touch what the selection covers (and new elements it creates).
       const existing = new Set(["roof", "facade", "surface:floor", "surface:walls", "surface:ceiling", "surface:roof",
-        ...elementIds(model), ...model.openings.map((item) => item.id), ...(model.levels ?? []).map((item) => item.id), ...(model.rooms ?? []).map((item) => item.id)]);
+        ...elementIds(model), ...model.openings.map((item) => item.id), ...(model.levels ?? []).map((item) => item.id), ...(model.rooms ?? []).map((item) => item.id),
+        ...(model.editableMasses ?? []).flatMap(({ id, memberIds }) => [id, ...memberIds])]);
       const outside = step.targets.filter((id) => existing.has(id) && !scope.has(id));
       if (outside.length) {
         refusals.push({ index, message: `Outside the selection: ${outside.slice(0, 4).join(", ")}${outside.length > 4 ? "…" : ""}.`, needsConfirmation: false, elementIds: outside });

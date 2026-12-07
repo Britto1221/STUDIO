@@ -173,5 +173,11 @@ export const Form = FormUnion.superRefine((form, context) => {
   }
 });
 export type Form = z.infer<typeof Form>;
+
+export function isFurnitureForm(form: Form): form is Extract<Form, { kind: "component" }> & {
+  component: Extract<ComponentSpec, { type: "furniture" }>;
+} {
+  return form.kind === "component" && form.component.type === "furniture";
+}
 export type FormSpine = z.infer<typeof formSpine>;
 export type FormInstance = z.infer<typeof formInstance>;

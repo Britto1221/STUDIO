@@ -78,18 +78,20 @@ export function critiqueComposition(model: Geometry): DesignFinding[] {
       if (top >= primaryTop - 0.05 && area(lowest.outline) >= area(ground.outline) * 0.5) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
         message: `The ${name(key)} rises to the primary volume's full height with half its footprint or more, so the two compete. Lower it a storey to keep the hierarchy.` });
     }
-    // Cantilever: how far the lowest storey reaches past the solids of the storey below.
-    if (lowest.base > 0.05) {
-      const below = footprints.filter((item) => !item.void && Math.abs(item.base + item.height - lowest.base) < 0.05);
-      const reach = Math.max(0, ...lowest.outline.map((p) => {
+    // Check each plate. A mass starting on grade can still overhang where it steps or rotates above.
+    let reach = 0;
+    for (const plate of items.filter(({ base }) => base > 0.05)) {
+      const below = footprints.filter((item) => !item.void && Math.abs(item.base + item.height - plate.base) < 0.05);
+      if (!below.length) continue;
+      reach = Math.max(reach, ...plate.outline.map((p) => {
         if (below.some((item) => inside(p, item.outline))) return 0;
         return Math.min(...below.flatMap((item) => item.outline.map((a, i) => toSegment(p, a, item.outline[(i + 1) % item.outline.length]))));
       }));
-      if (reach > 10) findings.push({ kind: "composition", level: "issue", elementIds: items.map(({ id }) => id),
-        message: `The ${name(key)} cantilevers ${reach.toFixed(1)} m. Beyond about 10 m it needs a storey-deep truss or a support below: decide which, and express it.` });
-      else if (reach > 1.5) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
-        message: `The ${name(key)} cantilevers ${reach.toFixed(1)} m: a deep edge beam or an expressed transfer structure would show how it is carried.` });
     }
+    if (reach > 10) findings.push({ kind: "composition", level: "issue", elementIds: items.map(({ id }) => id),
+      message: `The ${name(key)} cantilevers ${reach.toFixed(1)} m. Beyond about 10 m it needs a storey-deep truss or a support below: decide which, and express it.` });
+    else if (reach > 1.5) findings.push({ kind: "composition", level: "note", elementIds: items.map(({ id }) => id),
+      message: `The ${name(key)} cantilevers ${reach.toFixed(1)} m: a deep edge beam or an expressed transfer structure would show how it is carried.` });
   }
   for (const [key, items] of groups) {
     if (!items[0].void) continue;

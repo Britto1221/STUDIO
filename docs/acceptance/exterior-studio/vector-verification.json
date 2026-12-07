@@ -1,0 +1,158 @@
+[
+  {
+    "id": "O-tropical",
+    "pages": 15,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 4,
+      "Front elevation": 5,
+      "Section": 9,
+      "Fa\u00e7ade and materials": 12,
+      "Hidden-line perspective": 11
+    }
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "pages": 13,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 3,
+      "Front elevation": 4,
+      "Section": 8,
+      "Fa\u00e7ade and materials": 11,
+      "Hidden-line perspective": 10
+    }
+  },
+  {
+    "id": "F-courtyard",
+    "pages": 12,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 3,
+      "Front elevation": 4,
+      "Section": 8,
+      "Fa\u00e7ade and materials": 11,
+      "Hidden-line perspective": 10
+    }
+  },
+  {
+    "id": "H-adaptive",
+    "pages": 14,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 4,
+      "Front elevation": 5,
+      "Section": 9,
+      "Fa\u00e7ade and materials": 12,
+      "Hidden-line perspective": 11
+    }
+  },
+  {
+    "id": "mixed-use-complex",
+    "pages": 14,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 4,
+      "Front elevation": 5,
+      "Section": 9,
+      "Fa\u00e7ade and materials": 12,
+      "Hidden-line perspective": 11
+    }
+  },
+  {
+    "id": "multistorey-hospital",
+    "pages": 16,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 5,
+      "Front elevation": 6,
+      "Section": 10,
+      "Fa\u00e7ade and materials": 13,
+      "Hidden-line perspective": 12
+    }
+  },
+  {
+    "id": "interlocking-shell-museum",
+    "pages": 12,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 3,
+      "Front elevation": 4,
+      "Section": 8,
+      "Fa\u00e7ade and materials": 11,
+      "Hidden-line perspective": 10
+    }
+  },
+  {
+    "id": "airport-terminal",
+    "pages": 13,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 3,
+      "Front elevation": 4,
+      "Section": 8,
+      "Fa\u00e7ade and materials": 11,
+      "Hidden-line perspective": 10
+    }
+  },
+  {
+    "id": "football-stadium",
+    "pages": 15,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 4,
+      "Front elevation": 5,
+      "Section": 9,
+      "Fa\u00e7ade and materials": 12,
+      "Hidden-line perspective": 11
+    }
+  },
+  {
+    "id": "historical-palace",
+    "pages": 15,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 4,
+      "Front elevation": 5,
+      "Section": 9,
+      "Fa\u00e7ade and materials": 12,
+      "Hidden-line perspective": 11
+    }
+  },
+  {
+    "id": "organic-cultural-centre",
+    "pages": 12,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 3,
+      "Front elevation": 4,
+      "Section": 8,
+      "Fa\u00e7ade and materials": 11,
+      "Hidden-line perspective": 10
+    }
+  },
+  {
+    "id": "district-courthouse",
+    "pages": 15,
+    "rasterImages": 0,
+    "reviewedPages": {
+      "Floor plan": 1,
+      "Roof plan": 4,
+      "Front elevation": 5,
+      "Section": 9,
+      "Fa\u00e7ade and materials": 12,
+      "Hidden-line perspective": 11
+    }
+  }
+]

@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 const root = path.resolve(fileURLToPath(import.meta.url), "../../..");
 const out = path.resolve(process.argv[2] ?? path.join(root, "docs/acceptance/benchmarks"));
 const only = process.argv.slice(3);
-const bundleDir = path.join(root, "tests/visual/.bundle");
+const bundleDir = path.join(root, "tests/visual/.bundle", String(process.pid));
 await build({
   configFile: false, root, logLevel: "warn",
   resolve: { alias: { "@": path.join(root, "src") } },
@@ -18,13 +18,16 @@ await build({
     lib: { entry: path.join(root, "tests/visual/render-entry.ts"), formats: ["iife"], name: "StudioRender", fileName: () => "render.js" } },
 });
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({
+  ...(process.env.STUDIO_CHROMIUM_EXECUTABLE ? { executablePath: process.env.STUDIO_CHROMIUM_EXECUTABLE } : {}),
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+});
 const page = await browser.newPage();
 page.on("pageerror", (error) => console.error("page error:", error.message));
 await page.route("**/*", (route) => route.request().url().startsWith("http://studio.local/") ? route.continue() : route.abort());
 await page.route("http://studio.local/", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }));
 // The bundled material library and environments, read from public/ (the same files the app serves); nothing else.
-await page.route(/^http:\/\/studio\.local\/(materials|environments)\/[a-z0-9_/]+\.(jpg|hdr)$/, async (route) => {
+await page.route(/^http:\/\/studio\.local\/(materials|environments|studio-assets)\/[a-z0-9_/-]+\.(jpg|hdr|glb)$/, async (route) => {
   const file = path.join(root, "public", new URL(route.request().url()).pathname);
   if (!file.startsWith(path.join(root, "public"))) return route.abort();
   try { await route.fulfill({ body: await readFile(file), contentType: file.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream" }); }
@@ -33,6 +36,76 @@ await page.route(/^http:\/\/studio\.local\/(materials|environments)\/[a-z0-9_/]+
 await page.goto("http://studio.local/");
 await page.addScriptTag({ path: path.join(bundleDir, "render.js") });
 const ids = only.length ? only : await page.evaluate(() => window.studioBenchmarks);
+if (process.env.COVERAGE === "1") {
+  const entries = await page.evaluate(() => window.studioKnowledgeCoverage());
+  await writeFile(path.join(out, "knowledge-execution-register.json"), JSON.stringify(entries, null, 2) + "\n");
+  console.log(entries.length, "architectural knowledge records");
+  await browser.close();
+  process.exit(0);
+}
+if (process.env.EDITABLE === "1") {
+  for (const id of ids) {
+    const { model, svg, operations, evolution } = await page.evaluate((id) => window.studioEditableEvidence(id), id);
+    await writeFile(path.join(out, `${id}.model.json`), JSON.stringify(model, null, 2) + "\n");
+    await writeFile(path.join(out, `${id}.perspective.svg`), svg);
+    if (operations) await writeFile(path.join(out, `${id}.operations.json`), JSON.stringify(operations, null, 2) + "\n");
+    if (evolution) await writeFile(path.join(out, `${id}.evolution.svg`), evolution);
+    console.log(id, "editable geometry and vector sketch");
+  }
+  await browser.close();
+  process.exit(0);
+}
+if (process.env.EXTERIOR === "1") {
+  const report = [];
+  const views = [
+    { file: "perspective", kind: "perspective" },
+    { file: "street-level", kind: "eye" },
+    { file: "aerial", kind: "aerial" },
+    { file: "detail", kind: "detail" },
+  ];
+  for (const id of ids) {
+    if (process.env.EXTERIOR_EVIDENCE === "1") {
+      const { model, svg, operations, evolution } = await page.evaluate((key) => window.studioEditableEvidence(key), id);
+      await writeFile(path.join(out, `${id}.model.json`), JSON.stringify(model, null, 2) + "\n");
+      await writeFile(path.join(out, `${id}.perspective.svg`), svg);
+      if (operations) await writeFile(path.join(out, `${id}.operations.json`), JSON.stringify(operations, null, 2) + "\n");
+      if (evolution) await writeFile(path.join(out, `${id}.evolution.svg`), evolution);
+    }
+    const inspection = await page.evaluate((id) => window.studioExteriorInspection(id), id);
+    const pdf = await page.evaluate((id) => window.studioDrawings(id, false, true), id);
+    await writeFile(path.join(out, `${id}.vector.pdf`), Buffer.from(pdf.split(",")[1], "base64"));
+    const frames = [];
+    if (process.env.EXTERIOR_VIEWS !== "0") for (const { file, kind } of views) {
+      const { image, ...stats } = await page.evaluate(([id, kind]) => window.studioExteriorFrame(id, kind), [id, kind]);
+      await writeFile(path.join(out, `${id}.${file}.jpg`), Buffer.from(image.split(",")[1], "base64"));
+      frames.push({ kind: file, camera: kind, ...stats });
+    }
+    report.push({ id, inspection, frames });
+    await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));
+    console.log(id, "vector drawing set and", frames.length, "exterior views");
+  }
+  await browser.close();
+  process.exit(0);
+}
+if (process.env.DEVELOPED === "1") {
+  const report = [];
+  for (const id of ids) {
+    const architecture = await page.evaluate((id) => window.studioDevelopedAudit(id), id);
+    const frames = [];
+    for (const requestedKind of (process.env.DEVELOPED_VIEWS ?? "perspective,street-level,interior,aerial,detail,plan,section,final").split(",")) {
+      const kind = requestedKind === "street-level" ? "eye" : requestedKind;
+      const { image, ...stats } = await page.evaluate(([id, kind]) =>
+        window.studioDevelopedFrame(id, kind), [id, kind]);
+      await writeFile(path.join(out, `${id}.${requestedKind}.jpg`), Buffer.from(image.split(",")[1], "base64"));
+      frames.push({ kind: requestedKind, camera: kind, ...stats });
+      console.log(id, kind, JSON.stringify(stats));
+    }
+    report.push({ id, architecture, frames });
+    await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));
+  }
+  await browser.close();
+  process.exit(0);
+}
 if (process.env.DRAWINGS === "1") {
   for (const id of ids) {
     const image = await page.evaluate((id) => window.studioDrawings(id, true), id);

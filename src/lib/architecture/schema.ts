@@ -9,7 +9,7 @@ import { COMPOSITIONS } from "./compositions";
 // or an honest approximation with its limitation.
 
 export const CATEGORIES = [
-  "style", "typology", "massing", "element", "arch", "dome", "vault", "order", "column-part", "contemporary", "principle", "form",
+  "style", "typology", "massing", "element", "arch", "dome", "vault", "order", "column-part", "contemporary", "principle", "form", "architectural-reference",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 

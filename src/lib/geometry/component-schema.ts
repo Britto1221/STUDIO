@@ -19,13 +19,14 @@ export const TOWER_CAPS = ["none", "flat", "dome", "onion", "cone", "pointed"] a
 export const MOULDING_PROFILES = ["fillet", "torus", "cornice", "cyma", "chhajja", "crenellation", "dentil"] as const;
 export const COLUMN_ORDERS = ["plain", "tuscan", "doric", "ionic", "corinthian", "composite", "lotus"] as const;
 export const SCREEN_PATTERNS = ["grid", "diagonal", "hex", "star", "balusters", "tracery", "star-cross"] as const;
-export const TRUSS_SHAPES = ["warren", "pratt", "bowstring", "arched", "space-frame"] as const;
+export const TRUSS_SHAPES = ["warren", "pratt", "bowstring", "arched", "space-frame", "diagrid"] as const;
 export const LOUVER_SHAPES = ["vertical", "horizontal", "eggcrate"] as const;
 export const BALCONY_GUARDS = ["solid", "posts", "glass"] as const;
 export const SKYLIGHT_SHAPES = ["gable", "pyramid", "barrel", "monitor"] as const;
 export const STAIRCASE_SHAPES = ["straight", "l-shaped", "u-shaped", "spiral"] as const;
-export const FURNITURE_SHAPES = ["desk-chair", "table-group", "bench", "reception-counter", "bookshelf", "bed", "workstation", "exhibition-plinth"] as const;
+export const FURNITURE_SHAPES = ["desk-chair", "table-group", "bench", "reception-counter", "bookshelf", "bed", "workstation", "exhibition-plinth", "lounge-chair", "kitchen-run", "washbasin", "wc"] as const;
 export const FIXTURE_SHAPES = ["screen", "lectern", "acoustic-baffle", "pendant-light", "kiosk", "check-in-island", "sanitary-pod"] as const;
+export const fixtureSpacing = (width: number) => width * 1.25;
 export const LANDSCAPE_SHAPES = ["tree", "planter", "water-basin", "stepped-terrace", "bollard-row", "paved-plaza"] as const;
 export const COMPONENT_TYPES = [
   "dome", "drum", "tower", "arcade", "gateway", "vault", "plinth", "colonnade", "spire", "moulding", "screen", "buttress", "seating",

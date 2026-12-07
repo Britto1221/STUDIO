@@ -1,0 +1,1541 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      0,
+      0
+    ],
+    [
+      20,
+      0
+    ],
+    [
+      20,
+      13
+    ],
+    [
+      0,
+      13
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        20,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        20,
+        0
+      ],
+      "b": [
+        20,
+        1
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2-part-2",
+      "a": [
+        20,
+        12
+      ],
+      "b": [
+        20,
+        13
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        20,
+        13
+      ],
+      "b": [
+        0,
+        13
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        0,
+        13
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        20,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-2",
+      "a": [
+        20,
+        0
+      ],
+      "b": [
+        20,
+        6.1779231754557795
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-2-part-2",
+      "a": [
+        20,
+        10.165837171662492
+      ],
+      "b": [
+        20,
+        13
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-3",
+      "a": [
+        20,
+        13
+      ],
+      "b": [
+        0,
+        13
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-2-wall-4",
+      "a": [
+        0,
+        13
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-3-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        20,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "level-3-wall-2",
+      "a": [
+        20,
+        0
+      ],
+      "b": [
+        20,
+        7.974463186719329
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "level-3-wall-2-part-2",
+      "a": [
+        20,
+        8.147901785829882
+      ],
+      "b": [
+        20,
+        13
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "level-3-wall-3",
+      "a": [
+        20,
+        13
+      ],
+      "b": [
+        0,
+        13
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "level-3-wall-4",
+      "a": [
+        0,
+        13
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1",
+      "a": [
+        20,
+        1
+      ],
+      "b": [
+        35,
+        1
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-2",
+      "a": [
+        35,
+        1
+      ],
+      "b": [
+        35,
+        12
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-3",
+      "a": [
+        35,
+        12
+      ],
+      "b": [
+        20,
+        12
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1",
+      "a": [
+        21.22651919416798,
+        0.4076040447198359
+      ],
+      "b": [
+        35.703103685028296,
+        3.484697068822672
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-2",
+      "a": [
+        35.703103685028296,
+        3.4846970688226726
+      ],
+      "b": [
+        33.66556911501426,
+        13.070543556013968
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-3",
+      "a": [
+        33.66556911501426,
+        13.07054355601397
+      ],
+      "b": [
+        20,
+        10.165837171662492
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-4",
+      "a": [
+        20,
+        6.177923175455781
+      ],
+      "b": [
+        21.22651919416798,
+        0.4076040447198377
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 4.2,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1",
+      "a": [
+        23.433490131718354,
+        0.2627180880426745
+      ],
+      "b": [
+        35.85770835565772,
+        5.794336433873557
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-2",
+      "a": [
+        35.85770835565772,
+        5.794336433873556
+      ],
+      "b": [
+        32.35977322520584,
+        13.650827369599924
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-3",
+      "a": [
+        32.35977322520584,
+        13.650827369599924
+      ],
+      "b": [
+        20,
+        8.147901785829882
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3",
+      "glazed": true
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-4",
+      "a": [
+        20,
+        7.974463186719329
+      ],
+      "b": [
+        23.433490131718354,
+        0.26271808804267494
+      ],
+      "thickness": 0.3,
+      "height": 4.2,
+      "base": 8.4,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 9.8,
+      "width": 2.4,
+      "height": 2.8,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1-opening-1",
+      "wallId": "mass-1-daylit-workshop-and-st-1-1",
+      "kind": "window",
+      "offset": 2.4959999999999996,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1-opening-2",
+      "wallId": "mass-1-daylit-workshop-and-st-1-1",
+      "kind": "window",
+      "offset": 4.151999999999999,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1-opening-3",
+      "wallId": "mass-1-daylit-workshop-and-st-1-1",
+      "kind": "window",
+      "offset": 6.096,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1-opening-4",
+      "wallId": "mass-1-daylit-workshop-and-st-1-1",
+      "kind": "window",
+      "offset": 7.751999999999999,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1-opening-5",
+      "wallId": "mass-1-daylit-workshop-and-st-1-1",
+      "kind": "window",
+      "offset": 9.696,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-1-opening-6",
+      "wallId": "mass-1-daylit-workshop-and-st-1-1",
+      "kind": "window",
+      "offset": 11.351999999999999,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1-opening-1",
+      "wallId": "mass-1-daylit-workshop-and-st-2-1",
+      "kind": "window",
+      "offset": 2.3959999999999955,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1-opening-2",
+      "wallId": "mass-1-daylit-workshop-and-st-2-1",
+      "kind": "window",
+      "offset": 4.051999999999996,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1-opening-3",
+      "wallId": "mass-1-daylit-workshop-and-st-2-1",
+      "kind": "window",
+      "offset": 5.995999999999995,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1-opening-4",
+      "wallId": "mass-1-daylit-workshop-and-st-2-1",
+      "kind": "window",
+      "offset": 7.651999999999994,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1-opening-5",
+      "wallId": "mass-1-daylit-workshop-and-st-2-1",
+      "kind": "window",
+      "offset": 9.595999999999997,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-1-opening-6",
+      "wallId": "mass-1-daylit-workshop-and-st-2-1",
+      "kind": "window",
+      "offset": 11.251999999999995,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-4-opening-1",
+      "wallId": "mass-1-daylit-workshop-and-st-2-4",
+      "kind": "window",
+      "offset": 2.2496157463388213,
+      "width": 1.4,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1-opening-1",
+      "wallId": "mass-1-daylit-workshop-and-st-3-1",
+      "kind": "window",
+      "offset": 1.7959999999999967,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1-opening-2",
+      "wallId": "mass-1-daylit-workshop-and-st-3-1",
+      "kind": "window",
+      "offset": 3.451999999999997,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1-opening-3",
+      "wallId": "mass-1-daylit-workshop-and-st-3-1",
+      "kind": "window",
+      "offset": 5.395999999999997,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1-opening-4",
+      "wallId": "mass-1-daylit-workshop-and-st-3-1",
+      "kind": "window",
+      "offset": 7.051999999999996,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1-opening-5",
+      "wallId": "mass-1-daylit-workshop-and-st-3-1",
+      "kind": "window",
+      "offset": 8.995999999999997,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-1-opening-6",
+      "wallId": "mass-1-daylit-workshop-and-st-3-1",
+      "kind": "window",
+      "offset": 10.651999999999996,
+      "width": 1.1520000000000001,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-4-opening-1",
+      "wallId": "mass-1-daylit-workshop-and-st-3-4",
+      "kind": "window",
+      "offset": 1.720777977801329,
+      "width": 1.4,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-4-opening-2",
+      "wallId": "mass-1-daylit-workshop-and-st-3-4",
+      "kind": "window",
+      "offset": 5.320777977801328,
+      "width": 1.4,
+      "height": 2.3100000000000005,
+      "sill": 0.9,
+      "levelId": "level-3",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [],
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        0,
+        0
+      ],
+      [
+        20,
+        0
+      ],
+      [
+        20,
+        13
+      ],
+      [
+        0,
+        13
+      ]
+    ],
+    "provenance": "proposed"
+  },
+  "footprints": [
+    {
+      "id": "level-1-footprint",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "base": 0,
+      "height": 4.2
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1",
+      "outline": [
+        [
+          19,
+          1
+        ],
+        [
+          35,
+          1
+        ],
+        [
+          35,
+          12
+        ],
+        [
+          19,
+          12
+        ]
+      ],
+      "base": 0,
+      "height": 4.2
+    },
+    {
+      "id": "level-2-footprint",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "base": 4.2,
+      "height": 4.2
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2",
+      "outline": [
+        [
+          21.22651919416798,
+          0.4076040447198359
+        ],
+        [
+          35.703103685028296,
+          3.4846970688226726
+        ],
+        [
+          33.66556911501426,
+          13.07054355601397
+        ],
+        [
+          19.188984624153942,
+          9.993450531911133
+        ]
+      ],
+      "base": 4.2,
+      "height": 4.2
+    },
+    {
+      "id": "level-3-footprint",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "base": 8.4,
+      "height": 4.2
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3",
+      "outline": [
+        [
+          23.433490131718354,
+          0.2627180880426745
+        ],
+        [
+          35.85770835565772,
+          5.794336433873556
+        ],
+        [
+          32.35977322520584,
+          13.650827369599924
+        ],
+        [
+          19.935555001266472,
+          8.119209023769043
+        ]
+      ],
+      "base": 8.4,
+      "height": 4.2
+    }
+  ],
+  "materials": {
+    "floor": "#aeb0aa",
+    "walls": "#ccc2ab",
+    "ceiling": "#d5ccba",
+    "roof": "#807d74"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Workshop and arrival",
+      "base": 0,
+      "height": 4.2
+    },
+    {
+      "id": "level-2",
+      "name": "Teaching",
+      "base": 4.2,
+      "height": 4.2
+    },
+    {
+      "id": "level-3",
+      "name": "Studios",
+      "base": 8.4,
+      "height": 4.2
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Workshop and arrival floor plate",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "holes": [],
+      "base": 0,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-slab",
+      "spaceId": "level-2-slab",
+      "label": "Teaching floor plate and terrace",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "holes": [],
+      "base": 4.2,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "level-3-slab",
+      "spaceId": "level-3-slab",
+      "label": "Studios floor plate and terrace",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "holes": [],
+      "base": 8.4,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-1-slab",
+      "spaceId": "mass-1-daylit-workshop-and-st-1-slab",
+      "label": "Daylit workshop and studios floor plate, storey 1",
+      "outline": [
+        [
+          20,
+          1
+        ],
+        [
+          35,
+          1
+        ],
+        [
+          35,
+          12
+        ],
+        [
+          20,
+          12
+        ]
+      ],
+      "holes": [],
+      "base": 0,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-2-slab",
+      "spaceId": "mass-1-daylit-workshop-and-st-2-slab",
+      "label": "Daylit workshop and studios floor plate, storey 2",
+      "outline": [
+        [
+          20,
+          6.1779231754557795
+        ],
+        [
+          21.22651919416798,
+          0.4076040447198359
+        ],
+        [
+          35.703103685028296,
+          3.4846970688226726
+        ],
+        [
+          33.66556911501426,
+          13.07054355601397
+        ],
+        [
+          20,
+          10.165837171662492
+        ]
+      ],
+      "holes": [],
+      "base": 4.2,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-3-slab",
+      "spaceId": "mass-1-daylit-workshop-and-st-3-slab",
+      "label": "Daylit workshop and studios floor plate, storey 3",
+      "outline": [
+        [
+          20,
+          7.974463186719329
+        ],
+        [
+          23.433490131718354,
+          0.2627180880426745
+        ],
+        [
+          35.85770835565772,
+          5.794336433873556
+        ],
+        [
+          32.35977322520584,
+          13.650827369599924
+        ],
+        [
+          20,
+          8.147901785829882
+        ]
+      ],
+      "holes": [],
+      "base": 8.4,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "roof",
+      "spaceId": "roof",
+      "label": "Main roof",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 12.600000000000001,
+      "thickness": 0.3,
+      "provenance": "proposed"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-1",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-1",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          20,
+          1
+        ],
+        [
+          21.100601546766402,
+          1
+        ],
+        [
+          20,
+          6.1779231754557795
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 4.2,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-1-2",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-1",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          20,
+          10.165837171662492
+        ],
+        [
+          28.6290576678828,
+          12
+        ],
+        [
+          20,
+          12
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 4.2,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-1-3",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-1",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          24.013523042112293,
+          1
+        ],
+        [
+          35,
+          1
+        ],
+        [
+          35,
+          3.335247767035536
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 4.2,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-1-4",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-1",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          33.89312017239858,
+          12
+        ],
+        [
+          35,
+          6.7925398354920485
+        ],
+        [
+          35,
+          12
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 4.2,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-2",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-2",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          20,
+          6.1779231754557795
+        ],
+        [
+          21.22651919416798,
+          0.4076040447198359
+        ],
+        [
+          23.183757041668663,
+          0.8236277919550157
+        ],
+        [
+          20,
+          7.974463186719329
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 8.4,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-2-2",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-2",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          20,
+          8.147901785829882
+        ],
+        [
+          28.672871310392697,
+          12.009312877206142
+        ],
+        [
+          20,
+          10.165837171662492
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 8.4,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-2-3",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-2",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          26.072362813443,
+          1.4376199028235492
+        ],
+        [
+          35.703103685028296,
+          3.4846970688226726
+        ],
+        [
+          35.26798400115031,
+          5.531774234821796
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 8.4,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof-2-4",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof-2",
+      "label": "Daylit workshop and studios terrace",
+      "outline": [
+        [
+          32.70868790164057,
+          12.86715217537262
+        ],
+        [
+          34.62245032838794,
+          8.568771388381863
+        ],
+        [
+          33.66556911501426,
+          13.07054355601397
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 8.4,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-3"
+    },
+    {
+      "id": "mass-1-daylit-workshop-and-st-roof",
+      "spaceId": "mass-1-daylit-workshop-and-st-roof",
+      "label": "Daylit workshop and studios roof",
+      "outline": [
+        [
+          20,
+          7.974463186719329
+        ],
+        [
+          23.433490131718354,
+          0.2627180880426745
+        ],
+        [
+          35.85770835565772,
+          5.794336433873556
+        ],
+        [
+          32.35977322520584,
+          13.650827369599924
+        ],
+        [
+          20,
+          8.147901785829882
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 12.600000000000001,
+      "thickness": 0.3,
+      "provenance": "proposed"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "arrival",
+      "label": "Entry forecourt",
+      "outline": [
+        [
+          5,
+          -5
+        ],
+        [
+          18,
+          -5
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-1-slab",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-roof-1",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-2-slab",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-roof-2",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-3-slab",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-roof",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-1-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-1-2",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-1-3",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-2-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-2-2",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-2-3",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-2-4",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-3-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-3-2",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-3-3",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "mass-1-daylit-workshop-and-st-3-4",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-3-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-3-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-3-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-3-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-3-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "mass:Daylit workshop and studios",
+      "level": "high",
+      "reason": "Mass composed"
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

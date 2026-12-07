@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Geometry, LightingPreset } from "@/lib/vision/schemas";
 import { convertGeometry } from "./units";
 import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
+import { fixtureSpacing } from "./component-schema";
 
 /**
  * A point well inside a room's outline: its centroid when that is inside, else the sampled point farthest from
@@ -36,7 +37,7 @@ export type RenderQuality = {
   antialias: boolean;
   shadows: boolean;
   shadowMapSize: number;
-  /** Interior lights placed in the largest rooms. */
+  /** Maximum interior lights in the preview. */
   interiorLights: number;
   ambientOcclusion: boolean;
   textures: boolean;
@@ -239,7 +240,7 @@ export function lightingPresetSpec(
   };
 }
 
-export type Lighting = { group: THREE.Group; sun: THREE.DirectionalLight; interior: THREE.PointLight[]; spec: LightingPresetSpec };
+export type Lighting = { group: THREE.Group; sun: THREE.DirectionalLight; interior: THREE.SpotLight[]; spec: LightingPresetSpec };
 
 /**
  * Daylight (sky and ground bounce, a directional sun whose shadow camera fits the building) and warm interior
@@ -286,19 +287,64 @@ export function buildLighting(
     sun.shadow.radius = 4;
   }
 
-  // Interior lights: the largest rooms first, one each, near the ceiling of their storey.
-  const levelHeight = (base: number) => geometry.levels?.find((level) => Math.abs(level.base - base) < 1e-6)?.height ?? 3;
-  const rooms = (geometry.slabs ?? [])
-    .map((slab) => ({ slab, area: Math.abs(polygonArea(slab.outline)) }))
-    .sort((a, b) => b.area - a.area)
-    .slice(0, quality.interiorLights);
-  const interior = rooms.map(({ slab, area }) => {
-    const [cx, cy] = insidePoint(slab.outline, slab.holes);
-    const light = new THREE.PointLight(0xffd9a8, spec.interiorIntensity, Math.sqrt(area) * 2.4, 2);
-    light.name = `interior:${slab.spaceId}`;
-    light.position.set(cx, slab.base + levelHeight(slab.base) * 0.8, -cy);
-    group.add(light);
-    return light;
-  });
+  const interior: THREE.SpotLight[] = [];
+  if (!quality.interiorLights) return { group, sun, interior, spec };
+  const levels = geometry.levels?.toSorted((a, b) => a.base - b.base) ?? [];
+  const slabs = (geometry.slabs ?? []).filter(({ role }) => !role);
+  const rooms = slabs.flatMap((slab) => {
+    const named = (geometry.rooms ?? []).filter((room) => room.slabId === slab.id && room.outline);
+    return named.length ? named.map((room) => ({ slab, outline: room.outline!, id: room.id }))
+      : [{ slab, outline: slab.outline, id: slab.spaceId }];
+  }).map((room) => ({ ...room, area: Math.abs(polygonArea(room.outline)) }))
+    .sort((a, b) => b.area - a.area);
+  const inside = (at: [number, number], room: typeof rooms[number]) =>
+    pointInPolygon(at, room.outline) && !room.slab.holes?.some((hole) => pointInPolygon(at, hole));
+
+  function downlight(name: string, [x, y]: [number, number], height: number, floor: number, authored = false) {
+    const throwM = height - floor;
+    if (throwM <= 0 || interior.length >= quality.interiorLights) return false;
+    const light = new THREE.SpotLight(authored ? 0xffedcf : 0xffe7ca,
+      spec.interiorIntensity * (authored ? 8 : 4), throwM * 5, Math.PI * 0.35, 0.5, 2);
+    light.name = name;
+    light.position.set(x, height, -y);
+    light.target.position.set(x, floor, -y);
+    group.add(light, light.target);
+    interior.push(light);
+    return true;
+  }
+
+  const litRooms = new Set<typeof rooms[number]>();
+  for (const form of geometry.forms ?? []) {
+    if (form.kind !== "component" || form.component.type !== "fixture" || form.component.shape !== "pendant-light") continue;
+    const { count = 1, width } = form.component;
+    const angle = THREE.MathUtils.degToRad(form.rotation);
+    const floor = (levels.find(({ id }) => id === form.levelId) ?? levels.findLast(({ base }) => base < form.base))?.base ?? 0;
+    for (let index = 0; index < count && interior.length < quality.interiorLights; index++) {
+      const shift = (index - (count - 1) / 2) * fixtureSpacing(width);
+      const at: [number, number] = [form.center[0] + shift * Math.cos(angle), form.center[1] + shift * Math.sin(angle)];
+      if (!downlight(`pendant:${form.id}:${index + 1}`, at, form.base - 0.01, floor, true)) continue;
+      for (const room of rooms) if (Math.abs(room.slab.base - floor) < 0.03 && inside(at, room)) litRooms.add(room);
+    }
+  }
+  const looseRooms = rooms.filter((room) => !litRooms.has(room));
+  for (const room of looseRooms) {
+    if (interior.length >= quality.interiorLights) break;
+    const { slab, outline, id } = room;
+    const height = levels.find(({ base }) => Math.abs(slab.base - base) < 0.03)?.height ?? 3;
+    const at = insidePoint(outline, slab.holes);
+    downlight(`interior:${id}`, at, slab.base + height * 0.82, slab.base);
+  }
+  for (const { slab, outline, id, area } of looseRooms) {
+    if (interior.length >= quality.interiorLights || area < 80) break;
+    const xs = outline.map(([x]) => x), ys = outline.map(([, y]) => y);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+    const alongX = x1 - x0 > y1 - y0;
+    const height = levels.find(({ base }) => Math.abs(slab.base - base) < 0.03)?.height ?? 3;
+    for (const fraction of [0.23, 0.77]) {
+      const at: [number, number] = alongX ? [THREE.MathUtils.lerp(x0, x1, fraction), (y0 + y1) / 2]
+        : [(x0 + x1) / 2, THREE.MathUtils.lerp(y0, y1, fraction)];
+      if (inside(at, { slab, outline, id, area })) downlight(`interior:${id}:bay${fraction < 0.5 ? 1 : 2}`, at, slab.base + height * 0.82, slab.base);
+    }
+  }
   return { group, sun, interior, spec };
 }

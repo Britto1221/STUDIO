@@ -3,9 +3,11 @@ import type { Form } from "../geometry/form-schema";
 import { ELEMENTS } from "./concepts/elements";
 import { FORMS, PRINCIPLES, TYPOLOGIES } from "./concepts/principles";
 import { STYLES } from "./concepts/styles";
+import { exteriorGuidance } from "./exterior-guidance";
 import { ASSEMBLY_CONCEPTS } from "./concepts/assemblies";
 import { SYSTEM_CONCEPTS } from "./concepts/systems";
 import { DESIGN_PRACTICE } from "./concepts/design-practice";
+import { ARCHITECTURAL_REFERENCES } from "./concepts/architects";
 import AAT from "./data/aat.json";
 import { Concept, type GeometryMapping } from "./schema";
 
@@ -13,7 +15,7 @@ import { Concept, type GeometryMapping } from "./schema";
 // words (professional or everyday) to Studio's buildable geometry. Pure and deterministic. Only the concepts a
 // request needs are retrieved, so a Gemini request carries a few hundred tokens of knowledge, never the library.
 
-export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS, ...SYSTEM_CONCEPTS, ...DESIGN_PRACTICE];
+export const CONCEPTS: Concept[] = [...STYLES, ...ELEMENTS, ...PRINCIPLES, ...FORMS, ...TYPOLOGIES, ...ASSEMBLY_CONCEPTS, ...SYSTEM_CONCEPTS, ...DESIGN_PRACTICE, ...ARCHITECTURAL_REFERENCES];
 const BY_ID = new Map(CONCEPTS.map((concept) => [concept.id, concept]));
 
 export const STYLE_IDS = STYLES.map(({ id }) => id) as [string, ...string[]];
@@ -92,6 +94,25 @@ export function findConcepts(text: string): Match[] {
     if (!found.has(phrase.id)) found.set(phrase.id, { concept: BY_ID.get(phrase.id)!, phrase: phrase.tokens.join(" "), start });
   }
   return [...found.values()].sort((a, b) => a.start - b.start);
+}
+
+/** A secondary, unambiguous spelling suggestion. Normalized aliases and exact phrases always take priority. */
+function spellingHint(text: string) {
+  const requested = normalise(text).filter((word) => word.length >= 6);
+  const edit = (a: string, b: string) => {
+    if (a === b || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
+    const short = a.length <= b.length ? a : b, long = a.length <= b.length ? b : a;
+    const i = [...short].findIndex((char, index) => char !== long[index]);
+    if (i < 0) return long.length !== short.length;
+    return short.slice(i + Number(short.length === long.length)) === long.slice(i + 1);
+  };
+  for (const word of requested.slice(0, 12)) {
+    const matches = new Set((BY_FIRST.get(word) ?? []).filter((p) => p.tokens.length === 1).map(({ id }) => id));
+    if (matches.size) continue;
+    const candidates = new Set(PHRASES.flatMap(({ tokens, id }) =>
+      tokens.length === 1 && edit(word, tokens[0]) ? [id] : []));
+    if (candidates.size === 1) return [...candidates][0];
+  }
 }
 
 // ------------------------------------------------------------------ retrieval for prompts
@@ -212,10 +233,14 @@ export function retrieveContextualKnowledge(input: {
 }): Retrieved & { builders: Concept[]; bytes: number } {
   const selected = (input.selectedForms ?? []).flatMap(conceptsForForm).map(({ id }) => id);
   const requested = findConcepts(input.query).map(({ concept }) => concept.id);
+  const spelling = requested.length ? undefined : spellingHint(input.query);
   const contextualText = [input.typology ?? "", ...(input.styles ?? []), ...(input.requirements ?? []),
     ...(input.missing ?? []), ...(input.findings ?? [])].join(" ");
   const contextual = findConcepts(contextualText).map(({ concept }) => concept.id);
-  const ids = [...new Set([...selected, ...(input.include ?? []).filter((id) => BY_ID.has(id)), ...requested, ...contextual])];
+  const explicit = [...new Set([...selected, ...(input.include ?? []).filter((id) => BY_ID.has(id)),
+    ...requested, ...(spelling ? [spelling] : []), ...contextual])];
+  const related = explicit.flatMap((id) => BY_ID.get(id)?.related ?? []);
+  const ids = [...new Set([...explicit, ...related])];
   const concepts = ids.map((id) => BY_ID.get(id)).filter((item): item is Concept => Boolean(item)).slice(0, Math.max(0, input.limit ?? 8));
   const builders = concepts.filter(({ geometry }) => geometry?.kind === "component" || geometry?.kind === "recipe");
   const maxChars = input.maxChars ?? 2400;
@@ -234,7 +259,7 @@ export function retrieveContextualKnowledge(input: {
     const rich = defaults ? `BUILD ${item.id}: ${kind}; parameters: ${parameters} (typical: ${defaults}).` : compact;
     return rich.length <= maxChars ? rich : compact;
   });
-  const lines = [...hints, ...concepts.map(describeConcept)];
+  const lines = [...hints, ...(input.typology ? [exteriorGuidance(input.typology)] : []), ...concepts.map(describeConcept)];
   const accepted: string[] = [];
   for (const line of lines) if ([...accepted, line].join("\n").length <= maxChars) accepted.push(line);
   const digest = accepted.join("\n");

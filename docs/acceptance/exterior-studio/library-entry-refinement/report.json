@@ -1,0 +1,79 @@
+[
+  {
+    "id": "public-library",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "spatial-proportion",
+          "severity": "note",
+          "message": "5 windows on Ground differ strongly from the storey's typical proportion (height 2.3 × width).",
+          "elementIds": [
+            "level-1-wall-3-opening-1",
+            "level-1-wall-3-opening-2",
+            "level-1-wall-3-opening-3",
+            "level-1-wall-5-opening-1",
+            "level-1-wall-5-opening-2"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 56.99,
+        "depth": 56.99,
+        "height": 7.2,
+        "storeys": 1,
+        "wallCount": 7,
+        "openingCount": 19,
+        "formCount": 35
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 12888,
+        "width": 960,
+        "height": 600,
+        "triangles": 37472,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 6951,
+        "width": 960,
+        "height": 600,
+        "triangles": 37472,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 5643,
+        "width": 960,
+        "height": 600,
+        "triangles": 37472,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 9374,
+        "width": 960,
+        "height": 600,
+        "triangles": 37472,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,1693 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      0,
+      0
+    ],
+    [
+      26,
+      0
+    ],
+    [
+      26,
+      10
+    ],
+    [
+      12,
+      10
+    ],
+    [
+      12,
+      24
+    ],
+    [
+      0,
+      24
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        26,
+        0
+      ],
+      "thickness": 0.4,
+      "height": 7,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        26,
+        0
+      ],
+      "b": [
+        26,
+        10
+      ],
+      "thickness": 0.4,
+      "height": 7,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        26,
+        10
+      ],
+      "b": [
+        12,
+        10
+      ],
+      "thickness": 0.4,
+      "height": 7,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        12,
+        10
+      ],
+      "b": [
+        12,
+        24
+      ],
+      "thickness": 0.4,
+      "height": 7,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-5",
+      "a": [
+        12,
+        24
+      ],
+      "b": [
+        0,
+        24
+      ],
+      "thickness": 0.4,
+      "height": 7,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-6",
+      "a": [
+        0,
+        24
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.4,
+      "height": 7,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-7",
+      "a": [
+        12,
+        0
+      ],
+      "b": [
+        12,
+        10
+      ],
+      "thickness": 0.18,
+      "height": 7,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 1.5,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 5.5,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 8.75,
+      "width": 2.8,
+      "height": 3.2,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-1-opening-4",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 17,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-1-opening-5",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 21,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "observed"
+    },
+    {
+      "id": "level-1-wall-2-opening-1",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 2,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-2-opening-2",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 6,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 2,
+      "width": 2.4,
+      "height": 1.7,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-2",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 7,
+      "width": 2.4,
+      "height": 1.7,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-3",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 11,
+      "width": 2.4,
+      "height": 1.7,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 2,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-2",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 6,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-3",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 10,
+      "width": 2,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "window",
+      "offset": 2,
+      "width": 2.4,
+      "height": 1.7,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-5-opening-2",
+      "wallId": "level-1-wall-5",
+      "kind": "window",
+      "offset": 7,
+      "width": 2.4,
+      "height": 1.7,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-6-opening-1",
+      "wallId": "level-1-wall-6",
+      "kind": "window",
+      "offset": 3.25,
+      "width": 1.5,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-6-opening-2",
+      "wallId": "level-1-wall-6",
+      "kind": "window",
+      "offset": 11.25,
+      "width": 1.5,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-6-opening-3",
+      "wallId": "level-1-wall-6",
+      "kind": "window",
+      "offset": 19.25,
+      "width": 1.5,
+      "height": 4.6,
+      "sill": 0.9,
+      "assembly": "glazed",
+      "recess": 0.1,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-7-opening-1",
+      "wallId": "level-1-wall-7",
+      "kind": "door",
+      "offset": 3.55,
+      "width": 2.35,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "component-1",
+      "label": "Parapet",
+      "role": "ornament",
+      "base": 6.8,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        0,
+        0
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "moulding",
+        "outline": [
+          [
+            0,
+            0
+          ],
+          [
+            26,
+            0
+          ],
+          [
+            26,
+            10
+          ],
+          [
+            12,
+            10
+          ],
+          [
+            12,
+            24
+          ],
+          [
+            0,
+            24
+          ]
+        ],
+        "profile": "fillet",
+        "size": 0.4
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Street trees",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        5,
+        -3
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.8,
+        "height": 4.8,
+        "radius": 1.4,
+        "count": 2
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "Reading room acoustic fins",
+      "role": "fixture",
+      "base": 6.48,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        15,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "acoustic-baffle",
+        "width": 2.8,
+        "depth": 6,
+        "height": 0.52,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "Reading room acoustic fins",
+      "role": "fixture",
+      "base": 6.48,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        19,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "acoustic-baffle",
+        "width": 2.8,
+        "depth": 6,
+        "height": 0.52,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "Reading room acoustic fins",
+      "role": "fixture",
+      "base": 6.48,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        23,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "acoustic-baffle",
+        "width": 2.8,
+        "depth": 6,
+        "height": 0.52,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "Reading pendant",
+      "role": "fixture",
+      "base": 3.3,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        15.5,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "pendant-light",
+        "width": 0.58,
+        "depth": 0.58,
+        "height": 3.7,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-7",
+      "label": "Reading pendant",
+      "role": "fixture",
+      "base": 3.3,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        20,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "pendant-light",
+        "width": 0.58,
+        "depth": 0.58,
+        "height": 3.7,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-8",
+      "label": "Reading pendant",
+      "role": "fixture",
+      "base": 3.3,
+      "provenance": "inferred",
+      "kind": "component",
+      "center": [
+        24.5,
+        5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "fixture",
+        "shape": "pendant-light",
+        "width": 0.58,
+        "depth": 0.58,
+        "height": 3.7,
+        "count": 1
+      }
+    },
+    {
+      "id": "interior-room-1-table-group-1",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        14.600000000000001,
+        3.3999999999999995
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-1-table-group-2",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        17,
+        3.3999999999999995
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-1-table-group-3",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        19.39999999999999,
+        3.3999999999999995
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-1-table-group-4",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        21.799999999999983,
+        3.3999999999999995
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-1-table-group-5",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        24.199999999999974,
+        3.3999999999999995
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-1",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        13,
+        9.400000000000004
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-2",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        15.000000000000002,
+        9.400000000000004
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-3",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        17,
+        9.400000000000004
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-4",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        18.999999999999993,
+        9.400000000000004
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-5",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        20.999999999999986,
+        9.400000000000004
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-6",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        22.99999999999998,
+        9.400000000000004
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-7",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        13,
+        0.6000000000000001
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-1-bookshelf-8",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        15.000000000000002,
+        0.6000000000000001
+      ],
+      "rotation": -180,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-1",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.25,
+        7.249999999999999
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-2",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.25,
+        9.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-3",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.25,
+        11.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-4",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.25,
+        13.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-5",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.250000000000002,
+        15.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-6",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.250000000000002,
+        17.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-7",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.250000000000002,
+        19.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-bookshelf-8",
+      "label": "Open-access shelving",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        11.250000000000002,
+        21.25
+      ],
+      "rotation": -90,
+      "component": {
+        "type": "furniture",
+        "shape": "bookshelf",
+        "width": 1.55,
+        "depth": 0.43,
+        "height": 1.45
+      }
+    },
+    {
+      "id": "interior-room-2-table-group-1",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        4.25,
+        1.7499999999999998
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-2-table-group-2",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        4.25,
+        4.25
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-2-table-group-3",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        4.25,
+        6.75
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-2-table-group-4",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        4.250000000000001,
+        9.25
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    },
+    {
+      "id": "interior-room-2-table-group-5",
+      "label": "Reading table",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        4.250000000000001,
+        11.75
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "furniture",
+        "shape": "table-group",
+        "width": 1.65,
+        "depth": 0.82,
+        "height": 0.75
+      }
+    }
+  ],
+  "design": {
+    "typology": "building",
+    "composition": "freeform",
+    "styles": [
+      "modernism"
+    ],
+    "principles": [
+      "rhythm",
+      "proportion",
+      "datum"
+    ],
+    "intent": "An L-shaped library whose tall reading-room rhythm wraps the street corner and becomes quieter along the stacks.",
+    "sides": {
+      "left": "secondary",
+      "right": "continue",
+      "rear": "secondary"
+    },
+    "precedents": [
+      {
+        "id": "seagram-building",
+        "name": "Seagram Building",
+        "wikidata": "Q737484"
+      },
+      {
+        "id": "unite-marseille",
+        "name": "Unité d'Habitation de Marseille",
+        "wikidata": "Q2587975"
+      },
+      {
+        "id": "villa-savoye",
+        "name": "Villa Savoye",
+        "wikidata": "Q940746"
+      }
+    ]
+  },
+  "facade": {
+    "doorSurround": "frame",
+    "plinth": 0.6,
+    "cornice": "none",
+    "provenance": "proposed"
+  },
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        0,
+        0
+      ],
+      [
+        26,
+        0
+      ],
+      [
+        26,
+        10
+      ],
+      [
+        12,
+        10
+      ],
+      [
+        12,
+        24
+      ],
+      [
+        0,
+        24
+      ]
+    ],
+    "provenance": "inferred"
+  },
+  "materials": {
+    "floor": "#b8a283",
+    "walls": "#a4614a",
+    "ceiling": "#f1ece3",
+    "roof": "#6f6a63"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Ground",
+      "base": 0,
+      "height": 7
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Ground floor plate",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          26,
+          0
+        ],
+        [
+          26,
+          10
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          0,
+          24
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.35,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "library-forecourt",
+      "label": "Library entrance court",
+      "outline": [
+        [
+          8.3,
+          -4.6
+        ],
+        [
+          13,
+          -4.6
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          8.3,
+          0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-2",
+      "spaceId": "reading-garden",
+      "label": "Street reading garden",
+      "outline": [
+        [
+          14.2,
+          -4.6
+        ],
+        [
+          24.8,
+          -4.6
+        ],
+        [
+          24.8,
+          -0.8
+        ],
+        [
+          14.2,
+          -0.8
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-1",
+      "label": "Reading room",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "reading",
+      "outline": [
+        [
+          12,
+          0
+        ],
+        [
+          26,
+          0
+        ],
+        [
+          26,
+          10
+        ],
+        [
+          12,
+          10
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-2",
+        "level-1-wall-3",
+        "level-1-wall-7"
+      ],
+      "provenance": "proposed"
+    },
+    {
+      "id": "room-2",
+      "label": "Open stacks and quiet reading",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "stacks",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          0,
+          24
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-1",
+        "level-1-wall-7",
+        "level-1-wall-4",
+        "level-1-wall-5",
+        "level-1-wall-6"
+      ],
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [
+    {
+      "side": "front",
+      "description": "Front elevation: tall reading-room windows, a central entrance, a clerestory band.",
+      "source": 0,
+      "provenance": "observed"
+    }
+  ],
+  "elementMaterials": [
+    {
+      "elementId": "level-1-wall-1",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "component-1",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "component-3",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "component-4",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "component-5",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "site-area-2",
+      "material": "grass",
+      "color": "#68754e"
+    }
+  ],
+  "sourceLinks": [
+    {
+      "elementId": "level-1-wall-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-4",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-5",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-slab",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    }
+  ],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-4",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-5",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (secondary); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (secondary); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (secondary); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

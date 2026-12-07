@@ -1,0 +1,1950 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      0,
+      0
+    ],
+    [
+      48,
+      0
+    ],
+    [
+      48,
+      24
+    ],
+    [
+      0,
+      24
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        0,
+        0
+      ],
+      "b": [
+        48,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        48,
+        0
+      ],
+      "b": [
+        48,
+        14
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-2-part-2",
+      "a": [
+        48,
+        23
+      ],
+      "b": [
+        48,
+        24
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        48,
+        24
+      ],
+      "b": [
+        0,
+        24
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        0,
+        24
+      ],
+      "b": [
+        0,
+        23
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-4-part-2",
+      "a": [
+        0,
+        14
+      ],
+      "b": [
+        0,
+        0
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-1-west-airside-gate-pier-1-1",
+      "a": [
+        -14,
+        14
+      ],
+      "b": [
+        0,
+        14
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-1-west-airside-gate-pier-1-3",
+      "a": [
+        0,
+        23
+      ],
+      "b": [
+        -14,
+        23
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-1-west-airside-gate-pier-1-4",
+      "a": [
+        -14,
+        23
+      ],
+      "b": [
+        -14,
+        14
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-2-east-airside-gate-pier-1-1",
+      "a": [
+        48,
+        14
+      ],
+      "b": [
+        62,
+        14
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-2-east-airside-gate-pier-1-2",
+      "a": [
+        62,
+        14
+      ],
+      "b": [
+        62,
+        23
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "mass-2-east-airside-gate-pier-1-3",
+      "a": [
+        62,
+        23
+      ],
+      "b": [
+        48,
+        23
+      ],
+      "thickness": 0.3,
+      "height": 9,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 22,
+      "width": 4.5,
+      "height": 3.6,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Landside Kerb Walk",
+      "role": "plinth",
+      "base": 0.01,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -2,
+          -7
+        ],
+        [
+          50,
+          -7
+        ],
+        [
+          50,
+          0
+        ],
+        [
+          -2,
+          0
+        ]
+      ],
+      "height": 0.25
+    },
+    {
+      "id": "form-2",
+      "label": "Drop-off Shelter Canopy",
+      "role": "canopy",
+      "base": 5.2,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          6,
+          -5.8
+        ],
+        [
+          42,
+          -5.8
+        ],
+        [
+          42,
+          0.2
+        ],
+        [
+          6,
+          0.2
+        ]
+      ],
+      "height": 0.45
+    },
+    {
+      "id": "form-3",
+      "label": "Wing Canopy Roof Shell",
+      "role": "shell",
+      "base": 9,
+      "provenance": "proposed",
+      "assemblyId": "assembly-3",
+      "kind": "loft",
+      "profiles": [
+        {
+          "elevation": 0,
+          "outline": [
+            [
+              -3,
+              -3.5
+            ],
+            [
+              51,
+              -3.5
+            ],
+            [
+              51,
+              27.5
+            ],
+            [
+              -3,
+              27.5
+            ]
+          ]
+        },
+        {
+          "elevation": 2.4,
+          "outline": [
+            [
+              1,
+              0.5
+            ],
+            [
+              47,
+              0.5
+            ],
+            [
+              47,
+              23.5
+            ],
+            [
+              1,
+              23.5
+            ]
+          ]
+        },
+        {
+          "elevation": 3.6,
+          "outline": [
+            [
+              8,
+              6
+            ],
+            [
+              40,
+              6
+            ],
+            [
+              40,
+              18
+            ],
+            [
+              8,
+              18
+            ]
+          ]
+        }
+      ],
+      "smooth": true,
+      "thickness": 0.32,
+      "openEnds": true
+    },
+    {
+      "id": "form-4",
+      "label": "Boarding Jetway W1",
+      "role": "bridge",
+      "base": 3.4,
+      "provenance": "proposed",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            -8,
+            23
+          ],
+          [
+            -8,
+            34
+          ]
+        ]
+      },
+      "width": 1.9,
+      "height": 2.3
+    },
+    {
+      "id": "form-5",
+      "label": "Boarding Jetway C1",
+      "role": "bridge",
+      "base": 3.4,
+      "provenance": "proposed",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            16,
+            24
+          ],
+          [
+            16,
+            36
+          ]
+        ]
+      },
+      "width": 1.9,
+      "height": 2.3
+    },
+    {
+      "id": "form-6",
+      "label": "Boarding Jetway C2",
+      "role": "bridge",
+      "base": 3.4,
+      "provenance": "proposed",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            32,
+            24
+          ],
+          [
+            32,
+            36
+          ]
+        ]
+      },
+      "width": 1.9,
+      "height": 2.3
+    },
+    {
+      "id": "form-7",
+      "label": "Boarding Jetway E1",
+      "role": "bridge",
+      "base": 3.4,
+      "provenance": "proposed",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            56,
+            23
+          ],
+          [
+            56,
+            34
+          ]
+        ]
+      },
+      "width": 1.9,
+      "height": 2.3
+    },
+    {
+      "id": "form-8",
+      "label": "Baggage Carousel East",
+      "role": "fixture",
+      "base": 0.4,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          36,
+          15
+        ],
+        [
+          44,
+          15
+        ],
+        [
+          44,
+          21
+        ],
+        [
+          36,
+          21
+        ]
+      ],
+      "holes": [
+        [
+          [
+            37.8,
+            16.5
+          ],
+          [
+            42.2,
+            16.5
+          ],
+          [
+            42.2,
+            19.5
+          ],
+          [
+            37.8,
+            19.5
+          ]
+        ]
+      ],
+      "height": 0.65
+    },
+    {
+      "id": "prog.bays.pier",
+      "label": "Branching Column Bay / Flared Tree Pier",
+      "role": "truss",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.bays",
+      "instances": [
+        {
+          "id": "prog.bays.pier-1",
+          "at": [
+            6,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.pier-2",
+          "at": [
+            15,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.pier-3",
+          "at": [
+            24,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.pier-4",
+          "at": [
+            33,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.pier-5",
+          "at": [
+            42,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.45,
+          -0.45
+        ],
+        [
+          0.45,
+          -0.45
+        ],
+        [
+          0.45,
+          0.45
+        ],
+        [
+          -0.45,
+          0.45
+        ]
+      ],
+      "height": 6.4,
+      "taper": 2.2
+    },
+    {
+      "id": "prog.bays.rib",
+      "label": "Branching Column Bay / Canopy Arched Rib",
+      "role": "truss",
+      "base": 6.4,
+      "provenance": "proposed",
+      "assemblyId": "prog.bays",
+      "instances": [
+        {
+          "id": "prog.bays.rib-1",
+          "at": [
+            6,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.rib-2",
+          "at": [
+            15,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.rib-3",
+          "at": [
+            24,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.rib-4",
+          "at": [
+            33,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.bays.rib-5",
+          "at": [
+            42,
+            12,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        }
+      ],
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            0,
+            -11
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            11
+          ]
+        ]
+      },
+      "width": 0.35,
+      "height": 0.65,
+      "elevations": [
+        0,
+        2.9,
+        0
+      ]
+    },
+    {
+      "id": "prog.desks.counter",
+      "label": "Check-in Desk Island / Check-in Counter",
+      "role": "fixture",
+      "base": 0.4,
+      "provenance": "proposed",
+      "assemblyId": "prog.desks",
+      "instances": [
+        {
+          "id": "prog.desks.counter-1",
+          "at": [
+            8,
+            5.5,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.desks.counter-2",
+          "at": [
+            14,
+            5.5,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.desks.counter-3",
+          "at": [
+            20,
+            5.5,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.desks.counter-4",
+          "at": [
+            26,
+            5.5,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.desks.counter-5",
+          "at": [
+            32,
+            5.5,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.desks.counter-6",
+          "at": [
+            38,
+            5.5,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -1.8,
+          -0.6
+        ],
+        [
+          1.8,
+          -0.6
+        ],
+        [
+          1.8,
+          0.6
+        ],
+        [
+          -1.8,
+          0.6
+        ]
+      ],
+      "height": 1.15
+    },
+    {
+      "id": "prog.louvers.blade",
+      "label": "Horizontal Solar Louver / Brise Soleil Fin",
+      "role": "screen",
+      "base": 3.5,
+      "provenance": "proposed",
+      "assemblyId": "prog.louvers",
+      "instances": [
+        {
+          "id": "prog.louvers.blade-1",
+          "at": [
+            10.666666666666666,
+            -0.35,
+            0.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-2",
+          "at": [
+            10.666666666666666,
+            -0.35,
+            2.25
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-3",
+          "at": [
+            10.666666666666666,
+            -0.35,
+            3.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-4",
+          "at": [
+            16,
+            -0.35,
+            0.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-5",
+          "at": [
+            16,
+            -0.35,
+            2.25
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-6",
+          "at": [
+            16,
+            -0.35,
+            3.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-7",
+          "at": [
+            21.333333333333336,
+            -0.35,
+            0.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-8",
+          "at": [
+            21.333333333333336,
+            -0.35,
+            2.25
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-9",
+          "at": [
+            21.333333333333336,
+            -0.35,
+            3.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-10",
+          "at": [
+            26.666666666666668,
+            -0.35,
+            0.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-11",
+          "at": [
+            26.666666666666668,
+            -0.35,
+            2.25
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-12",
+          "at": [
+            26.666666666666668,
+            -0.35,
+            3.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-13",
+          "at": [
+            32,
+            -0.35,
+            0.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-14",
+          "at": [
+            32,
+            -0.35,
+            2.25
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-15",
+          "at": [
+            32,
+            -0.35,
+            3.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-16",
+          "at": [
+            37.33333333333333,
+            -0.35,
+            0.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-17",
+          "at": [
+            37.33333333333333,
+            -0.35,
+            2.25
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.louvers.blade-18",
+          "at": [
+            37.33333333333333,
+            -0.35,
+            3.75
+          ],
+          "rotation": 0,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -2.2,
+          -0.35
+        ],
+        [
+          2.2,
+          -0.35
+        ],
+        [
+          2.2,
+          0.35
+        ],
+        [
+          -2.2,
+          0.35
+        ]
+      ],
+      "height": 0.12
+    },
+    {
+      "id": "component-1",
+      "label": "Gate Lounge Seating W",
+      "role": "seating",
+      "base": 0.4,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        14,
+        18
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "seating",
+        "width": 7,
+        "rows": 3,
+        "rowSpacing": 1.2,
+        "stepHeight": 0.05,
+        "seatSpacing": 0.7,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 0
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Gate Lounge Seating E",
+      "role": "seating",
+      "base": 0.4,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        28,
+        18
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "seating",
+        "width": 7,
+        "rows": 3,
+        "rowSpacing": 1.2,
+        "stepHeight": 0.05,
+        "seatSpacing": 0.7,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 0
+      }
+    },
+    {
+      "id": "mass-1-west-airside-gate-pier-roof-form",
+      "label": "West Airside Gate Pier barrel roof",
+      "role": "vault",
+      "base": 9,
+      "provenance": "proposed",
+      "kind": "loft",
+      "profiles": [
+        {
+          "elevation": 0,
+          "outline": [
+            [
+              -14,
+              14
+            ],
+            [
+              0,
+              14
+            ],
+            [
+              0,
+              23
+            ],
+            [
+              -14,
+              23
+            ]
+          ]
+        },
+        {
+          "elevation": 0.684,
+          "outline": [
+            [
+              -14,
+              14.337560811255017
+            ],
+            [
+              0,
+              14.337560811255017
+            ],
+            [
+              0,
+              22.662439188744983
+            ],
+            [
+              -14,
+              22.662439188744983
+            ]
+          ]
+        },
+        {
+          "elevation": 1.2240000000000002,
+          "outline": [
+            [
+              -14,
+              15.200545499631795
+            ],
+            [
+              0,
+              15.200545499631795
+            ],
+            [
+              0,
+              21.799454500368203
+            ],
+            [
+              -14,
+              21.799454500368203
+            ]
+          ]
+        },
+        {
+          "elevation": 1.584,
+          "outline": [
+            [
+              -14,
+              16.362618424333174
+            ],
+            [
+              0,
+              16.362618424333174
+            ],
+            [
+              0,
+              20.637381575666826
+            ],
+            [
+              -14,
+              20.637381575666826
+            ]
+          ]
+        },
+        {
+          "elevation": 1.773,
+          "outline": [
+            [
+              -14,
+              17.723505473296818
+            ],
+            [
+              0,
+              17.723505473296818
+            ],
+            [
+              0,
+              19.276494526703182
+            ],
+            [
+              -14,
+              19.276494526703182
+            ]
+          ]
+        }
+      ],
+      "smooth": true
+    },
+    {
+      "id": "mass-2-east-airside-gate-pier-roof-form",
+      "label": "East Airside Gate Pier barrel roof",
+      "role": "vault",
+      "base": 9,
+      "provenance": "proposed",
+      "kind": "loft",
+      "profiles": [
+        {
+          "elevation": 0,
+          "outline": [
+            [
+              48,
+              14
+            ],
+            [
+              62,
+              14
+            ],
+            [
+              62,
+              23
+            ],
+            [
+              48,
+              23
+            ]
+          ]
+        },
+        {
+          "elevation": 0.684,
+          "outline": [
+            [
+              48,
+              14.337560811255017
+            ],
+            [
+              62,
+              14.337560811255017
+            ],
+            [
+              62,
+              22.662439188744983
+            ],
+            [
+              48,
+              22.662439188744983
+            ]
+          ]
+        },
+        {
+          "elevation": 1.2240000000000002,
+          "outline": [
+            [
+              48,
+              15.200545499631795
+            ],
+            [
+              62,
+              15.200545499631795
+            ],
+            [
+              62,
+              21.799454500368203
+            ],
+            [
+              48,
+              21.799454500368203
+            ]
+          ]
+        },
+        {
+          "elevation": 1.584,
+          "outline": [
+            [
+              48,
+              16.362618424333174
+            ],
+            [
+              62,
+              16.362618424333174
+            ],
+            [
+              62,
+              20.637381575666826
+            ],
+            [
+              48,
+              20.637381575666826
+            ]
+          ]
+        },
+        {
+          "elevation": 1.773,
+          "outline": [
+            [
+              48,
+              17.723505473296818
+            ],
+            [
+              62,
+              17.723505473296818
+            ],
+            [
+              62,
+              19.276494526703182
+            ],
+            [
+              48,
+              19.276494526703182
+            ]
+          ]
+        }
+      ],
+      "smooth": true
+    }
+  ],
+  "design": {
+    "typology": "airport terminal",
+    "composition": "linear",
+    "primary": "Main Headhouse",
+    "styles": [
+      "high-tech",
+      "contemporary"
+    ],
+    "principles": [
+      "rhythm",
+      "datum",
+      "hierarchy"
+    ],
+    "intent": "Clear axial sequence from sheltered kerbside drop-off through check-in islands into daylit airside gate piers and apron jetways.",
+    "precedents": [
+      {
+        "id": "stansted-terminal",
+        "name": "Stansted Airport Terminal",
+        "wikidata": "Q1522670"
+      },
+      {
+        "id": "liege-guillemins",
+        "name": "Liège-Guillemins Railway Station",
+        "wikidata": "Q643292"
+      },
+      {
+        "id": "lotus-temple",
+        "name": "Lotus Temple",
+        "wikidata": "Q940843"
+      }
+    ]
+  },
+  "facade": {
+    "provenance": "proposed"
+  },
+  "assemblies": [
+    {
+      "id": "assembly-1",
+      "label": "Main Headhouse",
+      "role": "primary-mass"
+    },
+    {
+      "id": "assembly-2",
+      "label": "Airside Gate Piers",
+      "role": "secondary-mass"
+    },
+    {
+      "id": "assembly-3",
+      "label": "Branching Roof Canopy",
+      "role": "roof-system"
+    },
+    {
+      "id": "prog.bays",
+      "label": "Branching Column Bay",
+      "parentId": "assembly-3",
+      "role": "roof-system"
+    },
+    {
+      "id": "prog.desks",
+      "label": "Check-in Desk Island",
+      "parentId": "assembly-1",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "prog.louvers",
+      "label": "Horizontal Solar Louver",
+      "parentId": "assembly-1",
+      "role": "envelope"
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "none",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        0,
+        0
+      ],
+      [
+        48,
+        0
+      ],
+      [
+        48,
+        24
+      ],
+      [
+        0,
+        24
+      ]
+    ]
+  },
+  "footprints": [
+    {
+      "id": "level-1-footprint",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          48,
+          0
+        ],
+        [
+          48,
+          24
+        ],
+        [
+          0,
+          24
+        ]
+      ],
+      "base": 0,
+      "height": 9
+    },
+    {
+      "id": "mass-1-west-airside-gate-pier-1",
+      "outline": [
+        [
+          -14,
+          14
+        ],
+        [
+          0,
+          14
+        ],
+        [
+          0,
+          23
+        ],
+        [
+          -14,
+          23
+        ]
+      ],
+      "base": 0,
+      "height": 9
+    },
+    {
+      "id": "mass-2-east-airside-gate-pier-1",
+      "outline": [
+        [
+          48,
+          14
+        ],
+        [
+          62,
+          14
+        ],
+        [
+          62,
+          23
+        ],
+        [
+          48,
+          23
+        ]
+      ],
+      "base": 0,
+      "height": 9
+    }
+  ],
+  "materials": {
+    "floor": "#dad6ce",
+    "walls": "#8ea6ba",
+    "ceiling": "#f1efe9",
+    "roof": "#9ba3ad"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Departure & Concourse Level",
+      "base": 0,
+      "height": 9
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Departure & Concourse Level floor plate",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          48,
+          0
+        ],
+        [
+          48,
+          24
+        ],
+        [
+          0,
+          24
+        ]
+      ],
+      "holes": [],
+      "base": 0,
+      "thickness": 0.4,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "mass-1-west-airside-gate-pier-1-slab",
+      "spaceId": "mass-1-west-airside-gate-pier-1-slab",
+      "label": "West Airside Gate Pier floor plate, storey 1",
+      "outline": [
+        [
+          -14,
+          14
+        ],
+        [
+          0,
+          14
+        ],
+        [
+          0,
+          23
+        ],
+        [
+          -14,
+          23
+        ]
+      ],
+      "holes": [],
+      "base": 0,
+      "thickness": 0.4,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "mass-2-east-airside-gate-pier-1-slab",
+      "spaceId": "mass-2-east-airside-gate-pier-1-slab",
+      "label": "East Airside Gate Pier floor plate, storey 1",
+      "outline": [
+        [
+          48,
+          14
+        ],
+        [
+          62,
+          14
+        ],
+        [
+          62,
+          23
+        ],
+        [
+          48,
+          23
+        ]
+      ],
+      "holes": [],
+      "base": 0,
+      "thickness": 0.4,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "form-1",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "form-2",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-3",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-4",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-5",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-6",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-7",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-8",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "prog.bays.pier",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.bays.rib",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.desks.counter",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "prog.louvers.blade",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "component-1",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-2",
+      "material": "terracotta",
+      "color": "#b8643f"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "mass:West Airside Gate Pier",
+      "level": "high",
+      "reason": "Mass composed"
+    },
+    {
+      "elementId": "mass:East Airside Gate Pier",
+      "level": "high",
+      "reason": "Mass composed"
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.bays.pier",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.bays.rib",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.desks.counter",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.louvers.blade",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ],
+  "programs": {
+    "definitions": [
+      {
+        "key": "treebay",
+        "label": "Branching Column Bay",
+        "role": "roof-system",
+        "forms": [
+          {
+            "key": "pier",
+            "form": {
+              "label": "Flared Tree Pier",
+              "kind": "extrude",
+              "role": "truss",
+              "height": 6.4,
+              "taper": 2.2,
+              "outline": [
+                [
+                  -0.45,
+                  -0.45
+                ],
+                [
+                  0.45,
+                  -0.45
+                ],
+                [
+                  0.45,
+                  0.45
+                ],
+                [
+                  -0.45,
+                  0.45
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          },
+          {
+            "key": "rib",
+            "form": {
+              "label": "Canopy Arched Rib",
+              "kind": "sweep",
+              "role": "truss",
+              "offset": 6.4,
+              "curve": "polyline",
+              "points": [
+                [
+                  0,
+                  -11
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  11
+                ]
+              ],
+              "elevations": [
+                0,
+                2.9,
+                0
+              ],
+              "width": 0.35,
+              "height": 0.65,
+              "finish": {
+                "material": "metal"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "key": "checkdesk",
+        "label": "Check-in Desk Island",
+        "role": "repetitive-detail",
+        "forms": [
+          {
+            "key": "counter",
+            "form": {
+              "label": "Check-in Counter",
+              "kind": "extrude",
+              "role": "fixture",
+              "height": 1.15,
+              "outline": [
+                [
+                  -1.8,
+                  -0.6
+                ],
+                [
+                  1.8,
+                  -0.6
+                ],
+                [
+                  1.8,
+                  0.6
+                ],
+                [
+                  -1.8,
+                  0.6
+                ]
+              ],
+              "finish": {
+                "material": "timber"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "key": "sunblade",
+        "label": "Horizontal Solar Louver",
+        "role": "envelope",
+        "forms": [
+          {
+            "key": "blade",
+            "form": {
+              "label": "Brise Soleil Fin",
+              "kind": "extrude",
+              "role": "screen",
+              "height": 0.12,
+              "outline": [
+                [
+                  -2.2,
+                  -0.35
+                ],
+                [
+                  2.2,
+                  -0.35
+                ],
+                [
+                  2.2,
+                  0.35
+                ],
+                [
+                  -2.2,
+                  0.35
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "instances": [
+      {
+        "key": "bays",
+        "definition": "treebay",
+        "at": [
+          6,
+          12
+        ],
+        "offset": 0,
+        "instanced": true,
+        "linear": {
+          "count": 5,
+          "step": [
+            9,
+            0
+          ]
+        },
+        "level": 0,
+        "assembly": "Branching Roof Canopy"
+      },
+      {
+        "key": "desks",
+        "definition": "checkdesk",
+        "at": [
+          8,
+          5.5
+        ],
+        "offset": 0.4,
+        "instanced": true,
+        "linear": {
+          "count": 6,
+          "step": [
+            6,
+            0
+          ]
+        },
+        "level": 0,
+        "assembly": "Main Headhouse"
+      },
+      {
+        "key": "louvers",
+        "definition": "sunblade",
+        "at": [
+          8,
+          -0.35
+        ],
+        "offset": 3.5,
+        "instanced": true,
+        "surfaceArray": {
+          "corners": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              32,
+              0,
+              0
+            ],
+            [
+              32,
+              0,
+              4.5
+            ],
+            [
+              0,
+              0,
+              4.5
+            ]
+          ],
+          "uCount": 6,
+          "vCount": 3
+        },
+        "level": 0,
+        "assembly": "Main Headhouse"
+      }
+    ]
+  }
+}

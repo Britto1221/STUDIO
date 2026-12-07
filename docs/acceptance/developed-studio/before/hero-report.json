@@ -1,0 +1,252 @@
+[
+  {
+    "id": "A-residence-furnished",
+    "kind": "perspective",
+    "presentation": "realistic",
+    "milliseconds": 16929,
+    "width": 840,
+    "height": 525,
+    "triangles": 12452,
+    "mobile": false
+  },
+  {
+    "id": "A-residence-furnished",
+    "kind": "interior",
+    "presentation": "realistic",
+    "milliseconds": 5335,
+    "width": 840,
+    "height": 525,
+    "triangles": 12452,
+    "mobile": false
+  },
+  {
+    "id": "A-residence-furnished",
+    "kind": "aerial",
+    "presentation": "realistic",
+    "milliseconds": 4326,
+    "width": 840,
+    "height": 525,
+    "triangles": 12452,
+    "mobile": false
+  },
+  {
+    "id": "A-residence-furnished",
+    "kind": "detail",
+    "presentation": "realistic",
+    "milliseconds": 5402,
+    "width": 840,
+    "height": 525,
+    "triangles": 12452,
+    "mobile": false
+  },
+  {
+    "id": "A-residence-furnished",
+    "kind": "section",
+    "presentation": "realistic",
+    "milliseconds": 4570,
+    "width": 840,
+    "height": 525,
+    "triangles": 12452,
+    "mobile": false
+  },
+  {
+    "id": "O-tropical",
+    "kind": "perspective",
+    "presentation": "realistic",
+    "milliseconds": 4607,
+    "width": 840,
+    "height": 525,
+    "triangles": 17628,
+    "mobile": false
+  },
+  {
+    "id": "O-tropical",
+    "kind": "interior",
+    "presentation": "realistic",
+    "milliseconds": 4879,
+    "width": 840,
+    "height": 525,
+    "triangles": 17628,
+    "mobile": false
+  },
+  {
+    "id": "O-tropical",
+    "kind": "aerial",
+    "presentation": "realistic",
+    "milliseconds": 3708,
+    "width": 840,
+    "height": 525,
+    "triangles": 17628,
+    "mobile": false
+  },
+  {
+    "id": "O-tropical",
+    "kind": "detail",
+    "presentation": "realistic",
+    "milliseconds": 5161,
+    "width": 840,
+    "height": 525,
+    "triangles": 17628,
+    "mobile": false
+  },
+  {
+    "id": "O-tropical",
+    "kind": "section",
+    "presentation": "realistic",
+    "milliseconds": 11196,
+    "width": 840,
+    "height": 525,
+    "triangles": 17628,
+    "mobile": false
+  },
+  {
+    "id": "historical-palace",
+    "kind": "perspective",
+    "presentation": "realistic",
+    "milliseconds": 11217,
+    "width": 840,
+    "height": 525,
+    "triangles": 60316,
+    "mobile": false
+  },
+  {
+    "id": "historical-palace",
+    "kind": "interior",
+    "presentation": "realistic",
+    "milliseconds": 14701,
+    "width": 840,
+    "height": 525,
+    "triangles": 60316,
+    "mobile": false
+  },
+  {
+    "id": "historical-palace",
+    "kind": "aerial",
+    "presentation": "realistic",
+    "milliseconds": 9920,
+    "width": 840,
+    "height": 525,
+    "triangles": 60316,
+    "mobile": false
+  },
+  {
+    "id": "historical-palace",
+    "kind": "detail",
+    "presentation": "realistic",
+    "milliseconds": 17709,
+    "width": 840,
+    "height": 525,
+    "triangles": 60316,
+    "mobile": false
+  },
+  {
+    "id": "historical-palace",
+    "kind": "section",
+    "presentation": "realistic",
+    "milliseconds": 10496,
+    "width": 840,
+    "height": 525,
+    "triangles": 60316,
+    "mobile": false
+  },
+  {
+    "id": "organic-cultural-centre",
+    "kind": "perspective",
+    "presentation": "realistic",
+    "milliseconds": 10827,
+    "width": 840,
+    "height": 525,
+    "triangles": 45568,
+    "mobile": false
+  },
+  {
+    "id": "organic-cultural-centre",
+    "kind": "interior",
+    "presentation": "realistic",
+    "milliseconds": 12500,
+    "width": 840,
+    "height": 525,
+    "triangles": 45568,
+    "mobile": false
+  },
+  {
+    "id": "organic-cultural-centre",
+    "kind": "aerial",
+    "presentation": "realistic",
+    "milliseconds": 9973,
+    "width": 840,
+    "height": 525,
+    "triangles": 45568,
+    "mobile": false
+  },
+  {
+    "id": "organic-cultural-centre",
+    "kind": "detail",
+    "presentation": "realistic",
+    "milliseconds": 18479,
+    "width": 840,
+    "height": 525,
+    "triangles": 45568,
+    "mobile": false
+  },
+  {
+    "id": "organic-cultural-centre",
+    "kind": "section",
+    "presentation": "realistic",
+    "milliseconds": 11410,
+    "width": 840,
+    "height": 525,
+    "triangles": 45568,
+    "mobile": false
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "kind": "perspective",
+    "presentation": "realistic",
+    "milliseconds": 9251,
+    "width": 840,
+    "height": 525,
+    "triangles": 32552,
+    "mobile": false
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "kind": "interior",
+    "presentation": "realistic",
+    "milliseconds": 10499,
+    "width": 840,
+    "height": 525,
+    "triangles": 32552,
+    "mobile": false
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "kind": "aerial",
+    "presentation": "realistic",
+    "milliseconds": 7874,
+    "width": 840,
+    "height": 525,
+    "triangles": 32552,
+    "mobile": false
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "kind": "detail",
+    "presentation": "realistic",
+    "milliseconds": 16663,
+    "width": 840,
+    "height": 525,
+    "triangles": 32552,
+    "mobile": false
+  },
+  {
+    "id": "P-plan-elevation-furnished",
+    "kind": "section",
+    "presentation": "realistic",
+    "milliseconds": 9540,
+    "width": 840,
+    "height": 525,
+    "triangles": 32552,
+    "mobile": false
+  }
+]

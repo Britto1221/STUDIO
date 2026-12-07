@@ -1,0 +1,918 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -11,
+      0
+    ],
+    [
+      10,
+      0
+    ],
+    [
+      13,
+      4
+    ],
+    [
+      8,
+      14
+    ],
+    [
+      -11,
+      12
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -11,
+        0
+      ],
+      "b": [
+        10,
+        0
+      ],
+      "thickness": 0.33,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        10,
+        0
+      ],
+      "b": [
+        13,
+        4
+      ],
+      "thickness": 0.33,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        13,
+        4
+      ],
+      "b": [
+        8,
+        14
+      ],
+      "thickness": 0.33,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        8,
+        14
+      ],
+      "b": [
+        -11,
+        12
+      ],
+      "thickness": 0.33,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-5",
+      "a": [
+        -11,
+        12
+      ],
+      "b": [
+        -11,
+        0
+      ],
+      "thickness": 0.33,
+      "height": 5.2,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "studio-atelier-1-1",
+      "a": [
+        13.3,
+        0.7
+      ],
+      "b": [
+        21.843438793082054,
+        -2.393889718277091
+      ],
+      "base": 0,
+      "height": 5.2,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-2",
+      "a": [
+        21.843438793082054,
+        -2.393889718277091
+      ],
+      "b": [
+        26.649086812643304,
+        5.78570361587388
+      ],
+      "base": 0,
+      "height": 5.2,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-3",
+      "a": [
+        26.649086812643304,
+        5.785703615873882
+      ],
+      "b": [
+        17.491345877758523,
+        10.799263326252891
+      ],
+      "base": 0,
+      "height": 5.2,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-4",
+      "a": [
+        17.491345877758523,
+        10.799263326252891
+      ],
+      "b": [
+        13.3,
+        0.6999999999999993
+      ],
+      "base": 0,
+      "height": 5.2,
+      "thickness": 0.3,
+      "glazed": true,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 8.5,
+      "width": 2.4,
+      "height": 2.7,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 2.9000000000000004,
+      "width": 2.65,
+      "height": 1.65,
+      "sill": 1.05,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 13.5,
+      "width": 2.65,
+      "height": 1.65,
+      "sill": 1.05,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 4.190169943749474,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 8.1524865872714,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "window",
+      "offset": 4.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-1-entry",
+      "wallId": "studio-atelier-1-1",
+      "kind": "door",
+      "width": 2.4,
+      "height": 2.8,
+      "offset": 3.3431954613465624,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-2-opening-1",
+      "wallId": "studio-atelier-1-2",
+      "kind": "window",
+      "width": 1.4,
+      "height": 2.8600000000000003,
+      "sill": 0.9,
+      "offset": 2.243416490252568,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-2-opening-2",
+      "wallId": "studio-atelier-1-2",
+      "kind": "window",
+      "width": 1.4,
+      "height": 2.8600000000000003,
+      "sill": 0.9,
+      "offset": 5.843416490252568,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-3-opening-1",
+      "wallId": "studio-atelier-1-3",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.8600000000000003,
+      "sill": 0.9,
+      "offset": 2.016153254455276,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-3-opening-2",
+      "wallId": "studio-atelier-1-3",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.8600000000000003,
+      "sill": 0.9,
+      "offset": 3.6721532544552766,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-3-opening-3",
+      "wallId": "studio-atelier-1-3",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.8600000000000003,
+      "sill": 0.9,
+      "offset": 5.616153254455275,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "studio-atelier-1-3-opening-4",
+      "wallId": "studio-atelier-1-3",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.8600000000000003,
+      "sill": 0.9,
+      "offset": 7.272153254455276,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Press hall entry plate",
+      "role": "canopy",
+      "base": 3.35,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -4,
+          -2.1
+        ],
+        [
+          2.6,
+          -2.1
+        ],
+        [
+          2.6,
+          0.08
+        ],
+        [
+          -4,
+          0.08
+        ]
+      ],
+      "height": 0.23
+    },
+    {
+      "id": "component-1",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -8.6,
+        -4
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        9.7,
+        -4
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    },
+    {
+      "id": "studio-atelier-roof-form",
+      "label": "studio-atelier barrel roof",
+      "role": "vault",
+      "kind": "loft",
+      "base": 5.2,
+      "provenance": "proposed",
+      "smooth": true,
+      "profiles": [
+        {
+          "elevation": 0,
+          "outline": [
+            [
+              13.3,
+              0.7000000000000002
+            ],
+            [
+              21.843438793082054,
+              -2.393889718277091
+            ],
+            [
+              26.649086812643304,
+              5.785703615873882
+            ],
+            [
+              17.491345877758523,
+              10.799263326252891
+            ]
+          ]
+        },
+        {
+          "elevation": 0.722,
+          "outline": [
+            [
+              13.3,
+              0.96274884425031
+            ],
+            [
+              21.843438793082054,
+              -1.8990573355300775
+            ],
+            [
+              26.649086812643304,
+              5.666955962707091
+            ],
+            [
+              17.491345877758523,
+              10.304430943505878
+            ]
+          ]
+        },
+        {
+          "elevation": 1.292,
+          "outline": [
+            [
+              13.3,
+              1.6344744175883004
+            ],
+            [
+              21.843438793082054,
+              -0.6340029945477585
+            ],
+            [
+              26.649086812643304,
+              5.36337390268473
+            ],
+            [
+              17.491345877758523,
+              9.039376602523559
+            ]
+          ]
+        },
+        {
+          "elevation": 1.672,
+          "outline": [
+            [
+              13.3,
+              2.539002750615666
+            ],
+            [
+              21.843438793082054,
+              1.069486554840004
+            ],
+            [
+              26.649086812643304,
+              4.954578130142552
+            ],
+            [
+              17.491345877758523,
+              7.335887053135796
+            ]
+          ]
+        },
+        {
+          "elevation": 1.8715,
+          "outline": [
+            [
+              13.3,
+              3.598282996865218
+            ],
+            [
+              21.843438793082054,
+              3.064418900761793
+            ],
+            [
+              26.649086812643304,
+              4.4758432240120305
+            ],
+            [
+              17.491345877758523,
+              5.340954707214007
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "design": {
+    "typology": "building",
+    "composition": "freeform",
+    "styles": [
+      "deconstructivism"
+    ],
+    "principles": [
+      "asymmetry",
+      "hierarchy"
+    ],
+    "intent": "A chamfered press hall and a canted teaching wing frame a small public square.",
+    "precedents": [
+      {
+        "id": "walt-disney-concert-hall",
+        "name": "Walt Disney Concert Hall",
+        "wikidata": "Q474326"
+      },
+      {
+        "id": "turning-torso",
+        "name": "Turning Torso",
+        "wikidata": "Q206435"
+      }
+    ]
+  },
+  "facade": {
+    "surround": "band",
+    "doorSurround": "frame",
+    "sill": "slab",
+    "reveal": 0.22,
+    "cornice": "band",
+    "provenance": "proposed"
+  },
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "material": "metal",
+    "outline": [
+      [
+        -11,
+        0
+      ],
+      [
+        10,
+        0
+      ],
+      [
+        13,
+        4
+      ],
+      [
+        8,
+        14
+      ],
+      [
+        -11,
+        12
+      ]
+    ],
+    "provenance": "proposed"
+  },
+  "materials": {
+    "floor": "#b2aa91",
+    "walls": "#d5c3a3",
+    "ceiling": "#cbbca0",
+    "roof": "#666969"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Press hall",
+      "base": 0,
+      "height": 5.2
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Press hall floor plate",
+      "outline": [
+        [
+          -11,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          13,
+          4
+        ],
+        [
+          8,
+          14
+        ],
+        [
+          -11,
+          12
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.24,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "public-square",
+      "label": "Public square",
+      "outline": [
+        [
+          -7,
+          -6
+        ],
+        [
+          8,
+          -6
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          -7,
+          0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "studio-atelier-1-slab",
+      "spaceId": "studio-atelier-1-slab",
+      "label": "studio-atelier floor plate, storey 1",
+      "outline": [
+        [
+          13.3,
+          0.7
+        ],
+        [
+          21.843438793082054,
+          -2.393889718277091
+        ],
+        [
+          26.649086812643304,
+          5.785703615873882
+        ],
+        [
+          17.491345877758523,
+          10.799263326252891
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.25,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "holes": []
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "level-1-wall-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "form-1",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "studio-atelier-1-slab",
+      "material": "corten",
+      "color": "#a05235"
+    },
+    {
+      "elementId": "studio-atelier-roof-form",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "studio-atelier-1-1",
+      "material": "corten",
+      "color": "#a05235"
+    },
+    {
+      "elementId": "studio-atelier-1-2",
+      "material": "corten",
+      "color": "#a05235"
+    },
+    {
+      "elementId": "studio-atelier-1-3",
+      "material": "corten",
+      "color": "#a05235"
+    },
+    {
+      "elementId": "studio-atelier-1-4",
+      "material": "corten",
+      "color": "#a05235"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ],
+  "footprints": [
+    {
+      "id": "studio-atelier-1",
+      "outline": [
+        [
+          13.3,
+          0.7
+        ],
+        [
+          21.843438793082054,
+          -2.393889718277091
+        ],
+        [
+          26.649086812643304,
+          5.785703615873882
+        ],
+        [
+          17.491345877758523,
+          10.799263326252891
+        ]
+      ],
+      "base": 0,
+      "height": 5.2
+    }
+  ],
+  "editableMasses": [
+    {
+      "id": "studio-atelier",
+      "units": "m",
+      "recipe": {
+        "roof": "barrel",
+        "rise": 1.9,
+        "detached": true,
+        "facadeEdges": [
+          {
+            "edge": 2,
+            "pattern": "paired"
+          },
+          {
+            "edge": 3,
+            "glazed": true
+          }
+        ],
+        "entryEdge": 0,
+        "roofFinish": {
+          "material": "metal"
+        },
+        "outline": [
+          [
+            13.3,
+            0.7
+          ],
+          [
+            21.843438793082054,
+            -2.393889718277091
+          ],
+          [
+            26.649086812643304,
+            5.785703615873882
+          ],
+          [
+            17.491345877758523,
+            10.799263326252891
+          ]
+        ],
+        "material": "corten"
+      },
+      "memberIds": [
+        "studio-atelier-1-1",
+        "studio-atelier-1-2",
+        "studio-atelier-1-3",
+        "studio-atelier-1-4",
+        "studio-atelier-1-1-entry",
+        "studio-atelier-1-2-opening-1",
+        "studio-atelier-1-2-opening-2",
+        "studio-atelier-1-3-opening-1",
+        "studio-atelier-1-3-opening-2",
+        "studio-atelier-1-3-opening-3",
+        "studio-atelier-1-3-opening-4",
+        "studio-atelier-1-slab",
+        "studio-atelier-roof-form",
+        "studio-atelier-1"
+      ],
+      "fingerprint": "2414a41200ab4116"
+    }
+  ],
+  "revision": 2
+}

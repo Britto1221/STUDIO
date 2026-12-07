@@ -19,7 +19,7 @@ import { attachRecognisedElements } from "@/lib/vision/recognition";
 import { reconcileAnalysis } from "@/lib/vision/reconcile";
 import { resolveDesignSpec } from "@/lib/vision/resolution";
 import { buildVisionPlan } from "@/lib/vision/plan";
-import { Analysis, CompiledPrompt, Depth, DesignSpec, Element, Geometry, SpecFact, VerificationReport } from "@/lib/vision/schemas";
+import { Analysis, AnalysisProviderSchema, CompiledPrompt, Depth, DesignSpec, Element, Geometry, SpecFact, VerificationReport } from "@/lib/vision/schemas";
 import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
@@ -404,7 +404,7 @@ function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(co
 }
 
 export const analyzeVision = visionRoute({
-  kind: "analyze", system: ANALYZE_SYSTEM, request: AnalyzeRequest, schema: Analysis, result: Analysis, maxOutputTokens: 12_000,
+  kind: "analyze", system: ANALYZE_SYSTEM, request: AnalyzeRequest, schema: AnalysisProviderSchema, result: Analysis, maxOutputTokens: 12_000,
   prepare: ({ images, instruction, taskMode, depth, localEvidence, preferences, deliverableOverride }, projectFacts, context) => {
     const hasModel = Boolean(context.hasModel);
     const requestedDeliverables = intendedDeliverables(instruction, [], deliverableOverride);

@@ -2,7 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  archBulge, archCurve, archRise, drumSides, seatsInRow, type ArchShape, type ComponentSpec, type SeatingSpec,
+  archBulge, archCurve, archRise, drumSides, fixtureSpacing, seatsInRow, type ArchShape, type ComponentSpec, type SeatingSpec,
 } from "./component-schema";
 import { ruledSurface } from "./ruled-surface";
 
@@ -11,7 +11,7 @@ import { ruledSurface } from "./ruled-surface";
 // of one material are merged into one static mesh: GLB export, the path tracer's BVH and section caps all see
 // real triangles, and a repeated element costs one draw call instead of one per copy.
 
-export type ComponentSlot = "body" | "accent" | "metal" | "glass";
+export type ComponentSlot = "body" | "accent" | "metal" | "glass" | "diffuser";
 type Profile = [number, number][];
 
 class Parts {
@@ -615,6 +615,17 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
         m.setPosition(va.clone().add(vb).multiplyScalar(0.5));
         parts.add(slot, box(size, size, len, tile), m);
       };
+      if (spec.shape === "diagrid") {
+        const x0 = -spec.length / 2, bay = spec.length / spec.bays;
+        const member = Math.min(spec.depth ?? chord, bay * 0.18, spec.height * 0.12);
+        for (let i = 0; i < spec.bays; i++) {
+          const a = x0 + i * bay, b = a + bay;
+          strut([a, 0, 0], [b, spec.height, 0], member);
+          strut([b, 0, 0], [a, spec.height, 0], member);
+        }
+        for (const y of [0, spec.height]) strut([x0, y, 0], [-x0, y, 0], member, "accent");
+        break;
+      }
       if (spec.shape === "space-frame") {
         const d = spec.depth ?? spec.span;
         const baysX = spec.bays;
@@ -886,7 +897,53 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
       for (let i = 0; i < count; i++) {
         const cx = xStart + i * stride;
         const w = spec.width, d = spec.depth, h = spec.height;
-        if (spec.shape === "bench") {
+        if (spec.shape === "lounge-chair") {
+          const cushion = (width: number, height: number, depth: number) => detail >= 3
+            ? new RoundedBoxGeometry(width, height, depth, 2, Math.min(width, height, depth) * 0.22)
+            : box(width, height, depth, tile);
+          parts.add("accent", cushion(w * 0.84, h * 0.2, d * 0.78), at(cx, h * 0.4, d * 0.1));
+          parts.add("accent", cushion(w * 0.88, h * 0.67, d * 0.18).rotateX(-0.13), at(cx, h * 0.66, -d * 0.32));
+          for (const side of [-1, 1]) {
+            parts.add("body", box(w * 0.08, h * 0.08, d * 0.83, tile), at(cx + side * w * 0.43, h * 0.59, 0));
+            for (const end of [-1, 1]) parts.add("body", box(w * 0.06, h * 0.56, d * 0.065, tile),
+              at(cx + side * w * 0.43, h * 0.28, end * d * 0.31));
+          }
+        } else if (spec.shape === "kitchen-run") {
+          const bays = 4;
+          const height = h * 0.94;
+          for (let bay = 0; bay < bays; bay++) {
+            const x = cx + w * ((bay + 0.5) / bays - 0.5);
+            parts.add("body", box(w / bays * 0.98, height * 0.87, d * 0.92, tile), at(x, height * 0.54, 0));
+            parts.add("metal", box(w / bays * 0.36, 0.018, 0.025, tile), at(x, height * 0.83, d * 0.47));
+          }
+          // Four worktop pieces frame the recessed sink basin.
+          parts.add("accent", box(w * 0.63, h - height, d, tile), at(cx + w * 0.185, (h + height) / 2, 0));
+          parts.add("accent", box(w * 0.15, h - height, d, tile), at(cx - w * 0.425, (h + height) / 2, 0));
+          for (const side of [-1, 1]) parts.add("accent", box(w * 0.22, h - height, d * 0.2, tile), at(cx - w * 0.24, (h + height) / 2, side * d * 0.4));
+          parts.add("metal", box(w * 0.22, 0.026, d * 0.6, tile), at(cx - w * 0.24, height + 0.016, 0));
+          parts.add("metal", box(0.028, 0.18, 0.028, tile), at(cx - w * 0.24, h + 0.06, -d * 0.36));
+          parts.add("metal", box(w * 0.24, 0.018, d * 0.68, tile), at(cx + w * 0.3, h, 0));
+          for (const side of [-1, 1]) for (const front of [-1, 1]) {
+            const radius = Math.min(w * 0.045, d * 0.11);
+            parts.add("accent", new T.CylinderGeometry(radius, radius, 0.012, 12), at(cx + w * (0.3 + side * 0.061), h + 0.014, front * d * 0.15));
+          }
+        } else if (spec.shape === "wc" || spec.shape === "washbasin") {
+          const toilet = spec.shape === "wc";
+          const bowlBottom = toilet ? h * 0.38 : h * 0.83;
+          const bowlTop = toilet ? h * 0.54 : h * 0.97;
+          const bowl = lathe([[0.1, bowlBottom], [0.64, bowlBottom], [0.98, bowlTop], [0.84, bowlTop],
+            [0.44, bowlBottom + (bowlTop - bowlBottom) * 0.24], [0.08, bowlBottom + (bowlTop - bowlBottom) * 0.24]],
+          detail >= 3 ? 24 : 12, tile).scale(w / 2, 1, d * (toilet ? 0.36 : 0.44));
+          const bowlZ = toilet ? d * 0.10 : 0;
+          parts.add("body", bowl, at(cx, 0, bowlZ));
+          parts.add("body", box(w * 0.42, bowlBottom, d * 0.42, tile), at(cx, bowlBottom / 2, bowlZ - d * 0.07));
+          if (toilet) {
+            parts.add("body", box(w * 0.88, h * 0.65, d * 0.23, tile), at(cx, h * 0.675, -d * 0.38));
+          } else {
+            parts.add("metal", box(0.024, h * 0.13, 0.024, tile), at(cx, h * 0.93, -d * 0.38));
+            parts.add("metal", box(0.024, 0.022, d * 0.18, tile), at(cx, h * 0.99, -d * 0.30));
+          }
+        } else if (spec.shape === "bench") {
           parts.add("body", box(w, 0.06, d, tile), at(cx, h * 0.48, 0));
           for (const sx of [-1, 1]) parts.add("metal", box(0.06, h * 0.45, d * 0.8, tile), at(cx + sx * (w * 0.4), h * 0.225, 0));
         } else if (spec.shape === "bookshelf") {
@@ -948,7 +1005,7 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
     }
     case "fixture": {
       const count = spec.count ?? 1;
-      const stride = spec.width * 1.25;
+      const stride = fixtureSpacing(spec.width);
       const xStart = -((count - 1) * stride) / 2;
       for (let i = 0; i < count; i++) {
         const cx = xStart + i * stride;
@@ -966,7 +1023,9 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
         } else if (spec.shape === "pendant-light") {
           const r = Math.min(w, d) * 0.45;
           parts.add("metal", new T.CylinderGeometry(0.025, 0.025, h * 0.65, 8).translate(0, h * 0.675, 0), at(cx, 0, 0));
-          parts.add("accent", new T.CylinderGeometry(r * 0.45, r, h * 0.35, 16).translate(0, h * 0.175, 0), at(cx, 0, 0));
+          const rim = Math.min(0.012, h * 0.035);
+          parts.add("accent", new T.CylinderGeometry(r * 0.45, r, h * 0.35 - rim, 24).translate(0, (h * 0.35 + rim) / 2, 0), at(cx, 0, 0));
+          parts.add("diffuser", new T.CylinderGeometry(r * 0.92, r * 0.92, rim, 24).translate(0, rim / 2, 0), at(cx, 0, 0));
         } else if (spec.shape === "check-in-island") {
           parts.add("body", box(w, h * 0.8, d, tile), at(cx, h * 0.4, 0));
           parts.add("accent", box(w * 0.96, 0.06, d * 1.05, tile), at(cx, h * 0.83, 0));

@@ -378,6 +378,7 @@ export function ModelArtifactCard({
       {block.artifactId ? (
         <Link href={`/app/creations/${encodeURIComponent(block.artifactId)}/sheet`} className="inline-flex min-h-10 items-center px-4 text-sm font-medium text-accent hover:underline">Open jury sheet</Link>
       ) : null}
+      {block.sketchUrl ? <a href={block.sketchUrl} download="studio-sketch.svg" className="inline-flex min-h-10 items-center px-4 text-sm font-medium text-accent hover:underline">{block.sketchLabel ?? "Download vector sketch"}</a> : null}
     </div>
   );
 }
@@ -385,6 +386,7 @@ export function ModelArtifactCard({
 function SheetArtifactCard({ block }: { block: ArtifactSheetBlock }) {
   return (
     <CardFrame title={block.title} subtitle={`${block.size} · ${block.orientation}`} badge="Design Sheet">
+      {block.pdfBase64 ? <a href={`data:application/pdf;base64,${block.pdfBase64}`} download="studio-presentation.pdf" className="mb-3 inline-flex min-h-10 items-center font-medium text-accent hover:underline">Download vector PDF</a> : null}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {block.sections.map((s) => (
           <div key={s.id} className="rounded-xl border border-line/80 bg-canvas p-3">

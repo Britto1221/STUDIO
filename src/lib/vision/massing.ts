@@ -37,6 +37,11 @@ export function compileMasses(masses: Mass[], context: {
       issues.push(`Mass ${mass.label} needs storeys that exist (${mass.from + 1} to ${mass.to + 1}).`);
       continue;
     }
+    const edgeIndices = mass.facadeEdges?.map(({ edge }) => edge) ?? [];
+    if (new Set(edgeIndices).size !== edgeIndices.length || edgeIndices.some((edge) => edge >= mass.outline.length)) {
+      issues.push(`Mass ${mass.label} needs a unique façade treatment for each specified outline edge.`);
+      continue;
+    }
     const ring = orient(mass.outline);
     if (polygonArea(ring) < 4 || isSelfIntersecting(ring)) {
       issues.push(`Mass ${mass.label} needs a simple footprint of at least 4 m².`);
@@ -45,14 +50,24 @@ export function compileMasses(masses: Mass[], context: {
     const id = `mass-${index + 1}-${mass.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 22)}`;
     for (let i = mass.from; i <= mass.to; i++) {
       const inset = (mass.setback ?? 0) * (i - mass.from);
-      const outline = inset ? offsetPolygon(ring, -inset) : ring;
-      if (polygonArea(outline) < 2 || isSelfIntersecting(outline) || outline.some((p, j) => {
-        const next = outline[(j + 1) % outline.length], original = ring[(j + 1) % ring.length];
+      const insetOutline = inset ? offsetPolygon(ring, -inset) : ring;
+      if (polygonArea(insetOutline) < 2 || isSelfIntersecting(insetOutline) || insetOutline.some((p, j) => {
+        const next = insetOutline[(j + 1) % insetOutline.length], original = ring[(j + 1) % ring.length];
         return (next[0] - p[0]) * (original[0] - ring[j][0]) + (next[1] - p[1]) * (original[1] - ring[j][1]) <= 0;
       })) {
         issues.push(`Mass ${mass.label} has an invalid setback at storey ${i + 1}.`);
         break;
       }
+      const step = mass.plateStep;
+      const n = i - mass.from;
+      const theta = n * (step?.rotationDeg ?? 0) * Math.PI / 180;
+      const c = Math.cos(theta), s = Math.sin(theta);
+      const [px, py] = step?.pivot ?? [0, 0];
+      const [dx, dy] = step?.shift ?? [0, 0];
+      const outline = step && n ? insetOutline.map(([x, y]): Point => [
+        px + (x - px) * c - (y - py) * s + n * dx,
+        py + (x - px) * s + (y - py) * c + n * dy,
+      ]) : insetOutline;
       storeys[i].entries.push({ mass, id, outline });
       if (mass.subtract) storeys[i].voids.push(outline);
     }
@@ -115,7 +130,7 @@ export function compileMasses(masses: Mass[], context: {
         forms.push({ id: `${roofId}-form`, label: `${mass.label} ${mass.roof === "barrel" ? "barrel roof" : "shell roof"}`,
           role: mass.roof === "barrel" ? "vault" : "shell", kind: "loft", base: top, provenance: "proposed", smooth: true,
           profiles: curvedRoof(outline, rise, mass.roof === "shell") });
-      } else if ((i < mass.to && mass.setback) || (i === mass.to && mass.roof !== "none")) {
+      } else if ((i < mass.to && (mass.setback || mass.plateStep)) || (i === mass.to && mass.roof !== "none")) {
         context.finish(roofId, mass.roofFinish);
         roofs.push({ id: roofId, spaceId: roofId, label: `${mass.label} ${i < mass.to ? "terrace" : "roof"}`, outline, holes: [],
           role: "roof", base: top, thickness: context.slabThickness[i + 1] ?? context.slabThickness[i],
@@ -130,19 +145,21 @@ export function compileMasses(masses: Mass[], context: {
         const b = outline[(edge + 1) % outline.length];
         const pieces = exterior(i, a, b);
         const sourceEdge = polygonArea(mass.outline) < 0 ? (outline.length * 2 - 2 - edge) % outline.length : edge;
+        const treatment = mass.facadeEdges?.find(({ edge }) => edge === sourceEdge);
+        const glazed = treatment?.glazed ?? mass.glazed;
         const entry = i === mass.from && mass.entryEdge === sourceEdge
           ? pieces.reduce((best, [p, q], k) => segLength(p, q) > (best < 0 ? 2.5 : segLength(...pieces[best])) ? k : best, -1)
           : -1;
         pieces.forEach(([pa, pb], k) => {
           const wallId = `${id}-${i + 1}-${edge + 1}${k ? `-${k + 1}` : ""}`;
-          context.finish(wallId, mass.finish);
+          context.finish(wallId, treatment?.finish ?? mass.finish);
           walls.push({ id: wallId, a: pa, b: pb, base: level.base, height: level.height, thickness: mass.thickness ?? 0.3,
-            glazed: mass.glazed, levelId: level.id, provenance: context.evidence(wallId, mass.visibleIn) });
+            glazed, levelId: level.id, provenance: context.evidence(wallId, mass.visibleIn) });
           if (k === entry) {
             const width = Math.min(2.4, segLength(pa, pb) - 0.6);
             openings.push({ id: `${wallId}-entry`, wallId, kind: "door", width, height: Math.min(2.8, level.height - 0.3),
               offset: (segLength(pa, pb) - width) / 2, sill: 0, assembly: "glazed", levelId: level.id, provenance: "proposed" });
-          } else if (!mass.glazed) openings.push(...bays(wallId, pa, pb, level, mass));
+          } else if (!glazed && treatment?.pattern !== "blank") openings.push(...bays(wallId, pa, pb, level, mass, treatment?.pattern === "paired"));
         });
       });
     }
@@ -177,19 +194,20 @@ export function compileMasses(masses: Mass[], context: {
 }
 
 /** Windows on a regular bay rhythm along a wall piece, centred on it. */
-function bays(wallId: string, a: Point, b: Point, level: Level, mass: Mass): Geometry["openings"] {
+function bays(wallId: string, a: Point, b: Point, level: Level, mass: Mass, paired: boolean): Geometry["openings"] {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const bay = mass.bay ?? 3.6;
-  const width = Math.min(mass.window?.width ?? 1.4, bay * 0.7);
+  const width = Math.min(mass.window?.width ?? 1.4, bay * (paired ? 0.32 : 0.7));
   const height = Math.min(mass.window?.height ?? level.height * 0.55, level.height - 0.6);
   const sill = Math.min(mass.window?.sill ?? 0.9, level.height - height - 0.3);
   const count = Math.floor((length - 0.8) / bay);
   if (count < 1 || height <= 0.4 || sill < 0) return [];
   const start = (length - count * bay) / 2;
-  return Array.from({ length: count }, (_, k) => ({
-    id: `${wallId}-opening-${k + 1}`, wallId, kind: "window" as const, width, height, sill,
-    offset: start + k * bay + (bay - width) / 2, levelId: level.id, provenance: "proposed" as const,
-  }));
+  const positions = paired ? [0.27, 0.73] : [0.5];
+  return Array.from({ length: count }, (_, k) => positions.map((position, j) => ({
+    id: `${wallId}-opening-${k * positions.length + j + 1}`, wallId, kind: "window" as const, width, height, sill,
+    offset: start + (k + position) * bay - width / 2, levelId: level.id, provenance: "proposed" as const,
+  }))).flat();
 }
 
 /** Counter-clockwise ring. */

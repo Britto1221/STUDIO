@@ -1,4 +1,4 @@
-import { assessDesign, critiqueComposition, critiqueFacade, type DesignFinding } from "./assess";
+import { assessDesign, type DesignFinding } from "./assess";
 import { validateGeometry } from "../geometry/validate";
 import { verifyAgainstReference, proposeCorrections } from "../geometry/verify";
 import { convertGeometry } from "../geometry/units";
@@ -10,6 +10,7 @@ import type { Form } from "../geometry/form-schema";
 import type { ModelOperation } from "../model/operations";
 import type { Geometry, SketchModel } from "../vision/schemas";
 import { evaluateSpatialFulfillment, type SpatialProgram } from "../vision/spatial-program";
+import { inspectExterior } from "./inspect-exterior";
 
 export type InspectionCategory =
   | "invalid-geometry"
@@ -66,6 +67,39 @@ function boxFromPoints(pts: readonly [number, number][], minZ: number, maxZ: num
 export function formBounds(form: Form): Box3 {
   if (form.kind === "component") {
     const ext = componentExtent(form.component);
+    const orientedRectangle = (width: number, depth: number, localZ = 0): Box3 => {
+      const angle = (form.rotation * Math.PI) / 180;
+      const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+      const centreX = form.center[0] + Math.sin(angle) * localZ;
+      const centreZ = form.center[1] + Math.cos(angle) * localZ;
+      const radiusX = cos * width / 2 + sin * depth / 2;
+      const radiusZ = sin * width / 2 + cos * depth / 2;
+      return { minX: centreX - radiusX, maxX: centreX + radiusX,
+        minY: centreZ - radiusZ, maxY: centreZ + radiusZ, minZ: form.base, maxZ: form.base + ext.height };
+    };
+    if (form.component.type === "colonnade" && !form.component.ring) {
+      // A line of columns is a narrow oriented footprint, not the circle implied by a radius equal to half its length.
+      // That broad bound falsely reports every nearby room fixture as a collision in long verandahs and porticoes.
+      const { length, radius, depth } = form.component;
+      const halfX = length / 2 + radius * 1.4;
+      const front = radius * 1.4;
+      const back = Math.max(front, depth ?? front);
+      const halfZ = (front + back) / 2;
+      const localZ = (front - back) / 2;
+      return orientedRectangle(halfX * 2, halfZ * 2, localZ);
+    }
+    if (form.component.type === "furniture" || form.component.type === "fixture") {
+      const { width, depth, count = 1 } = form.component;
+      const stride = form.component.type === "furniture" ? 1.15 : 1.2;
+      const fullWidth = width + (count - 1) * width * stride;
+      const chairDepth = form.component.type === "furniture" && form.component.shape !== "bookshelf"
+        ? Math.min(0.46, depth * 0.85) * 1.16 : 0;
+      return orientedRectangle(fullWidth, depth + chairDepth);
+    }
+    if (form.component.type === "canopy" || form.component.type === "louver"
+      || form.component.type === "balcony" || form.component.type === "screen" || form.component.type === "plinth") {
+      return orientedRectangle(form.component.width, form.component.depth);
+    }
     return {
       minX: form.center[0] - ext.radius, maxX: form.center[0] + ext.radius,
       minY: form.center[1] - ext.radius, maxY: form.center[1] + ext.radius,
@@ -151,11 +185,7 @@ export function inspectModel(
   // 2. Design, composition, gateway-pier, and façade checks
   const design = assessDesign(model);
   for (const f of design.findings) push(mapDesignFinding(f));
-  for (const f of critiqueComposition(model)) push(mapDesignFinding(f));
-  const levels = model.levels?.length
-    ? model.levels
-    : [{ id: undefined, name: "the building", base: 0, height: Math.max(...model.walls.map((w) => w.height), 3) }];
-  for (const f of critiqueFacade(model, levels)) push(mapDesignFinding(f));
+  for (const finding of inspectExterior(model)) push(finding);
 
   // 3. Inconsistent floor levels
   if (model.levels?.length) {
@@ -376,7 +406,12 @@ export function inspectModel(
   const enclosedArea = (model.slabs ?? [])
     .filter((s) => s.role !== "roof" && !/plaza|terrace|court|void|roof|apron/i.test(s.label))
     .reduce((sum, s) => sum + Math.abs(polygonArea(s.outline)), 0);
+  const hasFloorFixture = forms.some((form) => form.kind === "extrude" && form.role === "fixture"
+    && (model.slabs ?? []).some((slab) => !slab.role && Math.abs(form.base - slab.base) <= 0.2
+      && form.outline.every((point) => pointInPolygon(point, slab.outline))
+      && !(slab.holes ?? []).some((hole) => form.outline.some((point) => pointInPolygon(point, hole)))));
   const hasInteriorElements = model.furniture.length > 0
+    || hasFloorFixture
     || forms.some((f) => f.kind === "component" && (f.component.type === "furniture" || f.component.type === "seating" || f.component.type === "fixture"));
   if (model.walls.length >= 4 && enclosedArea >= 12 && !hasInteriorElements) {
     push({

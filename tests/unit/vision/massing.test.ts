@@ -8,6 +8,7 @@ import { compileConstruction } from "@/lib/vision/construction";
 import { offsetPolygon } from "@/lib/vision/massing";
 import { assessDesign } from "@/lib/architecture/assess";
 import { Geometry } from "@/lib/vision/schemas";
+import { chatToolDeclarations, executeArchitecturalTool, type ArchitecturalToolContext } from "@/lib/vision/tools";
 import { compositionBenchmarks } from "../../fixtures/architecture/composition";
 
 const rect = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -36,6 +37,99 @@ const plan = ConstructionPlan.parse({
 });
 
 describe("massing composition", () => {
+  it("adds transformed plates to the active model through a discovered canonical edit", () => {
+    const existing = compileConstruction({ ...plan, masses: undefined }, 1).geometry!;
+    const context: ArchitecturalToolContext = { model: existing, sourceCount: 0 };
+    expect(executeArchitecturalTool("discover_architectural_capabilities", { editKind: "add_mass" }, context).ok).toBe(true);
+    const declaration = chatToolDeclarations(context, true).find(({ name }) => name === "apply_architectural_operation");
+    expect(declaration?.parametersJsonSchema).toHaveProperty("properties.operation.properties.plateStep");
+    const edit = executeArchitecturalTool("apply_architectural_operation", { operation: {
+      kind: "add_mass", id: "east-studios", outline: rect(30, 1, 40, 9), fromLevelId: "level-1", toLevelId: "level-3",
+      plateStep: { pivot: [35, 5], shift: [0.5, 0] }, facadeEdges: [{ edge: 0, pattern: "paired" }, { edge: 1, pattern: "blank" }],
+    } }, context);
+    expect(edit.ok, JSON.stringify(edit)).toBe(true);
+    expect(context.model?.walls.slice(0, existing.walls.length)).toEqual(existing.walls);
+    expect(context.model?.footprints?.find(({ id }) => id === "east-studios-3")?.outline[0]).toEqual([31, 1]);
+    expect(context.model?.openings.filter(({ wallId }) => wallId === "east-studios-3-1")).toHaveLength(4);
+  });
+
+  it("reopens a stored mass and edits its transform, courtyard, terrace and façade without replacing unrelated geometry", () => {
+    const existing = compileConstruction({ ...plan, masses: undefined }, 1).geometry!;
+    const context: ArchitecturalToolContext = { model: existing, sourceCount: 0 };
+    executeArchitecturalTool("discover_architectural_capabilities", { editKind: "add_mass" }, context);
+    const added = executeArchitecturalTool("apply_architectural_operation", { operation: { kind: "add_mass", id: "court-wing",
+      outline: rect(44, 0, 56, 12), detached: true, fromLevelId: "level-1", toLevelId: "level-2",
+      courtyard: { outline: rect(47, 3, 53, 9), glazed: true }, material: "brick" } }, context);
+    expect(added.ok, JSON.stringify(added)).toBe(true);
+    context.model = Geometry.parse(JSON.parse(JSON.stringify(context.model)));
+    const before = context.model;
+    executeArchitecturalTool("discover_architectural_capabilities", { editKind: "edit_mass" }, context);
+    const edited = executeArchitecturalTool("apply_architectural_operation", { selection: ["court-wing"], operation: { kind: "edit_mass", massId: "court-wing",
+      changes: { setback: 0.5, courtyard: { outline: rect(48, 4, 52, 8) }, facadeEdges: [{ edge: 0, pattern: "blank" }] },
+      transform: { translate: [2, 1], pivot: [50, 6], rotationDeg: 90, planScale: 1.25 } } }, context);
+    expect(edited.ok, JSON.stringify(edited)).toBe(true);
+    expect(context.model!.walls.slice(0, existing.walls.length)).toEqual(existing.walls);
+    expect(context.model!.walls.find(({ id }) => id === "court-wing-1-1")?.a).not.toEqual(before.walls.find(({ id }) => id === "court-wing-1-1")?.a);
+    expect(context.model!.slabs?.find(({ id }) => id === "court-wing-1-slab")?.holes).toHaveLength(1);
+    expect(context.model!.slabs?.some(({ id, label }) => id.startsWith("court-wing-") && label.includes("terrace"))).toBe(true);
+    expect(context.model!.openings.some(({ wallId }) => wallId === "court-wing-1-1")).toBe(false);
+    const retained = context.model;
+    const refused = executeArchitecturalTool("apply_architectural_operation", { operation: { kind: "edit_mass", massId: "court-wing",
+      transform: { translate: [-42, 0] } } }, context);
+    expect(refused.ok).toBe(false);
+    expect(context.model).toBe(retained);
+  });
+
+  it("rotates and shifts successive occupied plates while keeping hosted walls and exposed terraces", () => {
+    const tower = { label: "Rotating studios", outline: rect(30, 1, 40, 9), from: 0, to: 2,
+      plateStep: { pivot: [35, 5], shift: [1, 0], rotationDeg: 15 } };
+    const result = compileConstruction(ConstructionPlan.parse({ ...plan, masses: [tower] }), 1);
+    expect(result.geometry, result.issues.join("\n")).not.toBeNull();
+    const model = result.geometry!;
+    const plates = model.footprints!.filter(({ id }) => id.startsWith("mass-1-"));
+    expect(plates.map(({ base }) => base)).toEqual([0, 4, 8]);
+    const [x, y] = plates[2].outline[0];
+    expect(x).toBeCloseTo(37 - 5 * Math.sqrt(3) / 2 + 2);
+    expect(y).toBeCloseTo(5 - 2.5 - 2 * Math.sqrt(3));
+    expect(model.slabs!.some(({ role, base, label }) => role === "roof" && base === 4 && label.includes("terrace"))).toBe(true);
+    const upperWalls = model.walls.filter(({ id, base }) => id.startsWith("mass-1-") && base === 8);
+    expect(upperWalls).toHaveLength(4);
+    expect(model.openings.some(({ wallId }) => upperWalls.some(({ id }) => id === wallId))).toBe(true);
+    expect(assessDesign(model).findings).toContainEqual(expect.objectContaining({ kind: "composition",
+      level: "note", message: expect.stringMatching(/rotating studios cantilevers/) }));
+
+    const unsupported = compileConstruction(ConstructionPlan.parse({ ...plan, masses: [{ ...tower,
+      plateStep: { pivot: [35, 5], shift: [10, 10] } }] }), 1);
+    expect(unsupported.issues.join(" ")).toMatch(/does not touch the building or a supported mass/);
+  });
+
+  it("exposes and executes composition through the text-only Chat declarations", () => {
+    const { design, ...base } = plan;
+    const candidate = ConstructionPlan.parse({ ...base, design: { ...design, styles: ["brutalism"] }, references: [],
+      levels: base.levels.map((level) => ({ ...level, perimeter: level.perimeter.map((edge) => ({ ...edge, visibleIn: undefined })) })),
+      masses: [{ label: "Offset fabrication bays", outline: rect(30, 1, 40, 9), from: 0, to: 2, plateStep: { pivot: [35, 5], shift: [0.5, 0] },
+        facadeEdges: [{ edge: 0, pattern: "paired" }, { edge: 1, pattern: "blank", finish: { material: "concrete" } }] }],
+    });
+    const context: ArchitecturalToolContext = { sourceCount: 0, plan: candidate };
+    const declaration = chatToolDeclarations(context, true).find(({ name }) => name === "create_architectural_program");
+    expect(declaration?.parametersJsonSchema).toHaveProperty("properties.plan.properties.masses.items.properties.plateStep");
+    expect(executeArchitecturalTool("create_architectural_program", { plan: candidate }, context).ok).toBe(true);
+    const relabelled = executeArchitecturalTool("explore_architectural_concepts", { options: [
+      { name: "Original", rationale: "Original occupied floor plates.", changes: {} },
+      { name: "Different name", rationale: "Same massing with a different list order.", changes: {
+        levels: candidate.levels.map(({ perimeter, ...level }) => ({ ...level, perimeter: [...perimeter.slice(1), perimeter[0]] })),
+      } },
+    ] }, context);
+    expect(relabelled).toMatchObject({ ok: false, error: expect.stringContaining("repeats another option") });
+    const compiled = executeArchitecturalTool("execute_construction_program", {}, context);
+    expect(compiled.ok, JSON.stringify(compiled)).toBe(true);
+    expect(context.compiledPlan?.masses).toEqual(candidate.masses);
+    expect(context.model?.footprints?.find(({ id }) => id === "mass-1-offset-fabrication-bay-3")?.outline[0]).toEqual([31, 1]);
+    expect(context.model?.openings.filter(({ wallId }) => wallId === "mass-1-offset-fabrication-bay-3-1")).toHaveLength(4);
+    expect(context.model?.openings.some(({ wallId }) => wallId === "mass-1-offset-fabrication-bay-3-2")).toBe(false);
+    expect(context.model?.elementMaterials).toContainEqual(expect.objectContaining({ elementId: "mass-1-offset-fabrication-bay-3-2", material: "concrete" }));
+  });
+
   it("offsets polygons inwards", () => {
     expect(offsetPolygon(rect(0, 0, 10, 10), -1)).toEqual([[1, 1], [9, 1], [9, 9], [1, 9]]);
   });

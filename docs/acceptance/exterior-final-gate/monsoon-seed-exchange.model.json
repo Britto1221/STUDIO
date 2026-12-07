@@ -1,0 +1,961 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -13,
+      0
+    ],
+    [
+      13,
+      0
+    ],
+    [
+      13,
+      8
+    ],
+    [
+      -13,
+      8
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -13,
+        0
+      ],
+      "b": [
+        13,
+        0
+      ],
+      "thickness": 0.33,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        13,
+        0
+      ],
+      "b": [
+        13,
+        8
+      ],
+      "thickness": 0.33,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        13,
+        8
+      ],
+      "b": [
+        -13,
+        8
+      ],
+      "thickness": 0.33,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        -13,
+        8
+      ],
+      "b": [
+        -13,
+        0
+      ],
+      "thickness": 0.33,
+      "height": 4.3,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "nursery-1-1",
+      "a": [
+        15.45,
+        -0.2
+      ],
+      "b": [
+        23.45,
+        -0.2
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-2",
+      "a": [
+        23.45,
+        -0.2
+      ],
+      "b": [
+        23.45,
+        7.8
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-3",
+      "a": [
+        23.45,
+        7.8
+      ],
+      "b": [
+        15.45,
+        7.8
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-4",
+      "a": [
+        15.45,
+        7.8
+      ],
+      "b": [
+        15.45,
+        -0.20000000000000018
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-court-1-1",
+      "a": [
+        17.45,
+        1.8
+      ],
+      "b": [
+        21.45,
+        1.8
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "glazed": true,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-court-1-2",
+      "a": [
+        21.45,
+        1.8
+      ],
+      "b": [
+        21.45,
+        5.8
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "glazed": true,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-court-1-3",
+      "a": [
+        21.45,
+        5.8
+      ],
+      "b": [
+        17.45,
+        5.8
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "glazed": true,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-court-1-4",
+      "a": [
+        17.45,
+        5.8
+      ],
+      "b": [
+        17.45,
+        1.7999999999999998
+      ],
+      "base": 0,
+      "height": 4.3,
+      "thickness": 0.3,
+      "glazed": true,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 11.8,
+      "width": 2.4,
+      "height": 2.7,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 6.200000000000001,
+      "width": 2.65,
+      "height": 1.65,
+      "sill": 1.05,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 16.8,
+      "width": 2.65,
+      "height": 1.65,
+      "sill": 1.05,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-2-opening-1",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 2.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 11.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 2.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-1-entry",
+      "wallId": "nursery-1-1",
+      "kind": "door",
+      "width": 2.4,
+      "height": 2.8,
+      "offset": 2.8,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-2-opening-1",
+      "wallId": "nursery-1-2",
+      "kind": "window",
+      "width": 1.4,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 1.5000000000000002,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-2-opening-2",
+      "wallId": "nursery-1-2",
+      "kind": "window",
+      "width": 1.4,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 5.1000000000000005,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-3-opening-1",
+      "wallId": "nursery-1-3",
+      "kind": "window",
+      "width": 1.4,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 1.5000000000000002,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-3-opening-2",
+      "wallId": "nursery-1-3",
+      "kind": "window",
+      "width": 1.4,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 5.1000000000000005,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-4-opening-1",
+      "wallId": "nursery-1-4",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 0.7959999999999998,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-4-opening-2",
+      "wallId": "nursery-1-4",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 2.452,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-4-opening-3",
+      "wallId": "nursery-1-4",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 4.395999999999999,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "nursery-1-4-opening-4",
+      "wallId": "nursery-1-4",
+      "kind": "window",
+      "width": 1.1520000000000001,
+      "height": 2.365,
+      "sill": 0.9,
+      "offset": 6.052,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "component-1",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -8,
+        -5.9
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        3,
+        -6.2
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    }
+  ],
+  "design": {
+    "typology": "building",
+    "composition": "freeform",
+    "styles": [
+      "tropical"
+    ],
+    "principles": [
+      "datum"
+    ],
+    "intent": "A tropical seed exchange with a continuous shaded teaching walk and a compact nursery pavilion."
+  },
+  "facade": {
+    "provenance": "proposed"
+  },
+  "ceiling": false,
+  "roof": {
+    "kind": "shed",
+    "pitchDeg": 12,
+    "material": "metal",
+    "slopeAxis": "y",
+    "outline": [
+      [
+        -13,
+        0
+      ],
+      [
+        13,
+        0
+      ],
+      [
+        13,
+        8
+      ],
+      [
+        -13,
+        8
+      ]
+    ],
+    "provenance": "proposed"
+  },
+  "materials": {
+    "floor": "#b2aa91",
+    "walls": "#d5c3a3",
+    "ceiling": "#cbbca0",
+    "roof": "#666969"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Exchange and teaching",
+      "base": 0,
+      "height": 4.3
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Exchange and teaching floor plate",
+      "outline": [
+        [
+          -13,
+          0
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          13,
+          8
+        ],
+        [
+          -13,
+          8
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.24,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "public-walk",
+      "label": "Shaded public walk",
+      "outline": [
+        [
+          -13,
+          -4
+        ],
+        [
+          13,
+          -4
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          -13,
+          0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-2",
+      "spaceId": "planting",
+      "label": "Rain garden",
+      "outline": [
+        [
+          -12,
+          -8
+        ],
+        [
+          7,
+          -8
+        ],
+        [
+          7,
+          -4.2
+        ],
+        [
+          -12,
+          -4.2
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "nursery-1-slab",
+      "spaceId": "nursery-1-slab",
+      "label": "nursery floor plate, storey 1",
+      "outline": [
+        [
+          15.45,
+          -0.2
+        ],
+        [
+          23.45,
+          -0.2
+        ],
+        [
+          23.45,
+          7.8
+        ],
+        [
+          15.45,
+          7.8
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.25,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "holes": [
+        [
+          [
+            17.45,
+            1.8
+          ],
+          [
+            17.45,
+            5.8
+          ],
+          [
+            21.45,
+            5.8
+          ],
+          [
+            21.45,
+            1.8
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "nursery-roof",
+      "spaceId": "nursery-roof",
+      "label": "nursery roof",
+      "outline": [
+        [
+          15.45,
+          -0.2
+        ],
+        [
+          23.45,
+          -0.2
+        ],
+        [
+          23.45,
+          7.8
+        ],
+        [
+          15.45,
+          7.8
+        ]
+      ],
+      "holes": [
+        [
+          [
+            17.45,
+            1.8
+          ],
+          [
+            17.45,
+            5.8
+          ],
+          [
+            21.45,
+            5.8
+          ],
+          [
+            21.45,
+            1.8
+          ]
+        ]
+      ],
+      "role": "roof",
+      "base": 4.3,
+      "thickness": 0.25,
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [
+    {
+      "id": "pergola-1",
+      "label": "Teaching verandah",
+      "path": [
+        [
+          -12.5,
+          -1.9
+        ],
+        [
+          12.5,
+          -1.9
+        ]
+      ],
+      "width": 3.6,
+      "height": 3.1,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "level-1-wall-1",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "material": "timber",
+      "color": "#b08a5a"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "site-area-2",
+      "material": "grass",
+      "color": "#68754e"
+    },
+    {
+      "elementId": "nursery-1-slab",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "nursery-1-1",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "nursery-1-2",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "nursery-1-3",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "nursery-1-4",
+      "material": "brick",
+      "color": "#b5654a"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "pergola-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ],
+  "footprints": [
+    {
+      "id": "nursery-1",
+      "outline": [
+        [
+          15.45,
+          -0.2
+        ],
+        [
+          23.45,
+          -0.2
+        ],
+        [
+          23.45,
+          7.8
+        ],
+        [
+          15.45,
+          7.8
+        ]
+      ],
+      "base": 0,
+      "height": 4.3
+    },
+    {
+      "id": "nursery-court-1",
+      "outline": [
+        [
+          17.45,
+          1.8
+        ],
+        [
+          21.45,
+          1.8
+        ],
+        [
+          21.45,
+          5.8
+        ],
+        [
+          17.45,
+          5.8
+        ]
+      ],
+      "base": 0,
+      "height": 4.3,
+      "void": true
+    }
+  ],
+  "editableMasses": [
+    {
+      "id": "nursery",
+      "units": "m",
+      "recipe": {
+        "detached": true,
+        "facadeEdges": [
+          {
+            "edge": 3,
+            "pattern": "paired"
+          }
+        ],
+        "entryEdge": 0,
+        "outline": [
+          [
+            15.45,
+            -0.2
+          ],
+          [
+            23.45,
+            -0.2
+          ],
+          [
+            23.45,
+            7.8
+          ],
+          [
+            15.45,
+            7.8
+          ]
+        ],
+        "material": "brick",
+        "courtyard": {
+          "outline": [
+            [
+              17.45,
+              1.8
+            ],
+            [
+              21.45,
+              1.8
+            ],
+            [
+              21.45,
+              5.8
+            ],
+            [
+              17.45,
+              5.8
+            ]
+          ],
+          "glazed": true
+        }
+      },
+      "memberIds": [
+        "nursery-1-1",
+        "nursery-1-2",
+        "nursery-1-3",
+        "nursery-1-4",
+        "nursery-court-1-1",
+        "nursery-court-1-2",
+        "nursery-court-1-3",
+        "nursery-court-1-4",
+        "nursery-1-1-entry",
+        "nursery-1-2-opening-1",
+        "nursery-1-2-opening-2",
+        "nursery-1-3-opening-1",
+        "nursery-1-3-opening-2",
+        "nursery-1-4-opening-1",
+        "nursery-1-4-opening-2",
+        "nursery-1-4-opening-3",
+        "nursery-1-4-opening-4",
+        "nursery-1-slab",
+        "nursery-roof",
+        "nursery-1",
+        "nursery-court-1"
+      ],
+      "fingerprint": "e51bd983764b1607"
+    }
+  ],
+  "revision": 2
+}

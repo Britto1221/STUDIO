@@ -1,0 +1,41 @@
+[
+  {
+    "id": "terminal-airport",
+    "architecture": {
+      "walls": 12,
+      "openings": 1,
+      "slabs": 3,
+      "stairs": 0,
+      "levels": [
+        {
+          "name": "Departure & Concourse Level",
+          "base": 0,
+          "height": 9
+        }
+      ],
+      "forms": 16,
+      "station": {
+        "at": [
+          33.599999999999994,
+          -16.799999999999997
+        ],
+        "yaw": 4.816181320841732,
+        "base": 0,
+        "pitch": -0.075
+      },
+      "issues": []
+    },
+    "frames": [
+      {
+        "kind": "interior",
+        "camera": "interior",
+        "milliseconds": 12649,
+        "width": 840,
+        "height": 525,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

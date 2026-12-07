@@ -13,11 +13,13 @@ export async function exportSceneGlb(object: Object3D): Promise<Blob> {
 
 /** Export the same world-scale meshes as the interactive view, including walls with cutouts and pierced slabs. */
 export async function exportModelGlb(model: Geometry, { materialLibrary }: { materialLibrary?: string } = {}) {
-  const { object, materials, textures, ready } = buildReferenceScene(model, { textures: Boolean(materialLibrary), library: materialLibrary });
+  const { object, materials, textures, ready, releaseAssets } = buildReferenceScene(model, {
+    textures: Boolean(materialLibrary), library: materialLibrary, assets: typeof window !== "undefined",
+  });
   object.name = "Studio building";
   try {
+    await ready();
     if (materialLibrary) {
-      await ready();
       const normalized = new Map<Texture, boolean>();
       for (const material of materials) {
         if (!(material instanceof MeshStandardMaterial)) continue;
@@ -50,6 +52,7 @@ export async function exportModelGlb(model: Geometry, { materialLibrary }: { mat
     }
     return await exportSceneGlb(object);
   } finally {
+    releaseAssets();
     const geometries = new Set<BufferGeometry>();
     object.traverse((node) => {
       if (node instanceof Mesh) geometries.add(node.geometry);

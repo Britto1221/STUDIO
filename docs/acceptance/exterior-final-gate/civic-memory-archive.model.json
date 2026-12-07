@@ -1,0 +1,989 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -13,
+      0
+    ],
+    [
+      13,
+      0
+    ],
+    [
+      13,
+      14
+    ],
+    [
+      -13,
+      14
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -13,
+        0
+      ],
+      "b": [
+        13,
+        0
+      ],
+      "thickness": 0.33,
+      "height": 7.4,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        13,
+        0
+      ],
+      "b": [
+        13,
+        14
+      ],
+      "thickness": 0.33,
+      "height": 7.4,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        13,
+        14
+      ],
+      "b": [
+        -13,
+        14
+      ],
+      "thickness": 0.33,
+      "height": 7.4,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        -13,
+        14
+      ],
+      "b": [
+        -13,
+        0
+      ],
+      "thickness": 0.33,
+      "height": 7.4,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "east-store-1-1",
+      "a": [
+        13,
+        4.5
+      ],
+      "b": [
+        20.4,
+        4.5
+      ],
+      "base": 0,
+      "height": 7.4,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "east-store-1-2",
+      "a": [
+        20.4,
+        4.5
+      ],
+      "b": [
+        20.4,
+        12.5
+      ],
+      "base": 0,
+      "height": 7.4,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "east-store-1-3",
+      "a": [
+        20.4,
+        12.5
+      ],
+      "b": [
+        13,
+        12.5
+      ],
+      "base": 0,
+      "height": 7.4,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-1",
+      "a": [
+        -20.4,
+        4.5
+      ],
+      "b": [
+        -13,
+        4.5
+      ],
+      "base": 0,
+      "height": 7.4,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-3",
+      "a": [
+        -13,
+        12.5
+      ],
+      "b": [
+        -20.4,
+        12.5
+      ],
+      "base": 0,
+      "height": 7.4,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-4",
+      "a": [
+        -20.4,
+        12.5
+      ],
+      "b": [
+        -20.4,
+        4.5
+      ],
+      "base": 0,
+      "height": 7.4,
+      "thickness": 0.3,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 11.8,
+      "width": 2.4,
+      "height": 2.7,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 6.200000000000001,
+      "width": 2.65,
+      "height": 2.35,
+      "sill": 1.35,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 16.8,
+      "width": 2.65,
+      "height": 2.35,
+      "sill": 1.35,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-2-opening-1",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 5.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 11.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 5.6,
+      "width": 2.8,
+      "height": 1.65,
+      "sill": 0.95,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "east-store-1-1-entry",
+      "wallId": "east-store-1-1",
+      "kind": "door",
+      "width": 2.4,
+      "height": 2.8,
+      "offset": 2.499999999999999,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "east-store-1-2-opening-1",
+      "wallId": "east-store-1-2",
+      "kind": "window",
+      "width": 1.4,
+      "height": 4.07,
+      "sill": 0.9,
+      "offset": 1.5000000000000002,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "east-store-1-2-opening-2",
+      "wallId": "east-store-1-2",
+      "kind": "window",
+      "width": 1.4,
+      "height": 4.07,
+      "sill": 0.9,
+      "offset": 5.1000000000000005,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "east-store-1-3-opening-1",
+      "wallId": "east-store-1-3",
+      "kind": "window",
+      "width": 1.4,
+      "height": 4.07,
+      "sill": 0.9,
+      "offset": 2.999999999999999,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-1-entry",
+      "wallId": "west-store-1-1",
+      "kind": "door",
+      "width": 2.4,
+      "height": 2.8,
+      "offset": 2.499999999999999,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-3-opening-1",
+      "wallId": "west-store-1-3",
+      "kind": "window",
+      "width": 1.4,
+      "height": 4.07,
+      "sill": 0.9,
+      "offset": 2.999999999999999,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-4-opening-1",
+      "wallId": "west-store-1-4",
+      "kind": "window",
+      "width": 1.4,
+      "height": 4.07,
+      "sill": 0.9,
+      "offset": 1.5000000000000002,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-4-opening-2",
+      "wallId": "west-store-1-4",
+      "kind": "window",
+      "width": 1.4,
+      "height": 4.07,
+      "sill": 0.9,
+      "offset": 5.1000000000000005,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Portico roof",
+      "role": "canopy",
+      "base": 5.5,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -7,
+          -3.8
+        ],
+        [
+          7,
+          -3.8
+        ],
+        [
+          7,
+          0.1
+        ],
+        [
+          -7,
+          0.1
+        ]
+      ],
+      "height": 0.28
+    },
+    {
+      "id": "component-1",
+      "label": "Processional portico",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        -3.05
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "colonnade",
+        "length": 13.2,
+        "count": 6,
+        "radius": 0.23,
+        "height": 5.1,
+        "order": "plain",
+        "entablature": 0.4
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -9,
+        -9
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "Approach tree",
+      "role": "landscape",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        9,
+        -9
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "landscape",
+        "shape": "tree",
+        "width": 2.9,
+        "height": 4.9,
+        "radius": 1.45,
+        "count": 1
+      }
+    }
+  ],
+  "design": {
+    "typology": "building",
+    "composition": "freeform",
+    "styles": [
+      "neoclassical"
+    ],
+    "principles": [
+      "axis",
+      "hierarchy",
+      "scale"
+    ],
+    "intent": "An axial entry court leads through a deep portico into the tall civic hall. Lower volumes hold archive support functions.",
+    "precedents": [
+      {
+        "id": "us-capitol",
+        "name": "United States Capitol",
+        "wikidata": "Q54109"
+      },
+      {
+        "id": "victoria-memorial-kolkata",
+        "name": "Victoria Memorial",
+        "wikidata": "Q1356352"
+      },
+      {
+        "id": "rashtrapati-bhavan",
+        "name": "Rashtrapati Bhavan",
+        "wikidata": "Q677555"
+      }
+    ]
+  },
+  "facade": {
+    "provenance": "proposed"
+  },
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "material": "metal",
+    "outline": [
+      [
+        -13,
+        0
+      ],
+      [
+        13,
+        0
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        -13,
+        14
+      ]
+    ],
+    "provenance": "proposed"
+  },
+  "materials": {
+    "floor": "#b2aa91",
+    "walls": "#d5c3a3",
+    "ceiling": "#cbbca0",
+    "roof": "#666969"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Memorial and archives",
+      "base": 0,
+      "height": 7.4
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Memorial and archives floor plate",
+      "outline": [
+        [
+          -13,
+          0
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          -13,
+          14
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.24,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "procession",
+      "label": "Processional approach",
+      "outline": [
+        [
+          -6.9,
+          -14
+        ],
+        [
+          6.9,
+          -14
+        ],
+        [
+          6.9,
+          0
+        ],
+        [
+          -6.9,
+          0
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "east-store-1-slab",
+      "spaceId": "east-store-1-slab",
+      "label": "east-store floor plate, storey 1",
+      "outline": [
+        [
+          13,
+          4.5
+        ],
+        [
+          20.4,
+          4.5
+        ],
+        [
+          20.4,
+          12.5
+        ],
+        [
+          13,
+          12.5
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.25,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "holes": []
+    },
+    {
+      "id": "east-store-roof",
+      "spaceId": "east-store-roof",
+      "label": "east-store roof",
+      "outline": [
+        [
+          13,
+          4.5
+        ],
+        [
+          20.4,
+          4.5
+        ],
+        [
+          20.4,
+          12.5
+        ],
+        [
+          13,
+          12.5
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 7.4,
+      "thickness": 0.25,
+      "provenance": "proposed"
+    },
+    {
+      "id": "west-store-1-slab",
+      "spaceId": "west-store-1-slab",
+      "label": "west-store floor plate, storey 1",
+      "outline": [
+        [
+          -20.4,
+          4.5
+        ],
+        [
+          -13,
+          4.5
+        ],
+        [
+          -13,
+          12.5
+        ],
+        [
+          -20.4,
+          12.5
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.25,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "holes": []
+    },
+    {
+      "id": "west-store-roof",
+      "spaceId": "west-store-roof",
+      "label": "west-store roof",
+      "outline": [
+        [
+          -20.4,
+          4.5
+        ],
+        [
+          -13,
+          4.5
+        ],
+        [
+          -13,
+          12.5
+        ],
+        [
+          -20.4,
+          12.5
+        ]
+      ],
+      "holes": [],
+      "role": "roof",
+      "base": 7.4,
+      "thickness": 0.25,
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "level-1-wall-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "form-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "component-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "limestone",
+      "color": "#ddd4c0"
+    },
+    {
+      "elementId": "east-store-1-slab",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "east-store-1-1",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "east-store-1-2",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "east-store-1-3",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "west-store-1-slab",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "west-store-1-1",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "west-store-1-3",
+      "material": "brick",
+      "color": "#b5654a"
+    },
+    {
+      "elementId": "west-store-1-4",
+      "material": "brick",
+      "color": "#b5654a"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ],
+  "footprints": [
+    {
+      "id": "east-store-1",
+      "outline": [
+        [
+          13,
+          4.5
+        ],
+        [
+          20.4,
+          4.5
+        ],
+        [
+          20.4,
+          12.5
+        ],
+        [
+          13,
+          12.5
+        ]
+      ],
+      "base": 0,
+      "height": 7.4
+    },
+    {
+      "id": "west-store-1",
+      "outline": [
+        [
+          -20.4,
+          4.5
+        ],
+        [
+          -13,
+          4.5
+        ],
+        [
+          -13,
+          12.5
+        ],
+        [
+          -20.4,
+          12.5
+        ]
+      ],
+      "base": 0,
+      "height": 7.4
+    }
+  ],
+  "editableMasses": [
+    {
+      "id": "east-store",
+      "units": "m",
+      "recipe": {
+        "facadeEdges": [
+          {
+            "edge": 0,
+            "pattern": "paired"
+          }
+        ],
+        "entryEdge": 0,
+        "outline": [
+          [
+            13,
+            4.5
+          ],
+          [
+            20.4,
+            4.5
+          ],
+          [
+            20.4,
+            12.5
+          ],
+          [
+            13,
+            12.5
+          ]
+        ],
+        "material": "brick"
+      },
+      "memberIds": [
+        "east-store-1-1",
+        "east-store-1-2",
+        "east-store-1-3",
+        "east-store-1-1-entry",
+        "east-store-1-2-opening-1",
+        "east-store-1-2-opening-2",
+        "east-store-1-3-opening-1",
+        "east-store-1-slab",
+        "east-store-roof",
+        "east-store-1"
+      ],
+      "fingerprint": "daee34990c00062d"
+    },
+    {
+      "id": "west-store",
+      "units": "m",
+      "recipe": {
+        "facadeEdges": [
+          {
+            "edge": 0,
+            "pattern": "paired"
+          }
+        ],
+        "entryEdge": 0,
+        "outline": [
+          [
+            -20.4,
+            4.5
+          ],
+          [
+            -13,
+            4.5
+          ],
+          [
+            -13,
+            12.5
+          ],
+          [
+            -20.4,
+            12.5
+          ]
+        ],
+        "material": "brick"
+      },
+      "memberIds": [
+        "west-store-1-1",
+        "west-store-1-3",
+        "west-store-1-4",
+        "west-store-1-1-entry",
+        "west-store-1-3-opening-1",
+        "west-store-1-4-opening-1",
+        "west-store-1-4-opening-2",
+        "west-store-1-slab",
+        "west-store-roof",
+        "west-store-1"
+      ],
+      "fingerprint": "f7d70a95ecbf3b89"
+    }
+  ],
+  "revision": 4
+}

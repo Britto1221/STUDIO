@@ -12,7 +12,7 @@ import { sheetImage } from "./image-export";
 import { sheetPdf } from "./pdf-export";
 import {
   automaticSheetKind, drawingPreferences, drawingStyles, modelSheetContent, sheetDimensions, sheetDraft, sheetRecipes, sheetSectionIds, sheetSections, sheetSizes, sheetTextLimit, sheetTitleLimit,
-  type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
+  SKETCH_VIEWS, type SketchView, type SheetKind, type SheetOrientation, type SheetSectionId, type SheetSize,
 } from "./model";
 
 type SheetStudioProps = {
@@ -59,7 +59,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
   const [uploading, setUploading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [exporting, setExporting] = useState<"png" | "jpeg" | "pdf" | "drawings" | null>(null);
+  const [exporting, setExporting] = useState<"png" | "jpeg" | "pdf" | "drawings" | "svg" | null>(null);
+  const [sketchView, setSketchView] = useState<SketchView>("human-eye");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [modelView, setModelView] = useState<{ geometry: Geometry; images: Partial<Record<ModelView, SheetImage>>; error?: string }>();
@@ -231,8 +232,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
     }
   }
 
-  async function exportFile(format: "png" | "jpeg" | "pdf" | "drawings") {
-    if (exporting || (format === "drawings" ? !geometry : !preview.current)) return;
+  async function exportFile(format: "png" | "jpeg" | "pdf" | "drawings" | "svg") {
+    if (exporting || (format === "drawings" || format === "svg" ? !geometry : !preview.current)) return;
     setExporting(format);
     setError("");
     setStatus("");
@@ -244,7 +245,14 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
         drawingExport.current = controller;
         const { drawingSetPdf } = await import("./drawing-set");
         controller.signal.throwIfAborted();
-        blob = await drawingSetPdf(geometry, title.trim(), size, orientation, controller.signal, { ...drawingOptions, revision: modelRevision });
+        blob = await drawingSetPdf(geometry, title.trim(), size, orientation, controller.signal, {
+          ...drawingOptions, exteriorStudies: drawingOptions.exteriorStudies ?? drawingOptions.style === "technical", revision: modelRevision,
+        });
+      } else if (format === "svg" && geometry) {
+        drawingExport.current = controller;
+        const { modelSketchSvg } = await import("./vector-sketch");
+        controller.signal.throwIfAborted();
+        blob = new Blob([modelSketchSvg(geometry, title, sketchView, drawingOptions.scale, controller.signal)], { type: "image/svg+xml" });
       } else if (preview.current) {
         const image = await sheetImage(preview.current, size, orientation, dpi, format === "jpeg" ? "jpeg" : "png");
         blob = format === "pdf" ? await sheetPdf(image, size, orientation) : image;
@@ -253,7 +261,8 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = format === "drawings" ? `${filename}-drawing-set.pdf` : `${filename}.${format}`;
+      link.download = format === "drawings" ? `${filename}-drawing-set.pdf`
+        : format === "svg" ? `${filename}-${sketchView}.svg` : `${filename}.${format}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setStatus(format === "drawings" ? "Drawing set PDF download prepared." : `${format.toUpperCase()} download prepared.`);
@@ -319,6 +328,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
               onChange={(event) => setDrawingOptions((options) => ({ ...options, style: event.target.value as DrawingPreferences["style"] }))}>
               {Object.entries(drawingStyles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>}</Field>
+            <Field label="Vector sketch view">{(id) => <Select id={id} value={sketchView}
+              onChange={(event) => setSketchView(event.target.value as SketchView)}>
+              {Object.entries(SKETCH_VIEWS).map(([view, name]) => <option key={view} value={view}>{name}</option>)}
+            </Select>}</Field>
+            <Button disabled={Boolean(exporting) || !geometry} onClick={() => void exportFile("svg")}>
+              <Download aria-hidden />{exporting === "svg" ? "Preparing sketch…" : "Download editable SVG"}
+            </Button>
             <Field label="Drawing scale">{(id) => <Select id={id} value={drawingOptions.scale ?? ""}
               onChange={(event) => setDrawingOptions((options) => ({ ...options, scale: (Number(event.target.value) || undefined) as DrawingPreferences["scale"] }))}>
               <option value="">Fit to paper</option>
@@ -336,6 +352,13 @@ export function SheetStudio({ projectTitle, kind, initialSize, initialOrientatio
               }} />
               Include sectional perspectives
             </label>
+            {drawingOptions.style !== "colour" ? <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={drawingOptions.exteriorStudies ?? drawingOptions.style === "technical"} onChange={(event) => {
+                const exteriorStudies = event.target.checked;
+                setDrawingOptions((options) => ({ ...options, exteriorStudies }));
+              }} />
+              Include vector exterior studies
+            </label> : null}
             {(geometry.levels?.length ?? 0) > 1 ? <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={drawingOptions.exploded ?? false} onChange={(event) => {
                 const exploded = event.target.checked;

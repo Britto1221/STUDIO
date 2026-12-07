@@ -3,8 +3,8 @@ import type { Concept, StyleProfile } from "../schema";
 // Architectural styles, periods and movements. Profiles are flexible guidance for reading and completing a design:
 // characteristic elements are what the language commonly uses, never elements to add because a style is named.
 
-const style = (id: string, term: string, synonyms: string[], definition: string, profile: StyleProfile): Concept =>
-  ({ id, term, synonyms, category: "style", definition, profile });
+const style = (id: string, term: string, synonyms: string[], definition: string, profile: StyleProfile, sources?: string[]): Concept =>
+  ({ id, term, synonyms, category: "style", definition, profile, ...(sources ? { sources } : {}) });
 
 export const STYLES: Concept[] = [
   style("ancient-egyptian", "Ancient Egyptian", ["egyptian", "pharaonic"], "Monumental stone architecture of the Nile valley: massive battered walls, axial processional plans, pylons and hypostyle halls of closely spaced columns.", {
@@ -305,6 +305,24 @@ export const STYLES: Concept[] = [
     elements: ["cantilever", "curtain-wall", "brise-soleil", "louvers", "overhang"], avoid: [],
     materials: ["glass", "concrete", "timber", "metal"], modelling: "Perimeter masses, glazed walls, canopy and fin sweeps, loft forms where curved.",
   }),
+  style("japanese", "Japanese timber traditions", ["japanese architecture", "japanese timber architecture", "japanese-inspired architecture"], "Selected Japanese timber traditions, including Heian-period shinden and early-modern shoin residences, use post-and-lintel frames and flexible room boundaries. Japanese architecture varies substantially by period, region and building type.", {
+    period: "Heian to early-modern examples", region: "Japan",
+    forms: "Timber post-and-lintel frames, repeated bays and deep eaves in selected residential and temple traditions.",
+    plan: "Some residential traditions use open bays that can be subdivided by movable screens or sliding partitions.",
+    proportions: "Regular timber bays; tatami modules in shoin interiors, not a universal planning rule.",
+    roofs: "Pitched tiled roofs with broad eaves in many historic timber examples; form varies by building type.",
+    openings: "Sliding partitions and screens in documented residential examples; openings vary across periods and uses.",
+    facade: "Exposed timber posts and beams with layered screens or recessed infill in selected traditions.",
+    ornament: "Crafted joinery, screens and interior alcoves in relevant building types.",
+    structure: "Timber post-and-lintel construction; documented traditions include complex carpentry joints.", symmetry: "relaxed",
+    elements: ["layered-timber-facade", "verandah", "courtyard", "overhang"], avoid: [],
+    materials: ["timber", "plaster", "stone"],
+    modelling: "Use a timber frame with repeated bays; add layered timber screens, verandah edges or deep eaves only when the brief calls for them. Keep room boundaries and opening locations editable.",
+  }, [
+    "https://www.metmuseum.org/exhibitions/listings/2019/tale-of-genji/exhibition-galleries",
+    "https://www.metmuseum.org/art/collection/search/640986",
+    "https://smarthistory.org/todai-ji/",
+  ]),
   style("tropical", "Tropical architecture", ["tropical modernism", "tropical modern"], "Architecture for hot humid climates: deep overhangs, raised floors, cross-ventilation, shaded verandahs and permeable screens.", {
     period: "20th c. onwards", region: "Tropics",
     forms: "Narrow plans for cross-ventilation, generous roofs, verandahs, courtyards.", plan: "Single-loaded corridors, courtyards, breezeways.",

@@ -44,11 +44,17 @@ function outlinePath(pdf: jsPDF, rings: Polygon, at: (point: Point) => Point) {
   ]));
 }
 
-function vectorEdges(pdf: jsPDF, projection: ReturnType<ReturnType<typeof buildVectorDrawingScene>["project"]>, at: (point: Point) => Point) {
+function vectorEdges(pdf: jsPDF, projection: ReturnType<ReturnType<typeof buildVectorDrawingScene>["project"]>, at: (point: Point) => Point, emphasizeSilhouettes = false) {
   pdf.setDrawColor("#353535").setLineWidth(0.18);
   pdf.path(projection.edges.flatMap(([a, b]) => [
     { op: "m", c: at([a[0], a[1]]) }, { op: "l", c: at([b[0], b[1]]) },
   ])).stroke();
+  if (emphasizeSilhouettes && projection.silhouetteEdges.length) {
+    pdf.setDrawColor("#2b2d29").setLineWidth(0.34);
+    pdf.path(projection.silhouetteEdges.flatMap(([a, b]) => [
+      { op: "m", c: at([a[0], a[1]]) }, { op: "l", c: at([b[0], b[1]]) },
+    ])).stroke();
+  }
   if (projection.cutEdges.length) {
     pdf.setDrawColor("#242424").setLineWidth(0.46);
     pdf.path(projection.cutEdges.flatMap(([a, b]) => [
@@ -78,6 +84,27 @@ function cutAt(bounds: Box3, section: ReturnType<typeof modelSections>[number]):
 
 function storeyElements(level: Level) {
   return (id: string | undefined, base: number) => id && level.id ? id === level.id : Math.abs(base - level.base) < 0.001;
+}
+
+/** Reusable model forms that need visible footprints in a furnished level plan. */
+export function furnishedPlanFormIds(model: Geometry, level: Level): string[] {
+  const sameLevel = (form: { levelId?: string; base: number }) => form.levelId && level.id ? form.levelId === level.id
+    : Math.abs(form.base - level.base) <= 0.05;
+  const fixtureSitsOnLandscape = (form: Extract<NonNullable<Geometry["forms"]>[number], { kind: "extrude" }>) =>
+    (model.forms ?? []).some((support) => support.kind === "extrude" && support.role === "landscape" && sameLevel(support)
+      && Math.abs(form.base - support.base - support.height) <= 0.05
+      && form.outline.every((point) => pointInPolygon(point, support.outline)));
+  return (model.forms ?? []).filter((form) => {
+    const fixtureExtrusion = form.kind === "extrude" && form.role === "fixture";
+    const belongsToLevel = form.levelId && level.id ? form.levelId === level.id
+      : Math.abs(form.base - level.base) <= (fixtureExtrusion ? 0.05 : 0.001) ||
+        (fixtureExtrusion && (model.slabs ?? []).some((slab) => sameLevel(slab) && Math.abs(form.base - slab.base) <= 0.05)) ||
+        (fixtureExtrusion && form.kind === "extrude" && fixtureSitsOnLandscape(form));
+    return belongsToLevel && (
+      (form.kind === "component" && (form.component.type === "furniture" || form.component.type === "fixture" || form.component.type === "seating" || form.component.type === "staircase")) ||
+      fixtureExtrusion
+    );
+  }).map(({ id }) => id);
 }
 
 function siteLinework(model: Geometry, ground: Level) {
@@ -136,8 +163,6 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
   }))] : [];
   const surveyBoundary = site && model.siteEvidence?.boundary && !isSelfIntersecting(model.siteEvidence.boundary) ? model.siteEvidence.boundary : [];
   const entries = site ? (model.stairs ?? []).filter((stair) => stair.toLevelId === level.id && stair.base < level.base && !stair.fromLevelId) : [];
-  const stairForms = site ? [] : (model.forms ?? []).filter((form) => form.kind === "component" &&
-    form.component.type === "staircase" && onLevel(form.levelId, form.base));
   const footprint = ground && !wallPoints.length ? model.floor : [];
   const points = [...wallPoints, ...wallGeometry.envelope.flat(2), ...footprint, ...columns.map(({ at }) => at),
     ...slabs.flatMap(({ outline }) => outline), ...landscape.flatMap(({ path }) => path), ...entries.flatMap(({ path }) => path), ...surveyBoundary];
@@ -174,9 +199,7 @@ function floorPlan(pdf: jsPDF, model: Geometry, level: Level, ground: boolean, w
   if (!site) {
     pdf.setDrawColor(colour ? "#8a7662" : "#686868").setFillColor(options.style === "furnished" ? "#ae977c" : colour ? "#d5c9b6" : "#ededed").setLineWidth(0.24);
     if (ground) for (const item of model.furniture) rectangle(item.x, item.y, item.w, item.d, item.rotation);
-    const furnishingIds = (model.forms ?? []).filter((form) => form.kind === "component" &&
-      (form.component.type === "furniture" || form.component.type === "fixture") && onLevel(form.levelId, form.base)).map(({ id }) => id);
-    const planForms = new Set([...furnishingIds, ...stairForms.map(({ id }) => id)]);
+    const planForms = new Set(furnishedPlanFormIds(model, level));
     if (planForms.size) {
       const projection = buildVectorDrawingScene(model, planForms);
       try {
@@ -378,25 +401,27 @@ export async function drawingSetPdf(input: Geometry, title: string, size: SheetS
     sheet(`${level.name || `Level ${index + 1}`} plan`, `Model level +${level.base.toFixed(2)} m`);
     floorPlan(pdf, model, level, index === 0, width, height, false, options, signal);
   }
-  if (model.siteEvidence || model.slabs?.some(({ role, base }) => role === "site" && Math.abs(base - levels[0].base) < 0.001) ||
+  if (options.exteriorStudies || model.siteEvidence || model.slabs?.some(({ role, base }) => role === "site" && Math.abs(base - levels[0].base) < 0.001) ||
     siteLinework(model, levels[0]).length || options.northDeg !== undefined) {
     sheet("Site context plan", model.siteEvidence ? `Survey evidence: ${model.siteEvidence.source}` :
       "Modelled ground and outdoor areas. Parcel limits and survey data are unspecified.");
     floorPlan(pdf, model, levels[0], true, width, height, true, options, signal);
   }
-  const hasRoof = model.roof.kind !== "none" || model.slabs?.some(({ role }) => role === "roof") || model.forms?.some(({ role }) => role === "roof");
+  const hasRoof = model.roof.kind !== "none" || model.slabs?.some(({ role }) => role === "roof")
+    || model.forms?.some(({ role, label }) => role === "roof" || (role === "shell" && /roof/i.test(label)));
   const nativePitch = (model.roof.kind === "gable" || model.roof.kind === "shed") &&
     !model.forms?.some(({ role }) => role === "roof") && !model.slabs?.some(({ role, spaceId }) => role === "roof" && spaceId === "roof")
     ? model.roof.pitchDeg : undefined;
   if (options.style !== "colour") {
-    const drawing = buildVectorDrawingScene(model);
+    const drawing = buildVectorDrawingScene(model, undefined, options.exteriorStudies ? 3 : 2);
     try {
       const add = async (name: string, view: Parameters<typeof drawing.project>[0], cut?: SectionPlane) => {
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         const measured = view !== "axonometric";
         sheet(name, cut ? options.style === "concept" ? "Solid fill: cut elements. Thin lines: visible geometry beyond." : "Heavy hatch: cut elements. Thin lines: visible geometry beyond." :
           view === "axonometric" ? "Parallel axonometric projection" :
-          view === "top" && nativePitch !== undefined ? `Visible roof edges | Model slope ${nativePitch}°` : "Visible model edges", measured);
+          view === "top" && nativePitch !== undefined ? `Visible roof edges | Model slope ${nativePitch}°`
+            : view === "top" && !hasRoof ? "Visible upper edges | Dedicated roof geometry unspecified" : "Visible model edges", measured);
         const projection = drawing.project(view, cut, signal);
         const cx = (drawing.bounds.min.x + drawing.bounds.max.x) / 2, cy = -(drawing.bounds.min.z + drawing.bounds.max.z) / 2;
         const drainage = view === "top" ? model.roof.drainage?.map((route) => ({
@@ -453,12 +478,65 @@ export async function drawingSetPdf(input: Geometry, title: string, size: SheetS
             { align: "right", maxWidth: width / 2 });
         }
       };
-      if (hasRoof) await add("Roof plan", "top");
+      if (hasRoof || options.exteriorStudies) await add("Roof plan", "top");
       for (const side of ["front", "rear", "left", "right"] as const) await add(`${side[0].toUpperCase()}${side.slice(1)} elevation`, side);
       for (const section of modelSections(model, options)) await add(section.name, "section", cutAt(drawing.bounds, section));
+      if (options.exteriorStudies) {
+        sheet("Exterior hidden-line perspective", "Visible model edges and vector tone | Scale varies with depth", false);
+        const projection = drawing.project("human-eye", undefined, signal, true);
+        const bounds = extent(projection.edges.flatMap(([a, b]) => [[a[0], a[1]], [b[0], b[1]]]));
+        if (projection.edges.length) {
+          const scale = Math.min((width - 60) / Math.max(0.01, bounds.x1 - bounds.x0),
+            (height - 72) / Math.max(0.01, bounds.y1 - bounds.y0));
+          const x = (bounds.x0 + bounds.x1) / 2, y = (bounds.y0 + bounds.y1) / 2;
+          const at = ([u, v]: Point): Point => [width / 2 + (u - x) * scale, (height + 22) / 2 - (v - y) * scale];
+          if (projection.tone.length) {
+            pdf.setFillColor("#efeee9");
+            pdf.path(projection.tone.flatMap((triangle) => [
+              ...triangle.map(([u, v], i) => ({ op: i ? "l" : "m", c: at([u, v]) })),
+              { op: "h", c: [] },
+            ])).fill();
+          }
+          if (projection.hatchEdges.length) {
+            pdf.setDrawColor("#969188").setLineWidth(0.12);
+            pdf.path(projection.hatchEdges.flatMap(([a, b]) => [
+              { op: "m", c: at([a[0], a[1]]) }, { op: "l", c: at([b[0], b[1]]) },
+            ])).stroke();
+          }
+          vectorEdges(pdf, projection, at, true);
+        }
+
+        sheet("Façade study and material palette", "Model frontage | Assigned finishes and colour references");
+        const front = drawing.project("front", undefined, signal);
+        const scale = paperScale(Math.min((width - 52) / front.width, (height - 114) / front.height), options.scale);
+        vectorEdges(pdf, front, ([x, y]) => [width / 2 + x * scale, height / 2 - 12 - y * scale]);
+        const finishColours = new Map<string, string>([
+          ["Wall colour", model.materials.walls], [`Roof ${model.roof.material ?? "colour"}`, model.materials.roof],
+        ]);
+        for (const { material, color } of model.elementMaterials ?? []) if (!finishColours.has(material)) finishColours.set(material, color);
+        const palette = [...finishColours].slice(0, 8);
+        const columns = Math.min(4, palette.length);
+        for (const [i, [name, color]] of palette.entries()) {
+          const x = 16 + i % columns * (width - 32) / columns, y = height - 44 + 13 * Math.floor(i / columns);
+          pdf.setFillColor(color).setDrawColor("#565a55").setLineWidth(0.2).rect(x, y, 8, 6, "FD");
+          pdf.setTextColor("#353535").setFontSize(8).text(name, x + 11, y + 4, { maxWidth: (width - 32) / columns - 14 });
+        }
+        scaleBar(pdf, 16, height - 12, scale, width / 5);
+
+        if (model.design?.intent || model.design?.principles?.length) {
+          sheet("Architectural concept", "Parallel model projection and recorded design decisions", false);
+          const axon = drawing.project("axonometric", undefined, signal);
+          const scale = Math.min((width - 64) / axon.width, (height - 107) / axon.height);
+          vectorEdges(pdf, axon, ([x, y]) => [width / 2 + x * scale, height / 2 - y * scale]);
+          pdf.setFontSize(9).setTextColor("#323533");
+          if (model.design.intent) pdf.text(model.design.intent, 16, height - 41, { maxWidth: width - 32 });
+          if (model.design.principles?.length) pdf.text(model.design.principles.map((name) => name.replaceAll("-", " ")).join("  /  "),
+            16, height - 17, { maxWidth: width - 32 });
+        }
+      }
       drawing.hideRoof();
       await add("Roof-off axonometric", "axonometric");
-      if (options.exploded && drawing.explodeStoreys()) await add("Exploded storeys", "axonometric");
+      if ((options.exploded || options.exteriorStudies) && drawing.explodeStoreys()) await add("Exploded storeys", "axonometric");
     } finally {
       drawing.dispose();
     }

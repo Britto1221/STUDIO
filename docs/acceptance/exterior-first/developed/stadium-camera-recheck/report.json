@@ -1,0 +1,46 @@
+[
+  {
+    "id": "stadium-football",
+    "architecture": {
+      "walls": 16,
+      "openings": 2,
+      "slabs": 2,
+      "stairs": 4,
+      "levels": [
+        {
+          "name": "Concourse Deck",
+          "base": 0,
+          "height": 5
+        },
+        {
+          "name": "Club Concourse Ring",
+          "base": 5,
+          "height": 4
+        }
+      ],
+      "forms": 37,
+      "station": {
+        "at": [
+          -39.519999999999996,
+          -27.36
+        ],
+        "yaw": 7.173957916596104,
+        "base": 0,
+        "pitch": -0.075
+      },
+      "issues": []
+    },
+    "frames": [
+      {
+        "kind": "interior",
+        "camera": "interior",
+        "milliseconds": 15710,
+        "width": 840,
+        "height": 525,
+        "triangles": 1353440,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

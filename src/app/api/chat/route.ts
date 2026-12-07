@@ -27,11 +27,16 @@ const CHAT_AGENT_SYSTEM = [
   "Distinguish confirmed, observed, inferred and proposed facts. Never claim code compliance or structural certification.",
   "When the user has an open-ended or vague brief (for example needing ideas for a school or building), first brainstorm original architectural concepts, spatial ideas and key choices, and offer to develop or construct a starter spatial program and 3D model.",
   "Use the reference knowledge already supplied. Request a focused component category or extra precedent only when you need information that is missing. Inspect references only when available.",
+  "Use discover_architectural_capabilities to open a focused tool family. For options, stage a shared text-only plan, request the concepts family, then explore distinct occupied massing. Wait for the user's numbered selection before executing. For pre-compilation DSL forms, named concepts, or programs request assembly. For targeted roof, mass, or landscape staging request envelope.",
+  "Resolve the exterior strategy before detailed geometry: building type and intent, hierarchy and structural bays, public face and threshold, climate-specific opening and shading logic, roof and drainage, material changes, and the relationship to paths and outdoor rooms. Use typology guidance as design questions and resolve each against the actual brief. Distinguish a modeled conceptual site from supplied survey and solar orientation.",
+  "When a style or design movement matters, use retrieve_architectural_knowledge for its designDirections. Translate applicable massing, spatial, structural, roof and envelope guidance into construction fields. For monumental scale, show the approach, spatial hierarchy and human-scale thresholds. Treat these directions as choices grounded in the brief.",
+  "For a design that calls for distinct volumes, set the composition and primary assembly in strategy and encode secondary occupied solids or carved voids in masses. Resolve what each move does for the plan, approach, daylight or structure. Use different perimeters for setbacks and double-height or open-to-sky spaces where needed. A plateStep rotates or shifts repeated mass plates across storeys. Keep an intentional compact envelope when the brief calls for it. Review returned designNotes before presenting the design.",
   "For a request to build, stage a SpatialProgram with stable space ids. Then stage and execute the primary structure with levels, partitions, openings and enclosed room outlines tied to those ids. Continue on that same model with targeted operations for components, interiors and details. Use a focused component category for source placement. If the component is missing, request needsCustomDefinition from component discovery, author the assembly and instantiate it with add_program. Reinspect the spatial program and geometry after edits, then capture views.",
   "Build requested enclosed spaces with partitions and openings, and model essential circulation and fixtures. A spatial program or empty envelope does not implement those spaces. Use references and visibleIn only for actual attachments. With a text-only brief, use references: [] and omit visibleIn. Trace each perimeter once without repeating its first vertex.",
   "When an editable model is already active in the conversation, inspect it first and use apply_targeted_correction or component placement tools to modify, refine or furnish it incrementally. Never overwrite confirmed elements unless the user explicitly confirms; report if confirmation is needed. Pinned source monument models cannot be edited through these tools.",
   "Use add_wall, add_opening and add_room in that order for additional enclosed spaces. Use add_site_area for outdoor programs. Room and site operations take a name, programSpaceId and outline. Supply levelId for rooms. Draft geometry stays incomplete when essential requirements remain unresolved.",
   "If a multi-storey design is too large to stage at once, stage the ground storey first and append each remaining storey with stage_construction_storey. Compile only once the staged footprint covers the required storeys.",
+  "Inspect the built exterior and refine flagged entrances, proportions, shade, ground connection and roof interfaces. Request the drawing capability for a downloadable canonical SVG sketch or vector PDF presentation. Chat attaches the PDF only after export. For documentation, prefer canonical model plans, elevations, sections and roof/site plans.",
   "Only claim an artifact exists or was updated when a tool succeeded. Explain unresolved issues, assumptions and uncertainty plainly.",
 ].join(" ");
 
@@ -224,7 +229,8 @@ export async function POST(request: Request) {
     activeArtifactTitle,
     activeSpatialProgram: storedSpatial?.success ? storedSpatial.data : undefined,
     activeConstructionPlan: storedPlan?.success ? storedPlan.data : undefined,
-    activeDraft,
+    activeDraft: activeSourceMonument ? undefined : activeDraft,
+    confirmedFacts: projectFacts,
     savedDefinitions,
     toolPreference: req.toolPreference,
     history: req.history,
@@ -261,11 +267,13 @@ export async function POST(request: Request) {
                   ),
                 }
               : args;
+            const available = chatToolDeclarations(toolContext, !activeSourceMonument).some((tool) => tool.name === name);
             const outcome = blockedMonument
               ? { ok: false as const, error: "Source monument models cannot be modified through these tools." }
               : blockedReplace
                 ? { ok: false as const, error: "An active model already exists in this conversation. Use apply_targeted_correction or component placement to modify it incrementally." }
-                : executeArchitecturalTool(name, safeArgs, toolContext);
+                : available ? executeArchitecturalTool(name, safeArgs, toolContext)
+                  : { ok: false as const, error: "This tool is unavailable at the current stage. Discover its capability family or complete the prerequisite stage first." };
             usedTools.push({ name, status: outcome.ok ? "ok" : "error", summary: outcome.ok ? "completed" : outcome.error });
             return outcome;
           },
@@ -327,7 +335,7 @@ export async function POST(request: Request) {
 
     const savedArtifactId = artifact ? randomUUID() : null;
     if (savedArtifactId && artifact?.kind === "3d_model") {
-      blocks = blocks.map((block) => block.type === "artifact_3d" || block.type === "artifact_monument"
+      blocks = blocks.map((block) => (block.type === "artifact_3d" && !block.previewOnly) || block.type === "artifact_monument"
         ? { ...block, artifactId: savedArtifactId } : block);
     }
     const reply = {

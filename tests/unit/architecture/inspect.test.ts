@@ -65,6 +65,21 @@ describe("architectural self-inspection and expanded knowledge", () => {
     expect(plan.levels).toHaveLength(2);
   });
 
+  it("checks a long verandah colonnade by its oriented footprint, not its bounding circle", () => {
+    const result = compileConstruction(base({ components: [
+      { type: "colonnade", label: "Verandah posts", at: [0, -2.9], level: 0, length: 18, count: 8, radius: 0.15, height: 3.3 },
+      { type: "furniture", label: "Classroom desk", at: [0, 3.8], level: 0, shape: "desk-chair", width: 2.4, depth: 1.2, height: 0.75 },
+      { type: "fixture", label: "Acoustic baffle A", at: [5, 4.5], level: 0, shape: "acoustic-baffle", width: 2.8, depth: 6, height: 0.5 },
+      { type: "fixture", label: "Acoustic baffle B", at: [9, 4.5], level: 0, shape: "acoustic-baffle", width: 2.8, depth: 6, height: 0.5 },
+    ] }), 0);
+    if (!result.geometry) throw new Error(result.issues.join("\n"));
+    const report = inspectModel(result.geometry);
+    expect(report.findings.some((finding) => finding.category === "unintended-intersection"
+      && /Verandah posts.*Classroom desk/.test(finding.message))).toBe(false);
+    expect(report.findings.some((finding) => finding.category === "unintended-intersection"
+      && /Acoustic baffle A.*Acoustic baffle B/.test(finding.message))).toBe(false);
+  });
+
   it("retrieves new typology, structural, environmental, and precedent knowledge cleanly", () => {
     const knowledge = retrieveKnowledge("airport terminal with branching canopy, daylighting, and structural truss");
     expect(knowledge.digest.length).toBeGreaterThan(200);

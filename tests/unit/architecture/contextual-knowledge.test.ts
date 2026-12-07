@@ -6,6 +6,17 @@ import { benchmarks } from "../../fixtures/architecture/benchmarks";
 
 describe("contextual architectural retrieval", () => {
   it.each([
+    ["deconstructivist architecture", "deconstructivism", /intersecting volumes/i],
+    ["tropical modernism", "tropical", /pavilion|verandah|raised|overhang/i],
+  ])("connects %s to building-scale decisions and executable fields", (query, id, massing) => {
+    const result = executeArchitecturalTool("retrieve_architectural_knowledge", { query, include: [id] }, { sourceCount: 0 });
+    expect(result.ok && result.data.designDirections).toContainEqual(expect.objectContaining({ id,
+      guidance: expect.objectContaining({ massing: expect.stringMatching(massing), spatialOrganisation: expect.any(String) }),
+      executablePath: expect.objectContaining({ massing: expect.stringContaining("masses"), envelope: expect.stringContaining("roof") }),
+    }));
+  });
+
+  it.each([
     ["Plan a school with a daylight courtyard", "school"],
     ["Plan a hospital with a service core", "hospital"],
     ["Plan a stadium seating bowl", "football-stadium"],

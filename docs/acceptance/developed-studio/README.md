@@ -1,0 +1,19 @@
+# Developed Studio model comparison
+
+[Before-and-after contact sheet](comparison.jpg) · [Baseline capture data](before/hero-report.json) · [Developed model and render data](after/report.json)
+
+The baseline preserves five local views per scene. Each developed model has an exterior perspective, an interior perspective, an aerial view, a detail, a furnished ground-floor plan cut, a sectional perspective and a larger final WebGL image.
+
+| Scene | Exterior | Interior | Aerial | Detail | Furnished plan | Section | Final |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Residence | [View](after/A-residence-furnished.perspective.jpg) | [View](after/A-residence-furnished.interior.jpg) | [View](after/A-residence-furnished.aerial.jpg) | [View](after/A-residence-furnished.detail.jpg) | [View](after/A-residence-furnished.plan.jpg) | [View](after/A-residence-furnished.section.jpg) | [View](after/A-residence-furnished.final.jpg) |
+| Tropical school | [View](after/O-tropical.perspective.jpg) | [View](after/O-tropical.interior.jpg) | [View](after/O-tropical.aerial.jpg) | [View](after/O-tropical.detail.jpg) | [View](after/O-tropical.plan.jpg) | [View](after/O-tropical.section.jpg) | [View](after/O-tropical.final.jpg) |
+| Historical palace | [View](after/historical-palace.perspective.jpg) | [View](after/historical-palace.interior.jpg) | [View](after/historical-palace.aerial.jpg) | [View](after/historical-palace.detail.jpg) | [View](after/historical-palace.plan.jpg) | [View](after/historical-palace.section.jpg) | [View](after/historical-palace.final.jpg) |
+| Cultural centre | [View](after/organic-cultural-centre.perspective.jpg) | [View](after/organic-cultural-centre.interior.jpg) | [View](after/organic-cultural-centre.aerial.jpg) | [View](after/organic-cultural-centre.detail.jpg) | [View](after/organic-cultural-centre.plan.jpg) | [View](after/organic-cultural-centre.section.jpg) | [View](after/organic-cultural-centre.final.jpg) |
+| L-shaped library | [View](after/P-plan-elevation-furnished.perspective.jpg) | [View](after/P-plan-elevation-furnished.interior.jpg) | [View](after/P-plan-elevation-furnished.aerial.jpg) | [View](after/P-plan-elevation-furnished.detail.jpg) | [View](after/P-plan-elevation-furnished.plan.jpg) | [View](after/P-plan-elevation-furnished.section.jpg) | [View](after/P-plan-elevation-furnished.final.jpg) |
+
+Room composition places editable components in verified boundaries with clearance for modeled walls, slab openings, doors and stair approaches. The model audit records individual dimensions, positions, storeys and selected interior camera stations. Circulation templates reserve working space around components and a clear spine in larger rooms. Full accessibility and egress checks require further work.
+
+The residence adds usable living, kitchen and bathroom fittings. The school adds classrooms, teaching fixtures and a modeled stair between storeys. The library has separate reading and stack rooms, populated shelving, acoustic fins and pendants. The palace and cultural centre have a gallery programme and clearer enclosure openings, with broader spatial and junction development still needed.
+
+These captures were rebuilt through local Chrome with SwiftShader, photographed materials and ambient occlusion; the current report records geometry counts and per-view render times. The larger finals are 1680 × 1050. Visual review still finds a generic house mass, an overly repetitive school elevation, a box-like upper palace volume, a shell that reads as a single object over a glazed box, and sparse palace/cultural-centre plans. These are architectural composition gaps despite complete view coverage. The renders do not establish production path-tracer quality or interactive performance on a physical phone. The single bundled CC0 mesh is recorded in the [asset licence register](../../../public/studio-assets/LICENSE.md).

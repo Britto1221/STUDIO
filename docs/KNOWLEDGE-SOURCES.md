@@ -95,12 +95,13 @@ These are source reviews, not claims of integrated component coverage. Individua
 - The Smithsonian scan endpoint rejected access during this audit. The Library of Congress catalog identifies the nineteenth-century work. Any future use of a scan or plate needs the specific item's rights statement. [Library of Congress catalog](https://www.loc.gov/pictures/item/04011692/).
 - NPS states that material created for HABS, HAER or HALS is in the public domain. Check rights for the individual record, especially donated material, before placing a drawing in the held-out set. No record has been added yet. [NPS collection](https://www.nps.gov/subjects/heritagedocumentation/collection.htm).
 - The venue concepts use original descriptions and modelling instructions for seating, spectator circulation, accessible viewing, and distinct room and stage programs. The sources are reading references. Studio ships no excerpts, drawings, or compliance tables from them. [FIFA stadium guidelines](https://football-technology.fifa.com/innovation/stadium-guidelines), [U.S. Access Board assembly areas](https://www.access-board.gov/ada/), [WBDG auditorium](https://legacy.wbdg.org/space-types/auditorium).
+- **Japanese timber traditions profile, 2026-12-07:** the Met's Genji exhibition gallery describes selected Heian shinden examples with post-and-lintel construction, open plans and movable partitions; the Met Shōin Room documents a specific early-modern room with tatami and sliding fusuma; Smarthistory's Tōdai-ji article discusses Japanese timber craft and complex joints. These are reading references for the original Studio profile, not copied text or an exhaustive description of Japanese architecture. [Met, Shinden architecture](https://www.metmuseum.org/exhibitions/listings/2019/tale-of-genji/exhibition-galleries), [Met, Shōin Room](https://www.metmuseum.org/art/collection/search/640986), [Smarthistory, Tōdai-ji](https://smarthistory.org/todai-ji/).
 
 ## Sourced knowledge and Studio heuristics
 
 - **Sourced:** AAT ids, labels and hierarchy; precedent names, places, dates and Wikidata ids.
 - **Studio's own reading of those buildings:** precedent `strategies` (strategy, goal, the side treatments `apply` and the elements it suggests). These are not quotations.
-- **Studio heuristics, not sourced:** style profiles, principles, concept definitions, side development rules, retrieval weights and design checks.
+- **Studio heuristics, not sourced:** most style profiles, principles, concept definitions, side development rules, retrieval weights and design checks. The Japanese timber profile is a narrow source-linked exception; its modelling instructions remain Studio-authored guidance.
 
 The UI shows AAT terms with their attribution, and precedents with their Wikidata id, so the student can follow them up.
 

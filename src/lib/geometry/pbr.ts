@@ -57,9 +57,16 @@ export const PHOTO_SURFACES: Partial<Record<SurfaceKind, { folder: string; size:
 /** Texture scale of a surface: the metres one texture repeat covers. */
 export const tileSize = (kind: SurfaceKind) => SURFACE[kind].tile;
 
+const MATERIAL_SURFACE: Record<string, SurfaceKind> = {
+  steel: "metal", aluminium: "metal", corten: "copper", "perforated-metal": "metal",
+  "ceramic-tile": "tile", "clay-roof-tile": "roof", "tensile-fabric": "render", gfrc: "concrete",
+  "exposed-concrete": "concrete", "lime-finish": "plaster", "rammed-earth": "terracotta", grass: "render",
+};
+
 /** A canonical material name (or a surface role) as a surface kind. Unknown names read as plaster. */
 export function surfaceKind(name: string | undefined, role: "wall" | "floor" | "roof" | "ceiling" = "wall"): SurfaceKind {
-  if (name && name in SURFACE) return name as SurfaceKind;
+  if (name && Object.hasOwn(SURFACE, name)) return name as SurfaceKind;
+  if (name && Object.hasOwn(MATERIAL_SURFACE, name)) return MATERIAL_SURFACE[name];
   return role === "floor" ? "tile" : role === "roof" ? "roof" : "plaster";
 }
 

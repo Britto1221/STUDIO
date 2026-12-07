@@ -25,6 +25,12 @@ export const PRINCIPLES: Concept[] = [
     "Use drawn or confirmed dimensions where available; label inferred depth, opening heights and dome proportions as assumptions for review."),
   principle("scale", "Scale", ["human scale", "monumental scale", "size relationship"], "The size of a building or element relative to the human body and to its surroundings.",
     "Hold storey heights and door sizes to human scale; monumental elements may be larger, but stairs, doors and parapets stay at human dimensions."),
+  {
+    id: "threshold", term: "Threshold", synonyms: ["architectural threshold", "spatial threshold", "entry threshold", "threshold space"],
+    category: "principle", definition: "A transition between spaces, often marked by a change in enclosure, level, light, material or direction.",
+    geometry: { kind: "native", element: "opening", how: "Create an opening in its host wall and compose the approach, door or portal and receiving space around it. Keep the route continuous across both sides." },
+    related: ["axis", "spatial-continuity", "courtyard"],
+  },
   principle("unity", "Unity", ["coherence", "consistency", "one language"], "The quality of all parts belonging to one whole.",
     "Use the same architectural language, materials and details on developed sides as on the drawn ones; avoid introducing foreign elements."),
   principle("harmony", "Harmony", ["agreement", "fit"], "Pleasing agreement of parts in a composition.", "Choose developed forms that share the drawn ones' shapes: the same arch type, dome profile and mouldings."),

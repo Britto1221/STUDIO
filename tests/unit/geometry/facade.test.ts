@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { assessDesign } from "@/lib/architecture/assess";
-import { facadeFor, FacadeSpec } from "@/lib/geometry/facade-schema";
+import { facadeFor, FacadeSpec, FUNCTIONAL_FACADE } from "@/lib/geometry/facade-schema";
 import { buildReferenceScene } from "@/lib/geometry/reference-scene";
 import { applyOperations, normaliseOperation } from "@/lib/model/operations";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
@@ -37,6 +37,20 @@ const triangles = (object: THREE.Object3D) => meshes(object).reduce((sum, mesh) 
 }, 0);
 
 describe("façade grammar", () => {
+  it("keeps tropical window louvres off a glazed door and respects an open window", () => {
+    const geometry = model({ styles: ["tropical"] });
+    const opening = geometry.openings.find(({ kind }) => kind === "window")!;
+    const door = geometry.openings.find(({ kind }) => kind === "door")!;
+    const openings = geometry.openings.map((cut) => cut.id === opening.id ? { ...cut, assembly: "open" as const }
+      : cut.id === door.id ? { ...cut, assembly: "glazed" as const } : cut);
+    const forDoor = (glazing: "louvred" | "plain") => meshes(buildReferenceScene({ ...geometry, openings, facade: { ...geometry.facade, glazing } }, { detail: 3 }).object)
+      .filter(({ userData }) => userData.id === door.id);
+    expect(forDoor("louvred").some(({ userData }) => userData.kind === "glass")).toBe(true);
+    const size = (list: THREE.Mesh[]) => list.reduce((total, mesh) => total + mesh.geometry.getAttribute("position").count, 0);
+    expect(size(forDoor("louvred"))).toBeLessThanOrEqual(size(forDoor("plain")));
+    const scene = buildReferenceScene({ ...geometry, openings }, { detail: 3 }).object;
+    expect(meshes(scene).some(({ userData }) => userData.id === opening.id && userData.kind === "glass")).toBe(false);
+  });
   it("reduces shadow-pass mesh submissions on the same detailed building", () => {
     const scene = buildReferenceScene(model({ styles: ["neoclassical"] }), { detail: 4, textures: false }).object;
     const visible = meshes(scene);
@@ -54,6 +68,39 @@ describe("façade grammar", () => {
     expect(facadeFor(["gothic"], { head: "flat" }).head).toBe("flat");
     expect(facadeFor([]).surround).toBe("none");
     expect(FacadeSpec.safeParse({ reveal: 3 }).success).toBe(false);
+  });
+
+  it("develops source-free unstyled buildings with editable functional façade details", () => {
+    const raw = ConstructionPlan.parse({
+      title: "Unstyled detached house", references: [],
+      strategy: { typology: "Detached house", composition: "bilateral", primary: "House",
+        assemblies: [{ name: "House", role: "primary-mass", method: "perimeter-walls" }] },
+      levels: [{ name: "Ground", height: 3, slabThickness: 0.2, perimeter: [
+        { at: [-5, -4], thickness: 0.25, openings: [
+          { kind: "door", offset: 1.2, width: 1.1, height: 2.2, sill: 0 },
+          { kind: "window", offset: 3, width: 1.4, height: 1.4, sill: 0.9 },
+        ] },
+        { at: [5, -4], thickness: 0.25 }, { at: [5, 4], thickness: 0.25 }, { at: [-5, 4], thickness: 0.25 },
+      ] }],
+      roof: { kind: "flat", pitchDeg: 0 },
+      materials: { floor: "#cccccc", walls: "#eeeeee", ceiling: "#ffffff", roof: "#888888" }, assumptions: [],
+    });
+    const fresh = compileConstruction(raw, 0);
+    expect(fresh.geometry, fresh.issues.join("\n")).not.toBeNull();
+    expect(fresh.geometry!.facade).toMatchObject({ ...FUNCTIONAL_FACADE, provenance: "proposed" });
+    const articulated = buildReferenceScene(fresh.geometry!, { detail: 3, textures: false }).object;
+    expect(meshes(articulated).some((mesh) => mesh.userData.kind === "facade")).toBe(true);
+
+    const referenced = compileConstruction(plan({ styles: [] }, { strategy: {
+      typology: "Civic building", composition: "bilateral", primary: "Main block",
+      assemblies: [{ name: "Main block", role: "primary-mass", method: "perimeter-walls" }],
+    } }), 1);
+    expect(referenced.geometry, referenced.issues.join("\n")).not.toBeNull();
+    expect(referenced.geometry!.facade).toBeUndefined();
+    expect(referenced.geometry!.walls[0].facade).toBeUndefined();
+    expect(referenced.geometry!.walls.slice(1).map(({ facade }) => facade?.provenance)).toEqual(["proposed", "proposed", "proposed"]);
+    const developedSides = buildReferenceScene(referenced.geometry!, { detail: 3, textures: false }).object;
+    expect(meshes(developedSides).some((mesh) => mesh.userData.kind === "facade" && mesh.userData.id === "level-1-wall-2")).toBe(true);
   });
 
   it("records the façade on a styled model and builds articulated walls at detail 3 and 4", () => {

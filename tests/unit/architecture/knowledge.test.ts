@@ -15,11 +15,11 @@ describe("architectural knowledge library", () => {
 
   it("covers the required styles, terminology, principles and form strategies", () => {
     expect(STYLE_IDS.length).toBeGreaterThanOrEqual(39);
-    for (const id of ["mughal", "ottoman", "gothic", "art-deco", "brutalism", "tropical", "parametricism", "indo-saracenic", "rajput", "moorish",
+    for (const id of ["mughal", "ottoman", "gothic", "art-deco", "brutalism", "tropical", "japanese", "parametricism", "indo-saracenic", "rajput", "moorish",
       "chhatri", "iwan", "muqarnas", "mashrabiya", "jaali", "pishtaq", "minaret", "mihrab", "pendentive", "squinch", "entablature", "flying-buttress", "tracery", "quoin",
       "lancet-arch", "tudor-arch", "trefoil-arch", "parabolic-arch", "geodesic-dome", "fan-vault", "cloister-vault", "composite", "entasis",
       "curtain-wall", "double-skin-facade", "brise-soleil", "diagrid", "gridshell", "tensile-membrane",
-      "axis", "datum", "solid-and-void", "courtyard-organisation", "twisted-form", "ruled-surface", "voronoi-pattern"]) expect(concept(id), id).toBeTruthy();
+      "axis", "datum", "solid-and-void", "courtyard-organisation", "twisted-form", "ruled-surface", "voronoi-pattern", "entrance-canopy"]) expect(concept(id), id).toBeTruthy();
   });
 
   it("resolves every cross-reference to a concept", () => {
@@ -30,6 +30,13 @@ describe("architectural knowledge library", () => {
       for (const ref of refs) if (!concept(ref!)) missing.push(`${item.id} → ${ref}`);
     }
     expect(missing).toEqual([]);
+  });
+
+  it("retrieves Japanese timber guidance with its executable layered-facade assembly", () => {
+    expect(ids("Japanese-inspired layered timber facade")).toEqual(expect.arrayContaining(["japanese", "layered-timber-facade"]));
+    expect(concept("japanese")?.sources).toHaveLength(3);
+    expect(concept("japanese")?.profile?.elements).toContain("layered-timber-facade");
+    expect(concept("layered-timber-facade")?.styles).toContain("japanese");
   });
 
   it("builds every placeable concept: presets and recipes compile into valid components", () => {

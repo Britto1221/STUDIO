@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { createReferenceCamera, defaultOrientation, interiorStation, referenceViews, type ReferenceView } from "@/lib/geometry/camera-views";
 import { roomFromDimensions } from "@/lib/geometry/room";
+import { roomBoundary } from "@/lib/geometry/room-boundary";
 
 // Every view is cut from the same building bounds, so they describe one model from different positions.
 // Scene axes: x across, y up, z toward the viewer (plan y is -z).
@@ -81,6 +82,51 @@ describe("interior view", () => {
     expect(station?.base).toBe(2);
     const { camera } = createReferenceCamera(bounds, "interior", { azimuth: 0, elevation: 0 }, null, station);
     expect(camera.position.y).toBeCloseTo(3.6);
+  });
+  it("chooses an occupied named upper-floor room over an empty ground-floor plate", () => {
+    const model = roomFromDimensions({ length: 6, width: 4, height: 3, units: "m" });
+    const outline: [number, number][] = [[0, 0], [6, 0], [6, 4], [0, 4]];
+    model.walls = model.walls.map((wall) => ({ ...wall, levelId: "ground", base: 0 }));
+    model.slabs = [
+      { id: "ground-floor", spaceId: "ground", label: "Ground floor", outline, base: 0, thickness: 0.2, levelId: "ground", provenance: "proposed" },
+      { id: "upper-floor", spaceId: "reading", label: "Reading room", outline, base: 2, thickness: 0.2, levelId: "upper", provenance: "proposed" },
+    ];
+    model.walls.push(...model.walls.map((wall) => ({ ...wall, id: `upper-${wall.id}`, levelId: "upper", base: 2 })));
+    model.rooms = [{ id: "reading", label: "Reading room", levelId: "upper", slabId: "upper-floor", outline, wallIds: [], provenance: "proposed" }];
+    model.forms = [
+      { id: "upper-seating", label: "Reading seats", kind: "component", role: "seating", base: 2.35, levelId: "upper", provenance: "proposed",
+        center: [2, 2], rotation: 0, component: { type: "seating", width: 2.4, rows: 1, rowSpacing: 0.8,
+          stepHeight: 0.05, seatSpacing: 0.6, seatWidth: 0.5, seatDepth: 0.5, seatHeight: 0.45, thickness: 0.1, aisleWidth: 0.8 } },
+    ];
+    expect(roomBoundary(model, "upper", outline)).not.toBeNull();
+    const station = interiorStation(model);
+    expect(station?.base).toBe(2);
+    expect(station?.pitch).toBeDefined();
+    const seatYaw = Math.atan2(2 - station!.at[0], -2 - station!.at[1]);
+    const yawError = Math.atan2(Math.sin(station!.yaw - seatYaw), Math.cos(station!.yaw - seatYaw));
+    expect(Math.abs(yawError)).toBeLessThan(Math.PI / 3);
+  });
+  it("turns an empty interior view toward a clear full-height doorway", () => {
+    const model = roomFromDimensions({ length: 6, width: 4, height: 3, units: "m",
+      doors: [{ wall: "n", width: 2, height: 2.2, offset: 4.4 }] });
+    const outline: [number, number][] = [[0, 0], [6, 0], [6, 4], [0, 4]];
+    model.walls = model.walls.map((wall) => ({ ...wall, levelId: "ground", base: 0 }));
+    model.slabs = [{ id: "ground-floor", spaceId: "ground", label: "Ground floor", outline, base: 0, thickness: 0.2, levelId: "ground", provenance: "proposed" }];
+    model.rooms = [{ id: "ground-room", label: "Gallery", levelId: "ground", slabId: "ground-floor", outline, wallIds: [], provenance: "proposed" }];
+    const station = interiorStation(model);
+    expect(station).not.toBeNull();
+    expect(Math.cos(station!.yaw)).toBeLessThan(-0.85);
+  });
+  it("uses a modeled landscape floor inside a slab opening for an unpartitioned interior", () => {
+    const model = roomFromDimensions({ length: 20, width: 20, height: 6, units: "m" });
+    const outline: [number, number][] = [[0, 0], [20, 0], [20, 20], [0, 20]];
+    const opening: [number, number][] = [[6, 6], [14, 6], [14, 14], [6, 14]];
+    model.rooms = [];
+    model.slabs = [{ id: "stadium-ring", spaceId: "stadium", label: "Stadium deck", outline,
+      holes: [opening], base: 0, thickness: 0.4, provenance: "proposed" }];
+    model.forms = [{ id: "playing-field", label: "Playing field", kind: "extrude", role: "landscape", base: 0.02,
+      provenance: "proposed", outline: [[7, 7], [13, 7], [13, 13], [7, 13]], height: 0.2 }];
+    expect(interiorStation(model)?.base).toBeCloseTo(0.22);
   });
   it("places the camera inside the building at eye height", () => {
     const { camera } = cameraFor("interior");

@@ -146,23 +146,22 @@ function cloneRenderScene(source: THREE.Scene, lighting: StillRenderLighting, hd
     : lighting === "overcast" ? 1.35 : lighting === "interior" ? 0.55 : 0.85;
 
   pruneStillScene(scene);
-  const pointLights: THREE.PointLight[] = [];
+  let hasInteriorLight = false;
   scene.traverse((node) => {
-    const light = node as THREE.Light & { isDirectionalLight?: boolean; isPointLight?: boolean };
-    if (light.isDirectionalLight) {
+    if (node instanceof THREE.DirectionalLight) {
+      node.target.updateMatrixWorld(true);
       if (hdri) {
-        light.visible = false;
-        light.intensity = 0;
+        node.visible = false;
+        node.intensity = 0;
       } else if (lighting === "overcast") {
-        light.intensity *= 0.28;
-        light.color.set("#f7f5ed");
-      } else if (lighting === "interior") light.intensity *= 0.12;
+        node.intensity *= 0.28;
+        node.color.set("#f7f5ed");
+      } else if (lighting === "interior") node.intensity *= 0.12;
     }
-    if (light.isPointLight) {
-      const point = node as THREE.PointLight;
-      pointLights.push(point);
-      point.intensity *= lighting === "interior" ? 1.8 : lighting === "daylight" ? 0.45 : 0.65;
-      if (lighting === "interior") point.color.set("#ffd9a8");
+    if (node instanceof THREE.PointLight || node instanceof THREE.SpotLight) {
+      if (node instanceof THREE.SpotLight) node.target.updateMatrixWorld(true);
+      hasInteriorLight ||= node.visible && node.intensity > 0;
+      node.intensity *= lighting === "interior" ? 1.8 : lighting === "daylight" ? 0.45 : 0.65;
     }
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -185,7 +184,7 @@ function cloneRenderScene(source: THREE.Scene, lighting: StillRenderLighting, hd
     mesh.material = Array.isArray(mesh.material) ? materials : materials[0];
   });
 
-  if (lighting === "interior" && pointLights.length === 0) {
+  if (lighting === "interior" && !hasInteriorLight) {
     const bounds = new THREE.Box3().setFromObject(scene);
     const centre = bounds.getCenter(new THREE.Vector3());
     const span = Math.max(bounds.getSize(new THREE.Vector3()).length(), 1);

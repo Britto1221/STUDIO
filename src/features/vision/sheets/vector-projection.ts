@@ -2,7 +2,7 @@ import * as THREE from "three";
 import polygon, { type MultiPolygon, type Polygon } from "polygon-clipping";
 import type { Geometry } from "@/lib/vision/schemas";
 import { createReferenceCamera, createSectionPlane, defaultOrientation, type ReferenceView, type SectionPlane } from "@/lib/geometry/camera-views";
-import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
+import { buildReferenceScene, buildSectionFaces, type SceneDetail } from "@/lib/geometry/reference-scene";
 
 type Point = [number, number, number];
 type Triangle = [Point, Point, Point];
@@ -48,7 +48,7 @@ function hidden([a, b]: Edge, planes: Face["planes"]): Interval | undefined {
   if (to - from > tolerance) return [from, to];
 }
 
-function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, triangles: Triangle[], width: number, height: number, signal?: AbortSignal) {
+function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, silhouettes: Set<Edge>, hatch: Set<Edge>, triangles: Triangle[], width: number, height: number, signal?: AbortSignal) {
   const divisions = 64;
   const bins: number[][] = Array.from({ length: divisions ** 2 }, () => []);
   const cell = (n: number, span: number) => Math.max(0, Math.min(divisions - 1, Math.floor((n / span + 0.5) * divisions)));
@@ -80,6 +80,8 @@ function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, triangles: Tri
       bounds: [Math.min(a, d, g), Math.max(a, d, g), Math.min(b, e, h), Math.max(b, e, h), Math.max(c, f, i)] });
   }
   const output: Edge[] = [];
+  const silhouetteEdges: Edge[] = [];
+  const hatchEdges: Edge[] = [];
   const visibleFinishes = new Set<string>();
   const seen = new Set<string>();
   const visited = new Int32Array(faces.length).fill(-1);
@@ -87,7 +89,9 @@ function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, triangles: Tri
     if (i % 256 === 0) signal?.throwIfAborted();
     if (Math.hypot(edge[1][0] - edge[0][0], edge[1][1] - edge[0][1]) <= tolerance) continue;
     const finish = finishes.get(edge);
-    const key = edge.map((point) => point.map((n) => Math.round(n / tolerance)).join(",")).sort().join("|") + (finish ?? "");
+    const silhouette = silhouettes.has(edge);
+    const isHatch = hatch.has(edge);
+    const key = edge.map((point) => point.map((n) => Math.round(n / tolerance)).join(",")).sort().join("|") + (finish ?? "") + (silhouette ? ":silhouette" : isHatch ? ":hatch" : "");
     if (seen.has(key)) continue;
     seen.add(key);
     const [a, b] = edge[0][0] <= edge[1][0] ? edge : edge.toReversed();
@@ -115,20 +119,45 @@ function visibleEdges(edges: Edge[], finishes: Map<Edge, string>, triangles: Tri
       }
     }
     intervals.sort((a, b) => a[0] - b[0]);
-    const before = output.length;
+    const result = isHatch ? hatchEdges : output;
+    const before = result.length;
     let end = 0;
     for (const [from, to] of intervals) {
-      if (from - end > tolerance) output.push([at(...edge, end), at(...edge, from)]);
+      if (from - end > tolerance) result.push([at(...edge, end), at(...edge, from)]);
       end = Math.max(end, to);
     }
-    if (1 - end > tolerance) output.push([at(...edge, end), edge[1]]);
+    if (1 - end > tolerance) result.push([at(...edge, end), edge[1]]);
+    if (silhouette) for (let j = before; j < output.length; j++) silhouetteEdges.push(output[j]);
     if (finish && output.length > before) visibleFinishes.add(finish);
   }
-  return { edges: output, visibleFinishes: [...visibleFinishes].sort() };
+  return { edges: output, silhouetteEdges, hatchEdges, visibleFinishes: [...visibleFinishes].sort() };
 }
 
-export function buildVectorDrawingScene(model: Geometry, visibleForms?: ReadonlySet<string>) {
-  const { object, roof, ceiling, materials, textures } = buildReferenceScene(model, { detail: 2, textures: false });
+/** Intersect parallel paper-space strokes with a projected face and retain the real depth of each endpoint. */
+function faceHatch(face: Triangle, finish: string, emit: (a: Point, b: Point) => void) {
+  const pattern = /brick|terracotta/.test(finish) ? [[0, 0.035], [3, 0.17]]
+    : /stone|limestone|sandstone|marble|granite/.test(finish) ? [[0.8, 0.065]]
+      : /timber|wood|bamboo/.test(finish) ? [[0.18, 0.028]]
+        : /metal|steel|aluminium/.test(finish) ? [[-1, 0.052]] : [];
+  for (const [slope, spacing] of pattern) {
+    const intercepts = face.map(([x, y]) => y - x * slope);
+    const first = Math.ceil(Math.min(...intercepts) / spacing), last = Math.floor(Math.max(...intercepts) / spacing);
+    if (last - first > 150) continue;
+    for (let i = first; i <= last; i++) {
+      const line = i * spacing;
+      const hits: Point[] = [];
+      for (let j = 0; j < 3; j++) {
+        const k = (j + 1) % 3;
+        if ((intercepts[j] <= line) === (intercepts[k] <= line)) continue;
+        hits.push(at(face[j], face[k], (line - intercepts[j]) / (intercepts[k] - intercepts[j])));
+      }
+      if (hits.length === 2) emit(hits[0], hits[1]);
+    }
+  }
+}
+
+export function buildVectorDrawingScene(model: Geometry, visibleForms?: ReadonlySet<string>, detail: SceneDetail = 2) {
+  const { object, roof, ceiling, materials, textures } = buildReferenceScene(model, { detail, textures: false });
   if (visibleForms) {
     for (const part of object.children) part.visible = part.userData.kind === "form" && visibleForms.has(part.userData.id);
   }
@@ -171,15 +200,17 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
       bounds.setFromObject(object);
       return true;
     },
-    project(view: ReferenceView, cut?: SectionPlane, signal?: AbortSignal) {
+    project(view: ReferenceView, cut?: SectionPlane, signal?: AbortSignal, materialHatch = false) {
       signal?.throwIfAborted();
       const { camera, extent } = createReferenceCamera(bounds, view, defaultOrientation(view, cut ?? { axis: "z", position: 50, flipped: false }));
-      if (!extent || bounds.isEmpty()) throw new Error("The model has no geometry for this technical projection.");
+      if (bounds.isEmpty() || (!extent && cut)) throw new Error("The model has no geometry for this technical projection.");
       const plane = cut ? createSectionPlane(bounds, cut) : undefined;
       const depth = plane ? plane.coplanarPoint(new THREE.Vector3()).applyMatrix4(camera.matrixWorldInverse).z : Infinity;
       const triangles: Triangle[] = [];
       const lines: Edge[] = [];
       const finishes = new Map<Edge, string>();
+      const silhouetteLines = new Set<Edge>();
+      const hatch = new Set<Edge>();
       const caps: Polygon[] = [];
       const roofCuts = new Map<string, Edge>();
       const vector = new THREE.Vector3();
@@ -195,17 +226,21 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
         const mirrored = transform.determinant() < 0;
         const finish = finishByElement.get(mesh.userData.id ?? "") ?? finishByElement.get(mesh.parent?.userData.id ?? mesh.parent?.name ?? "");
         const matrix = new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, transform);
+        if (!extent) matrix.premultiply(camera.projectionMatrix);
         const project = (coordinates: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number): Point => {
           vector.fromBufferAttribute(coordinates, i).applyMatrix4(matrix);
-          return [vector.x, vector.y, vector.z];
+          // Screen-space depth is affine along projected edges. Near faces need larger depth for the occluder.
+          return [vector.x, vector.y, extent ? vector.z : -vector.z * 1000];
         };
-        const addEdge = (first: Point, last: Point) => {
+        const addEdge = (first: Point, last: Point, kind?: "silhouette" | "hatch") => {
           let a = first, b = last;
           if (a[2] > depth && b[2] > depth) return;
           if (a[2] > depth) a = at(a, b, (depth - a[2]) / (b[2] - a[2]));
           if (b[2] > depth) b = at(a, b, (depth - a[2]) / (b[2] - a[2]));
           const edge: Edge = [a, b];
           lines.push(edge);
+          if (kind === "silhouette") silhouetteLines.add(edge);
+          if (kind === "hatch") hatch.add(edge);
           if (finish) finishes.set(edge, finish);
         };
         if (!detachedGlass) {
@@ -220,7 +255,7 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
             for (const [j, id] of ids.entries()) {
               const k = (j + 1) % 3;
               const key = [vertexKeys[id], vertexKeys[ids[k]]].sort().join("|");
-              if (silhouettes.has(key) && silhouettes.get(key) !== front) addEdge(corners[j], corners[k]);
+              if (silhouettes.has(key) && silhouettes.get(key) !== front) addEdge(corners[j], corners[k], "silhouette");
               silhouettes.set(key, front);
             }
             const facesCamera = twoSided || front !== mirrored;
@@ -233,7 +268,13 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
               }
             }
             if (facesCamera) {
-              for (let j = 1; j + 1 < clipped.length; j++) triangles.push([clipped[0], clipped[j], clipped[j + 1]]);
+              for (let j = 1; j + 1 < clipped.length; j++) {
+                const triangle: Triangle = [clipped[0], clipped[j], clipped[j + 1]];
+                triangles.push(triangle);
+                if (materialHatch && !extent && finish && !surfaces.some(({ transparent }) => transparent) && hatch.size < 16_000) {
+                  faceHatch(triangle, finish, (a, b) => { if (hatch.size < 16_000) addEdge(a, b, "hatch"); });
+                }
+              }
             }
           }
         }
@@ -250,6 +291,8 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
       object.updateMatrixWorld(true);
       object.traverseVisible((node) => {
         if (!(node instanceof THREE.Mesh)) return;
+        // Seating tiers define the building section. Individual spectator chairs are below the scale of an exterior sheet.
+        if (!visibleForms && node.userData.kind === "seat") return;
         if (node instanceof THREE.InstancedMesh) {
           for (let i = 0; i < node.count; i++) {
             node.getMatrixAt(i, instance);
@@ -275,9 +318,14 @@ export function buildVectorDrawingScene(model: Geometry, visibleForms?: Readonly
           cap.dispose();
         }
       }
-      const width = extent.x * 2, height = extent.y * 2;
+      const width = (extent?.x ?? 1) * 2, height = (extent?.y ?? 1) * 2;
       const cutFill: MultiPolygon = caps.length ? polygon.union(caps[0], ...caps.slice(1)) : [];
-      return { ...visibleEdges(lines, finishes, triangles, width, height, signal), cutFill, cutEdges: [...roofCuts.values()], width, height, datumY: -camera.position.y };
+      return {
+        ...visibleEdges(lines, finishes, silhouetteLines, hatch, triangles, width, height, signal),
+        // For perspective washes, consistently wound subpaths fill the opaque silhouette using nonzero winding.
+        tone: extent ? [] : triangles.map((face) => area(...face) >= 0 ? face : [face[0], face[2], face[1]] as Triangle),
+        cutFill, cutEdges: [...roofCuts.values()], width, height, datumY: -camera.position.y,
+      };
     },
     dispose() {
       const geometries = new Set<THREE.BufferGeometry>();

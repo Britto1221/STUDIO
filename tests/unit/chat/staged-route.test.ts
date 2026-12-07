@@ -34,7 +34,11 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
         daylight: "filtered", acoustics: "open", interiorElements: ["Observation bench"] }],
       circulation: { primarySpine: "Entrance", verticalCores: [], entrances: ["Park path"] },
       hierarchy: { level1Site: "Park edge", level2Massing: "Low form", level3Structure: "Walls", level4Envelope: "Roof", level5Detailing: "Observation screen" } };
-    const plan = { title: "Observation kiosk", references: [], levels: [{ name: "Ground", height: 3.5, slabThickness: 0.2,
+    const plan = { title: "Observation kiosk", references: [],
+      strategy: { typology: "Observation kiosk", composition: "asymmetric", primary: "Public hall",
+        assemblies: [{ name: "Public hall", role: "primary-mass", method: "perimeter-walls" }] },
+      masses: [{ label: "Threshold annex", outline: [[-4, -1], [0, -1], [0, 0], [-4, 0]], from: 0, to: 0, detached: true }],
+      levels: [{ name: "Ground", height: 3.5, slabThickness: 0.2,
       perimeter: ring.map((at, i) => ({ at, thickness: 0.2, ...(i === 0 ? { openings: [{ kind: "door", offset: 2, width: 1.3, height: 2.2, sill: 0 }] } : {}) })),
       rooms: [{ spaceId: "hall", label: "Observation hall", outline: ring }] }], roof: { kind: "flat", pitchDeg: 0 },
       materials: { roof: "#b0b0b0", walls: "#e6e2d9", floor: "#bba177", ceiling: "#f3f2ec" } };
@@ -44,6 +48,14 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     const reply = (...parts: Part[]) => Response.json({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] });
     const quota = () => Response.json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "Fixture quota interruption" } }, { status: 429 });
     const send = (name: string, response: Response) => ({ name, response });
+    const options = [
+      { name: "Western display pavilion", rationale: "Separate the display pavilion from the weather hall.", changes: {} },
+      { name: "Eastern demonstration yard", rationale: "Open the west side and move the display pavilion beside the eastern approach.",
+        changes: { masses: [{ ...plan.masses[0], label: "East annex", outline: [[11, 1], [15, 1], [15, 2], [11, 2]] }] } },
+    ];
+    const pergolas = [{ name: "Park approach shelter", level: 0, path: [[1, -2], [4, -2]], width: 1, height: 2.6 }];
+    const addedForm = { kind: "add_form", form: { kind: "extrude", id: "east-step", label: "Eastern raised display base",
+      role: "plinth", base: 0, height: 0.2, provenance: "proposed", outline: [[11, -0.5], [14, -0.5], [14, 0], [11, 0]] } };
     const script = [
       send("create_spatial_program", reply(call("create_spatial_program", { program }))),
       send("list_available_components", reply(call("list_available_components", { needsCustomDefinition: true }))),
@@ -65,6 +77,23 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
         { kind: "add_program", programKey: "retarget", definitionKey: "readout", center: [3, 3], scale: 0.5 },
       ] }))),
       send("inspect_geometry", reply({ text: "Reused the readout surround." })),
+      send("create_spatial_program", reply(call("create_spatial_program", { program }))),
+      send("create_architectural_program", reply(call("create_architectural_program", { plan }))),
+      send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { family: "envelope" }))),
+      send("stage_construction_envelope", reply(call("stage_construction_envelope", { pergolas }))),
+      send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { family: "concepts" }))),
+      send("explore_architectural_concepts", reply(call("explore_architectural_concepts", { options }))),
+      send("execute_construction_program", reply(call("execute_construction_program"))),
+      send("inspect_spatial_program", reply({ text: "Review both concept options." })),
+      send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { editKind: "add_form" }))),
+      send("apply_architectural_operation", reply(call("apply_architectural_operation", { operation: addedForm }))),
+      send("inspect_geometry", reply({ text: "Selected the eastern approach." })),
+      send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { family: "drawing" }))),
+      send("generate_architectural_sketch", reply(call("generate_architectural_sketch", { view: "human-eye" }))),
+      send("inspect_geometry", reply({ text: "The vector perspective is ready." })),
+      send("discover_architectural_capabilities", reply(call("discover_architectural_capabilities", { family: "drawing" }))),
+      send("export_architectural_presentation", reply(call("export_architectural_presentation", { title: "Observation kiosk presentation" }))),
+      send("inspect_geometry", reply({ text: "Presentation requested." })),
     ];
     vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof request === "string" ? request : request instanceof URL ? request.href : request.url);
@@ -74,6 +103,19 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
       if (!step) throw new Error("Unexpected provider attempt.");
       const body = JSON.parse(String(init?.body));
       expect(body.tools[0].functionDeclarations.map(({ name }: { name: string }) => name)).toContain(step.name);
+      if (step.name === "create_architectural_program") {
+        const declaration = body.tools[0].functionDeclarations.find(({ name }: { name: string }) => name === step.name);
+        expect(declaration.parametersJsonSchema.properties.plan.properties).toHaveProperty("masses.items.properties.plateStep");
+        expect(declaration.parametersJsonSchema.properties.plan.properties).toHaveProperty("strategy");
+      }
+      if (step.name === "explore_architectural_concepts") {
+        expect(body.tools[0].functionDeclarations.map(({ name }: { name: string }) => name)).not.toContain("stage_construction_envelope");
+      }
+      if (step.name === "apply_architectural_operation") {
+        const declaration = body.tools[0].functionDeclarations.find(({ name }: { name: string }) => name === step.name);
+        expect(declaration.parametersJsonSchema.properties.operation.properties.kind.enum).toEqual(["add_form"]);
+        expect(declaration.parametersJsonSchema.properties.operation.properties).toHaveProperty("form");
+      }
       return step.response;
     });
 
@@ -97,6 +139,8 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     const interrupted = await run("Build the staged observation kiosk.", requirements.conversationId);
     const initial = await load(interrupted.savedArtifactId);
     expect(initial).toMatchObject({ kind: "3d_model", payload: { architecturalStatus: "incomplete_draft", source: { spatialProgram: program } } });
+    expect(initial.payload.source.constructionPlan.masses).toEqual(plan.masses);
+    expect(initial.payload.geometry.footprints).toContainEqual(expect.objectContaining({ id: "mass-1-threshold-annex-1" }));
     expect(interrupted.assistantMessage.errorCode).toBe("rate_limited");
     expect(initial.payload.source.inspection.spatial.spaces[0].missing).toContain("interior element Observation bench");
 
@@ -111,6 +155,38 @@ it("reopens a spatial draft after quota, keeps an interrupted model and reuses t
     expect(reuse.conversationId).not.toBe(requirements.conversationId);
     expect(second.payload.geometry.programs).toMatchObject({ definitions: [definition], instances: [{ key: "retarget", definition: "readout", scale: 0.5 }] });
     expect(second.payload.geometry.forms).toContainEqual(expect.objectContaining({ id: "prog.retarget.leaf", height: 0.7 }));
+    const exploration = await run("Compare two massing concepts for an observation and demonstration kiosk.");
+    const alternatives = await load(exploration.savedArtifactId);
+    expect(alternatives).toMatchObject({ kind: "document", payload: { architecturalDraft: { conceptOptions: options, plan: { pergolas } } } });
+    const previews = exploration.assistantMessage.blocks?.filter((block) => block.type === "artifact_3d" && block.previewOnly);
+    expect(previews).toHaveLength(2);
+    expect(previews?.every((block) => block.type === "artifact_3d" && block.sketchUrl?.startsWith("data:image/svg+xml;base64,"))).toBe(true);
+    expect(exploration.assistantMessage.toolCalls).toContainEqual(expect.objectContaining({ name: "execute_construction_program", status: "error" }));
+
+    const chosen = await run("Select concept 2", exploration.conversationId);
+    const evolution = chosen.assistantMessage.blocks?.find((block) => block.type === "artifact_3d");
+    expect(evolution).toMatchObject({ sketchLabel: "Download form evolution diagram" });
+    if (evolution?.type !== "artifact_3d" || !evolution.sketchUrl) throw new Error("Missing form evolution diagram.");
+    const diagram = Buffer.from(evolution.sketchUrl.split(",")[1], "base64").toString("utf8");
+    expect(diagram).toContain("Baseline construction plan");
+    expect(diagram).toContain("Eastern demonstration yard");
+    const selection = await load(chosen.savedArtifactId);
+    expect(selection).toMatchObject({ kind: "3d_model", payload: { source: {
+      constructionPlan: { masses: options[1].changes.masses, pergolas }, conceptSelection: { index: 1, name: options[1].name, baseline: { masses: plan.masses } },
+    } } });
+    const developed = await run("Add a low display plinth on the eastern approach.", chosen.conversationId);
+    const developedArtifact = await load(developed.savedArtifactId);
+    expect(developedArtifact.parent_id).toBe(chosen.savedArtifactId);
+    expect(developedArtifact.payload.source.subsequentOperations).toContainEqual(addedForm);
+    expect(developedArtifact.payload.geometry.forms).toContainEqual(expect.objectContaining({ id: "east-step", kind: "extrude" }));
+    const drawn = await run("Generate a vector perspective of the selected concept.", chosen.conversationId);
+    expect(drawn.savedArtifactId).toBeFalsy();
+    expect(drawn.assistantMessage.blocks).toContainEqual(expect.objectContaining({ type: "artifact_3d", previewOnly: true,
+      title: "Exterior perspective", sketchUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/) }));
+    const presentation = await run("Export the architecture presentation as a vector PDF.", chosen.conversationId);
+    const sheet = await load(presentation.savedArtifactId);
+    expect(sheet.kind).toBe("sheet");
+    expect(Buffer.from(sheet.payload.pdfBase64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
     expect(script).toHaveLength(0);
   } finally {
     vi.unstubAllGlobals();

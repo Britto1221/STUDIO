@@ -1,0 +1,227 @@
+[
+  {
+    "id": "fragmented-print-works",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "site-area-1",
+            "studio-atelier-1-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 37.65,
+        "depth": 19.45,
+        "height": 7.07,
+        "storeys": 1,
+        "wallCount": 9,
+        "openingCount": 13,
+        "formCount": 4
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 31689,
+        "width": 960,
+        "height": 600,
+        "triangles": 7492,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 10545,
+        "width": 960,
+        "height": 600,
+        "triangles": 7492,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 10205,
+        "width": 960,
+        "height": 600,
+        "triangles": 7492,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 15254,
+        "width": 960,
+        "height": 600,
+        "triangles": 7492,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "monsoon-seed-exchange",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "site-area-1",
+            "site-area-2"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 36.45,
+        "depth": 15.65,
+        "height": 4.9,
+        "storeys": 1,
+        "wallCount": 12,
+        "openingCount": 15,
+        "formCount": 2
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 11619,
+        "width": 960,
+        "height": 600,
+        "triangles": 9974,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 10919,
+        "width": 960,
+        "height": 600,
+        "triangles": 9974,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 10913,
+        "width": 960,
+        "height": 600,
+        "triangles": 9974,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 19256,
+        "width": 960,
+        "height": 600,
+        "triangles": 9974,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "civic-memory-archive",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "site-area-1",
+            "east-store-1-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 40.8,
+        "depth": 24.45,
+        "height": 7.4,
+        "storeys": 1,
+        "wallCount": 10,
+        "openingCount": 14,
+        "formCount": 4
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 13188,
+        "width": 960,
+        "height": 600,
+        "triangles": 22336,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 11766,
+        "width": 960,
+        "height": 600,
+        "triangles": 22336,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 11192,
+        "width": 960,
+        "height": 600,
+        "triangles": 22336,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 18401,
+        "width": 960,
+        "height": 600,
+        "triangles": 22336,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

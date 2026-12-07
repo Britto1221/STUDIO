@@ -1,0 +1,1236 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      0,
+      30
+    ],
+    [
+      40,
+      30
+    ],
+    [
+      40,
+      48
+    ],
+    [
+      0,
+      48
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        0,
+        30
+      ],
+      "b": [
+        40,
+        30
+      ],
+      "thickness": 0.9,
+      "height": 10,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        40,
+        30
+      ],
+      "b": [
+        40,
+        48
+      ],
+      "thickness": 0.9,
+      "height": 10,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        40,
+        48
+      ],
+      "b": [
+        0,
+        48
+      ],
+      "thickness": 0.9,
+      "height": 10,
+      "base": 0,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        0,
+        48
+      ],
+      "b": [
+        0,
+        30
+      ],
+      "thickness": 0.9,
+      "height": 10,
+      "base": 0,
+      "provenance": "observed",
+      "levelId": "level-1"
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 8,
+      "width": 2.4,
+      "height": 4.2,
+      "sill": 0,
+      "assembly": "open",
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 15,
+      "width": 2.4,
+      "height": 4.2,
+      "sill": 0,
+      "assembly": "open",
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 22.6,
+      "width": 2.4,
+      "height": 4.2,
+      "sill": 0,
+      "assembly": "open",
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-1-opening-4",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 29,
+      "width": 2.4,
+      "height": 4.2,
+      "sill": 0,
+      "assembly": "open",
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-2-opening-1",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 7,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-2-opening-2",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 12,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 1.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-2",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 6.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-3",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 11.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-4",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 16.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-5",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 21.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-6",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 26.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-7",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 31.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-3-opening-8",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 36.8,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3.5,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 7,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    },
+    {
+      "id": "level-1-wall-4-opening-2",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 12,
+      "width": 1.6,
+      "height": 2.8,
+      "sill": 3,
+      "assembly": "glazed",
+      "recess": 0.08,
+      "levelId": "level-1",
+      "provenance": "inferred"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "component-1",
+      "label": "Drum",
+      "role": "dome",
+      "base": 10,
+      "provenance": "observed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        20,
+        39
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "drum",
+        "radius": 6.2,
+        "height": 3.4,
+        "openings": 12,
+        "openingWidth": 1.1,
+        "openingHeight": 2.4,
+        "arch": "pointed"
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Prayer dome",
+      "role": "dome",
+      "base": 13.4,
+      "provenance": "observed",
+      "assemblyId": "assembly-2",
+      "restsOn": "component-1",
+      "kind": "component",
+      "center": [
+        20,
+        39
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "dome",
+        "radius": 6.4,
+        "rise": 8.5,
+        "profile": "pointed",
+        "ribs": 24,
+        "finial": 2.2
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "Hall vault",
+      "role": "vault",
+      "base": 10,
+      "provenance": "inferred",
+      "assemblyId": "assembly-3",
+      "kind": "component",
+      "center": [
+        7,
+        39
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "vault",
+        "length": 12,
+        "span": 9,
+        "thickness": 0.45,
+        "shape": "pointed"
+      }
+    },
+    {
+      "id": "component-3-2",
+      "label": "Hall vault 2",
+      "role": "vault",
+      "base": 10,
+      "provenance": "inferred",
+      "assemblyId": "assembly-3",
+      "kind": "component",
+      "center": [
+        33,
+        39
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "vault",
+        "length": 12,
+        "span": 9,
+        "thickness": 0.45,
+        "shape": "pointed"
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "Portico",
+      "role": "colonnade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "observed",
+      "assemblyId": "assembly-4",
+      "kind": "component",
+      "center": [
+        20,
+        28.2
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "colonnade",
+        "length": 38,
+        "count": 12,
+        "radius": 0.42,
+        "height": 8.8,
+        "order": "corinthian",
+        "entablature": 1.2
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "West riwaq",
+      "role": "arcade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "observed",
+      "assemblyId": "assembly-6",
+      "kind": "component",
+      "center": [
+        0.4,
+        15
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "arcade",
+        "length": 26,
+        "bays": 7,
+        "depth": 0.9,
+        "height": 6.4,
+        "springing": 3.4,
+        "pierWidth": 1,
+        "arch": "horseshoe"
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "East riwaq",
+      "role": "arcade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "assemblyId": "assembly-6",
+      "kind": "component",
+      "center": [
+        39.6,
+        15
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "arcade",
+        "length": 26,
+        "bays": 7,
+        "depth": 0.9,
+        "height": 6.4,
+        "springing": 3.4,
+        "pierWidth": 1,
+        "arch": "horseshoe"
+      }
+    },
+    {
+      "id": "component-7",
+      "label": "South riwaq west",
+      "role": "arcade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "observed",
+      "assemblyId": "assembly-6",
+      "kind": "component",
+      "center": [
+        8,
+        0.4
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "arcade",
+        "length": 15,
+        "bays": 4,
+        "depth": 0.9,
+        "height": 6.4,
+        "springing": 3.4,
+        "pierWidth": 1,
+        "arch": "horseshoe"
+      }
+    },
+    {
+      "id": "component-8",
+      "label": "South riwaq east",
+      "role": "arcade",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "assemblyId": "assembly-6",
+      "kind": "component",
+      "center": [
+        32,
+        0.4
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "arcade",
+        "length": 15,
+        "bays": 4,
+        "depth": 0.9,
+        "height": 6.4,
+        "springing": 3.4,
+        "pierWidth": 1,
+        "arch": "horseshoe"
+      }
+    },
+    {
+      "id": "component-9",
+      "label": "West riwaq vault",
+      "role": "vault",
+      "base": 6.4,
+      "provenance": "inferred",
+      "assemblyId": "assembly-6",
+      "kind": "component",
+      "center": [
+        -1.8,
+        15
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "vault",
+        "length": 26,
+        "span": 4,
+        "thickness": 0.3,
+        "shape": "barrel"
+      }
+    },
+    {
+      "id": "component-10",
+      "label": "East riwaq vault",
+      "role": "vault",
+      "base": 6.4,
+      "provenance": "inferred",
+      "assemblyId": "assembly-6",
+      "kind": "component",
+      "center": [
+        41.8,
+        15
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "vault",
+        "length": 26,
+        "span": 4,
+        "thickness": 0.3,
+        "shape": "barrel"
+      }
+    },
+    {
+      "id": "component-11",
+      "label": "Gateway",
+      "role": "gateway",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "observed",
+      "assemblyId": "assembly-8",
+      "kind": "component",
+      "center": [
+        20,
+        0
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "gateway",
+        "width": 10,
+        "height": 13,
+        "depth": 3,
+        "span": 5,
+        "springing": 6,
+        "arch": "ogee"
+      }
+    },
+    {
+      "id": "component-12",
+      "label": "Minaret",
+      "role": "tower",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "observed",
+      "assemblyId": "assembly-7",
+      "kind": "component",
+      "center": [
+        -3.5,
+        -3.5
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "tower",
+        "radius": 2.2,
+        "topRadius": 1.8,
+        "height": 30,
+        "sides": 4,
+        "balconies": [
+          {
+            "height": 14,
+            "projection": 0.8
+          },
+          {
+            "height": 26,
+            "projection": 0.7
+          }
+        ],
+        "bands": 4,
+        "cap": "pointed",
+        "capHeight": 5,
+        "finial": 1.5
+      }
+    },
+    {
+      "id": "component-13",
+      "label": "Fountain basin",
+      "role": "plinth",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "inferred",
+      "assemblyId": "assembly-5",
+      "kind": "component",
+      "center": [
+        20,
+        15
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "plinth",
+        "width": 7,
+        "depth": 7,
+        "steps": 2,
+        "stepHeight": 0.35,
+        "inset": 0.8,
+        "plan": "octagon"
+      }
+    },
+    {
+      "id": "component-14",
+      "label": "Fountain kiosk columns",
+      "role": "colonnade",
+      "base": 0.7,
+      "provenance": "inferred",
+      "assemblyId": "assembly-5",
+      "restsOn": "component-13",
+      "kind": "component",
+      "center": [
+        20,
+        15
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "colonnade",
+        "length": 0,
+        "count": 8,
+        "radius": 0.18,
+        "height": 3.2,
+        "order": "doric",
+        "entablature": 0.4,
+        "ring": 2.2
+      }
+    },
+    {
+      "id": "component-15",
+      "label": "Fountain kiosk dome",
+      "role": "dome",
+      "base": 4.3,
+      "provenance": "inferred",
+      "assemblyId": "assembly-5",
+      "restsOn": "component-14",
+      "kind": "component",
+      "center": [
+        20,
+        15
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "dome",
+        "radius": 2.7,
+        "rise": 2.4,
+        "profile": "hemispherical",
+        "finial": 0.6
+      }
+    },
+    {
+      "id": "component-16",
+      "label": "Hall cornice",
+      "role": "ornament",
+      "base": 9.4,
+      "provenance": "inferred",
+      "assemblyId": "assembly-1",
+      "kind": "component",
+      "center": [
+        20,
+        39
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "moulding",
+        "outline": [
+          [
+            -20.4,
+            -9.4
+          ],
+          [
+            20.4,
+            -9.4
+          ],
+          [
+            20.4,
+            9.4
+          ],
+          [
+            -20.4,
+            9.4
+          ]
+        ],
+        "profile": "cyma",
+        "size": 0.6
+      }
+    },
+    {
+      "id": "component-17",
+      "label": "Hall parapet",
+      "role": "ornament",
+      "base": 10,
+      "provenance": "inferred",
+      "assemblyId": "assembly-1",
+      "kind": "component",
+      "center": [
+        20,
+        39
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "moulding",
+        "outline": [
+          [
+            -20.4,
+            -9.4
+          ],
+          [
+            20.4,
+            -9.4
+          ],
+          [
+            20.4,
+            9.4
+          ],
+          [
+            -20.4,
+            9.4
+          ]
+        ],
+        "profile": "crenellation",
+        "size": 0.7
+      }
+    }
+  ],
+  "design": {
+    "typology": "Courtyard mosque",
+    "composition": "axial-symmetric",
+    "primary": "Prayer hall"
+  },
+  "assemblies": [
+    {
+      "id": "assembly-1",
+      "label": "Prayer hall",
+      "role": "primary-mass"
+    },
+    {
+      "id": "assembly-2",
+      "label": "Dome system",
+      "parentId": "assembly-1",
+      "role": "roof-system"
+    },
+    {
+      "id": "assembly-3",
+      "label": "Hall vaults",
+      "parentId": "assembly-1",
+      "role": "roof-system"
+    },
+    {
+      "id": "assembly-4",
+      "label": "Portico",
+      "parentId": "assembly-1",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "assembly-5",
+      "label": "Courtyard",
+      "role": "secondary-mass"
+    },
+    {
+      "id": "assembly-6",
+      "label": "Riwaqs",
+      "parentId": "assembly-5",
+      "role": "repetitive-detail"
+    },
+    {
+      "id": "assembly-7",
+      "label": "Minaret",
+      "role": "vertical-element"
+    },
+    {
+      "id": "assembly-8",
+      "label": "Gateway",
+      "parentId": "assembly-5",
+      "role": "openings"
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        0,
+        30
+      ],
+      [
+        40,
+        30
+      ],
+      [
+        40,
+        48
+      ],
+      [
+        0,
+        48
+      ]
+    ],
+    "provenance": "inferred"
+  },
+  "materials": {
+    "floor": "#cdbfa6",
+    "walls": "#d9c3a0",
+    "ceiling": "#eee3d0",
+    "roof": "#d9c3a0"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Prayer hall",
+      "base": 0,
+      "height": 10
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Prayer hall floor plate",
+      "outline": [
+        [
+          0,
+          30
+        ],
+        [
+          40,
+          30
+        ],
+        [
+          40,
+          48
+        ],
+        [
+          0,
+          48
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.4,
+      "provenance": "inferred",
+      "levelId": "level-1"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [
+    {
+      "side": "front",
+      "description": "Courtyard gateway, arcades and the prayer-hall dome.",
+      "source": 0,
+      "provenance": "observed"
+    },
+    {
+      "side": "left",
+      "description": "Square minaret and the west riwaq.",
+      "source": 1,
+      "provenance": "observed"
+    }
+  ],
+  "elementMaterials": [
+    {
+      "elementId": "component-1",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-2",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-3",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-3-2",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-4",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-5",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-6",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-7",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-8",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-9",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-10",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-11",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-12",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-13",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-14",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-15",
+      "material": "metal",
+      "color": "#5f7d72"
+    },
+    {
+      "elementId": "component-16",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-17",
+      "material": "sandstone",
+      "color": "#d2a979"
+    }
+  ],
+  "sourceLinks": [
+    {
+      "elementId": "level-1-wall-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-1",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-2",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-4",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-5",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-7",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-11",
+      "source": 0,
+      "note": "Visible feature; model dimensions are estimated."
+    },
+    {
+      "elementId": "component-12",
+      "source": 1,
+      "note": "Visible feature; model dimensions are estimated."
+    }
+  ],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-2",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3-2",
+      "level": "medium",
+      "reason": "Repeated from Hall vault by the composition's symmetry."
+    },
+    {
+      "elementId": "component-4",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-5",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-7",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-10",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-11",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-12",
+      "level": "medium",
+      "reason": "Feature read from the reference; position and dimensions are estimates."
+    },
+    {
+      "elementId": "component-13",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-14",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-15",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-16",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-17",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

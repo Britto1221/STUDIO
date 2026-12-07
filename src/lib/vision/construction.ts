@@ -5,13 +5,16 @@ import { registerPlan, type BuildingResult } from "../geometry/building";
 import { isSelfIntersecting, pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
 import { roomBoundary, roomOverlap, siteAreaFits } from "../geometry/room-boundary";
+import { exteriorSide } from "../geometry/exterior-side";
+import { composeInteriors } from "../geometry/interior-layout";
 import { materialColour, MATERIAL_NAMES, type MaterialName } from "../model/materials";
 import { confirmedStoreyHeight } from "./answers";
 import { Geometry, type SpecFact } from "./schemas";
 import type { ConstructionPlan } from "./construction-schema";
+import type { SpatialProgram } from "./spatial-program";
 import { expandConcept } from "../architecture/knowledge";
 import { critiqueFacade } from "../architecture/assess";
-import { FacadeSpec } from "../geometry/facade-schema";
+import { FacadeSpec, FUNCTIONAL_FACADE } from "../geometry/facade-schema";
 import { developElevations, perimeterEdges, sideOf } from "./develop";
 import { compileMasses, offsetPolygon } from "./massing";
 import { expandAssemblyPrograms } from "./assembly-program";
@@ -21,7 +24,7 @@ type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issue
 type Point = Geometry["floor"][number];
 
 /** Compile one proposed building in dependency order. No mutation or partial model escapes validation. */
-export function compileConstruction(input: ConstructionPlan, sourceCount: number, facts: SpecFact[] = []): Result {
+export function compileConstruction(input: ConstructionPlan, sourceCount: number, facts: SpecFact[] = [], program?: SpatialProgram): Result {
   const issues: string[] = [];
   const levelsWithoutRepeatedEndpoints = input.levels.map((level) => {
     const last = level.perimeter.at(-1);
@@ -238,7 +241,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     }
   }
   const siteAreas: NonNullable<Geometry["slabs"]> = [];
-  for (const { spaceId, label, outline, level: index = 0 } of plan.siteAreas ?? []) {
+  for (const { spaceId, label, outline, level: index = 0, finish } of plan.siteAreas ?? []) {
     const level = levels[index];
     if (!level) return fail(`${label} refers to an unavailable storey.`);
     const area = Math.abs(polygonArea(outline));
@@ -253,6 +256,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     }
     const id = `site-area-${siteAreas.length + 1}`;
     siteAreas.push({ id, spaceId, label, outline, role: "site", levelId: level.id, base: level.base, thickness: 0.08, provenance: "proposed" });
+    if (finish) elementMaterials.push({ elementId: id, material: finish.material, color: finish.color ?? materialColour(finish.material) });
   }
   const facades = plan.references.flatMap((reference) => reference.role === "geometry" && reference.side ? [{
     side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,
@@ -266,23 +270,50 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       ...(plan.design ? { styles: plan.design.styles, principles: plan.design.principles, intent: plan.design.intent, ...(plan.design.sides || Object.keys(fromPrecedent).length ? { sides: { ...fromPrecedentSides(developed, plan), ...plan.design.sides } } : {}),
         ...(precedents.length ? { precedents: precedents.map(({ precedent }) => ({ id: precedent.id, name: precedent.name, wikidata: precedent.wikidata })) } : {}) } : {}),
     } } : {}),
+    // A source-free, unstyled design gets restrained functional edges. Measured work and named styles keep their own grammar.
     // The façade grammar follows the styles; a cornice the plan already places as a moulding is not doubled.
-    ...(plan.design?.styles.length || plan.design?.facade ? { facade: {
+    ...(plan.design?.styles.length || plan.design?.facade || (sourceCount === 0 && Boolean(plan.strategy?.typology || plan.design?.intent)) ? { facade: {
+      ...(sourceCount === 0 && !plan.design?.styles.length ? FUNCTIONAL_FACADE : {}),
       ...(forms.some((form) => form.kind === "component" && form.component.type === "moulding") ? { cornice: "none" as const } : {}),
-      ...plan.design.facade, provenance: plan.design.facade ? "inferred" as const : "proposed" as const,
+      ...plan.design?.facade, provenance: plan.design?.facade ? "inferred" as const : "proposed" as const,
     } } : {}),
-    ceiling: false, materials: plan.materials,
+    ceiling: false, materials: { ...plan.materials, roof: plan.roof.finish?.color ?? plan.materials.roof },
     roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1),
-      drainage: plan.roof.drainage, provenance: roofEvidence },
+      material: plan.roof.finish?.material, drainage: plan.roof.drainage, provenance: roofEvidence },
     ...(composed ? { footprints: composed.footprints } : {}),
     basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
     ...(plan.programs ? { programs: plan.programs } : {}),
     sourceLinks: links, uncertainty,
   });
   if (!parsed.success) return fail(...parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`));
-  const checked = validateGeometry(parsed.data);
+  const facadeModel = developUnreferencedFacades(parsed.data, plan, sourceCount);
+  const addedInteriors = composeInteriors(facadeModel, program);
+  const model = addedInteriors.length ? { ...facadeModel, forms: [...forms, ...addedInteriors] } : facadeModel;
+  const checked = validateGeometry(model);
   if (!checked.ok) return fail(...checked.errors.map(({ path, message }) => `${path}: ${message}`));
-  return { geometry: refineFacade(parsed.data, plan.design?.facade ?? {}), issues: checked.warnings.map(({ message }) => message) };
+  return { geometry: refineFacade(model, plan.design?.facade ?? {}), issues: checked.warnings.map(({ message }) => message) };
+}
+
+/** Add removable, style-neutral façade development only to inferred exterior faces outside the references. */
+function developUnreferencedFacades(model: Geometry, plan: ConstructionPlan, sourceCount: number): Geometry {
+  if (!sourceCount || plan.design?.styles.length || plan.design?.facade || !(plan.strategy?.typology || plan.design?.intent)) return model;
+
+  const referencedSides = new Set(plan.references
+    .filter((reference) => reference.role === "geometry" && reference.side)
+    .map((reference) => reference.side!));
+  const sideByWall = new Map<string, ReturnType<typeof perimeterEdges>[number]["side"]>();
+  plan.levels.forEach((level, levelIndex) => perimeterEdges(level).forEach(({ side }, edgeIndex) => {
+    sideByWall.set(`level-${levelIndex + 1}-wall-${edgeIndex + 1}`, side);
+  }));
+
+  let changed = false;
+  const walls = model.walls.map((wall) => {
+    const side = sideByWall.get(wall.id);
+    if (wall.provenance !== "inferred" || wall.facade || wall.glazed || !side || referencedSides.has(side) || !exteriorSide(wall, model)) return wall;
+    changed = true;
+    return { ...wall, facade: { ...FUNCTIONAL_FACADE, provenance: "proposed" as const } };
+  });
+  return changed ? { ...model, walls } : model;
 }
 
 /**
@@ -333,6 +364,10 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   if (!transform) return { geometry: null, issues: ["The supplementary landmarks do not align with the reviewed plan."] };
   const origin = transform([0, 0]), x = transform([1, 0]);
   const scale = segLength(origin, x);
+  const transformVector = (vector: Point): Point => {
+    const [tx, ty] = transform(vector);
+    return [tx - origin[0], ty - origin[1]];
+  };
   if (scale < 0.1 || scale > 10) return { geometry: null, issues: ["The supplementary scale is inconsistent with the reviewed plan."] };
   const result = compileConstruction({ ...plan, masses: undefined }, sourceCount);
   if (!result.geometry) return result;
@@ -355,6 +390,10 @@ export function attachConstructionForms(building: BuildingResult, plan: Construc
   }];
   const composed = plan.masses?.length ? compileMasses(plan.masses.map((mass) => ({
     ...mass, outline: mass.outline.map(transform),
+    plateStep: mass.plateStep && {
+      ...mass.plateStep, pivot: transform(mass.plateStep.pivot),
+      shift: mass.plateStep.shift && transformVector(mass.plateStep.shift),
+    },
     setback: mass.setback === undefined ? undefined : mass.setback * scale,
     rise: mass.rise === undefined ? undefined : mass.rise * scale,
     thickness: mass.thickness === undefined ? undefined : mass.thickness * scale,

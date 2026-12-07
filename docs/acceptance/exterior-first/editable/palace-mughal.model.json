@@ -1,0 +1,1758 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -18,
+      -16
+    ],
+    [
+      18,
+      -16
+    ],
+    [
+      18,
+      16
+    ],
+    [
+      -18,
+      16
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -18,
+        -16
+      ],
+      "b": [
+        18,
+        -16
+      ],
+      "thickness": 0.45,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": false
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        18,
+        -16
+      ],
+      "b": [
+        18,
+        16
+      ],
+      "thickness": 0.45,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": false
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        18,
+        16
+      ],
+      "b": [
+        -18,
+        16
+      ],
+      "thickness": 0.45,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": false
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        -18,
+        16
+      ],
+      "b": [
+        -18,
+        -16
+      ],
+      "thickness": 0.45,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": false
+    },
+    {
+      "id": "level-1-wall-5",
+      "a": [
+        -8,
+        6
+      ],
+      "b": [
+        8,
+        6
+      ],
+      "thickness": 0.4,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-6",
+      "a": [
+        -8,
+        6
+      ],
+      "b": [
+        -8,
+        16
+      ],
+      "thickness": 0.18,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-1-wall-7",
+      "a": [
+        8,
+        6
+      ],
+      "b": [
+        8,
+        16
+      ],
+      "thickness": 0.18,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-wall-1",
+      "a": [
+        -14,
+        -12
+      ],
+      "b": [
+        14,
+        -12
+      ],
+      "thickness": 0.35,
+      "height": 3.8,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": false
+    },
+    {
+      "id": "level-2-wall-2",
+      "a": [
+        14,
+        -12
+      ],
+      "b": [
+        14,
+        12
+      ],
+      "thickness": 0.35,
+      "height": 3.8,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": false
+    },
+    {
+      "id": "level-2-wall-3",
+      "a": [
+        14,
+        12
+      ],
+      "b": [
+        -14,
+        12
+      ],
+      "thickness": 0.35,
+      "height": 3.8,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": false
+    },
+    {
+      "id": "level-2-wall-4",
+      "a": [
+        -14,
+        12
+      ],
+      "b": [
+        -14,
+        -12
+      ],
+      "thickness": 0.35,
+      "height": 3.8,
+      "base": 4.8,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": false
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 4,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-2",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 10,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-3",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 16.65,
+      "width": 2.7,
+      "height": 3.4,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-4",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 24.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-1-opening-5",
+      "wallId": "level-1-wall-1",
+      "kind": "window",
+      "offset": 30.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-2-opening-1",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 6,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-2-opening-2",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 14,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-2-opening-3",
+      "wallId": "level-1-wall-2",
+      "kind": "window",
+      "offset": 23,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-1",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 4,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-2",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 10,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-3",
+      "wallId": "level-1-wall-3",
+      "kind": "door",
+      "offset": 16.65,
+      "width": 2.7,
+      "height": 3.4,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-4",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 24.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-3-opening-5",
+      "wallId": "level-1-wall-3",
+      "kind": "window",
+      "offset": 30.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-1",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 6,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-2",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 14,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-4-opening-3",
+      "wallId": "level-1-wall-4",
+      "kind": "window",
+      "offset": 23,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "passage",
+      "offset": 2.2,
+      "width": 2.5,
+      "height": 3.5,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-2",
+      "wallId": "level-1-wall-5",
+      "kind": "passage",
+      "offset": 6.75,
+      "width": 2.5,
+      "height": 3.5,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-3",
+      "wallId": "level-1-wall-5",
+      "kind": "passage",
+      "offset": 11.3,
+      "width": 2.5,
+      "height": 3.5,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-6-opening-1",
+      "wallId": "level-1-wall-6",
+      "kind": "door",
+      "offset": 3.6,
+      "width": 2.1,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-7-opening-1",
+      "wallId": "level-1-wall-7",
+      "kind": "door",
+      "offset": 3.6,
+      "width": 2.1,
+      "height": 2.15,
+      "sill": 0,
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-1-opening-1",
+      "wallId": "level-2-wall-1",
+      "kind": "window",
+      "offset": 6,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-1-opening-2",
+      "wallId": "level-2-wall-1",
+      "kind": "window",
+      "offset": 13.25,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-1-opening-3",
+      "wallId": "level-2-wall-1",
+      "kind": "window",
+      "offset": 20.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-2-opening-1",
+      "wallId": "level-2-wall-2",
+      "kind": "window",
+      "offset": 4,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-2-opening-2",
+      "wallId": "level-2-wall-2",
+      "kind": "window",
+      "offset": 11.25,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-2-opening-3",
+      "wallId": "level-2-wall-2",
+      "kind": "window",
+      "offset": 18.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-3-opening-1",
+      "wallId": "level-2-wall-3",
+      "kind": "window",
+      "offset": 6,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-3-opening-2",
+      "wallId": "level-2-wall-3",
+      "kind": "window",
+      "offset": 13.25,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-3-opening-3",
+      "wallId": "level-2-wall-3",
+      "kind": "window",
+      "offset": 20.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-4-opening-1",
+      "wallId": "level-2-wall-4",
+      "kind": "window",
+      "offset": 4,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-4-opening-2",
+      "wallId": "level-2-wall-4",
+      "kind": "window",
+      "offset": 11.25,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-2-wall-4-opening-3",
+      "wallId": "level-2-wall-4",
+      "kind": "window",
+      "offset": 18.5,
+      "width": 1.5,
+      "height": 2.3,
+      "sill": 0.9,
+      "levelId": "level-2",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Sandstone Terrace Plinth",
+      "role": "plinth",
+      "base": -0.45,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -22,
+          -20
+        ],
+        [
+          22,
+          -20
+        ],
+        [
+          22,
+          20
+        ],
+        [
+          -22,
+          20
+        ]
+      ],
+      "height": 0.45
+    },
+    {
+      "id": "form-2",
+      "label": "Courtyard Reflecting Pool",
+      "role": "landscape",
+      "base": 0.01,
+      "provenance": "proposed",
+      "kind": "extrude",
+      "outline": [
+        [
+          -5,
+          -3
+        ],
+        [
+          5,
+          -3
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          -5,
+          3
+        ]
+      ],
+      "height": 0.15
+    },
+    {
+      "id": "component-1",
+      "label": "Durbar dome drum",
+      "role": "dome",
+      "base": 8.6,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        9
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "drum",
+        "radius": 2.75,
+        "height": 1.25,
+        "openings": 8,
+        "arch": "pointed"
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "Corner Chhatri base",
+      "role": "plinth",
+      "base": 8.6,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        12,
+        10
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "plinth",
+        "width": 2.6,
+        "depth": 2.6,
+        "steps": 1,
+        "stepHeight": 0.312,
+        "inset": 0,
+        "plan": "octagon"
+      }
+    },
+    {
+      "id": "component-2-2",
+      "label": "Corner Chhatri base 2",
+      "role": "plinth",
+      "base": 8.6,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -12,
+        10
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "plinth",
+        "width": 2.6,
+        "depth": 2.6,
+        "steps": 1,
+        "stepHeight": 0.312,
+        "inset": 0,
+        "plan": "octagon"
+      }
+    },
+    {
+      "id": "component-2-3",
+      "label": "Corner Chhatri base 3",
+      "role": "plinth",
+      "base": 8.6,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        12,
+        -10
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "plinth",
+        "width": 2.6,
+        "depth": 2.6,
+        "steps": 1,
+        "stepHeight": 0.312,
+        "inset": 0,
+        "plan": "octagon"
+      }
+    },
+    {
+      "id": "component-2-4",
+      "label": "Corner Chhatri base 4",
+      "role": "plinth",
+      "base": 8.6,
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        -12,
+        -10
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "plinth",
+        "width": 2.6,
+        "depth": 2.6,
+        "steps": 1,
+        "stepHeight": 0.312,
+        "inset": 0,
+        "plan": "octagon"
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "Corner Chhatri columns",
+      "role": "colonnade",
+      "base": 8.911999999999999,
+      "provenance": "proposed",
+      "restsOn": "component-2",
+      "kind": "component",
+      "center": [
+        12,
+        10
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "colonnade",
+        "length": 0,
+        "count": 8,
+        "radius": 0.11699999999999999,
+        "height": 2.08,
+        "order": "lotus",
+        "entablature": 0.20800000000000002,
+        "ring": 0.9880000000000001
+      }
+    },
+    {
+      "id": "component-3-2",
+      "label": "Corner Chhatri columns 2",
+      "role": "colonnade",
+      "base": 8.911999999999999,
+      "provenance": "proposed",
+      "restsOn": "component-2-2",
+      "kind": "component",
+      "center": [
+        -12,
+        10
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "colonnade",
+        "length": 0,
+        "count": 8,
+        "radius": 0.11699999999999999,
+        "height": 2.08,
+        "order": "lotus",
+        "entablature": 0.20800000000000002,
+        "ring": 0.9880000000000001
+      }
+    },
+    {
+      "id": "component-3-3",
+      "label": "Corner Chhatri columns 3",
+      "role": "colonnade",
+      "base": 8.911999999999999,
+      "provenance": "proposed",
+      "restsOn": "component-2-3",
+      "kind": "component",
+      "center": [
+        12,
+        -10
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "colonnade",
+        "length": 0,
+        "count": 8,
+        "radius": 0.11699999999999999,
+        "height": 2.08,
+        "order": "lotus",
+        "entablature": 0.20800000000000002,
+        "ring": 0.9880000000000001
+      }
+    },
+    {
+      "id": "component-3-4",
+      "label": "Corner Chhatri columns 4",
+      "role": "colonnade",
+      "base": 8.911999999999999,
+      "provenance": "proposed",
+      "restsOn": "component-2-4",
+      "kind": "component",
+      "center": [
+        -12,
+        -10
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "colonnade",
+        "length": 0,
+        "count": 8,
+        "radius": 0.11699999999999999,
+        "height": 2.08,
+        "order": "lotus",
+        "entablature": 0.20800000000000002,
+        "ring": 0.9880000000000001
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "Corner Chhatri dome",
+      "role": "dome",
+      "base": 11.2,
+      "provenance": "proposed",
+      "restsOn": "component-3",
+      "kind": "component",
+      "center": [
+        12,
+        10
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "dome",
+        "radius": 1.04,
+        "rise": 1.248,
+        "profile": "onion",
+        "finial": 0.5720000000000001
+      }
+    },
+    {
+      "id": "component-4-2",
+      "label": "Corner Chhatri dome 2",
+      "role": "dome",
+      "base": 11.2,
+      "provenance": "proposed",
+      "restsOn": "component-3-2",
+      "kind": "component",
+      "center": [
+        -12,
+        10
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "dome",
+        "radius": 1.04,
+        "rise": 1.248,
+        "profile": "onion",
+        "finial": 0.5720000000000001
+      }
+    },
+    {
+      "id": "component-4-3",
+      "label": "Corner Chhatri dome 3",
+      "role": "dome",
+      "base": 11.2,
+      "provenance": "proposed",
+      "restsOn": "component-3-3",
+      "kind": "component",
+      "center": [
+        12,
+        -10
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "dome",
+        "radius": 1.04,
+        "rise": 1.248,
+        "profile": "onion",
+        "finial": 0.5720000000000001
+      }
+    },
+    {
+      "id": "component-4-4",
+      "label": "Corner Chhatri dome 4",
+      "role": "dome",
+      "base": 11.2,
+      "provenance": "proposed",
+      "restsOn": "component-3-4",
+      "kind": "component",
+      "center": [
+        -12,
+        -10
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "dome",
+        "radius": 1.04,
+        "rise": 1.248,
+        "profile": "onion",
+        "finial": 0.5720000000000001
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "Central Durbar Dome",
+      "role": "dome",
+      "base": 9.85,
+      "provenance": "proposed",
+      "restsOn": "component-1",
+      "kind": "component",
+      "center": [
+        0,
+        9
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "dome",
+        "radius": 2.75,
+        "rise": 3.78125,
+        "profile": "onion",
+        "finial": 1.03125
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "North Screen",
+      "role": "screen",
+      "base": 4.8,
+      "levelId": "level-2",
+      "provenance": "proposed",
+      "kind": "component",
+      "center": [
+        0,
+        12
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "screen",
+        "width": 1.8,
+        "height": 2.6,
+        "depth": 0.08,
+        "pattern": "star-cross",
+        "cell": 0.3,
+        "arch": "multifoil"
+      }
+    },
+    {
+      "id": "interior-room-1-bench-1",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -6.999999999999999,
+        15.400000000000007
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-1-bench-2",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        -4.599999999999997,
+        15.400000000000007
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-1-bench-3",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        2.6000000000000028,
+        15.400000000000007
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    },
+    {
+      "id": "interior-room-1-bench-4",
+      "label": "Visitor bench",
+      "kind": "component",
+      "role": "fixture",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "center": [
+        5.0000000000000036,
+        15.400000000000007
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "furniture",
+        "shape": "bench",
+        "width": 1.65,
+        "depth": 0.44,
+        "height": 0.46
+      }
+    }
+  ],
+  "design": {
+    "typology": "building",
+    "composition": "freeform",
+    "styles": [
+      "mughal",
+      "rajput"
+    ],
+    "principles": [
+      "courtyard-organisation",
+      "symmetry",
+      "axis"
+    ],
+    "intent": "Symmetrical sandstone courtyard palace on raised plinth with axial pool and domed durbar pavilion.",
+    "sides": {
+      "left": "continue",
+      "right": "continue",
+      "rear": "mirror"
+    },
+    "precedents": [
+      {
+        "id": "hawa-mahal",
+        "name": "Hawa Mahal",
+        "wikidata": "Q836531"
+      },
+      {
+        "id": "taj-mahal",
+        "name": "Taj Mahal",
+        "wikidata": "Q9141"
+      },
+      {
+        "id": "jama-masjid-delhi",
+        "name": "Jama Masjid, Delhi",
+        "wikidata": "Q233678"
+      }
+    ]
+  },
+  "facade": {
+    "reveal": 0.16,
+    "plinth": 0.45,
+    "cornice": "parapet",
+    "provenance": "inferred"
+  },
+  "ceiling": false,
+  "roof": {
+    "kind": "flat",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        -14,
+        -12
+      ],
+      [
+        14,
+        -12
+      ],
+      [
+        14,
+        12
+      ],
+      [
+        -14,
+        12
+      ]
+    ],
+    "provenance": "proposed"
+  },
+  "materials": {
+    "floor": "#d6c3aa",
+    "walls": "#b96a4d",
+    "ceiling": "#f1ebe1",
+    "roof": "#9c5940"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Royal Court",
+      "base": 0,
+      "height": 4.8
+    },
+    {
+      "id": "level-2",
+      "name": "Upper Belvedere",
+      "base": 4.8,
+      "height": 3.8
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Royal Court floor plate",
+      "outline": [
+        [
+          -18,
+          -16
+        ],
+        [
+          18,
+          -16
+        ],
+        [
+          18,
+          16
+        ],
+        [
+          -18,
+          16
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -8,
+            -6
+          ],
+          [
+            8,
+            -6
+          ],
+          [
+            8,
+            6
+          ],
+          [
+            -8,
+            6
+          ]
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.35,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-slab",
+      "spaceId": "level-2-slab",
+      "label": "Upper Belvedere floor plate and terrace",
+      "outline": [
+        [
+          -18,
+          -16
+        ],
+        [
+          18,
+          -16
+        ],
+        [
+          18,
+          16
+        ],
+        [
+          -18,
+          16
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -8,
+            -6
+          ],
+          [
+            8,
+            -6
+          ],
+          [
+            8,
+            6
+          ],
+          [
+            -8,
+            6
+          ]
+        ],
+        [
+          [
+            11.1,
+            8.8
+          ],
+          [
+            13.2,
+            8.8
+          ],
+          [
+            13.2,
+            11.1
+          ],
+          [
+            11.1,
+            11.1
+          ]
+        ]
+      ],
+      "base": 4.8,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-1",
+      "label": "Court gallery",
+      "levelId": "level-1",
+      "slabId": "level-1-slab",
+      "programSpaceId": "court-gallery",
+      "outline": [
+        [
+          -8,
+          6
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          -8,
+          16
+        ]
+      ],
+      "wallIds": [
+        "level-1-wall-5",
+        "level-1-wall-7",
+        "level-1-wall-3",
+        "level-1-wall-6"
+      ],
+      "provenance": "proposed"
+    }
+  ],
+  "stairs": [
+    {
+      "id": "stair-1",
+      "label": "Belvedere stair",
+      "path": [
+        [
+          8.4,
+          10
+        ],
+        [
+          12.4,
+          10
+        ]
+      ],
+      "width": 1.15,
+      "base": 0,
+      "top": 4.8,
+      "provenance": "proposed",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    }
+  ],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "level-1-wall-1",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "form-1",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "form-2",
+      "material": "glass",
+      "color": "#588b9c"
+    },
+    {
+      "elementId": "component-1",
+      "material": "sandstone",
+      "color": "#d2a979"
+    },
+    {
+      "elementId": "component-2",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-2-2",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-2-3",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-2-4",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-3",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-3-2",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-3-3",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-3-4",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-4",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-4-2",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-4-3",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-4-4",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-5",
+      "material": "marble",
+      "color": "#e2ddd2"
+    },
+    {
+      "elementId": "component-6",
+      "material": "marble",
+      "color": "#e2ddd2"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3-opening-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-1-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-2-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-2-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-2-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (mirror, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-3-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (mirror, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-3-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (mirror, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-4-opening-1",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-4-opening-2",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-wall-4-opening-3",
+      "level": "high",
+      "reason": "Developed from the front elevation's bay rhythm (continue, as at Taj Mahal); a design proposal, not drawn or measured."
+    },
+    {
+      "elementId": "level-2-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2-2",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri base by the composition's symmetry."
+    },
+    {
+      "elementId": "component-2-3",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri base by the composition's symmetry."
+    },
+    {
+      "elementId": "component-2-4",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri base by the composition's symmetry."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3-2",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri columns by the composition's symmetry."
+    },
+    {
+      "elementId": "component-3-3",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri columns by the composition's symmetry."
+    },
+    {
+      "elementId": "component-3-4",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri columns by the composition's symmetry."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4-2",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri dome by the composition's symmetry."
+    },
+    {
+      "elementId": "component-4-3",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri dome by the composition's symmetry."
+    },
+    {
+      "elementId": "component-4-4",
+      "level": "medium",
+      "reason": "Repeated from Corner Chhatri dome by the composition's symmetry."
+    },
+    {
+      "elementId": "component-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "roof",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+[
+  {
+    "kind": "add_mass",
+    "id": "studio-atelier",
+    "outline": [
+      [
+        13,
+        0.25
+      ],
+      [
+        22,
+        -1
+      ],
+      [
+        25,
+        8
+      ],
+      [
+        15,
+        11
+      ]
+    ],
+    "detached": true,
+    "roof": "barrel",
+    "rise": 1.9,
+    "material": "corten",
+    "roofFinish": {
+      "material": "metal"
+    },
+    "entryEdge": 0
+  },
+  {
+    "kind": "edit_mass",
+    "massId": "studio-atelier",
+    "transform": {
+      "pivot": [
+        13,
+        0.25
+      ],
+      "rotationDeg": -12,
+      "translate": [
+        0.3,
+        0.45
+      ]
+    },
+    "changes": {
+      "facadeEdges": [
+        {
+          "edge": 2,
+          "pattern": "paired"
+        },
+        {
+          "edge": 3,
+          "glazed": true
+        }
+      ]
+    }
+  }
+]

@@ -3,16 +3,19 @@ import { METRES_PER } from "./units";
 import { pointInPolygon } from "./validate";
 
 /** Exterior side of a straight wall, in its own frame. Zero means the wall has no unambiguous exterior. */
-export function exteriorSide(wall: Geometry["walls"][number], model: Pick<Geometry, "walls" | "footprints" | "units">) {
+export function exteriorSide(wall: Geometry["walls"][number], model: Pick<Geometry, "walls" | "footprints" | "slabs" | "units">) {
   const metre = 1 / METRES_PER[model.units];
   const atBase = (base = 0) => Math.abs(base - (wall.base ?? 0)) < 0.05 * metre;
   const peers = model.walls.filter((other) => atBase(other.base));
   const footprints = model.footprints?.filter((item) => atBase(item.base));
+  const plates = model.slabs?.filter((item) => !item.role && atBase(item.base));
   const inside = (p: [number, number]) => {
     if (footprints?.length) {
       return footprints.some((item) => !item.void && pointInPolygon(p, item.outline) && !item.holes?.some((hole) => pointInPolygon(p, hole)))
         && !footprints.some((item) => item.void && pointInPolygon(p, item.outline));
     }
+    if (plates?.length) return plates.some((item) =>
+      pointInPolygon(p, item.outline) && !item.holes?.some((hole) => pointInPolygon(p, hole)));
     const [px, py] = p;
     let crossings = 0;
     for (const { a, b } of peers) {

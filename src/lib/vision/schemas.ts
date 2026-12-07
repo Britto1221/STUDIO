@@ -4,6 +4,7 @@ import { PlanLayout } from "./layout-schema";
 import { Form } from "@/lib/geometry/form-schema";
 import { FacadeSpec } from "@/lib/geometry/facade-schema";
 import { ConstructionPlan, DoorSwing, RoofDrainage } from "./construction-schema";
+import { EditableMass } from "../model/mass-schema";
 
 export const DeliverableKinds = z.array(z.enum(DELIVERABLES)).max(DELIVERABLES.length);
 const sheetFields = Object.fromEntries(SHEET_SECTIONS.map((section) => [section, z.string().max(700).optional()])) as Record<typeof SHEET_SECTIONS[number], z.ZodOptional<z.ZodString>>;
@@ -19,6 +20,7 @@ export const DrawingPreferences = z.object({
   cutB: z.number().min(0.05).max(0.95).optional(),
   perspectives: z.boolean().optional(),
   exploded: z.boolean().optional(),
+  exteriorStudies: z.boolean().optional(),
   northDeg: z.number().min(-360).max(360).optional(),
 });
 export type DrawingPreferences = z.infer<typeof DrawingPreferences>;
@@ -381,6 +383,11 @@ export const Analysis = z.object({
 });
 export type Analysis = z.infer<typeof Analysis>;
 
+/** Keep initial reference recognition compact. Chat construction tools still expose the full mass recipe. */
+export const AnalysisProviderSchema = Analysis.extend({ construction: ConstructionPlan.extend({
+  masses: z.array(ConstructionPlan.shape.masses.unwrap().element.omit({ plateStep: true, facadeEdges: true })).max(12).optional(),
+}).nullable().optional() });
+
 export const AnswerValue = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("value"), value: z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(120)).max(20)]) }),
   z.object({ kind: z.literal("measurement"), value: z.number().positive().finite(), unit: LengthUnit }),
@@ -545,6 +552,7 @@ export const Geometry = z.object({
   ceiling: z.boolean(),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
+    material: z.string().min(1).max(60).optional(),
     /** Plan axis along which the roof rises. Older models slope along Y. */
     slopeAxis: z.enum(["x", "y"]).optional(),
     /** Roof fit to the top envelope when its footprint differs from the ground floor. */
@@ -563,6 +571,8 @@ export const Geometry = z.object({
     holes: z.array(z.array(pt).min(3).max(400)).max(40).optional(),
     void: z.boolean().optional(),
   })).max(200).optional(),
+  /** Rebuildable solids added to the canonical model through a scoped mass operation. */
+  editableMasses: z.array(EditableMass).max(32).optional(),
   materials: z.object({
     floor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     walls: z.string().regex(/^#[0-9a-fA-F]{6}$/),

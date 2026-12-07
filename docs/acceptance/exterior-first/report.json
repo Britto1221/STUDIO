@@ -1,0 +1,792 @@
+[
+  {
+    "id": "school-tropical",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 49.2,
+        "depth": 19.05,
+        "height": 7.08,
+        "storeys": 2,
+        "wallCount": 12,
+        "openingCount": 43,
+        "formCount": 63
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 12939,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 6942,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 6144,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 9952,
+        "width": 960,
+        "height": 600,
+        "triangles": 45576,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "public-library",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "spatial-proportion",
+          "severity": "note",
+          "message": "5 windows on Ground differ strongly from the storey's typical proportion (height 2.3 × width).",
+          "elementIds": [
+            "level-1-wall-3-opening-1",
+            "level-1-wall-3-opening-2",
+            "level-1-wall-3-opening-3",
+            "level-1-wall-5-opening-1",
+            "level-1-wall-5-opening-2"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 56.99,
+        "depth": 56.99,
+        "height": 7.2,
+        "storeys": 1,
+        "wallCount": 7,
+        "openingCount": 19,
+        "formCount": 34
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 6313,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 6169,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 5128,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 8574,
+        "width": 960,
+        "height": 600,
+        "triangles": 37340,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "museum-brutalist",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 45,
+        "depth": 21.4,
+        "height": 16.5,
+        "storeys": 2,
+        "wallCount": 12,
+        "openingCount": 38,
+        "formCount": 7
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 6656,
+        "width": 960,
+        "height": 600,
+        "triangles": 10284,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 5724,
+        "width": 960,
+        "height": 600,
+        "triangles": 10284,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 5351,
+        "width": 960,
+        "height": 600,
+        "triangles": 10284,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 8891,
+        "width": 960,
+        "height": 600,
+        "triangles": 10284,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "palace-mughal",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 44,
+        "depth": 40,
+        "height": 14.66,
+        "storeys": 2,
+        "wallCount": 11,
+        "openingCount": 33,
+        "formCount": 21
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 7690,
+        "width": 960,
+        "height": 600,
+        "triangles": 161992,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 7263,
+        "width": 960,
+        "height": 600,
+        "triangles": 161992,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 6748,
+        "width": 960,
+        "height": 600,
+        "triangles": 161992,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 11241,
+        "width": 960,
+        "height": 600,
+        "triangles": 161992,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "mosque-contemporary",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 70,
+        "depth": 69.7,
+        "height": 36.5,
+        "storeys": 1,
+        "wallCount": 4,
+        "openingCount": 16,
+        "formCount": 30
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 11269,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 4969,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 4913,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 7399,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "cultural-centre-organic",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 48,
+        "depth": 36,
+        "height": 13.49,
+        "storeys": 1,
+        "wallCount": 5,
+        "openingCount": 2,
+        "formCount": 17
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 6565,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 6341,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 6063,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 8564,
+        "width": 960,
+        "height": 600,
+        "triangles": 46452,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "skyscraper-diagrid",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "message": "The public entry has no modeled approach or outdoor room. Resolve the approach, ground level and threshold against available site evidence.",
+          "elementIds": [
+            "level-1-wall-1-opening-1"
+          ],
+          "severity": "note",
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 37.36,
+        "depth": 36.88,
+        "height": 49.2,
+        "storeys": 8,
+        "wallCount": 52,
+        "openingCount": 66,
+        "formCount": 75
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 14243,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 8660,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 8906,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 9279,
+        "width": 960,
+        "height": 600,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "stadium-football",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 116,
+        "depth": 114.55,
+        "height": 29.8,
+        "storeys": 2,
+        "wallCount": 16,
+        "openingCount": 2,
+        "formCount": 37
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 11388,
+        "width": 960,
+        "height": 600,
+        "triangles": 1353440,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 11309,
+        "width": 960,
+        "height": 600,
+        "triangles": 1353440,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 9768,
+        "width": 960,
+        "height": 600,
+        "triangles": 1353440,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 13058,
+        "width": 960,
+        "height": 600,
+        "triangles": 1353440,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "terminal-airport",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "message": "The public entry has no modeled approach or outdoor room. Resolve the approach, ground level and threshold against available site evidence.",
+          "elementIds": [
+            "level-1-wall-1-opening-1"
+          ],
+          "severity": "note",
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 76,
+        "depth": 48.13,
+        "height": 12.6,
+        "storeys": 1,
+        "wallCount": 12,
+        "openingCount": 1,
+        "formCount": 16
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 8145,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 7888,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 7673,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 10421,
+        "width": 960,
+        "height": 600,
+        "triangles": 74476,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "hospital-contemporary",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 42,
+        "depth": 31.2,
+        "height": 13.5,
+        "storeys": 3,
+        "wallCount": 33,
+        "openingCount": 71,
+        "formCount": 9
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 8328,
+        "width": 960,
+        "height": 600,
+        "triangles": 54140,
+        "licensedMeshes": 4,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 7868,
+        "width": 960,
+        "height": 600,
+        "triangles": 54140,
+        "licensedMeshes": 4,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 7045,
+        "width": 960,
+        "height": 600,
+        "triangles": 54140,
+        "licensedMeshes": 4,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 12749,
+        "width": 960,
+        "height": 600,
+        "triangles": 54140,
+        "licensedMeshes": 4,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "residence-courtyard",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 16.38,
+        "depth": 18.29,
+        "height": 9.75,
+        "storeys": 2,
+        "wallCount": 21,
+        "openingCount": 23,
+        "formCount": 21
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 6454,
+        "width": 960,
+        "height": 600,
+        "triangles": 24492,
+        "licensedMeshes": 1,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 5781,
+        "width": 960,
+        "height": 600,
+        "triangles": 24492,
+        "licensedMeshes": 1,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 5660,
+        "width": 960,
+        "height": 600,
+        "triangles": 24492,
+        "licensedMeshes": 1,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 11493,
+        "width": 960,
+        "height": 600,
+        "triangles": 24492,
+        "licensedMeshes": 1,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "development-mixed-use",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 40,
+        "depth": 37,
+        "height": 43,
+        "storeys": 2,
+        "wallCount": 8,
+        "openingCount": 1,
+        "formCount": 28
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 4848,
+        "width": 960,
+        "height": 600,
+        "triangles": 13920,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 4463,
+        "width": 960,
+        "height": 600,
+        "triangles": 13920,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 5446,
+        "width": 960,
+        "height": 600,
+        "triangles": 13920,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 6708,
+        "width": 960,
+        "height": 600,
+        "triangles": 13920,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

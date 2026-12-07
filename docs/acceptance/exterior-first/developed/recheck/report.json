@@ -1,0 +1,838 @@
+[
+  {
+    "id": "skyscraper-diagrid",
+    "architecture": {
+      "walls": 52,
+      "openings": 66,
+      "slabs": 8,
+      "stairs": 7,
+      "levels": [
+        {
+          "name": "Lobby",
+          "base": 0,
+          "height": 5.5
+        },
+        {
+          "name": "Podium",
+          "base": 5.5,
+          "height": 4.5
+        },
+        {
+          "name": "Tower 1–2",
+          "base": 10,
+          "height": 7.2
+        },
+        {
+          "name": "Tower 3–4",
+          "base": 17.2,
+          "height": 7.2
+        },
+        {
+          "name": "Tower 5–6",
+          "base": 24.4,
+          "height": 7.2
+        },
+        {
+          "name": "Tower 7–8",
+          "base": 31.599999999999998,
+          "height": 7.2
+        },
+        {
+          "name": "Setback",
+          "base": 38.8,
+          "height": 7.2
+        },
+        {
+          "name": "Crown",
+          "base": 46,
+          "height": 3.2
+        }
+      ],
+      "forms": 75,
+      "rooms": [
+        {
+          "label": "Open-plan office 1",
+          "levelId": "level-3",
+          "furniture": [
+            {
+              "center": [
+                -3.7999999999999994,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -1.4,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -4.199999999999999,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -2.1999999999999997,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                3.4,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                5.400000000000001,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                0.6000000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                2.6,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                4.6000000000000005,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                6.600000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            }
+          ]
+        },
+        {
+          "label": "Open-plan office 2",
+          "levelId": "level-4",
+          "furniture": [
+            {
+              "center": [
+                -3.7999999999999994,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -1.4,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -4.199999999999999,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -2.1999999999999997,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                3.4,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                5.400000000000001,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                0.6000000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                2.6,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                4.6000000000000005,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                6.600000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            }
+          ]
+        },
+        {
+          "label": "Open-plan office 3",
+          "levelId": "level-5",
+          "furniture": [
+            {
+              "center": [
+                -3.7999999999999994,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -1.4,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -4.199999999999999,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -2.1999999999999997,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                3.4,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                5.400000000000001,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                0.6000000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                2.6,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                4.6000000000000005,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                6.600000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            }
+          ]
+        },
+        {
+          "label": "Open-plan office 4",
+          "levelId": "level-6",
+          "furniture": [
+            {
+              "center": [
+                -3.7999999999999994,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -1.4,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -4.199999999999999,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -2.1999999999999997,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                3.4,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                5.400000000000001,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                0.6000000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                2.6,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                4.6000000000000005,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                6.600000000000002,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            }
+          ]
+        },
+        {
+          "label": "Open-plan office 5",
+          "levelId": "level-7",
+          "furniture": [
+            {
+              "center": [
+                0.6000000000000002,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                3,
+                -3.199999999999999
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "desk-chair",
+                "width": 1.4,
+                "depth": 0.65,
+                "height": 0.75
+              }
+            },
+            {
+              "center": [
+                -4.199999999999999,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -2.1999999999999997,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                3.4,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                5.800000000000002,
+                2.400000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -4.199999999999999,
+                -5.199999999999999
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                -0.5999999999999999,
+                1.600000000000001
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                1.4000000000000004,
+                1.2000000000000008
+              ],
+              "rotation": 0,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            },
+            {
+              "center": [
+                5.000000000000001,
+                -3.5999999999999988
+              ],
+              "rotation": -180,
+              "component": {
+                "type": "furniture",
+                "shape": "bookshelf",
+                "width": 1.55,
+                "depth": 0.43,
+                "height": 1.45
+              }
+            }
+          ]
+        }
+      ],
+      "station": {
+        "at": [
+          -3.6760000000000006,
+          4.744
+        ],
+        "yaw": 1.7757514644407804,
+        "base": 10,
+        "pitch": -0.075
+      },
+      "issues": []
+    },
+    "frames": [
+      {
+        "kind": "interior",
+        "camera": "interior",
+        "milliseconds": 14349,
+        "width": 840,
+        "height": 525,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "plan",
+        "camera": "plan",
+        "milliseconds": 13432,
+        "width": 840,
+        "height": 525,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "section",
+        "camera": "section",
+        "milliseconds": 8235,
+        "width": 840,
+        "height": 525,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "final",
+        "camera": "final",
+        "milliseconds": 14333,
+        "width": 1680,
+        "height": 1050,
+        "triangles": 102304,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

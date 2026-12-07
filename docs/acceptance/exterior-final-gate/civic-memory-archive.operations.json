@@ -1,0 +1,110 @@
+[
+  {
+    "kind": "add_mass",
+    "id": "east-store",
+    "outline": [
+      [
+        13,
+        4
+      ],
+      [
+        21,
+        4
+      ],
+      [
+        21,
+        13
+      ],
+      [
+        13,
+        13
+      ]
+    ],
+    "material": "brick",
+    "entryEdge": 0
+  },
+  {
+    "kind": "add_mass",
+    "id": "west-store",
+    "outline": [
+      [
+        -21,
+        4
+      ],
+      [
+        -13,
+        4
+      ],
+      [
+        -13,
+        13
+      ],
+      [
+        -21,
+        13
+      ]
+    ],
+    "material": "brick",
+    "entryEdge": 0
+  },
+  {
+    "kind": "edit_mass",
+    "massId": "east-store",
+    "changes": {
+      "outline": [
+        [
+          13,
+          4.5
+        ],
+        [
+          20.4,
+          4.5
+        ],
+        [
+          20.4,
+          12.5
+        ],
+        [
+          13,
+          12.5
+        ]
+      ],
+      "facadeEdges": [
+        {
+          "edge": 0,
+          "pattern": "paired"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "edit_mass",
+    "massId": "west-store",
+    "changes": {
+      "outline": [
+        [
+          -20.4,
+          4.5
+        ],
+        [
+          -13,
+          4.5
+        ],
+        [
+          -13,
+          12.5
+        ],
+        [
+          -20.4,
+          12.5
+        ]
+      ],
+      "facadeEdges": [
+        {
+          "edge": 0,
+          "pattern": "paired"
+        }
+      ]
+    }
+  }
+]

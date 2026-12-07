@@ -140,7 +140,7 @@ export function ChatWorkspace({
       setMessages((cur) => [...cur, data.assistantMessage]);
 
       const modelBlock = data.assistantMessage.blocks?.find(
-        (b): b is Artifact3dBlock => b.type === "artifact_3d",
+        (b): b is Artifact3dBlock => b.type === "artifact_3d" && !b.previewOnly,
       );
       if (modelBlock) {
         if (data.savedArtifactId) setActiveArtifactId(data.savedArtifactId);

@@ -1,0 +1,331 @@
+[
+  {
+    "id": "fabrication-terraces",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The left side of Workshop and arrival has no openings while its front has 7. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-1-wall-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The right side of Workshop and arrival has no openings while its front has 7. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-1-wall-2",
+            "level-1-wall-2-part-2",
+            "mass-1-daylit-workshop-and-st-1-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The rear side of Workshop and arrival has no openings while its front has 7. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-1-wall-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The left side of Teaching has no openings while its front has 6. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-2-wall-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The right side of Teaching has no openings while its front has 6. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "mass-1-daylit-workshop-and-st-2-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The rear side of Teaching has no openings while its front has 6. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-2-wall-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The left side of Studios has no openings while its front has 6. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-3-wall-4"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The right side of Studios has no openings while its front has 6. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "mass-1-daylit-workshop-and-st-3-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The rear side of Studios has no openings while its front has 6. Develop it from the front's rhythm, or keep it blank if that is the design.",
+          "elementIds": [
+            "level-3-wall-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-2",
+            "level-1-wall-2-part-2",
+            "level-1-wall-3",
+            "level-1-wall-4",
+            "mass-1-daylit-workshop-and-st-1-1",
+            "mass-1-daylit-workshop-and-st-1-2",
+            "level-2-wall-1",
+            "level-2-wall-3",
+            "level-2-wall-4",
+            "mass-1-daylit-workshop-and-st-2-1",
+            "mass-1-daylit-workshop-and-st-2-2",
+            "level-3-wall-1",
+            "level-3-wall-3",
+            "level-3-wall-4",
+            "mass-1-daylit-workshop-and-st-3-1",
+            "mass-1-daylit-workshop-and-st-3-2"
+          ],
+          "basis": "inferred",
+          "fix": [
+            {
+              "kind": "set_facade",
+              "facadeField": "reveal",
+              "value": 0.2
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "sill",
+              "option": "slab"
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "cornice",
+              "option": "band"
+            }
+          ]
+        },
+        {
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "message": "Multi-storey building has 3 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "elementIds": [
+            "level-1",
+            "level-2",
+            "level-3"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "level-2-slab",
+            "level-3-slab"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 11,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 35.86,
+        "depth": 13.65,
+        "height": 12.6,
+        "storeys": 3,
+        "wallCount": 26,
+        "openingCount": 22,
+        "formCount": 0
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 8256,
+        "width": 960,
+        "height": 600,
+        "triangles": 3296,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 4115,
+        "width": 960,
+        "height": 600,
+        "triangles": 3296,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 4070,
+        "width": 960,
+        "height": 600,
+        "triangles": 3296,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 2458,
+        "width": 960,
+        "height": 600,
+        "triangles": 3296,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  },
+  {
+    "id": "fabrication-court",
+    "inspection": {
+      "ok": true,
+      "findings": [
+        {
+          "category": "missing-detail",
+          "severity": "issue",
+          "message": "The exterior walls are flat planes with openings cut through them: no reveals, sills, base or cornice. Apply a façade treatment.",
+          "elementIds": [
+            "level-1-wall-1",
+            "level-1-wall-2",
+            "level-1-wall-3",
+            "level-1-wall-4",
+            "level-2-wall-1",
+            "level-2-wall-2",
+            "level-2-wall-3",
+            "level-2-wall-4"
+          ],
+          "basis": "inferred",
+          "fix": [
+            {
+              "kind": "set_facade",
+              "facadeField": "reveal",
+              "value": 0.2
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "sill",
+              "option": "slab"
+            },
+            {
+              "kind": "set_facade",
+              "facadeField": "cornice",
+              "option": "band"
+            }
+          ]
+        },
+        {
+          "category": "blocked-circulation",
+          "severity": "issue",
+          "message": "Multi-storey building has 2 levels without any stair, ramp, or vertical circulation core connecting storeys.",
+          "elementIds": [
+            "level-1",
+            "level-2"
+          ],
+          "basis": "inferred"
+        },
+        {
+          "category": "missing-detail",
+          "severity": "note",
+          "message": "Main enclosed spaces have no interior furniture, seating, or functional fixtures.",
+          "elementIds": [
+            "level-1-slab",
+            "level-2-slab",
+            "roof"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "counts": {
+        "error": 0,
+        "issue": 2,
+        "note": 1
+      },
+      "dimensions": {
+        "width": 32,
+        "depth": 24,
+        "height": 8.4,
+        "storeys": 2,
+        "wallCount": 16,
+        "openingCount": 1,
+        "formCount": 0
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 3445,
+        "width": 960,
+        "height": 600,
+        "triangles": 1464,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 3564,
+        "width": 960,
+        "height": 600,
+        "triangles": 1464,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 3619,
+        "width": 960,
+        "height": 600,
+        "triangles": 1464,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 4862,
+        "width": 960,
+        "height": 600,
+        "triangles": 1464,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

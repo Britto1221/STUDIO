@@ -1,0 +1,451 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -14,
+      -10
+    ],
+    [
+      14,
+      -10
+    ],
+    [
+      14,
+      10
+    ],
+    [
+      -14,
+      10
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -14,
+        -10
+      ],
+      "b": [
+        14,
+        -10
+      ],
+      "thickness": 0.3,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        14,
+        -10
+      ],
+      "b": [
+        14,
+        10
+      ],
+      "thickness": 0.3,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        14,
+        10
+      ],
+      "b": [
+        -14,
+        10
+      ],
+      "thickness": 0.3,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        -14,
+        10
+      ],
+      "b": [
+        -14,
+        -10
+      ],
+      "thickness": 0.3,
+      "height": 4.8,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "door",
+      "offset": 12.2,
+      "width": 3.6,
+      "height": 3.3,
+      "sill": 0,
+      "assembly": "glazed",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "West Vault Shell",
+      "role": "roof",
+      "base": 4.5,
+      "provenance": "proposed",
+      "clip": [
+        {
+          "normal": [
+            1,
+            0,
+            0
+          ],
+          "offset": 1.5
+        }
+      ],
+      "kind": "loft",
+      "profiles": [
+        {
+          "elevation": 0,
+          "outline": [
+            [
+              -18,
+              -10
+            ],
+            [
+              -2,
+              -10
+            ],
+            [
+              -2,
+              10
+            ],
+            [
+              -18,
+              10
+            ]
+          ]
+        },
+        {
+          "elevation": 6.5,
+          "outline": [
+            [
+              -14,
+              -4
+            ],
+            [
+              -5,
+              -4
+            ],
+            [
+              -5,
+              4
+            ],
+            [
+              -14,
+              4
+            ]
+          ]
+        }
+      ],
+      "smooth": true,
+      "thickness": 0.3
+    },
+    {
+      "id": "form-2",
+      "label": "East Vault Shell",
+      "role": "roof",
+      "base": 4.5,
+      "provenance": "proposed",
+      "clip": [
+        {
+          "normal": [
+            -1,
+            0,
+            0
+          ],
+          "offset": 1.5
+        }
+      ],
+      "kind": "loft",
+      "profiles": [
+        {
+          "elevation": 0,
+          "outline": [
+            [
+              2,
+              -10
+            ],
+            [
+              18,
+              -10
+            ],
+            [
+              18,
+              10
+            ],
+            [
+              2,
+              10
+            ]
+          ]
+        },
+        {
+          "elevation": 7.5,
+          "outline": [
+            [
+              5,
+              -4
+            ],
+            [
+              14,
+              -4
+            ],
+            [
+              14,
+              4
+            ],
+            [
+              5,
+              4
+            ]
+          ]
+        }
+      ],
+      "smooth": true,
+      "thickness": 0.3
+    },
+    {
+      "id": "form-3",
+      "label": "Custom Lobby Fold",
+      "role": "custom",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "kind": "mesh",
+      "vertices": [
+        [
+          0,
+          -3,
+          0
+        ],
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          5.2
+        ]
+      ],
+      "indices": [
+        0,
+        1,
+        3,
+        1,
+        2,
+        3,
+        2,
+        0,
+        3
+      ],
+      "doubleSided": true
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "none",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        -14,
+        -10
+      ],
+      [
+        14,
+        -10
+      ],
+      [
+        14,
+        10
+      ],
+      [
+        -14,
+        10
+      ]
+    ]
+  },
+  "materials": {
+    "floor": "#dad5cc",
+    "walls": "#8aa3b8",
+    "ceiling": "#f4f1ea",
+    "roof": "#ebe7de"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Gallery Plaza",
+      "base": 0,
+      "height": 4.8
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Gallery Plaza floor plate",
+      "outline": [
+        [
+          -14,
+          -10
+        ],
+        [
+          14,
+          -10
+        ],
+        [
+          14,
+          10
+        ],
+        [
+          -14,
+          10
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.3,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "site-area-1",
+      "spaceId": "museum-entry",
+      "label": "Gallery entrance apron",
+      "outline": [
+        [
+          -4.2,
+          -14.6
+        ],
+        [
+          4.2,
+          -14.6
+        ],
+        [
+          4.2,
+          -10
+        ],
+        [
+          -4.2,
+          -10
+        ]
+      ],
+      "role": "site",
+      "base": 0,
+      "thickness": 0.08,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    }
+  ],
+  "stairs": [],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "form-1",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "form-2",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "form-3",
+      "material": "bronze",
+      "color": "#7a5a36"
+    },
+    {
+      "elementId": "site-area-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ]
+}

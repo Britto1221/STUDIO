@@ -15,7 +15,7 @@ import {
   type Orientation, type ReferenceView, type SectionPlane,
 } from "@/lib/geometry/camera-views";
 import { renderQuality, type QualityTier, type RenderQuality } from "@/lib/geometry/lighting";
-import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
+import { buildReferenceScene, buildSectionFaces, SCENE_DETAILS, type SceneDetail } from "@/lib/geometry/reference-scene";
 import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
 import { detectSoftwareGpu, scheduleDeferredEnvironment, stageArchitectureScene } from "@/lib/geometry/stage-scene";
 import type { StillRenderLighting, StillRenderProgress, StillRenderSamples } from "@/lib/geometry/still-render";
@@ -231,6 +231,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const [section, setSection] = useState<SectionPlane>({ axis: "z", position: 50, flipped: false });
   const [rendererMessage, setRendererMessage] = useState("");
   const [qualityChoice, setQualityChoice] = useState<QualityTier | "auto">("auto");
+  const [sceneDetail, setSceneDetail] = useState<SceneDetail | "auto">("auto");
   const [presentation, setPresentation] = useState<ModelPresentation>("realistic");
   const [activeTier, setActiveTier] = useState<QualityTier | null>(null);
   const [captureMessage, setCaptureMessage] = useState("");
@@ -279,7 +280,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const [shownLevels, setShownLevels] = useState(levels.length);
   const upTo = Math.min(shownLevels, levels.length);
   const proportional = geometry.basis?.kind === "proportional";
-  const stillKey = JSON.stringify([document, qualityChoice, presentation, view, azimuth, elevation, cameraRevision,
+  const stillKey = JSON.stringify([document, qualityChoice, presentation, sceneDetail, view, azimuth, elevation, cameraRevision,
     showCover, sectionEnabled, axis, position, flipped, upTo, stillLighting, stillSamples, stillEnvironment.revision, denoiseStill]);
   const currentStillProgress = stillProgress?.key === stillKey ? stillProgress.value : undefined;
   const currentStillResult = stillResult?.key === stillKey ? stillResult : undefined;
@@ -316,12 +317,12 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     container.replaceChildren(renderer.domElement);
 
-    const { object, ceiling, roof, wallTop, materials, textures, ready } = buildReferenceScene(geometry, {
+    const { object, ceiling, roof, wallTop, materials, textures, ready, releaseAssets } = buildReferenceScene(geometry, {
       textures: quality.textures && presentation === "realistic", relief: quality.relief,
       // The photographed Poly Haven library (CC0) where textures are on; the procedural maps stay as the fallback.
       library: quality.textures && presentation === "realistic" ? "/materials" : undefined,
       // Fine detail (voussoirs, dentils, brackets, joints) only where the device can hold it.
-      detail: quality.tier === "high" ? 4 : 3,
+      detail: sceneDetail === "auto" ? (quality.tier === "high" ? 4 : quality.tier === "medium" ? 3 : 2) : sceneDetail,
     });
     const display = applyPresentation(object, presentation);
     const scene = new THREE.Scene();
@@ -363,6 +364,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       released.forEach((mesh) => mesh.dispose());
       display.lines.forEach((line) => line.geometry.dispose());
       surfaces.forEach((surface) => surface.dispose());
+      releaseAssets();
       textures.forEach((texture) => texture.dispose());
       stage.dispose();
       deferredEnv.dispose();
@@ -370,7 +372,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [geometry, qualityChoice, presentation]);
+  }, [geometry, qualityChoice, presentation, sceneDetail]);
 
   useEffect(() => {
     const active = viewport.current;
@@ -450,7 +452,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       controls.dispose();
       composer?.dispose();
     };
-  }, [geometry, qualityChoice, presentation, view, azimuth, elevation, orbit, preferredHeight, cameraRevision]);
+  }, [geometry, qualityChoice, presentation, sceneDetail, view, azimuth, elevation, orbit, preferredHeight, cameraRevision]);
 
   const clearStillResult = useCallback(() => {
     if (stillUrl.current) URL.revokeObjectURL(stillUrl.current);
@@ -621,7 +623,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       active.sectionSurface.geometry = buildSectionFaces(active.object, plane, offset);
     }
     active.draw?.();
-  }, [geometry, qualityChoice, presentation, sectionEnabled, axis, position, flipped]);
+  }, [geometry, qualityChoice, presentation, sceneDetail, sectionEnabled, axis, position, flipped]);
 
   useEffect(() => {
     // Hide storeys above the chosen one so lower floors can be read from above.
@@ -632,7 +634,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     const cutoff = next ? next.base * METRES_PER[geometry.units] - 0.2 : Infinity;
     showBelow(active, cutoff, showCover, geometry.roof.kind === "none");
     active.draw?.();
-  }, [geometry, qualityChoice, presentation, upTo, showCover]);
+  }, [geometry, qualityChoice, presentation, sceneDetail, upTo, showCover]);
 
   function applyGeometry() {
     try {
@@ -674,6 +676,13 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
             setCaptureMessage(blob ? "" : "The 3D image could not be captured.");
             if (blob) onCapture(blob);
           }, true)}>Capture reference</Button>
+        <label className="grid gap-1 text-sm">Model detail
+          <select className={field} value={sceneDetail} onChange={(event) =>
+            setSceneDetail(event.target.value === "auto" ? "auto" : Number(event.target.value) as SceneDetail)}>
+            <option value="auto">Automatic by device</option>
+            {Object.entries(SCENE_DETAILS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
         <label className="grid gap-1 text-sm">Presentation
           <select className={field} value={presentation} onChange={(event) => setPresentation(event.target.value as ModelPresentation)}>
             {Object.entries(MODEL_PRESENTATIONS).map(([id, preset]) => <option key={id} value={id}>{preset.label}</option>)}

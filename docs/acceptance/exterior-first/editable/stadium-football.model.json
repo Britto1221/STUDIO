@@ -1,0 +1,3198 @@
+{
+  "units": "m",
+  "floor": [
+    [
+      -44,
+      -36
+    ],
+    [
+      44,
+      -36
+    ],
+    [
+      52,
+      -28
+    ],
+    [
+      52,
+      28
+    ],
+    [
+      44,
+      36
+    ],
+    [
+      -44,
+      36
+    ],
+    [
+      -52,
+      28
+    ],
+    [
+      -52,
+      -28
+    ]
+  ],
+  "walls": [
+    {
+      "id": "level-1-wall-1",
+      "a": [
+        -44,
+        -36
+      ],
+      "b": [
+        44,
+        -36
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-2",
+      "a": [
+        44,
+        -36
+      ],
+      "b": [
+        52,
+        -28
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-3",
+      "a": [
+        52,
+        -28
+      ],
+      "b": [
+        52,
+        28
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-4",
+      "a": [
+        52,
+        28
+      ],
+      "b": [
+        44,
+        36
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-5",
+      "a": [
+        44,
+        36
+      ],
+      "b": [
+        -44,
+        36
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-6",
+      "a": [
+        -44,
+        36
+      ],
+      "b": [
+        -52,
+        28
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-7",
+      "a": [
+        -52,
+        28
+      ],
+      "b": [
+        -52,
+        -28
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-1-wall-8",
+      "a": [
+        -52,
+        -28
+      ],
+      "b": [
+        -44,
+        -36
+      ],
+      "thickness": 0.45,
+      "height": 5,
+      "base": 0,
+      "provenance": "proposed",
+      "levelId": "level-1",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-1",
+      "a": [
+        -44,
+        -36
+      ],
+      "b": [
+        44,
+        -36
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-2",
+      "a": [
+        44,
+        -36
+      ],
+      "b": [
+        52,
+        -28
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-3",
+      "a": [
+        52,
+        -28
+      ],
+      "b": [
+        52,
+        28
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-4",
+      "a": [
+        52,
+        28
+      ],
+      "b": [
+        44,
+        36
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-5",
+      "a": [
+        44,
+        36
+      ],
+      "b": [
+        -44,
+        36
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-6",
+      "a": [
+        -44,
+        36
+      ],
+      "b": [
+        -52,
+        28
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-7",
+      "a": [
+        -52,
+        28
+      ],
+      "b": [
+        -52,
+        -28
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    },
+    {
+      "id": "level-2-wall-8",
+      "a": [
+        -52,
+        -28
+      ],
+      "b": [
+        -44,
+        -36
+      ],
+      "thickness": 0.35,
+      "height": 4,
+      "base": 5,
+      "provenance": "proposed",
+      "levelId": "level-2",
+      "glazed": true
+    }
+  ],
+  "openings": [
+    {
+      "id": "level-1-wall-1-opening-1",
+      "wallId": "level-1-wall-1",
+      "kind": "passage",
+      "offset": 38,
+      "width": 12,
+      "height": 3.8,
+      "sill": 0,
+      "assembly": "open",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    },
+    {
+      "id": "level-1-wall-5-opening-1",
+      "wallId": "level-1-wall-5",
+      "kind": "passage",
+      "offset": 38,
+      "width": 12,
+      "height": 3.8,
+      "sill": 0,
+      "assembly": "open",
+      "levelId": "level-1",
+      "provenance": "proposed"
+    }
+  ],
+  "furniture": [],
+  "forms": [
+    {
+      "id": "form-1",
+      "label": "Outer Stadium Apron",
+      "role": "plinth",
+      "base": 0.01,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -48,
+          -42
+        ],
+        [
+          48,
+          -42
+        ],
+        [
+          58,
+          -32
+        ],
+        [
+          58,
+          32
+        ],
+        [
+          48,
+          42
+        ],
+        [
+          -48,
+          42
+        ],
+        [
+          -58,
+          32
+        ],
+        [
+          -58,
+          -32
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -36,
+            -24
+          ],
+          [
+            36,
+            -24
+          ],
+          [
+            36,
+            24
+          ],
+          [
+            -36,
+            24
+          ]
+        ]
+      ],
+      "height": 0.35
+    },
+    {
+      "id": "form-2",
+      "label": "Playing Pitch",
+      "role": "landscape",
+      "base": 0.02,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -35,
+          -23
+        ],
+        [
+          35,
+          -23
+        ],
+        [
+          35,
+          23
+        ],
+        [
+          -35,
+          23
+        ]
+      ],
+      "height": 0.2
+    },
+    {
+      "id": "form-3",
+      "label": "Pitch Line Frame",
+      "role": "fixture",
+      "base": 0.22,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -30,
+          -19
+        ],
+        [
+          30,
+          -19
+        ],
+        [
+          30,
+          19
+        ],
+        [
+          -30,
+          19
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -29.6,
+            -18.6
+          ],
+          [
+            29.6,
+            -18.6
+          ],
+          [
+            29.6,
+            18.6
+          ],
+          [
+            -29.6,
+            18.6
+          ]
+        ]
+      ],
+      "height": 0.04
+    },
+    {
+      "id": "form-4",
+      "label": "Halfway Stripe",
+      "role": "fixture",
+      "base": 0.22,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.22,
+          -19
+        ],
+        [
+          0.22,
+          -19
+        ],
+        [
+          0.22,
+          19
+        ],
+        [
+          -0.22,
+          19
+        ]
+      ],
+      "height": 0.04
+    },
+    {
+      "id": "form-5",
+      "label": "Center Kickoff Ring",
+      "role": "fixture",
+      "base": 0.22,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "revolve",
+      "center": [
+        0,
+        0
+      ],
+      "profile": [
+        [
+          4.8,
+          0
+        ],
+        [
+          5.15,
+          0.04
+        ]
+      ],
+      "angle": 360,
+      "thickness": 0.35
+    },
+    {
+      "id": "form-6",
+      "label": "West Goal Frame",
+      "role": "fixture",
+      "base": 0.22,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            -30.2,
+            -3.6
+          ],
+          [
+            -30.2,
+            3.6
+          ]
+        ]
+      },
+      "width": 0.2,
+      "height": 0.2,
+      "elevations": [
+        2.4,
+        2.4
+      ]
+    },
+    {
+      "id": "form-7",
+      "label": "East Goal Frame",
+      "role": "fixture",
+      "base": 0.22,
+      "provenance": "proposed",
+      "assemblyId": "assembly-4",
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            30.2,
+            -3.6
+          ],
+          [
+            30.2,
+            3.6
+          ]
+        ]
+      },
+      "width": 0.2,
+      "height": 0.2,
+      "elevations": [
+        2.4,
+        2.4
+      ]
+    },
+    {
+      "id": "form-8",
+      "label": "North Canopy Shell",
+      "role": "shell",
+      "base": 17.5,
+      "provenance": "proposed",
+      "assemblyId": "assembly-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          -48,
+          20
+        ],
+        [
+          48,
+          20
+        ],
+        [
+          54,
+          29
+        ],
+        [
+          44,
+          38
+        ],
+        [
+          -44,
+          38
+        ],
+        [
+          -54,
+          29
+        ]
+      ],
+      "height": 0.45
+    },
+    {
+      "id": "form-9",
+      "label": "South Canopy Shell",
+      "role": "shell",
+      "base": 17.5,
+      "provenance": "proposed",
+      "assemblyId": "assembly-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          -44,
+          -38
+        ],
+        [
+          44,
+          -38
+        ],
+        [
+          54,
+          -29
+        ],
+        [
+          48,
+          -20
+        ],
+        [
+          -48,
+          -20
+        ],
+        [
+          -54,
+          -29
+        ]
+      ],
+      "height": 0.45
+    },
+    {
+      "id": "form-10",
+      "label": "East Canopy Shell",
+      "role": "shell",
+      "base": 17.5,
+      "provenance": "proposed",
+      "assemblyId": "assembly-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          31,
+          -26
+        ],
+        [
+          53,
+          -26
+        ],
+        [
+          53,
+          26
+        ],
+        [
+          31,
+          26
+        ]
+      ],
+      "height": 0.45
+    },
+    {
+      "id": "form-11",
+      "label": "West Canopy Shell",
+      "role": "shell",
+      "base": 17.5,
+      "provenance": "proposed",
+      "assemblyId": "assembly-3",
+      "kind": "extrude",
+      "outline": [
+        [
+          -53,
+          -26
+        ],
+        [
+          -31,
+          -26
+        ],
+        [
+          -31,
+          26
+        ],
+        [
+          -53,
+          26
+        ]
+      ],
+      "height": 0.45
+    },
+    {
+      "id": "prog.northtr.pier",
+      "label": "Grandstand Portal Truss / Grandstand Mast Pier",
+      "role": "truss",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.northtr",
+      "instances": [
+        {
+          "id": "prog.northtr.pier-1",
+          "at": [
+            -36,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.pier-2",
+          "at": [
+            -24,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.pier-3",
+          "at": [
+            -12,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.pier-4",
+          "at": [
+            0,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.pier-5",
+          "at": [
+            12,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.pier-6",
+          "at": [
+            24,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.pier-7",
+          "at": [
+            36,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          0.55
+        ],
+        [
+          -0.55,
+          0.55
+        ]
+      ],
+      "height": 17.8
+    },
+    {
+      "id": "prog.northtr.chord",
+      "label": "Grandstand Portal Truss / Cantilever Steel Beam",
+      "role": "truss",
+      "base": 17.4,
+      "provenance": "proposed",
+      "assemblyId": "prog.northtr",
+      "instances": [
+        {
+          "id": "prog.northtr.chord-1",
+          "at": [
+            -36,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.chord-2",
+          "at": [
+            -24,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.chord-3",
+          "at": [
+            -12,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.chord-4",
+          "at": [
+            0,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.chord-5",
+          "at": [
+            12,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.chord-6",
+          "at": [
+            24,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        },
+        {
+          "id": "prog.northtr.chord-7",
+          "at": [
+            36,
+            36.8,
+            0
+          ],
+          "rotation": 180,
+          "scale": 1
+        }
+      ],
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            17
+          ]
+        ]
+      },
+      "width": 0.45,
+      "height": 1.1,
+      "endHeight": 0.45,
+      "elevations": [
+        0,
+        1.8
+      ]
+    },
+    {
+      "id": "prog.southtr.pier",
+      "label": "Grandstand Portal Truss / Grandstand Mast Pier",
+      "role": "truss",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.southtr",
+      "instances": [
+        {
+          "id": "prog.southtr.pier-1",
+          "at": [
+            -36,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.pier-2",
+          "at": [
+            -24,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.pier-3",
+          "at": [
+            -12,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.pier-4",
+          "at": [
+            0,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.pier-5",
+          "at": [
+            12,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.pier-6",
+          "at": [
+            24,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.pier-7",
+          "at": [
+            36,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          0.55
+        ],
+        [
+          -0.55,
+          0.55
+        ]
+      ],
+      "height": 17.8
+    },
+    {
+      "id": "prog.southtr.chord",
+      "label": "Grandstand Portal Truss / Cantilever Steel Beam",
+      "role": "truss",
+      "base": 17.4,
+      "provenance": "proposed",
+      "assemblyId": "prog.southtr",
+      "instances": [
+        {
+          "id": "prog.southtr.chord-1",
+          "at": [
+            -36,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.chord-2",
+          "at": [
+            -24,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.chord-3",
+          "at": [
+            -12,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.chord-4",
+          "at": [
+            0,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.chord-5",
+          "at": [
+            12,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.chord-6",
+          "at": [
+            24,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        },
+        {
+          "id": "prog.southtr.chord-7",
+          "at": [
+            36,
+            -36.8,
+            0
+          ],
+          "rotation": 0,
+          "scale": 1
+        }
+      ],
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            17
+          ]
+        ]
+      },
+      "width": 0.45,
+      "height": 1.1,
+      "endHeight": 0.45,
+      "elevations": [
+        0,
+        1.8
+      ]
+    },
+    {
+      "id": "prog.easttr.pier",
+      "label": "Grandstand Portal Truss / Grandstand Mast Pier",
+      "role": "truss",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.easttr",
+      "instances": [
+        {
+          "id": "prog.easttr.pier-1",
+          "at": [
+            52.8,
+            -22,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.pier-2",
+          "at": [
+            52.8,
+            -11,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.pier-3",
+          "at": [
+            52.8,
+            0,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.pier-4",
+          "at": [
+            52.8,
+            11,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.pier-5",
+          "at": [
+            52.8,
+            22,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          0.55
+        ],
+        [
+          -0.55,
+          0.55
+        ]
+      ],
+      "height": 17.8
+    },
+    {
+      "id": "prog.easttr.chord",
+      "label": "Grandstand Portal Truss / Cantilever Steel Beam",
+      "role": "truss",
+      "base": 17.4,
+      "provenance": "proposed",
+      "assemblyId": "prog.easttr",
+      "instances": [
+        {
+          "id": "prog.easttr.chord-1",
+          "at": [
+            52.8,
+            -22,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.chord-2",
+          "at": [
+            52.8,
+            -11,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.chord-3",
+          "at": [
+            52.8,
+            0,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.chord-4",
+          "at": [
+            52.8,
+            11,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        },
+        {
+          "id": "prog.easttr.chord-5",
+          "at": [
+            52.8,
+            22,
+            0
+          ],
+          "rotation": 90,
+          "scale": 1
+        }
+      ],
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            17
+          ]
+        ]
+      },
+      "width": 0.45,
+      "height": 1.1,
+      "endHeight": 0.45,
+      "elevations": [
+        0,
+        1.8
+      ]
+    },
+    {
+      "id": "prog.westtr.pier",
+      "label": "Grandstand Portal Truss / Grandstand Mast Pier",
+      "role": "truss",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.westtr",
+      "instances": [
+        {
+          "id": "prog.westtr.pier-1",
+          "at": [
+            -52.8,
+            -22,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.pier-2",
+          "at": [
+            -52.8,
+            -11,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.pier-3",
+          "at": [
+            -52.8,
+            0,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.pier-4",
+          "at": [
+            -52.8,
+            11,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.pier-5",
+          "at": [
+            -52.8,
+            22,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          0.55
+        ],
+        [
+          -0.55,
+          0.55
+        ]
+      ],
+      "height": 17.8
+    },
+    {
+      "id": "prog.westtr.chord",
+      "label": "Grandstand Portal Truss / Cantilever Steel Beam",
+      "role": "truss",
+      "base": 17.4,
+      "provenance": "proposed",
+      "assemblyId": "prog.westtr",
+      "instances": [
+        {
+          "id": "prog.westtr.chord-1",
+          "at": [
+            -52.8,
+            -22,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.chord-2",
+          "at": [
+            -52.8,
+            -11,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.chord-3",
+          "at": [
+            -52.8,
+            0,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.chord-4",
+          "at": [
+            -52.8,
+            11,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        },
+        {
+          "id": "prog.westtr.chord-5",
+          "at": [
+            -52.8,
+            22,
+            0
+          ],
+          "rotation": -90,
+          "scale": 1
+        }
+      ],
+      "kind": "sweep",
+      "spine": {
+        "curve": "polyline",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            17
+          ]
+        ]
+      },
+      "width": 0.45,
+      "height": 1.1,
+      "endHeight": 0.45,
+      "elevations": [
+        0,
+        1.8
+      ]
+    },
+    {
+      "id": "prog.floods.pylon",
+      "label": "Floodlight Pylon / Flood Mast",
+      "role": "tower",
+      "base": 0,
+      "levelId": "level-1",
+      "provenance": "proposed",
+      "assemblyId": "prog.floods",
+      "instances": [
+        {
+          "id": "prog.floods.pylon-1",
+          "at": [
+            45.704623709189875,
+            35.708365568888176,
+            0
+          ],
+          "rotation": 38,
+          "scale": 1
+        },
+        {
+          "id": "prog.floods.pylon-2",
+          "at": [
+            -35.70836556888818,
+            45.704623709189875,
+            0
+          ],
+          "rotation": 128,
+          "scale": 1
+        },
+        {
+          "id": "prog.floods.pylon-3",
+          "at": [
+            -45.70462370918989,
+            -35.708365568888155,
+            0
+          ],
+          "rotation": 218,
+          "scale": 1
+        },
+        {
+          "id": "prog.floods.pylon-4",
+          "at": [
+            35.70836556888819,
+            -45.70462370918986,
+            0
+          ],
+          "rotation": 308,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -0.5,
+          -0.5
+        ],
+        [
+          0.5,
+          -0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ],
+      "height": 29,
+      "taper": 0.45
+    },
+    {
+      "id": "prog.floods.bank",
+      "label": "Floodlight Pylon / Floodlight Bank",
+      "role": "fixture",
+      "base": 28,
+      "provenance": "proposed",
+      "assemblyId": "prog.floods",
+      "instances": [
+        {
+          "id": "prog.floods.bank-1",
+          "at": [
+            45.704623709189875,
+            35.708365568888176,
+            0
+          ],
+          "rotation": 38,
+          "scale": 1
+        },
+        {
+          "id": "prog.floods.bank-2",
+          "at": [
+            -35.70836556888818,
+            45.704623709189875,
+            0
+          ],
+          "rotation": 128,
+          "scale": 1
+        },
+        {
+          "id": "prog.floods.bank-3",
+          "at": [
+            -45.70462370918989,
+            -35.708365568888155,
+            0
+          ],
+          "rotation": 218,
+          "scale": 1
+        },
+        {
+          "id": "prog.floods.bank-4",
+          "at": [
+            35.70836556888819,
+            -45.70462370918986,
+            0
+          ],
+          "rotation": 308,
+          "scale": 1
+        }
+      ],
+      "kind": "extrude",
+      "outline": [
+        [
+          -2.4,
+          -0.4
+        ],
+        [
+          2.4,
+          -0.4
+        ],
+        [
+          2.4,
+          0.4
+        ],
+        [
+          -2.4,
+          0.4
+        ]
+      ],
+      "height": 1.8
+    },
+    {
+      "id": "component-1",
+      "label": "North Lower Stand",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        0,
+        23
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "seating",
+        "width": 58,
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-2",
+      "label": "South Lower Stand",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        0,
+        -23
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "seating",
+        "width": 58,
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-3",
+      "label": "East Lower Stand",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        35,
+        0
+      ],
+      "rotation": 270,
+      "component": {
+        "type": "seating",
+        "width": 34,
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-4",
+      "label": "West Lower Stand",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        -35,
+        0
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "seating",
+        "width": 34,
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-5",
+      "label": "NE Corner Bowl L1",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        29,
+        17
+      ],
+      "rotation": 315,
+      "component": {
+        "type": "seating",
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 6,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-6",
+      "label": "NW Corner Bowl L1",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        -29,
+        17
+      ],
+      "rotation": 45,
+      "component": {
+        "type": "seating",
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 6,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-7",
+      "label": "SW Corner Bowl L1",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        -29,
+        -17
+      ],
+      "rotation": 135,
+      "component": {
+        "type": "seating",
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 6,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-8",
+      "label": "SE Corner Bowl L1",
+      "role": "seating",
+      "base": 0.35,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        29,
+        -17
+      ],
+      "rotation": 225,
+      "component": {
+        "type": "seating",
+        "rows": 8,
+        "rowSpacing": 0.85,
+        "stepHeight": 0.44,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 6,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-9",
+      "label": "North Upper Tier",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        0,
+        27.8
+      ],
+      "rotation": 0,
+      "component": {
+        "type": "seating",
+        "width": 58,
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-10",
+      "label": "South Upper Tier",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        0,
+        -27.8
+      ],
+      "rotation": 180,
+      "component": {
+        "type": "seating",
+        "width": 58,
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-11",
+      "label": "East Upper Tier",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        40,
+        0
+      ],
+      "rotation": 270,
+      "component": {
+        "type": "seating",
+        "width": 34,
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-12",
+      "label": "West Upper Tier",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        -40,
+        0
+      ],
+      "rotation": 90,
+      "component": {
+        "type": "seating",
+        "width": 34,
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1.4
+      }
+    },
+    {
+      "id": "component-13",
+      "label": "NE Upper Corner",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        29,
+        17
+      ],
+      "rotation": 315,
+      "component": {
+        "type": "seating",
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 10.8,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-14",
+      "label": "NW Upper Corner",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        -29,
+        17
+      ],
+      "rotation": 45,
+      "component": {
+        "type": "seating",
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 10.8,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-15",
+      "label": "SW Upper Corner",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        -29,
+        -17
+      ],
+      "rotation": 135,
+      "component": {
+        "type": "seating",
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 10.8,
+        "sweep": 88
+      }
+    },
+    {
+      "id": "component-16",
+      "label": "SE Upper Corner",
+      "role": "seating",
+      "base": 5.2,
+      "provenance": "proposed",
+      "assemblyId": "assembly-2",
+      "kind": "component",
+      "center": [
+        29,
+        -17
+      ],
+      "rotation": 225,
+      "component": {
+        "type": "seating",
+        "rows": 6,
+        "rowSpacing": 0.88,
+        "stepHeight": 0.56,
+        "seatSpacing": 0.65,
+        "seatWidth": 0.49,
+        "seatDepth": 0.46,
+        "seatHeight": 0.86,
+        "thickness": 0.22,
+        "aisleWidth": 1,
+        "ring": 10.8,
+        "sweep": 88
+      }
+    }
+  ],
+  "design": {
+    "typology": "stadium",
+    "composition": "radial",
+    "primary": "Concourse Podium",
+    "styles": [
+      "contemporary",
+      "high-tech"
+    ],
+    "principles": [
+      "radial-organisation",
+      "datum",
+      "rhythm"
+    ],
+    "intent": "Two-tier continuous stadium bowl enclosing a marked football pitch under 24 cantilevered radial trusses and floodlight masts.",
+    "precedents": [
+      {
+        "id": "munich-olympic-stadium",
+        "name": "Olympiastadion Munich",
+        "wikidata": "Q131610"
+      },
+      {
+        "id": "lotus-temple",
+        "name": "Lotus Temple",
+        "wikidata": "Q940843"
+      },
+      {
+        "id": "30-st-mary-axe",
+        "name": "30 St Mary Axe",
+        "wikidata": "Q191161"
+      }
+    ]
+  },
+  "facade": {
+    "provenance": "proposed"
+  },
+  "assemblies": [
+    {
+      "id": "assembly-1",
+      "label": "Concourse Podium",
+      "role": "primary-mass"
+    },
+    {
+      "id": "assembly-2",
+      "label": "Seating Bowl",
+      "role": "secondary-mass"
+    },
+    {
+      "id": "assembly-3",
+      "label": "Roof Ring",
+      "role": "roof-system"
+    },
+    {
+      "id": "assembly-4",
+      "label": "Pitch & Plaza",
+      "role": "landscape"
+    },
+    {
+      "id": "prog.northtr",
+      "label": "Grandstand Portal Truss",
+      "parentId": "assembly-3",
+      "role": "roof-system"
+    },
+    {
+      "id": "prog.southtr",
+      "label": "Grandstand Portal Truss",
+      "parentId": "assembly-3",
+      "role": "roof-system"
+    },
+    {
+      "id": "prog.easttr",
+      "label": "Grandstand Portal Truss",
+      "parentId": "assembly-3",
+      "role": "roof-system"
+    },
+    {
+      "id": "prog.westtr",
+      "label": "Grandstand Portal Truss",
+      "parentId": "assembly-3",
+      "role": "roof-system"
+    },
+    {
+      "id": "prog.floods",
+      "label": "Floodlight Pylon",
+      "parentId": "assembly-3",
+      "role": "vertical-element"
+    }
+  ],
+  "ceiling": false,
+  "roof": {
+    "kind": "none",
+    "pitchDeg": 0,
+    "outline": [
+      [
+        -44,
+        -36
+      ],
+      [
+        44,
+        -36
+      ],
+      [
+        52,
+        -28
+      ],
+      [
+        52,
+        28
+      ],
+      [
+        44,
+        36
+      ],
+      [
+        -44,
+        36
+      ],
+      [
+        -52,
+        28
+      ],
+      [
+        -52,
+        -28
+      ]
+    ]
+  },
+  "materials": {
+    "floor": "#c9c4ba",
+    "walls": "#d5cfc4",
+    "ceiling": "#ece8df",
+    "roof": "#5b646e"
+  },
+  "basis": {
+    "kind": "proportional",
+    "note": "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates."
+  },
+  "levels": [
+    {
+      "id": "level-1",
+      "name": "Concourse Deck",
+      "base": 0,
+      "height": 5
+    },
+    {
+      "id": "level-2",
+      "name": "Club Concourse Ring",
+      "base": 5,
+      "height": 4
+    }
+  ],
+  "slabs": [
+    {
+      "id": "level-1-slab",
+      "spaceId": "level-1-slab",
+      "label": "Concourse Deck floor plate",
+      "outline": [
+        [
+          -44,
+          -36
+        ],
+        [
+          44,
+          -36
+        ],
+        [
+          52,
+          -28
+        ],
+        [
+          52,
+          28
+        ],
+        [
+          44,
+          36
+        ],
+        [
+          -44,
+          36
+        ],
+        [
+          -52,
+          28
+        ],
+        [
+          -52,
+          -28
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -35,
+            -23
+          ],
+          [
+            35,
+            -23
+          ],
+          [
+            35,
+            23
+          ],
+          [
+            -35,
+            23
+          ]
+        ]
+      ],
+      "base": 0,
+      "thickness": 0.4,
+      "provenance": "proposed",
+      "levelId": "level-1"
+    },
+    {
+      "id": "level-2-slab",
+      "spaceId": "level-2-slab",
+      "label": "Club Concourse Ring floor plate and terrace",
+      "outline": [
+        [
+          -44,
+          -36
+        ],
+        [
+          44,
+          -36
+        ],
+        [
+          52,
+          -28
+        ],
+        [
+          52,
+          28
+        ],
+        [
+          44,
+          36
+        ],
+        [
+          -44,
+          36
+        ],
+        [
+          -52,
+          28
+        ],
+        [
+          -52,
+          -28
+        ]
+      ],
+      "holes": [
+        [
+          [
+            -38,
+            -26
+          ],
+          [
+            38,
+            -26
+          ],
+          [
+            38,
+            26
+          ],
+          [
+            -38,
+            26
+          ]
+        ],
+        [
+          [
+            38.6,
+            -1.6
+          ],
+          [
+            41.4,
+            -1.6
+          ],
+          [
+            41.4,
+            1.6
+          ],
+          [
+            38.6,
+            1.6
+          ]
+        ],
+        [
+          [
+            -41.4,
+            -1.6
+          ],
+          [
+            -38.6,
+            -1.6
+          ],
+          [
+            -38.6,
+            1.6
+          ],
+          [
+            -41.4,
+            1.6
+          ]
+        ],
+        [
+          [
+            -1.6,
+            28.6
+          ],
+          [
+            1.6,
+            28.6
+          ],
+          [
+            1.6,
+            31.4
+          ],
+          [
+            -1.6,
+            31.4
+          ]
+        ],
+        [
+          [
+            -1.6,
+            -31.4
+          ],
+          [
+            1.6,
+            -31.4
+          ],
+          [
+            1.6,
+            -28.6
+          ],
+          [
+            -1.6,
+            -28.6
+          ]
+        ]
+      ],
+      "base": 5,
+      "thickness": 0.35,
+      "provenance": "proposed",
+      "levelId": "level-2"
+    }
+  ],
+  "stairs": [
+    {
+      "id": "stair-1",
+      "label": "Concourse radial stair 1",
+      "path": [
+        [
+          40,
+          -12
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "width": 2.2,
+      "base": 0,
+      "top": 5,
+      "provenance": "proposed",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    },
+    {
+      "id": "stair-2",
+      "label": "Concourse radial stair 2",
+      "path": [
+        [
+          -40,
+          12
+        ],
+        [
+          -40,
+          0
+        ]
+      ],
+      "width": 2.2,
+      "base": 0,
+      "top": 5,
+      "provenance": "proposed",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    },
+    {
+      "id": "stair-3",
+      "label": "Concourse radial stair 3",
+      "path": [
+        [
+          -12,
+          30
+        ],
+        [
+          0,
+          30
+        ]
+      ],
+      "width": 2.2,
+      "base": 0,
+      "top": 5,
+      "provenance": "proposed",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    },
+    {
+      "id": "stair-4",
+      "label": "Concourse radial stair 4",
+      "path": [
+        [
+          12,
+          -30
+        ],
+        [
+          0,
+          -30
+        ]
+      ],
+      "width": 2.2,
+      "base": 0,
+      "top": 5,
+      "provenance": "proposed",
+      "fromLevelId": "level-1",
+      "toLevelId": "level-2"
+    }
+  ],
+  "pergolas": [],
+  "columns": [],
+  "facades": [],
+  "elementMaterials": [
+    {
+      "elementId": "form-1",
+      "material": "stone",
+      "color": "#c9c2b5"
+    },
+    {
+      "elementId": "form-2",
+      "material": "sandstone",
+      "color": "#44723f"
+    },
+    {
+      "elementId": "form-3",
+      "material": "plaster",
+      "color": "#f6f5f0"
+    },
+    {
+      "elementId": "form-4",
+      "material": "plaster",
+      "color": "#f6f5f0"
+    },
+    {
+      "elementId": "form-5",
+      "material": "plaster",
+      "color": "#f6f5f0"
+    },
+    {
+      "elementId": "form-6",
+      "material": "plaster",
+      "color": "#f6f5f0"
+    },
+    {
+      "elementId": "form-7",
+      "material": "plaster",
+      "color": "#f6f5f0"
+    },
+    {
+      "elementId": "form-8",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-9",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-10",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "form-11",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.northtr.pier",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "prog.northtr.chord",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.southtr.pier",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "prog.southtr.chord",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.easttr.pier",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "prog.easttr.chord",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.westtr.pier",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "prog.westtr.chord",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.floods.pylon",
+      "material": "metal",
+      "color": "#8d8a84"
+    },
+    {
+      "elementId": "prog.floods.bank",
+      "material": "plaster",
+      "color": "#eef3f8"
+    },
+    {
+      "elementId": "component-1",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-2",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-3",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-4",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-5",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-6",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-7",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-8",
+      "material": "concrete",
+      "color": "#9a9a9a"
+    },
+    {
+      "elementId": "component-9",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-10",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-11",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-12",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-13",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-14",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-15",
+      "material": "terracotta",
+      "color": "#b8643f"
+    },
+    {
+      "elementId": "component-16",
+      "material": "terracotta",
+      "color": "#b8643f"
+    }
+  ],
+  "sourceLinks": [],
+  "uncertainty": [
+    {
+      "elementId": "level-1-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-1-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-5-opening-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-wall-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-1-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-wall-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "level-2-slab",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "stair-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-10",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "form-11",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.northtr.pier",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.northtr.chord",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.southtr.pier",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.southtr.chord",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.easttr.pier",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.easttr.chord",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.westtr.pier",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.westtr.chord",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.floods.pylon",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "prog.floods.bank",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-1",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-2",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-3",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-4",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-5",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-6",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-7",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-8",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-9",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-10",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-11",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-12",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-13",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-14",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-15",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    },
+    {
+      "elementId": "component-16",
+      "level": "high",
+      "reason": "Proposed from the architectural context; no direct reference was identified."
+    }
+  ],
+  "programs": {
+    "definitions": [
+      {
+        "key": "nsframe",
+        "label": "Grandstand Portal Truss",
+        "role": "roof-system",
+        "forms": [
+          {
+            "key": "pier",
+            "form": {
+              "label": "Grandstand Mast Pier",
+              "kind": "extrude",
+              "role": "truss",
+              "height": 17.8,
+              "outline": [
+                [
+                  -0.55,
+                  -0.55
+                ],
+                [
+                  0.55,
+                  -0.55
+                ],
+                [
+                  0.55,
+                  0.55
+                ],
+                [
+                  -0.55,
+                  0.55
+                ]
+              ],
+              "finish": {
+                "material": "concrete"
+              }
+            }
+          },
+          {
+            "key": "chord",
+            "form": {
+              "label": "Cantilever Steel Beam",
+              "kind": "sweep",
+              "role": "truss",
+              "offset": 17.4,
+              "curve": "polyline",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  17
+                ]
+              ],
+              "elevations": [
+                0,
+                1.8
+              ],
+              "width": 0.45,
+              "height": 1.1,
+              "endHeight": 0.45,
+              "finish": {
+                "material": "metal"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "key": "floodmast",
+        "label": "Floodlight Pylon",
+        "role": "vertical-element",
+        "forms": [
+          {
+            "key": "pylon",
+            "form": {
+              "label": "Flood Mast",
+              "kind": "extrude",
+              "role": "tower",
+              "height": 29,
+              "taper": 0.45,
+              "outline": [
+                [
+                  -0.5,
+                  -0.5
+                ],
+                [
+                  0.5,
+                  -0.5
+                ],
+                [
+                  0.5,
+                  0.5
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "finish": {
+                "material": "metal"
+              }
+            }
+          },
+          {
+            "key": "bank",
+            "form": {
+              "label": "Floodlight Bank",
+              "kind": "extrude",
+              "role": "fixture",
+              "offset": 28,
+              "height": 1.8,
+              "outline": [
+                [
+                  -2.4,
+                  -0.4
+                ],
+                [
+                  2.4,
+                  -0.4
+                ],
+                [
+                  2.4,
+                  0.4
+                ],
+                [
+                  -2.4,
+                  0.4
+                ]
+              ],
+              "finish": {
+                "material": "plaster",
+                "color": "#eef3f8"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "instances": [
+      {
+        "key": "northtr",
+        "definition": "nsframe",
+        "at": [
+          -36,
+          36.8
+        ],
+        "offset": 0,
+        "rotation": 180,
+        "instanced": true,
+        "linear": {
+          "count": 7,
+          "step": [
+            12,
+            0
+          ]
+        },
+        "level": 0,
+        "assembly": "Roof Ring"
+      },
+      {
+        "key": "southtr",
+        "definition": "nsframe",
+        "at": [
+          -36,
+          -36.8
+        ],
+        "offset": 0,
+        "rotation": 0,
+        "instanced": true,
+        "linear": {
+          "count": 7,
+          "step": [
+            12,
+            0
+          ]
+        },
+        "level": 0,
+        "assembly": "Roof Ring"
+      },
+      {
+        "key": "easttr",
+        "definition": "nsframe",
+        "at": [
+          52.8,
+          -22
+        ],
+        "offset": 0,
+        "rotation": 90,
+        "instanced": true,
+        "linear": {
+          "count": 5,
+          "step": [
+            0,
+            11
+          ]
+        },
+        "level": 0,
+        "assembly": "Roof Ring"
+      },
+      {
+        "key": "westtr",
+        "definition": "nsframe",
+        "at": [
+          -52.8,
+          -22
+        ],
+        "offset": 0,
+        "rotation": -90,
+        "instanced": true,
+        "linear": {
+          "count": 5,
+          "step": [
+            0,
+            11
+          ]
+        },
+        "level": 0,
+        "assembly": "Roof Ring"
+      },
+      {
+        "key": "floods",
+        "definition": "floodmast",
+        "at": [
+          0,
+          0
+        ],
+        "offset": 0,
+        "rotation": 38,
+        "instanced": true,
+        "radial": {
+          "count": 4,
+          "radius": 58,
+          "step": 90
+        },
+        "level": 0,
+        "assembly": "Roof Ring"
+      }
+    ]
+  }
+}

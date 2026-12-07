@@ -6,29 +6,46 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { createReferenceCamera, defaultOrientation, interiorStation, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { buildLighting, renderQuality } from "@/lib/geometry/lighting";
-import { buildReferenceScene } from "@/lib/geometry/reference-scene";
+import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
+import { pointInPolygon } from "@/lib/geometry/validate";
+import { isFurnitureForm } from "@/lib/geometry/form-schema";
 import { decodeHdrEnvironment, ENVIRONMENT_INTENSITY, ENVIRONMENTS, type EnvironmentName } from "@/lib/geometry/hdr-environment";
 import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
 import { compileConstruction } from "@/lib/vision/construction";
 import { applyOperations, type ModelOperation } from "@/lib/model/operations";
 import { exportModelGlb } from "@/features/vision/export/model";
 import { drawingSetPdf } from "@/features/vision/sheets/drawing-set";
+import { modelEvolutionSeriesSvg, modelSketchSvg } from "@/features/vision/sheets/vector-sketch";
 import type { Geometry } from "@/lib/vision/schemas";
 import { benchmarks as historical } from "../fixtures/architecture/benchmarks";
 import { completionBenchmarks } from "../fixtures/architecture/completion";
 import { compositionBenchmarks } from "../fixtures/architecture/composition";
+import { compositionExploration } from "../fixtures/architecture/composition-exploration";
+import { exteriorFinalGate } from "../fixtures/architecture/exterior-final-gate";
 import { stressBenchmarks } from "../fixtures/architecture/stress";
 import { heldOutGeneralisationCases } from "../fixtures/architecture/generalisation";
 import { furnishedResidence, furnishedLibrary } from "../fixtures/architecture/furnished";
+import { courthouseStudy, developedStudy } from "../fixtures/architecture/developed-studies";
+import { inspectModel } from "@/lib/architecture/inspect";
+import { aatFor, CONCEPTS } from "@/lib/architecture/knowledge";
+import { EXTERIOR_ACCEPTANCE_STUDIES, exteriorAcceptancePlan } from "../fixtures/architecture/exterior-acceptance";
 
-const benchmarks = [
+const sourceBenchmarks = [
   ...historical,
   ...completionBenchmarks,
   ...compositionBenchmarks,
-  furnishedResidence, furnishedLibrary,
+  ...compositionExploration,
+  ...exteriorFinalGate,
+  furnishedResidence, furnishedLibrary, courthouseStudy,
   ...stressBenchmarks.map((b) => ({ id: b.id, name: b.label, sources: 0, plan: b.plan })),
   ...heldOutGeneralisationCases.map((b) => ({ id: b.id, name: b.label, sources: 0, plan: b.plan })),
 ];
+const exteriorAcceptanceBenchmarks = EXTERIOR_ACCEPTANCE_STUDIES.map(({ id, name, sourceId }) => {
+  const source = sourceBenchmarks.find((item) => item.id === sourceId);
+  if (!source) throw new Error(`Exterior acceptance study ${id} has no offline source benchmark ${sourceId}.`);
+  return { id, name, sources: source.sources, plan: exteriorAcceptancePlan(id, source.plan) };
+});
+const benchmarks = [...sourceBenchmarks, ...exteriorAcceptanceBenchmarks];
 
 // Offline render harness: the product's own scene, lighting and camera code on benchmark models, so geometry
 // can be inspected without the app, an account or any network. Not shipped.
@@ -71,7 +88,7 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   const quality = renderQuality(mobile
     ? { width: 390, devicePixelRatio: 3, coarsePointer: true, cores: 6, memoryGb: 4 }
     : { width: 1440, devicePixelRatio: 1, coarsePointer: false, cores: 8, memoryGb: 8 });
-  const { object, roof, ceiling, ready, materials, textures } = buildReferenceScene(model, {
+  const { object, roof, ceiling, ready, materials, textures, releaseAssets } = buildReferenceScene(model, {
     textures: quality.textures, relief: quality.relief, detail, library: presentation === "realistic" ? LIBRARY : undefined,
   });
   await ready();
@@ -91,6 +108,7 @@ async function stage(model: Geometry, presentation: ModelPresentation, detail: 1
   ground.receiveShadow = true;
   scene.add(ground);
   return { scene, bounds, roof, ceiling, object, dispose() {
+    releaseAssets();
     const geometries = new Set<THREE.BufferGeometry>();
     const usedMaterials = new Set(materials);
     scene.traverse((node) => {
@@ -203,11 +221,15 @@ function frontWall(model: Geometry) {
 }
 
 type Shot = { label: string; presentation: ModelPresentation; camera: (model: Geometry, bounds: THREE.Box3, aspect: number) => THREE.Camera };
-const close = (along: number, side: number, frame: number, lift = 0.45): Shot["camera"] => (model, bounds, aspect) => {
+const close = (along: number, side: number, frame: number, lift = 0.45, focusEntrance = false): Shot["camera"] => (model, bounds, aspect) => {
   const wall = frontWall(model)!;
   const [ax, ay] = wall.a, [bx, by] = wall.b;
   const left = ax <= bx ? [ax, ay] : [bx, by], right = ax <= bx ? [bx, by] : [ax, ay];
-  const x = left[0] + (right[0] - left[0]) * along, y = left[1] + (right[1] - left[1]) * along;
+  const doors = focusEntrance ? model.openings.filter(({ wallId, kind }) => wallId === wall.id && kind !== "window") : [];
+  const door = doors.toSorted((a, b) => b.width - a.width)[0];
+  const t = door ? (door.offset + door.width / 2) / Math.hypot(bx - ax, by - ay) : along;
+  const x = door ? ax + (bx - ax) * t : left[0] + (right[0] - left[0]) * t;
+  const y = door ? ay + (by - ay) * t : left[1] + (right[1] - left[1]) * t;
   const height = Math.min(wall.height, 14);
   const target = new THREE.Vector3(x, height * lift, -y + wall.thickness / 2);
   const camera = new THREE.PerspectiveCamera(38, aspect, 0.1, 4000);
@@ -251,11 +273,24 @@ const ELEVATION_SHOTS: Shot[] = [
 ];
 const SHOT_SETS = { detail: DETAIL_SHOTS, elevations: ELEVATION_SHOTS };
 
-function compiled(id: string) {
+function compiled(id: string, developed = false) {
   const benchmark = benchmarks.find((item) => item.id === id);
   if (!benchmark) throw new Error(`No benchmark ${id}`);
-  const result = compileConstruction(benchmark.plan, benchmark.sources);
+  const result = compileConstruction(developed ? developedStudy(id, benchmark.plan) : benchmark.plan, benchmark.sources);
   if (!result.geometry) throw new Error(result.issues.join("; "));
+  const baseline = result.geometry;
+  const operations = exteriorFinalGate.find((entry) => entry.id === id)?.operations;
+  if (operations) {
+    let model = baseline;
+    const states = [{ model, title: "Baseline construction plan" }];
+    for (const operation of operations) {
+      const developed = applyOperations(model, [operation], { provenance: "proposed" });
+      if (!developed.ok) throw new Error(developed.refusals.map(({ message }) => message).join("; "));
+      model = developed.model;
+      states.push({ model, title: developed.applied[0].summary });
+    }
+    return { benchmark, result: { ...result, geometry: model }, states, operations };
+  }
   return { benchmark, result };
 }
 
@@ -433,11 +468,11 @@ function architectural(bounds: THREE.Box3, aspect: number, azimuth: number, heig
   return camera;
 }
 
-type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section" | "roof-off";
+type Hero = "perspective" | "eye" | "detail" | "entrance" | "front" | "rear" | "left" | "right" | "aerial" | "interior" | "section" | "roof-off" | "plan" | "final";
 /** One full-size presentation image with ambient occlusion: the student's render, not a contact-sheet cell. */
-async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500, mobile = false) {
+async function hero(id: string, kind: Hero, presentation: ModelPresentation, width = 2400, height = 1500, mobile = false, developed = false) {
   const start = performance.now();
-  const { result } = compiled(id);
+  const { result } = compiled(id, developed);
   const model = result.geometry!;
   const { scene, bounds, roof, ceiling, object, dispose } = await stage(model, presentation, mobile ? 3 : 4, mobile);
   const size = bounds.getSize(new THREE.Vector3());
@@ -452,24 +487,34 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
       }
     });
   }
-  if (kind === "section") {
+  if (kind === "section" || kind === "plan") {
+    if (developed) scene.background = new THREE.Color("#e7e9e7");
     renderer.localClippingEnabled = true;
-    const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), centre.z);
+    const floor = model.levels?.[0]?.base ?? 0;
+    const plane = kind === "plan" ? new THREE.Plane(new THREE.Vector3(0, -1, 0), floor + 1.52)
+      : new THREE.Plane(new THREE.Vector3(0, 0, -1), centre.z);
+    renderer.clippingPlanes = [plane];
     scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
+      if (obj instanceof THREE.Mesh) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) if (mat) { mat.clippingPlanes = [plane]; mat.side = THREE.DoubleSide; }
+        for (const mat of mats) if (mat) { mat.clippingPlanes = [plane]; mat.clipShadows = true; mat.side = THREE.DoubleSide; }
       }
     });
+    if (developed) {
+      const cut = new THREE.Mesh(buildSectionFaces(object, plane, 0.001), new THREE.MeshBasicMaterial({ color: "#584f49", side: THREE.DoubleSide }));
+      scene.add(cut);
+    }
   }
-  const camera = kind === "front" || kind === "rear" || kind === "left" || kind === "right" || kind === "aerial" || kind === "interior"
+  const camera = kind === "plan" ? reference("top")(model, bounds, width / height)
+    : kind === "front" || kind === "rear" || kind === "left" || kind === "right" || kind === "aerial" || kind === "interior"
     ? reference(kind)(model, bounds, width / height)
     : kind === "roof-off" ? architectural(bounds, width / height, 38, Math.min(size.y * 1.15 + 14, 65), span * 1.05 + size.y * 0.5)
     : kind === "section" ? architectural(bounds, width / height, 18, Math.min(size.y * 0.42, 32), span * 1.1 + size.y * 0.5)
     : kind === "perspective" ? architectural(bounds, width / height, 38, Math.min(size.y * 0.45, 40), span * 1.15 + size.y * 0.6)
+    : kind === "final" ? architectural(bounds, width / height, 31, Math.min(size.y * 0.32, 34), span * 1.1 + size.y * 0.58, 1.05)
     : kind === "eye" ? architectural(bounds, width / height, 24, 1.6, span * 0.95 + size.y * 0.35, 1.06)
       : kind === "entrance" ? close(0.5, 0.05, 16, 0.35)(model, bounds, width / height)
-        : close(0.22, 0.25, 7, 0.42)(model, bounds, width / height);
+        : close(0.22, 0.25, 7, 0.42, developed)(model, bounds, width / height);
   let canvas: HTMLCanvasElement;
   if (mobile) {
     renderer.setSize(width, height, false);
@@ -479,21 +524,24 @@ async function hero(id: string, kind: Hero, presentation: ModelPresentation, wid
     canvas = shootScene(scene, camera, presentation, width, height);
   }
   renderer.localClippingEnabled = false;
+  renderer.clippingPlanes = [];
   let triangles = 0;
+  let licensedMeshes = 0;
   object.traverseVisible((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     const vertices = node.geometry.index?.count ?? node.geometry.getAttribute("position").count;
     triangles += vertices / 3 * (node instanceof THREE.InstancedMesh ? node.count : 1);
+    if (node.userData.asset) licensedMeshes += node instanceof THREE.InstancedMesh ? node.count : 1;
   });
   const image = canvas.toDataURL("image/jpeg", 0.9);
   dispose();
-  return { image, milliseconds: Math.round(performance.now() - start), width, height, triangles, mobile };
+  return { image, milliseconds: Math.round(performance.now() - start), width, height, triangles, licensedMeshes, mobile };
 }
 
-async function drawings(id: string, perspectives: boolean) {
-  const { benchmark, result } = compiled(id);
+async function drawings(id: string, perspectives: boolean, exteriorStudies = false) {
+  const { benchmark, result } = compiled(id, exteriorStudies);
   const blob = await drawingSetPdf(result.geometry!, benchmark.name, "A3", "landscape", new AbortController().signal,
-    { style: "furnished", perspectives });
+    { style: exteriorStudies ? "technical" : "furnished", perspectives, exteriorStudies });
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -502,4 +550,28 @@ async function drawings(id: string, perspectives: boolean) {
   });
 }
 
-Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb, studioHero: hero, studioDrawings: drawings });
+function audit(id: string) {
+  const { result } = compiled(id, true);
+  const model = result.geometry!;
+  const furniture = (model.forms ?? []).filter(isFurnitureForm);
+  return { walls: model.walls.length, openings: model.openings.length, slabs: model.slabs?.length, stairs: model.stairs?.length,
+    levels: model.levels?.map(({ name, base, height }) => ({ name, base, height })), forms: model.forms?.length,
+    rooms: model.rooms?.map(({ label, levelId, outline }) => ({ label, levelId, furniture:
+      furniture.filter((form) => form.levelId === levelId && outline && pointInPolygon(form.center, outline)).map(({ center, rotation, component }) => ({ center, rotation, component })) })),
+    station: interiorStation(model), issues: result.issues };
+}
+
+Object.assign(window, { studioDetailSheet: detailSheet, studioEditSheet: editSheet, studioGlb: glb, studioHero: hero, studioDrawings: drawings,
+  studioKnowledgeCoverage: () => CONCEPTS.map(({ id, term, category, geometry, synonyms, related, relations, sources, parameters, placement, check, limits }) => ({
+    id, term, category, synonyms, related, relations, sources, parameters, geometry, placement, check, limits,
+    path: geometry?.kind ?? "advisory", aat: aatFor(id)?.aat,
+  })),
+  studioEditableEvidence: (id: string) => {
+    const { benchmark, result, states, operations } = compiled(id, true);
+    return { model: result.geometry!, svg: modelSketchSvg(result.geometry!, benchmark.name, "human-eye"),
+      ...(states ? { operations, evolution: modelEvolutionSeriesSvg(states) } : {}) };
+  },
+  studioExteriorInspection: (id: string) => inspectModel(compiled(id, true).result.geometry!),
+  studioExteriorFrame: (id: string, kind: Hero) => hero(id, kind, "realistic", 960, 600, false, true),
+  studioDevelopedAudit: audit, studioDevelopedFrame: (id: string, kind: Hero) =>
+    hero(id, kind, "realistic", kind === "final" ? 1680 : 840, kind === "final" ? 1050 : 525, false, true) });

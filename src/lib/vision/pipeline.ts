@@ -37,7 +37,7 @@ export function compileAndInspectConstruction(
   facts: SpecFact[] = [],
   options: { reference?: SketchModel; aspect?: number; maxIterations?: number; spatialProgram?: SpatialProgram } = {},
 ): ConstructionPipelineResult {
-  const compiled = compileConstruction(plan, sourceCount, facts);
+  const compiled = compileConstruction(plan, sourceCount, facts, options.spatialProgram);
   if (!compiled.geometry) {
     return { ok: false, geometry: null, inspection: null, issues: compiled.issues, appliedFixes: [] };
   }

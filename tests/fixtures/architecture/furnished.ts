@@ -29,5 +29,5 @@ export const furnishedLibrary = study(completionBenchmarks.find(({ id }) => id =
   { type: "furniture", shape: "bookshelf", label: "South stacks", level: 0, at: [6, 16.2], width: 2.1, depth: 0.48, height: 2.05, count: 4 },
   { type: "furniture", shape: "bookshelf", label: "Perimeter shelving", level: 0, at: [1, 20.3], rotation: 90, width: 1.7, depth: 0.43, height: 2.05, count: 3 },
   { type: "furniture", shape: "table-group", label: "Quiet reading desks", level: 0, at: [6.7, 21], width: 1.8, depth: 0.9, height: 0.75, count: 3 },
-  { type: "landscape", shape: "tree", label: "Street trees", level: 0, at: [5, -3.0], width: 2.8, radius: 1.4, height: 4.8, count: 2 },
+  { type: "landscape", shape: "tree", label: "Street trees", level: 0, at: [3.5, -3.0], width: 2.8, radius: 1.4, height: 4.8, count: 2 },
 ]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Analysis, type Element } from "@/lib/vision/schemas";
+import { Analysis, AnalysisProviderSchema, type Element } from "@/lib/vision/schemas";
 import { manualDesignSpec } from "@/lib/vision/compiler";
 import { applySketchModel, buildSketchModel, convertShape, describeShape, sketchConstraints, sketchSvg } from "@/lib/vision/sketch-model";
 import { toGeminiSchema } from "@/lib/gemini/policy";
@@ -90,7 +90,7 @@ describe("sketch model", () => {
 });
 
 it("gives Gemini a schema for outlines it accepts", () => {
-  const schema = JSON.stringify(toGeminiSchema(Analysis));
+  const schema = JSON.stringify(toGeminiSchema(AnalysisProviderSchema));
   expect(schema).not.toMatch(/prefixItems|additionalProperties|\$schema/);
   expect(schema).toContain('"nonArchitecturalMarks"');
   // The construction planner's decomposition and components reach the model as flat, Gemini-expressible fields.

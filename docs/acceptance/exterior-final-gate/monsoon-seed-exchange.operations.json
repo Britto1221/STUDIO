@@ -1,0 +1,66 @@
+[
+  {
+    "kind": "add_mass",
+    "id": "nursery",
+    "outline": [
+      [
+        16,
+        0
+      ],
+      [
+        24,
+        0
+      ],
+      [
+        24,
+        8
+      ],
+      [
+        16,
+        8
+      ]
+    ],
+    "detached": true,
+    "material": "brick",
+    "entryEdge": 0
+  },
+  {
+    "kind": "edit_mass",
+    "massId": "nursery",
+    "changes": {
+      "courtyard": {
+        "outline": [
+          [
+            18,
+            2
+          ],
+          [
+            22,
+            2
+          ],
+          [
+            22,
+            6
+          ],
+          [
+            18,
+            6
+          ]
+        ],
+        "glazed": true
+      },
+      "facadeEdges": [
+        {
+          "edge": 3,
+          "pattern": "paired"
+        }
+      ]
+    },
+    "transform": {
+      "translate": [
+        -0.55,
+        -0.2
+      ]
+    }
+  }
+]

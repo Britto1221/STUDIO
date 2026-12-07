@@ -263,12 +263,12 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
       add(materials.frame, [...outline, ...outlineOf({ ...cut, w: cut.w - 2 * f, springing: cut.springing }, y0 + (cut.kind === "window" ? f : 0)).reverse()], zr(-reveal - 0.05, -reveal + 0.03));
       if (cut.kind === "window" && cut.assembly !== "open") add(materials.frame, [[-cut.w / 2, y0], [cut.w / 2, y0], [cut.w / 2, y0 + f], [-cut.w / 2, y0 + f]], zr(-reveal - 0.05, -reveal + 0.03));
       if (cut.assembly === "solid") add(materials.leaf, outline, zr(-reveal - 0.05, -reveal + 0.0));
-      else if (cut.kind === "window" && facade.glazing === "lattice") {
+      else if (cut.kind === "window" && cut.assembly !== "open" && facade.glazing === "lattice") {
         const cell = clamp(cut.w / 7, 0.22, 0.45), margin = cell * 0.3;
         const holes = latticeHoles("star-cross", cell, cut.w, cut.top - y0).map((hole) => hole.map(([x, y]): P => [x, y + y0]))
           .filter((hole) => hole.every((pt) => insideWithMargin(pt, outline, margin)));
         add(materials.accent, outline, zr(-reveal - 0.06, -reveal + 0.02), 3, holes.slice(0, 600));
-      } else if (cut.kind === "window" || cut.assembly === "glazed") {
+      } else if (cut.assembly !== "open" && (cut.kind === "window" || cut.assembly === "glazed")) {
         pieces.add(materials.glass, prism(outline, cx, glassZ), id, { kind: "glass", lod: 2 });
         glazingBars(cut, cx, y0, id);
       }
@@ -342,7 +342,7 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
       const rows = Math.max(1, Math.round((rect - y0) / 1.0));
       for (let j = 1; j < rows; j++) transom(y0 + (rect - y0) * j / rows);
       if (cut.head !== "flat") transom(rect);
-    } else if (facade.glazing === "louvred") {
+    } else if (facade.glazing === "louvred" && cut.kind === "window") {
       const slat = 0.16;
       for (let y = y0 + slat; y < rect - 0.05; y += slat) {
         const geometry = block(-cut.w / 2, cut.w / 2, -0.012, 0.012, [-0.07, 0.07]);

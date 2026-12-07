@@ -1,0 +1,65 @@
+[
+  {
+    "id": "mosque-contemporary",
+    "inspection": {
+      "ok": true,
+      "findings": [],
+      "counts": {
+        "error": 0,
+        "issue": 0,
+        "note": 0
+      },
+      "dimensions": {
+        "width": 70,
+        "depth": 69.7,
+        "height": 36.5,
+        "storeys": 1,
+        "wallCount": 4,
+        "openingCount": 16,
+        "formCount": 30
+      }
+    },
+    "frames": [
+      {
+        "kind": "perspective",
+        "camera": "perspective",
+        "milliseconds": 11269,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "street-level",
+        "camera": "eye",
+        "milliseconds": 4969,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "aerial",
+        "camera": "aerial",
+        "milliseconds": 4913,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      },
+      {
+        "kind": "detail",
+        "camera": "detail",
+        "milliseconds": 7399,
+        "width": 960,
+        "height": 600,
+        "triangles": 67502,
+        "licensedMeshes": 0,
+        "mobile": false
+      }
+    ]
+  }
+]

@@ -7,6 +7,11 @@ export const sheetSizes = {
 
 export type SheetSize = keyof typeof sheetSizes;
 export type SheetOrientation = "portrait" | "landscape";
+export const SKETCH_VIEWS = {
+  "human-eye": "Exterior perspective", isometric: "Isometric", front: "Front elevation",
+  roof: "Roof plan", plan: "Ground floor plan", section: "Longitudinal section",
+} as const;
+export type SketchView = keyof typeof SKETCH_VIEWS;
 export const drawingStyles = {
   technical: "Technical monochrome",
   colour: "Coloured architectural",

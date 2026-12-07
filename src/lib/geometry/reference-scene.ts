@@ -11,6 +11,7 @@ import { buildFacadeWall, type FacadeDetail } from "./facade";
 import { facadeFor } from "./facade-schema";
 import { exteriorSide } from "./exterior-side";
 import { distanceToSegment } from "./validate";
+import { sceneAssets } from "./studio-assets";
 
 /** A colour darkened (factor < 1) or lightened (factor > 1), for accents in the same material. */
 function shade(hex: string, factor: number) {
@@ -29,6 +30,10 @@ const GLASS = "#cfe3ea";
  * articulation, 4 its fine detail (keystones, voussoirs, dentils, brackets, merlons, rustication, joints).
  */
 export type SceneDetail = 1 | 2 | 3 | 4;
+export const SCENE_DETAILS: Record<SceneDetail, string> = {
+  1: "Conceptual massing", 2: "Functional architectural layout",
+  3: "Developed architectural model", 4: "High-fidelity visualisation",
+};
 
 /**
  * Where components stand against a wall's face (portals, alcoves, porticoes, arcades), as zones in the wall's frame,
@@ -52,14 +57,15 @@ function occupiedZones(wall: Geometry["walls"][number], forms: NonNullable<Geome
   return zones;
 }
 
-export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail; /** Base URL of the photographed material library (public/materials). */ library?: string } = {}) {
+export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail; assets?: boolean; /** Base URL of the photographed material library (public/materials). */ library?: string } = {}) {
   const geometry = convertGeometry(input, "m");
   const object = new THREE.Group();
   const surfaces = surfaceFactory(options);
   const wallMaterial = surfaces.get("plaster", geometry.materials.walls);
   const floorMaterial = surfaces.get("tile", geometry.materials.floor);
   const ceilingMaterial = surfaces.get("plaster", geometry.materials.ceiling);
-  const roofSurfaceKind: SurfaceKind = geometry.roof.kind === "flat" || geometry.roof.kind === "none" ? "concrete" : "roof";
+  const roofSurfaceKind: SurfaceKind = geometry.roof.material ? surfaceKind(geometry.roof.material, "roof")
+    : geometry.roof.kind === "flat" || geometry.roof.kind === "none" ? "concrete" : "roof";
   const roofMaterial = surfaces.get(roofSurfaceKind, geometry.materials.roof);
   const frameMaterial = surfaces.get("frame", FRAME);
   const glassMaterial = surfaces.get("glass", GLASS);
@@ -91,6 +97,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   };
 
   const detail = options.detail ?? 4;
+  const assets = sceneAssets(detail === 4 && (options.assets ?? Boolean(options.library)));
   const styles = geometry.design?.styles ?? [];
   const defaultFacade = geometry.facade || styles.length ? facadeFor(styles, geometry.facade ?? {}) : null;
   const levelBases = [...new Set(geometry.walls.map(({ base }) => Math.round((base ?? 0) * 100) / 100))].sort((a, b) => a - b);
@@ -110,9 +117,26 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     object.add(assembly);
 
     const surface = surfaceOf(wall.id);
-    const glazed = wall.glazed || surface.kind === "glass";
+    const glazed = detail >= 2 && (wall.glazed || surface.kind === "glass");
+    const wallOpenings = geometry.openings.filter(({ wallId }) => wallId === wall.id).sort((a, b) => a.offset - b.offset);
     const facade = wall.facade ? facadeFor(styles, { ...geometry.facade, ...wall.facade }) : defaultFacade;
-    const out = facade && detail >= 3 && !path.arc ? exteriorSide(wall, geometry) : 0;
+    const out = detail >= 3 && !path.arc ? exteriorSide(wall, geometry) : 0;
+    if (detail >= 3 && !glazed && !path.arc && geometry.rooms?.some((room) => room.wallIds?.includes(wall.id))) {
+      const trim = surfaces.get("timber", shade(geometry.materials.walls, 0.79));
+      const sides = out ? [-out] : [-1, 1];
+      let start = 0;
+      for (const opening of [...wallOpenings.filter(({ sill }) => sill < 0.10), { offset: length, width: 0 }]) {
+        const end = opening.offset;
+        if (end - start > 0.05) for (const side of sides) {
+          const strip = solid(new THREE.Mesh(new THREE.BoxGeometry(end - start - 0.03, 0.10, 0.019), trim), "skirting", wall.id);
+          strip.position.set((start + end) / 2, 0.055, side * (wall.thickness / 2 + 0.009));
+          strip.castShadow = false;
+          strip.userData.section = false;
+          assembly.add(strip);
+        }
+        start = opening.offset + opening.width;
+      }
+    }
     if (facade && out) {
       const base = wall.base ?? 0, top = base + wall.height;
       const above = geometry.walls.some((other) => Math.abs((other.base ?? 0) - top) < 0.05
@@ -120,7 +144,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       const color = own.get(wall.id)?.color ?? geometry.materials.walls;
       const meshes = buildFacadeWall({
         id: wall.id, length, height: wall.height, thickness: wall.thickness, glazed, out,
-        openings: geometry.openings.filter(({ wallId }) => wallId === wall.id),
+        openings: wallOpenings,
         storey: Math.max(0, levelBases.indexOf(Math.round(base * 100) / 100)), storeys: levelBases.length,
         top: !above, pitched: geometry.roof.kind === "gable" || geometry.roof.kind === "shed",
         occupied: occupiedZones(wall, geometry.forms ?? [], length, base),
@@ -196,9 +220,9 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       member((from + to) / 2, top - 0.03, to - from, 0.06, depth);
       member((from + to) / 2, bottom + 0.03, to - from, 0.06, depth);
     }
-    const openings = geometry.openings.filter(({ wallId }) => wallId === wall.id).sort((a, b) => a.offset - b.offset);
+    const openings = detail >= 2 ? wallOpenings : [];
     let start = 0;
-    for (const { offset, width, height, sill, kind, assembly: openingAssembly, recess } of openings) {
+    for (const { id, offset, width, height, sill, kind, assembly: openingAssembly, recess } of openings) {
       panel(start, offset, 0, wall.height);
       panel(offset, offset + width, 0, sill);
       panel(offset, offset + width, sill + height, wall.height);
@@ -212,6 +236,14 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       member(offset + width / 2, sill + height - frame / 2, width, frame, depth, inset);
       if (kind === "window") {
         member(offset + width / 2, sill + frame / 2, width, frame, depth, inset);
+        if (detail >= 3 && out && !glazed && sill > 0.08) {
+          const ledge = solid(new THREE.Mesh(new THREE.BoxGeometry(width + 0.06, 0.055, wall.thickness + 0.085),
+            surfaces.get("limestone", shade(geometry.materials.walls, 0.87))), "window-sill", wall.id);
+          ledge.position.set(offset + width / 2, sill + 0.014, out * 0.034);
+          ledge.userData.openingId = id;
+          ledge.userData.section = false;
+          assembly.add(ledge);
+        }
       }
       const filled = openingAssembly === "solid" || openingAssembly === "glazed" || (kind === "window" && openingAssembly !== "open");
       if (filled) pane(offset + frame, offset + width - frame, sill + (kind === "window" ? frame : 0.018),
@@ -255,7 +287,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     }
   }
 
-  for (const furniture of geometry.furniture) {
+  for (const furniture of detail >= 2 ? geometry.furniture : []) {
     const mesh = solid(new THREE.Mesh(new THREE.BoxGeometry(furniture.w, furniture.h, furniture.d), surfaces.get("timber", furniture.color)), "furniture", furniture.id);
     mesh.position.set(furniture.x, furniture.h / 2, -furniture.y);
     mesh.rotation.y = THREE.MathUtils.degToRad(furniture.rotation);
@@ -264,23 +296,32 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
 
   addBuildingParts(object, geometry, {
     ceiling: ceilingMaterial, wall: surfaces.get("concrete", geometry.materials.walls), roof: surfaces.get("timber", geometry.materials.roof),
+    trim: surfaces.get("metal", "#4f5253"),
   }, (slab) => {
     if (own.has(slab.id)) return surfaceOf(slab.id).material;
-    return slab.role === "roof" ? surfaces.get("concrete", geometry.materials.roof) : floorMaterial;
-  });
+    if (slab.role === "roof") return roofMaterial;
+    if (slab.role === "site") return surfaces.get("stone", geometry.materials.floor);
+    if (geometry.rooms?.some((room) => room.slabId === slab.id && /living|bedroom|reading|library|classroom/i.test(room.label))) {
+      return surfaces.get("timber", geometry.materials.floor);
+    }
+    return floorMaterial;
+  }, detail);
 
   const formRoof = (geometry.forms ?? []).some((form) => form.role === "roof");
   const chairs = new Map<string, THREE.BufferGeometry>();
+  let diffuser: THREE.MeshStandardMaterial | undefined;
   for (const form of geometry.forms ?? []) {
+    if (detail === 1 && ["fixture", "landscape", "rail", "ornament"].includes(form.role)) continue;
     const custom = own.get(form.id);
     const comp = form.kind === "component" ? form.component : null;
     const component = comp !== null;
     const seating = comp?.type === "seating";
     const compType = comp ? comp.type : null;
+    const ceramic = comp?.type === "furniture" && (comp.shape === "wc" || comp.shape === "washbasin");
     const isTree = comp?.type === "landscape" && comp.shape === "tree";
     const isWater = comp?.type === "landscape" && comp.shape === "water-basin";
     const kind: SurfaceKind = custom ? surfaceKind(custom.material) : compType === "truss" || compType === "louver" ? "metal"
-      : compType === "furniture" ? "timber"
+      : compType === "furniture" ? ceramic ? "tile" : "timber"
       : compType === "fixture" ? "render"
       : compType === "skylight" || compType === "balcony" || compType === "staircase" || compType === "ramp" ? "concrete"
       : isTree ? "timber"
@@ -292,7 +333,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       : form.role === "balcony" || form.role === "shell" || form.role === "bridge" || form.role === "core" ? "concrete" : "roof";
     const defaultCompColor = compType === "truss" ? "#565d64"
       : compType === "louver" ? "#9d7c58"
-      : compType === "furniture" ? "#b08a5a"
+      : compType === "furniture" ? ceramic ? "#efede4" : "#b08a5a"
       : compType === "fixture" ? "#dad5cc"
       : isTree ? "#7a5c3e"
       : isWater ? "#c4beb2"
@@ -309,11 +350,15 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       : isWater && slot === "glass" ? surfaces.get("glass", "#6fa1ad")
       : compType === "furniture" && slot === "accent" ? surfaces.get("render", "#5f6e78")
       : compType === "fixture" && slot === "accent" ? surfaces.get("metal", "#3b4046")
+      : slot === "diffuser" ? (diffuser ??= new THREE.MeshStandardMaterial({
+        color: "#fff4de", emissive: "#ffe3ad", emissiveIntensity: 0.34, roughness: 0.7,
+      }))
       : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", compType === "truss" || compType === "staircase" || compType === "ramp" || compType === "balcony" || compType === "skylight" ? "#454b52" : "#b8955a")
       : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
     const group = buildFormMesh(form, body, form.role === "landscape" || form.role === "plinth" ? Math.max(tileSize(kind), 4.5) : tileSize(kind), slots, detail, chairs);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance };
     object.add(group);
+    assets.add(form, group);
   }
 
   const wallTop = Math.max(0, ...geometry.walls.map(({ height, base }) => (base ?? 0) + height));
@@ -354,24 +399,70 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
           for (const index of triangle) vertices.push(points[index].x, height(points[index]), -points[index].y);
         const mesh = new THREE.BufferGeometry();
         mesh.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-        mesh.setAttribute("uv", new THREE.Float32BufferAttribute(vertices.flatMap((value, i) => (i % 3 === 1 ? [] : [value / tileSize("roof")])), 2));
+        const slopeScale = Math.hypot(1, pitch);
+        mesh.setAttribute("uv", new THREE.Float32BufferAttribute(vertices.flatMap((value, i) =>
+          (i % 3 === 1 ? [] : [value * ((axis === "x" ? i % 3 === 0 : i % 3 === 2) ? slopeScale : 1) / tileSize(roofSurfaceKind)])), 2));
         mesh.computeVertexNormals();
         roof.add(solid(new THREE.Mesh(mesh, roofMaterial), "roof"));
       }
       const infill = roofInfill(roofContour, wallTop, height, gable ? { station: ridge, axis } : undefined);
       if (infill) roof.add(solid(new THREE.Mesh(infill, wallMaterial), "roof-infill"));
+      if (detail >= 3) for (const [ring] of faces) {
+        for (const [[ax, ay], [bx, by]] of ring.map((a, i) => [a, ring[(i + 1) % ring.length]])) {
+          if (gable && Math.abs((axis === "x" ? ax : ay) - ridge) < 1e-6 && Math.abs((axis === "x" ? bx : by) - ridge) < 1e-6) continue;
+          const a = new THREE.Vector3(ax, height(new THREE.Vector2(ax, ay)) - 0.085, -ay);
+          const b = new THREE.Vector3(bx, height(new THREE.Vector2(bx, by)) - 0.085, -by);
+          if (a.distanceTo(b) < 0.02) continue;
+          const fascia = solid(new THREE.Mesh(new THREE.BoxGeometry(a.distanceTo(b), 0.17, 0.045),
+            surfaces.get("timber", geometry.materials.roof)), "roof-fascia");
+          fascia.position.copy(a).lerp(b, 0.5);
+          fascia.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.sub(a).normalize());
+          fascia.userData.section = false;
+          roof.add(fascia);
+        }
+      }
+      if (detail >= 3 && roofSurfaceKind === "metal") for (const [ring, ...holes] of faces) {
+        const cross = axis === "x" ? 1 : 0, along = 1 - cross;
+        const coordinates = ring.map((point) => point[cross]);
+        const low = Math.min(...coordinates), high = Math.max(...coordinates);
+        const seams = Math.min(180, Math.ceil((high - low) / 0.52));
+        for (let i = 1; i < seams; i++) {
+          const station = low + (high - low) * i / seams;
+          const hits = [ring, ...holes].flatMap((loop) => loop.flatMap((a, j) => {
+            const b = loop[(j + 1) % loop.length];
+            if ((a[cross] > station) === (b[cross] > station)) return [];
+            const t = (station - a[cross]) / (b[cross] - a[cross]);
+            return [a[along] + (b[along] - a[along]) * t];
+          })).sort((a, b) => a - b);
+          for (let k = 0; k + 1 < hits.length; k += 2) {
+            const point = (position: number) => {
+              const v = new THREE.Vector2(...(axis === "x" ? [position, station] as const : [station, position] as const));
+              return new THREE.Vector3(v.x, height(v) + 0.012, -v.y);
+            };
+            const a = point(hits[k]), b = point(hits[k + 1]);
+            const seam = solid(new THREE.Mesh(new THREE.BoxGeometry(a.distanceTo(b), 0.025, 0.026), roofMaterial), "roof-seam");
+            seam.position.copy(a).lerp(b, 0.5);
+            seam.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.sub(a).normalize());
+            seam.castShadow = seam.userData.section = false;
+            roof.add(seam);
+          }
+        }
+      }
     }
     object.add(roof);
   }
 
-  return { object, ceiling, roof, wallTop, materials: surfaces.materials, textures: surfaces.textures, ready: surfaces.ready };
+  const materials = [...surfaces.materials, ...(diffuser ? [diffuser] : [])];
+  const textures = surfaces.textures;
+  return { object, ceiling, roof, wallTop, materials, textures, releaseAssets: assets.release,
+    ready: async () => { await Promise.all([surfaces.ready(), assets.ready(materials, textures)]); } };
 }
 
-type Materials = { ceiling: THREE.Material; wall: THREE.Material; roof: THREE.Material };
+type Materials = { ceiling: THREE.Material; wall: THREE.Material; roof: THREE.Material; trim: THREE.Material };
 
 /** Slabs, stairs, pergolas and columns of a building reconstructed from drawings. */
 function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Materials,
-  slabMaterial: (slab: NonNullable<Geometry["slabs"]>[number]) => THREE.Material) {
+  slabMaterial: (slab: NonNullable<Geometry["slabs"]>[number]) => THREE.Material, detail: SceneDetail) {
   const box = (w: number, h: number, d: number, material: THREE.Material) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     mesh.castShadow = true;
@@ -400,8 +491,9 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
     if (slab.role === "site" && slab.levelId && slab.base > 0) continue;
     const shape = new THREE.Shape(slab.outline.map(([x, y]) => new THREE.Vector2(x, y)));
     shape.holes = (slab.holes ?? []).map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
-    const solid = scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), 1.2);
     const finish = slabMaterial(slab);
+    const finishKind = (finish.userData.surface as SurfaceKind | undefined) ?? "tile";
+    const solid = scaleUv(new THREE.ExtrudeGeometry(shape, { depth: slab.thickness, bevelEnabled: false }), tileSize(finishKind));
     let material: THREE.Material | THREE.Material[] = finish;
     if ((!slab.role && slab.base > lowestFloor + 0.01) || slab.role === "roof") {
       // A single extruded shape groups the equal-size lower and upper caps together, followed by its edges.
@@ -452,6 +544,35 @@ function addBuildingParts(object: THREE.Group, geometry: Geometry, materials: Ma
       flight.castShadow = flight.receiveShadow = true;
       flight.userData = { kind: "stair", id: stair.id, sectionSolid: true };
       object.add(flight);
+      if (detail >= 3 && rise > 0.6) {
+        const parts = new THREE.Group();
+        parts.position.copy(flight.position);
+        parts.rotation.copy(flight.rotation);
+        const stairPart = (w: number, h: number, d: number, px: number, py: number, pz: number, kind: string) => {
+          const mesh = box(w, h, d, materials.trim);
+          mesh.position.set(px, py, pz);
+          mesh.userData = { kind, id: stair.id, section: false };
+          parts.add(mesh);
+          return mesh;
+        };
+        for (let i = 0; i < steps; i++) stairPart(0.035, 0.012, stair.width, i * run + 0.015, (i + 1) * rise / steps, 0, "stair-nosing");
+        for (const side of [-1, 1]) {
+          const z = side * (stair.width / 2 - 0.028);
+          const first = Math.min(run * 0.5, total * 0.1);
+          const last = total - first;
+          const pitch = Math.atan2(rise, total);
+          const railY = 0.95 + rise / steps * 0.5;
+          stairPart((last - first) / Math.cos(pitch), 0.048, 0.045, total / 2, rise / 2 + railY, z, "handrail").rotation.z = pitch;
+          const spans = Math.ceil((last - first) / 0.11);
+          for (let i = 0; i <= spans; i++) {
+            const at = first + (last - first) * i / spans;
+            const tread = (Math.floor(at / run) + 1) * rise / steps;
+            const top = at / total * rise + railY;
+            stairPart(0.019, top - tread, 0.023, at, (top + tread) / 2, z, "stair-guard");
+          }
+        }
+        object.add(parts);
+      }
       continue;
     }
     for (let i = 0; i < steps; i++) {
