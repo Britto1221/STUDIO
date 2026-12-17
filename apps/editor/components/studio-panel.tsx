@@ -974,21 +974,55 @@ export function StudioPanel() {
         await assets(pendingKey, { signature, id })
         signal.throwIfAborted()
         setActivity('Gemini · stage ' + (i + 1) + ' of 6')
-        const response = await fetch('/api/studio', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal,
-          body: JSON.stringify({
-            id,
-            request: command,
-            scene,
-            images: attachments,
-            progress,
-            sceneId,
-            runId,
-          }),
-        })
-        const body = await response.json()
+        let response: Response
+        try {
+          response = await fetch('/api/studio', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-studio-keepalive': '1',
+            },
+            signal,
+            body: JSON.stringify({
+              id,
+              request: command,
+              scene,
+              images: attachments,
+              progress,
+              sceneId,
+              runId,
+            }),
+          })
+        } catch (fetchError) {
+          signal.throwIfAborted()
+          if (fetchError instanceof TypeError) {
+            throw Error(
+              'Network connection dropped while waiting for Gemini. Check Settings usage ledger before retrying.',
+            )
+          }
+          throw fetchError
+        }
+        let body: {
+          stage?: unknown
+          meter?: {
+            model: string
+            tokensIn: number | null
+            tokensOut: number | null
+            thinkingTokens: number | null
+            usd: number | null
+          }
+          error?: string
+        }
+        try {
+          body = await response.json()
+        } catch {
+          signal.throwIfAborted()
+          throw Error(
+            'Incomplete response from Studio server (HTTP ' +
+              response.status +
+              '). Check Settings usage ledger before retrying.',
+          )
+        }
         signal.throwIfAborted()
         if (body.meter) await assets(pendingKey, null)
         if (body.meter)
@@ -1273,7 +1307,13 @@ export function StudioPanel() {
       }
       setActivity('Stage limit reached. Continue to resume.')
     } catch (e) {
-      setActivity(signal.aborted ? 'Cancelled · completed stages retained' : String(e))
+      setActivity(
+        signal.aborted
+          ? 'Cancelled · completed stages retained'
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      )
     } finally {
       refresh()
       abort.current = null

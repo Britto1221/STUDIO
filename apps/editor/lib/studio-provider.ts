@@ -421,7 +421,8 @@ export async function status(req: Request) {
     return Response.json({ error: 'Local editor only' }, { status: 403 })
   }
 
-  const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen'
+  const apiKey = process.env.GEMINI_API_KEY?.trim()
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen'
   let report
   try {
     if (shouldUsePostgresStorage()) {
@@ -438,7 +439,7 @@ export async function status(req: Request) {
   return Response.json(
     {
       configured:
-        Boolean(process.env.GEMINI_API_KEY) &&
+        Boolean(apiKey) &&
         model === 'gemini-4-hydrogen' &&
         process.env.STUDIO_SYNTHETIC_E2E !== '1' &&
         process.env.NODE_ENV !== 'test',
@@ -608,17 +609,81 @@ async function runGeminiCall(
   return { reply, meter, usage }
 }
 
+export function streamJsonWithKeepalive(
+  work: () => Promise<unknown>,
+  errorPayload: unknown,
+  cleanup?: () => Promise<void> | void,
+  intervalMs = 4000,
+): Response {
+  const encoder = new TextEncoder()
+  let timer: ReturnType<typeof setInterval> | null = null
+  let settled = false
+  const clearKeepalive = () => {
+    settled = true
+    if (timer) {
+      clearInterval(timer)
+      timer = null
+    }
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode('\n'))
+      timer = setInterval(() => {
+        if (settled) return
+        try {
+          controller.enqueue(encoder.encode('\n'))
+        } catch {
+          clearKeepalive()
+        }
+      }, intervalMs)
+      void (async () => {
+        try {
+          const payload = await work()
+          clearKeepalive()
+          controller.enqueue(encoder.encode(JSON.stringify(payload)))
+        } catch {
+          clearKeepalive()
+          try {
+            controller.enqueue(encoder.encode(JSON.stringify(errorPayload)))
+          } catch {
+            // Stream closed or cancelled before error payload
+          }
+        } finally {
+          await cleanup?.()
+          try {
+            controller.close()
+          } catch {
+            // Stream already closed
+          }
+        }
+      })()
+    },
+    cancel() {
+      clearKeepalive()
+    },
+  })
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Accel-Buffering': 'no',
+    },
+  })
+}
+
 export async function generate(req: Request) {
   const denied = authorize(req)
   if (denied) return denied
+  const wantsKeepalive = req.headers.get('x-studio-keepalive') === '1'
   const size = Number(req.headers.get('content-length'))
   if (!(size > 0 && size < 12000000))
     return Response.json({ error: 'Request too large' }, { status: 413 })
   const parsed = input.safeParse(await req.json().catch(() => null))
   if (!parsed.success)
     return Response.json({ error: 'Invalid request or image size' }, { status: 400 })
-  const key = process.env.GEMINI_API_KEY
-  const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen'
+  const key = process.env.GEMINI_API_KEY?.trim()
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen'
   if (
     !key ||
     !/^gemini-[\w.-]+$/.test(model) ||
@@ -719,21 +784,29 @@ export async function generate(req: Request) {
         )
       }
 
-      const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
-      const finalStatus = meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed'
-      await sql`
-        UPDATE studio_ai_ledger
-           SET status = ${finalStatus},
-               tokens_in = ${meter.tokensIn},
-               tokens_out = ${meter.tokensOut},
-               thinking_tokens = ${meter.thinkingTokens},
-               cached_tokens = ${meter.cached},
-               usd = ${meter.usd},
-               reply_json = ${sql.json(reply as never)},
-               usage_json = ${usage ? sql.json(usage as never) : null}
-         WHERE id = ${data.id}
-      `
-      return Response.json(reply)
+      const executeAndRecord = async () => {
+        const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
+        const finalStatus = meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed'
+        await sql`
+          UPDATE studio_ai_ledger
+             SET status = ${finalStatus},
+                 tokens_in = ${meter.tokensIn},
+                 tokens_out = ${meter.tokensOut},
+                 thinking_tokens = ${meter.thinkingTokens},
+                 cached_tokens = ${meter.cached},
+                 usd = ${meter.usd},
+                 reply_json = ${sql.json(reply as never)},
+                 usage_json = ${usage ? sql.json(usage as never) : null}
+           WHERE id = ${data.id}
+        `
+        return reply
+      }
+      if (wantsKeepalive) {
+        return streamJsonWithKeepalive(executeAndRecord, {
+          error: 'Request failed. Check usage ledger before retrying. Usage unknown.',
+        })
+      }
+      return Response.json(await executeAndRecord())
     } catch {
       return Response.json(
         { error: 'Request failed. Check usage ledger before retrying. Usage unknown.' },
@@ -744,6 +817,7 @@ export async function generate(req: Request) {
 
   const file = path.join(/*turbopackIgnore: true*/ ledger, data.id + '.json')
   if (!(await acquire())) return conflict()
+  let handedLockToStream = false
   try {
     try {
       const previous = JSON.parse(await readFile(file, 'utf8'))
@@ -770,22 +844,33 @@ export async function generate(req: Request) {
       tokenCountSource: prep.tokenCountSource,
       status: 'pending',
     })
-    const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
-    await atomic(file, {
-      ...meta,
-      reserve: prep.reserve,
-      totalTokens: prep.totalTokens,
-      status: meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed',
-      usage,
-      reply,
-    })
-    return Response.json(reply)
+    const executeAndRecord = async () => {
+      const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
+      await atomic(file, {
+        ...meta,
+        reserve: prep.reserve,
+        totalTokens: prep.totalTokens,
+        status: meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed',
+        usage,
+        reply,
+      })
+      return reply
+    }
+    if (wantsKeepalive) {
+      handedLockToStream = true
+      return streamJsonWithKeepalive(
+        executeAndRecord,
+        { error: 'Request failed. Check local ledger before retrying. Usage unknown.' },
+        () => unlink(lock).catch(() => undefined),
+      )
+    }
+    return Response.json(await executeAndRecord())
   } catch {
     return Response.json(
       { error: 'Request failed. Check local ledger before retrying. Usage unknown.' },
       { status: 502 },
     )
   } finally {
-    await unlink(lock)
+    if (!handedLockToStream) await unlink(lock)
   }
 }

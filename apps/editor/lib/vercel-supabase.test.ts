@@ -1,4 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import {
   ensurePascalPostgresSchema,
   PostgresSceneStore,
@@ -16,7 +19,7 @@ import {
   sessionPrincipal,
   sessionUser,
 } from './self-host-auth'
-import { queryPgUsageRows } from './studio-provider'
+import { queryPgUsageRows, status, streamJsonWithKeepalive } from './studio-provider'
 
 const OLD_ENV = { ...process.env }
 
@@ -317,4 +320,73 @@ test('expired Supabase session cookies are rejected cleanly for recovery redirec
   const res = gateRequest(req)
   expect(res?.status).toBe(307)
   expect(res?.headers.get('location')).toBe('https://studio.vercel.app/login')
+})
+
+test('streamJsonWithKeepalive emits newline keepalives and resolves valid JSON on success and error', async () => {
+  let cleaned = 0
+  const okRes = streamJsonWithKeepalive(
+    async () => {
+      await new Promise((r) => setTimeout(r, 35))
+      return { ok: true, meter: { usd: 0.001 } }
+    },
+    { error: 'fallback' },
+    () => {
+      cleaned++
+    },
+    10,
+  )
+  expect(okRes.status).toBe(200)
+  expect(okRes.headers.get('content-type')).toContain('application/json')
+  const okText = await okRes.text()
+  expect(okText.startsWith('\n')).toBe(true)
+  expect(JSON.parse(okText)).toEqual({ ok: true, meter: { usd: 0.001 } })
+  expect(cleaned).toBe(1)
+
+  const errRes = streamJsonWithKeepalive(
+    async () => {
+      await new Promise((r) => setTimeout(r, 25))
+      throw new Error('upstream timeout')
+    },
+    { error: 'Request failed. Check usage ledger before retrying. Usage unknown.' },
+    () => {
+      cleaned++
+    },
+    10,
+  )
+  expect(await errRes.json()).toEqual({
+    error: 'Request failed. Check usage ledger before retrying. Usage unknown.',
+  })
+  expect(cleaned).toBe(2)
+})
+
+test('status trims padded GEMINI_API_KEY and GEMINI_MODEL environment variables', async () => {
+  const prevNodeEnv = process.env.NODE_ENV
+  const tempDir = mkdtempSync(path.join(tmpdir(), 'studio-trim-'))
+  ;(process.env as Record<string, string | undefined>).NODE_ENV = 'production'
+  process.env.PASCAL_DATA_DIR = tempDir
+  delete process.env.PASCAL_ADMIN_PASSWORD
+  delete process.env.PASCAL_AUTH
+  delete process.env.POSTGRES_PRISMA_URL
+  process.env.GEMINI_API_KEY = '  test-key-with-whitespace \n'
+  process.env.GEMINI_MODEL = ' gemini-4-hydrogen '
+  process.env.STUDIO_SYNTHETIC_E2E = '0'
+  try {
+    const res = await status(
+      new Request('http://127.0.0.1:3002/api/studio?scene=test', {
+        headers: {
+          host: '127.0.0.1:3002',
+          origin: 'http://127.0.0.1:3002',
+        },
+      }),
+    )
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { configured: boolean; model: string }
+    expect(json.model).toBe('gemini-4-hydrogen')
+    expect(json.configured).toBe(true)
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true })
+    if (prevNodeEnv === undefined)
+      delete (process.env as Record<string, string | undefined>).NODE_ENV
+    else (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv
+  }
 })
