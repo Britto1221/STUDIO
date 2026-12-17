@@ -18,9 +18,11 @@ import {
 } from '@pascal-app/plugin-environment'
 import { treesHostPanel, treesPlugin } from '@pascal-app/plugin-trees'
 import { configureViewer, registerViewerPresentation } from '@pascal-app/viewer'
-import { webXRHostPanel, webXRPlugin } from '@webxr/plugin'
+
+import { loadMonumentAsset } from './monuments/assets'
 
 configureViewer({
+  loadItemModel: loadMonumentAsset,
   sfxBaseUrl: '/audios/sfx',
   iconsBaseUrl: '/icons',
   assetsBaseUrl: process.env.NEXT_PUBLIC_ASSETS_CDN_URL,
@@ -105,9 +107,9 @@ export async function loadExternalPlugins(): Promise<void> {
 // discovery source instead of replacing it. Its Nature rail panel is host UI,
 // so it is registered separately from the core plugin manifest.
 extendPluginDiscovery(async () => [treesPlugin])
-registerEditorHostPanel(treesHostPanel)
+registerEditorHostPanel({ ...treesHostPanel, builtIn: true, defaultInstalled: true })
 extendPluginDiscovery(async () => [environmentPlugin])
-registerEditorHostPanel(environmentHostPanel)
+registerEditorHostPanel({ ...environmentHostPanel, builtIn: true, defaultInstalled: true })
 registerViewerPresentation(environmentPresentation)
 extendPluginDiscovery(async () => [bonesPlugin])
 // Opt-in: Bones ships uninstalled — users enable it per scene from the
@@ -117,29 +119,29 @@ extendPluginDiscovery(async () => [mintPlugin])
 registerEditorHostPanel(mintHostPanel)
 extendPluginDiscovery(async () => {
   const { poolHostPanel, poolPlugin } = await import('@pascal-app/plugin-pool')
-  registerEditorHostPanel(poolHostPanel)
+  registerEditorHostPanel({ ...poolHostPanel, builtIn: true, defaultInstalled: true })
   return [poolPlugin]
 })
 extendPluginDiscovery(async () => {
   const { landscapeHostPanel, landscapePlugin } = await import('@pascal-app/plugin-landscape')
-  registerEditorHostPanel(landscapeHostPanel)
+  registerEditorHostPanel({ ...landscapeHostPanel, builtIn: true, defaultInstalled: true })
   return [landscapePlugin]
 })
 extendPluginDiscovery(async () => {
   const { bathSpaceHostPanel, bathSpacePlugin } = await import('@pascal-app/plugin-bath-space')
-  registerEditorHostPanel(bathSpaceHostPanel)
+  registerEditorHostPanel({ ...bathSpaceHostPanel, builtIn: true, defaultInstalled: true })
   return [bathSpacePlugin]
 })
 extendPluginDiscovery(async () => {
   const { streetscapeHostPanel, streetscapePlugin } = await import('@pascal-app/plugin-streetscape')
   registerEditorHostPanel({
     ...streetscapeHostPanel,
+    builtIn: true,
+    defaultInstalled: true,
     creator: { name: 'Sudhir Yadav', url: 'https://github.com/sudhir9297' },
   })
   return [streetscapePlugin]
 })
-extendPluginDiscovery(async () => [webXRPlugin])
-registerEditorHostPanel(webXRHostPanel)
 
 loadBuiltinsSync()
 void loadExternalPlugins()

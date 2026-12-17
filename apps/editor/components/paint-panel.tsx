@@ -20,7 +20,7 @@ export function PaintPanel() {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto p-3">
-      <MaterialPaintPanel />
+      <MaterialPaintPanel showCommunity={false} />
     </div>
   )
 }

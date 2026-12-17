@@ -57,6 +57,7 @@ import { SegmentedControl } from './segmented-control'
 export type MaterialPaintPanelProps = {
   /** When provided, the catalog grid leads with a "New material" tile that invokes it. */
   onCreateMaterialRequest?: () => void
+  showCommunity?: boolean
 }
 
 type PaintTool = 'paint' | 'erase' | 'pick'
@@ -532,7 +533,7 @@ function ActiveMaterialCard({ material }: { material: ActivePaintMaterial | null
   )
 }
 
-export function MaterialPaintPanel({ onCreateMaterialRequest }: MaterialPaintPanelProps) {
+export function MaterialPaintPanel({ onCreateMaterialRequest, showCommunity }: MaterialPaintPanelProps) {
   const i18n = usePascalI18n()
   const painting = useEditor((s) => s.mode === 'material-paint')
   const mode = usePaintRegionMode((s) => s.mode)
@@ -563,6 +564,7 @@ export function MaterialPaintPanel({ onCreateMaterialRequest }: MaterialPaintPan
               onCreateMaterialRequest={onCreateMaterialRequest}
               onSelectMaterialPreset={selectMaterial}
               selectedMaterialPreset={activePaintMaterial?.materialPreset}
+              showCommunity={showCommunity}
             />
           </div>
 

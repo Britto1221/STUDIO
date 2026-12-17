@@ -548,7 +548,21 @@ const PreviewModel = ({ node, invalid }: { node: ItemNode; invalid?: boolean }) 
 
 const LoadedItemPreview = ({ node, invalid }: { node: ItemNode; invalid?: boolean }) => {
   const gltf = useItemGltf(resolveCdnUrl(node.asset.src) || '')
+  const hostModel = useMemo(
+    () => (gltf.userData?.pascalHostItemModel ? gltf.scene.clone(true) : null),
+    [gltf],
+  )
   if (getUnavailableItemAsset(gltf)) return <PreviewModel node={node} invalid={invalid} />
+  if (hostModel) {
+    if (invalid) return <PreviewModel node={node} invalid />
+    return (
+      <group rotation={node.rotation} scale={node.scale}>
+        <group position={node.asset.offset} rotation={node.asset.rotation} scale={node.asset.scale}>
+          <primitive dispose={null} object={hostModel} />
+        </group>
+      </group>
+    )
+  }
   return (
     <group rotation={node.rotation} scale={node.scale}>
       <Clone
@@ -641,6 +655,12 @@ const LoadedModelRenderer = ({
   events: boolean
 }) => {
   const ref = useRef<Group>(null!)
+  // A host-built tree can contain instanced meshes and manual matrices that
+  // Drei Clone's property list does not carry across.
+  const hostModel = useMemo(
+    () => (userData?.pascalHostItemModel ? scene.clone(true) : null),
+    [scene, userData],
+  )
 
   // Mounting past the suspense gate means the GLB resolved — the item's build
   // work is done (`ItemSystem` may clear its dirty mark, scene-ready may fire).
@@ -775,15 +795,27 @@ const LoadedModelRenderer = ({
   return (
     <>
       <group scale={node.scale}>
-        <Clone
-          dispose={null}
-          object={scene}
-          position={node.asset.offset}
-          ref={ref}
-          rotation={node.asset.rotation}
-          scale={node.asset.scale || [1, 1, 1]}
-          {...(events ? handlers : {})}
-        />
+        {hostModel ? (
+          <group
+            position={node.asset.offset}
+            ref={ref}
+            rotation={node.asset.rotation}
+            scale={node.asset.scale}
+            {...(events ? handlers : {})}
+          >
+            <primitive dispose={null} object={hostModel} />
+          </group>
+        ) : (
+          <Clone
+            dispose={null}
+            object={scene}
+            position={node.asset.offset}
+            ref={ref}
+            rotation={node.asset.rotation}
+            scale={node.asset.scale || [1, 1, 1]}
+            {...(events ? handlers : {})}
+          />
+        )}
       </group>
       {animations.length > 0 && scripted && interactive && (
         <ScriptedAnimations

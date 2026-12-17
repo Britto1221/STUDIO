@@ -27,6 +27,7 @@ export function useMaterialCatalogModel(
   disabled = false,
   /** Paint mode arms the tab's first material; a finish row only writes on a tile click. */
   selectOnCategoryChange = true,
+  showCommunity = true,
 ) {
   const [selectedCategory, setCategory] = useState<(typeof MATERIAL_CATEGORIES)[number]>(
     MATERIAL_CATEGORIES[0],
@@ -42,8 +43,9 @@ export function useMaterialCatalogModel(
   )
   const visibleSourceFilters = SOURCE_FILTERS.filter(
     (filter) =>
-      filter.id !== 'workspace' ||
-      getDynamicLibraryMaterials().some((item) => item.source === 'workspace'),
+      (showCommunity || filter.id !== 'community') &&
+      (filter.id !== 'workspace' ||
+        getDynamicLibraryMaterials().some((item) => item.source === 'workspace')),
   )
   const itemsFor = (category: typeof selectedCategory) =>
     getMaterialsForCategory(category).filter((item) => (item.source ?? 'pascal') === sourceFilter)

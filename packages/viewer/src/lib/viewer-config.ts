@@ -1,6 +1,10 @@
+import type { Group } from 'three'
+
 export type ViewerConfig = {
   assetsBaseUrl?: string
   storageUrl?: string
+  /** Resolves a host-bundled item model before trying its asset URL. */
+  loadItemModel?: (url: string) => Promise<Group> | undefined
   /** Base URL for interaction and UI sound files, resolved when played or preloaded. */
   sfxBaseUrl?: string
   /** Base URL for the viewer UI's icons (`viewer/ui`), resolved per render. */
@@ -23,6 +27,7 @@ export function configureViewer(options: ViewerConfig): void {
 /** Resolve at use time so browser hosts need neither Next nor a process polyfill. */
 export function getViewerConfig() {
   return {
+    loadItemModel: config.loadItemModel,
     assetsBaseUrl:
       config.assetsBaseUrl ??
       ((typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_ASSETS_CDN_URL : undefined) ||

@@ -131,6 +131,7 @@
       "!packages/nodes/src/i18n/definition-messages.ts",
       // Recorded API responses; kept byte-exact.
       "!**/__fixtures__",
+      "!apps/editor/lib/monuments/source",
       "!**/next-env.d.ts"
     ]
   },

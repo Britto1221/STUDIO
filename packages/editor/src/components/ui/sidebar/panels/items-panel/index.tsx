@@ -3,6 +3,7 @@
 import { usePascalI18n } from '@pascal-app/core'
 import type { AssetInput } from '@pascal-app/core'
 import NextImage from 'next/image'
+import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { triggerSFX } from '../../../../../lib/sfx-bus'
 import { cn } from '../../../../../lib/utils'
@@ -24,6 +25,7 @@ export function ItemsPanel({
   functionTree,
   showSourceFilter = true,
   showTagFilters = true,
+  extraCategory,
 }: {
   items?: AssetInput[]
   /** Called when the search query changes (community edition uses this for server-side search) */
@@ -55,6 +57,7 @@ export function ItemsPanel({
    * open-source editor hides these to keep the panel to plain categories.
    */
   showTagFilters?: boolean
+  extraCategory?: { label: string; icon: ReactNode; render: (search: string) => ReactNode }
 }) {
   // When the embedder supplies a function taxonomy, the hierarchical browse
   // replaces the legacy `furnishTools` category tabs entirely.
@@ -73,6 +76,7 @@ export function ItemsPanel({
 
   return <LegacyItemsPanel
     emptyState={emptyState}
+    extraCategory={extraCategory}
     items={items}
     leadingTile={leadingTile}
     onSearchChange={onSearchChange}
@@ -90,6 +94,7 @@ function LegacyItemsPanel({
   emptyState,
   showSourceFilter = true,
   showTagFilters = true,
+  extraCategory,
 }: {
   items?: AssetInput[]
   onSearchChange?: (query: string) => void
@@ -98,6 +103,7 @@ function LegacyItemsPanel({
   emptyState?: React.ReactNode
   showSourceFilter?: boolean
   showTagFilters?: boolean
+  extraCategory?: { label: string; icon: ReactNode; render: (search: string) => ReactNode }
 }) {
   const i18n = usePascalI18n()
   const mode = useEditor((s) => s.mode)
@@ -116,6 +122,7 @@ function LegacyItemsPanel({
     showSourceFilter ? 'library' : null,
   )
   const [search, setSearch] = useState('')
+  const [showExtra, setShowExtra] = useState(false)
   const isServerSearch = onSearchChange !== undefined
   // True when server search is active but results haven't come back yet
   const isSearchPending = isServerSearch && search.length > 0 && searchResults === null
@@ -131,6 +138,7 @@ function LegacyItemsPanel({
     furnishTools.find((c) => c.catalogCategory === catalogCategory) ?? furnishTools[0]!
 
   function selectCategory(categoryId: CatalogCategory) {
+    setShowExtra(false)
     setCatalogCategory(categoryId)
     setTool('item')
     setActivePlacementTag(null)
@@ -199,7 +207,7 @@ function LegacyItemsPanel({
       {/* Category tabs */}
       <div className="flex shrink-0 flex-wrap gap-1 border-border/70 border-b p-2">
         {furnishTools.map((cat) => {
-          const isActive = activeCategory.catalogCategory === cat.catalogCategory
+          const isActive = !showExtra && activeCategory.catalogCategory === cat.catalogCategory
           return (
             <button
               className={cn(
@@ -227,6 +235,20 @@ function LegacyItemsPanel({
             </button>
           )
         })}
+        {extraCategory && (
+          <button
+            aria-pressed={showExtra}
+            className={cn(
+              'flex shrink-0 flex-col items-center gap-1 rounded-xl px-3 py-2 transition-colors',
+              showExtra ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground',
+            )}
+            onClick={() => { setShowExtra(true); setSearch('') }}
+            type="button"
+          >
+            {extraCategory.icon}
+            <span className="font-medium text-[10px] leading-none">{extraCategory.label}</span>
+          </button>
+        )}
       </div>
 
       {/* Search + filters (non-scrollable) */}
@@ -371,7 +393,7 @@ function LegacyItemsPanel({
 
       {/* Item grid */}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {isSearchPending ? (
+        {showExtra && extraCategory ? extraCategory.render(search) : isSearchPending ? (
           <div className="flex h-full items-center justify-center">
             <div className="size-5 animate-spin rounded-full border-2 border-muted-foreground/20 border-t-muted-foreground" />
           </div>
