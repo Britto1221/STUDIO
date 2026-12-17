@@ -35,10 +35,7 @@ nav:has(.studio-chat-icon)>div:last-child>div:has(.studio-settings){margin-top:a
 nav:has(.studio-chat-icon)>div:last-child>div:has(.studio-settings)>p{display:none}
 nav:has(.studio-chat-icon)>div:last-child>div{flex-shrink:0}
 .studio-new{display:grid;place-items:center;width:24px;height:28px;color:#a3a3ae;cursor:pointer}
-.studio-new:hover,.studio-thread:hover{color:white;background:#222226;border-radius:7px}
-.studio-thread{position:relative;display:block;padding:6px 8px 6px 42px;white-space:nowrap;text-overflow:ellipsis;text-align:left;overflow:hidden;font-size:12px;width:100%;color:#aaaab4;cursor:pointer}
-.studio-thread[aria-current]{font-weight:600;color:#fff}
-.studio-thread[aria-current]::before{content:"";position:absolute;left:20px;top:6px;bottom:6px;width:1px;background:white}
+.studio-new:hover{color:white;background:#222226;border-radius:7px}
 .studio header{gap:6px;padding:8px 12px;min-height:44px}
 .studio header strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:14px;font-weight:600}
 .studio header button,.studio .studio-controls button{display:flex;align-items:center;justify-content:center;border:none;background:transparent;padding:4px;color:#a2a2af}
@@ -77,3 +74,8 @@ nav:has(.studio-chat-icon)>div:last-child>div{flex-shrink:0}
 .studio .studio-controls .primary:disabled{background:#69696e;opacity:1}
 .studio .studio-controls .primary:hover{color:#111}
 
+
+.studio .studio-intent{display:flex;flex:1;align-items:center;justify-content:space-between;gap:6px;text-align:left}
+.studio .studio-views button{display:flex;align-items:center;min-height:36px;padding-inline:10px;text-align:left;border-color:transparent;border-radius:14px;background:transparent;color:var(--muted-foreground);font-size:13px;font-weight:500;transition:color .2s,background .2s}
+.studio .studio-views button:not(:disabled):hover,.studio .studio-views button[aria-pressed=true]{background:var(--sidebar-accent);color:var(--foreground)}
+.studio .studio-views button:focus-visible,.studio .studio-intent:focus-visible{outline:2px solid color-mix(in srgb,var(--foreground) 50%,transparent);outline-offset:-2px}

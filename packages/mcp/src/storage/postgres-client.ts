@@ -74,20 +74,32 @@ export function ensurePascalPostgresSchema(sql: Sql, cacheKey = 'default'): Prom
   if (existing) return existing
 
   const promise = (async () => {
-    const check = await sql<Array<{ ready?: boolean }>>`
-      SELECT (
-        to_regclass('public.pascal_scenes') IS NOT NULL
-        AND to_regclass('public.pascal_scene_revisions') IS NOT NULL
-        AND to_regclass('public.pascal_scene_events') IS NOT NULL
-        AND to_regclass('public.pascal_artifacts') IS NOT NULL
-        AND to_regclass('public.pascal_thumbnails') IS NOT NULL
-        AND to_regclass('public.pascal_shares') IS NOT NULL
-        AND to_regclass('public.studio_ai_settings') IS NOT NULL
-        AND to_regclass('public.studio_ai_ledger') IS NOT NULL
-        AND to_regclass('public.studio_project_meta') IS NOT NULL
-      ) AS ready
-    `.catch(() => [] as Array<{ ready?: boolean }>)
-    if (check[0]?.ready === true) return
+    // PostgreSQL requires CREATE even for no-op IF NOT EXISTS statements.
+    // Existing restricted runtimes can use the core schema before project metadata is provisioned.
+    const [schema] = await sql<Array<{ ready: boolean }>>`
+      SELECT bool_and(to_regclass(name) IS NOT NULL)
+        AND (
+          to_regclass('studio_project_meta') IS NOT NULL
+          OR NOT has_schema_privilege(current_schema(), 'CREATE')
+        ) AS ready
+      FROM (VALUES
+        ('pascal_scenes'),
+        ('pascal_scene_revisions'),
+        ('pascal_scene_events'),
+        ('pascal_artifacts'),
+        ('pascal_thumbnails'),
+        ('pascal_shares'),
+        ('studio_ai_settings'),
+        ('studio_ai_ledger'),
+        ('idx_pascal_scenes_owner_updated'),
+        ('idx_pascal_scenes_project_updated'),
+        ('idx_pascal_scene_events_scene'),
+        ('idx_pascal_shares_hashes'),
+        ('idx_studio_ai_ledger_user_date'),
+        ('idx_studio_ai_ledger_scene_date')
+      ) AS required(name)
+    `
+    if (schema?.ready) return
 
     await sql`
       CREATE TABLE IF NOT EXISTS pascal_scenes (

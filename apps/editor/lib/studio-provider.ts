@@ -25,7 +25,7 @@ const input = z.strictObject({
   id: z.string().regex(/^[a-z0-9]{32}$/),
   sceneId: z.string().min(1).max(150),
   runId: z.string().regex(/^[a-z0-9]{32}$/),
-  ceiling: z.number().positive(),
+  ceiling: z.number().positive().default(1),
   request: z.string().trim().min(1).max(8000),
   scene: z.string().max(50000),
   progress: z.string().max(15000),
@@ -262,8 +262,13 @@ export async function queryPgUsageRows(
       `
 }
 
-async function pgUsageReport(userId: string | null, sceneId: string, runId?: string) {
-  const sql = await pgDb()
+async function pgUsageReport(
+  userId: string | null,
+  sceneId: string,
+  runId?: string,
+  client?: ReturnType<typeof getPostgresClient>,
+) {
+  const sql = client ?? (await pgDb())
   const scope = userId ? `user:${userId}` : 'global'
   const settingsRows = await sql<Array<{ scope: string; monthly_limit: number | null }>>`
     SELECT scope, monthly_limit FROM studio_ai_settings WHERE scope IN (${scope}, 'global')
@@ -621,7 +626,13 @@ export async function generate(req: Request) {
     process.env.NODE_ENV === 'test' ||
     process.env.STUDIO_SYNTHETIC_E2E === '1'
   )
-    return Response.json({ error: 'Gemini disabled. Configure the local server.' }, { status: 503 })
+    return Response.json(
+      {
+        error:
+          'Gemini is unavailable. Ask your Studio administrator to check the provider configuration.',
+      },
+      { status: 503 },
+    )
 
   const data = parsed.data
   const userId = sessionPrincipal(req)
@@ -671,7 +682,7 @@ export async function generate(req: Request) {
         `
         if (dup[0]) return 'conflict' as const
 
-        const live = await pgUsageReport(userId, data.sceneId, data.runId)
+        const live = await pgUsageReport(userId, data.sceneId, data.runId, q)
         const availNow = Math.min(
           data.ceiling - live.run,
           live.monthly === null ? Infinity : live.monthly - live.month,

@@ -22,6 +22,8 @@ export type EditorHostPanel = {
   }
   pluginUrl?: string
   defaultInstalled?: boolean
+  /** Required by the host and omitted from the install directory. */
+  builtIn?: boolean
   /** Short label shown next to the plugin name in the manager, e.g. "Pro". */
   badge?: string
   /** Directory grouping, e.g. "Outdoor & site". Uncategorised plugins list under "Other". */

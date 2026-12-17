@@ -11,7 +11,6 @@
 @source "../../../node_modules/@pascal-app/plugin-landscape/src";
 @source "../../../node_modules/@pascal-app/plugin-bath-space/src";
 @source "../../../node_modules/@pascal-app/plugin-pool/src";
-@source "../../../node_modules/@webxr/plugin/src";
 
 @theme {
   --font-sans:

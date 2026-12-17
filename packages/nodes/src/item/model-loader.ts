@@ -1,4 +1,4 @@
-import { preserveGltfUnlit } from '@pascal-app/viewer'
+import { getViewerConfig, preserveGltfUnlit } from '@pascal-app/viewer'
 import { DefaultLoadingManager, Group, LoadingManager } from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -199,6 +199,23 @@ export class ItemGLTFLoader extends GLTFLoader {
         return
       }
       try {
+        const builtIn = getViewerConfig().loadItemModel?.(url)
+        if (builtIn) {
+          void builtIn.then(
+            (scene) =>
+              complete({
+                animations: [],
+                asset: { version: '2.0' },
+                cameras: [],
+                parser: null as never,
+                scene,
+                scenes: [scene],
+                userData: { pascalHostItemModel: true },
+              }),
+            (error) => complete(createUnavailableItemGltf(url, error)),
+          )
+          return
+        }
         super.load(url, complete, onProgress, (error) => {
           if (finished) return
           if (wasCancelled()) {

@@ -126,11 +126,13 @@ export function useHostPanels(hostPanels?: ExtraPanel[]): ExtraPanel[] {
 
   useEffect(() => {
     const scene = useScene.getState()
-    if (scene.hasExplicitPluginInstallState) return
-    const defaults = editorHostPanelRegistry.getDefaultInstalledPluginIds()
+    if (scene.readOnly) return
+    const defaults = scene.hasExplicitPluginInstallState
+      ? registered.flatMap((panel) => panel.builtIn && panel.pluginId ? [panel.pluginId] : [])
+      : editorHostPanelRegistry.getDefaultInstalledPluginIds()
     if (defaults.every((pluginId) => scene.installedPlugins.includes(pluginId))) return
-    scene.setInstalledPlugins([...scene.installedPlugins, ...defaults], { explicit: false })
-  }, [registered])
+    scene.setInstalledPlugins([...scene.installedPlugins, ...defaults], { explicit: scene.hasExplicitPluginInstallState })
+  }, [installedPlugins, readOnly, registered])
 
   const fromRegistry = registered
     .filter(

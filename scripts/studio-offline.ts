@@ -12,12 +12,12 @@ let calls = 0
 let countCalls = 0
 let countStatus = 200
 const origin = 'http://127.0.0.1:3002'
-function request(id: string, request = 'gallery') {
+function request(id: string, request = 'gallery', ceiling: number | null = 5) {
   const body = JSON.stringify({
     id,
     sceneId: 'fixture',
     runId: id,
-    ceiling: 5,
+    ...(ceiling === null ? {} : { ceiling }),
     request,
     scene: '{}',
     progress: '',
@@ -66,7 +66,7 @@ const denied = await generate(
 )
 assert.equal(denied.status, 402)
 assert.equal(calls, 0)
-const reply = await (await generate(request(id))).json()
+const reply = await (await generate(request(id, 'gallery', null))).json()
 assert.equal(reply.error, 'Truncated stage')
 assert.equal(reply.meter.usd, 0.00225)
 assert.deepEqual(await (await generate(request(id))).json(), reply)

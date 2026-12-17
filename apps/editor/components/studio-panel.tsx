@@ -9,7 +9,12 @@ import {
   sha256Hex,
   useScene,
 } from '@pascal-app/core'
-import { showSidebarPanel, subscribeCameraPose, useEditor } from '@pascal-app/editor'
+import {
+  SidebarNestedButton,
+  showSidebarPanel,
+  subscribeCameraPose,
+  useEditor,
+} from '@pascal-app/editor'
 import {
   ArrowUp,
   BookOpen,
@@ -41,6 +46,13 @@ import {
 import { Measure } from './studio-measure'
 import './studio.css'
 import { useViewer } from '@pascal-app/viewer'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@pascal-app/viewer/ui'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import {
   detectWebGpuSupport,
@@ -624,8 +636,6 @@ export function StudioPanel() {
   const [usage, setUsage] = useState<Usage>()
   const [thread, setThread] = useState('main')
   const [threads, setThreads] = useState<string[]>(['main'])
-  const [ceiling, setCeiling] = useState('0')
-  const [monthly, setMonthly] = useState('')
   const [library, setLibrary] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [category, setCategory] = useState('Notes')
@@ -660,20 +670,12 @@ export function StudioPanel() {
       .then(setLibrary)
       .catch(() => setActivity('Library unavailable'))
     void fetch('/api/studio?scene=' + encodeURIComponent(sceneId))
-      .then(async (r) => {
-        const data = await r.json().catch(() => null)
-        if (!r.ok) {
-          throw Error(data?.error || `Usage service error (${r.status})`)
-        }
-        return data
+      .then((response) => {
+        if (!response.ok) throw Error('Usage unavailable')
+        return response.json()
       })
-      .then((data) => {
-        setUsage(data)
-        if (data.monthly != null) setMonthly(String(data.monthly))
-      })
-      .catch((e) =>
-        setActivity(e instanceof Error && e.message ? e.message : 'Usage service unavailable'),
-      )
+      .then(setUsage)
+      .catch(() => setUsage(undefined))
   }
   useEffect(() => {
     let active = true
@@ -918,10 +920,6 @@ export function StudioPanel() {
       if (/^(?:show|export|render|view|download|capture)\b/i.test(command.trim()))
         throw Error('Choose a supported local view above. No Gemini call made.')
       if (unsafe.current) throw Error('Resolve the save error before editing.')
-      if (!Number(ceiling))
-        throw Error(
-          'Set a per-run USD ceiling in Studio tools (puzzle icon) -> Settings before using Gemini.',
-        )
       const runId = randomId(32)
       setText('')
       await record(
@@ -988,7 +986,6 @@ export function StudioPanel() {
             progress,
             sceneId,
             runId,
-            ceiling: Number(ceiling),
           }),
         })
         const body = await response.json()
@@ -1375,16 +1372,15 @@ export function StudioPanel() {
       {nested &&
         createPortal(
           threads.map((id) => (
-            <button
+            <SidebarNestedButton
               key={id}
               disabled={busy || busyFile}
               title={titles[id]}
               aria-current={thread === id ? 'page' : undefined}
-              className="studio-thread"
               onClick={() => choose(id)}
             >
               {titles[id] ?? 'New chat'}
-            </button>
+            </SidebarNestedButton>
           )),
           nested,
         )}
@@ -1410,7 +1406,10 @@ export function StudioPanel() {
           ))}
         </nav>
       )}
-      <div ref={scroll} className="studio-scroll">
+      <div
+        ref={scroll}
+        className={tab === 'Views' ? 'studio-scroll studio-views' : 'studio-scroll'}
+      >
         {selection.selectedIds.length === 1 && (
           <FormParamInspector
             nodeId={selection.selectedIds[0]!}
@@ -1436,7 +1435,7 @@ export function StudioPanel() {
                   </summary>
                   <p>
                     {usage?.model} · {selection.selectedIds.length} selected · {images.length}{' '}
-                    references · Run limit ${ceiling}
+                    references
                   </p>
                 </details>
                 {archSpec && (
@@ -1808,53 +1807,10 @@ export function StudioPanel() {
         )}
         {tab === 'Settings' && (
           <>
-            <h3>Local Gemini connection</h3>
+            <h3>Gemini connection</h3>
             <p>{usage?.configured ? usage.model : 'Disabled or unavailable'}</p>
-            <label>
-              Run limit in USD
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                disabled={busy}
-                value={ceiling}
-                onChange={(e) => setCeiling(e.target.value)}
-              />
-            </label>
-            <small>
-              Zero disables generation. Each stage reserves its counted input and up to 8,192 output
-              tokens. Unresolved requests retain this reserve.
-            </small>
-            <label>
-              Monthly limit in USD · all projects
-              <input
-                type="number"
-                min="0"
-                value={monthly}
-                placeholder="No monthly limit"
-                onChange={(e) => setMonthly(e.target.value)}
-              />
-            </label>
-            <button
-              onClick={async () => {
-                try {
-                  const r = await fetch('/api/studio', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ monthly: monthly === '' ? null : Number(monthly) }),
-                  })
-                  if (!r.ok) throw Error('Limit not saved')
-                  refresh()
-                  setActivity('Limit saved')
-                } catch (e) {
-                  report(e)
-                }
-              }}
-            >
-              Save monthly limit
-            </button>
-            <p>Month including reserves · ${usage?.month?.toFixed(6)}</p>
             <h3>Project usage</h3>
+            {usage && <p>Month including pending usage · ${usage.month.toFixed(6)}</p>}
             {usage?.records?.map((r) => (
               <p key={r.id}>
                 {r.status} · {r.tokensIn} in ({r.cached} cached) · {r.tokensOut} out ·{' '}
@@ -1921,11 +1877,22 @@ export function StudioPanel() {
           <div className="studio-compose">
             {options && (
               <div className="studio-row">
-                <select aria-label="Intent" value={mode} onChange={(e) => setMode(e.target.value)}>
-                  {['Reconstruct', 'Design', 'Refine', 'Inspect'].map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button aria-label="Intent" className="studio-intent" type="button">
+                      {mode} <ChevronDown aria-hidden size={14} />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
+                      {['Reconstruct', 'Design', 'Refine', 'Inspect'].map((intent) => (
+                        <DropdownMenuRadioItem key={intent} value={intent}>
+                          {intent}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <select aria-label="Crop" value={crop} onChange={(e) => setCrop(e.target.value)}>
                   {['Full page', 'Top left', 'Top right', 'Bottom left', 'Bottom right'].map(
                     (m) => (

@@ -2,7 +2,7 @@
 
 import { usePascalI18n } from '@pascal-app/core'
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
+import { type ComponentProps, type ReactNode, useId, useState } from 'react'
 import { triggerSFX } from './../../../lib/sfx-bus'
 import { cn } from './../../../lib/utils'
 
@@ -41,7 +41,7 @@ export type SidebarTab = {
    * For an entry others name as their `menuParent`: what the nested entry that
    * opens this one's own panel is called, e.g. "Browse plugins".
    */
-  menuOwnLabel?: string
+  menuOwnLabel?: string | null
   /** Small controls at the right edge of the entry's row in the v2 side menu, e.g. New chat. */
   menuActions?: ReactNode
   /**
@@ -170,6 +170,19 @@ const NESTED_IDLE = 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text
 const ROW_BUTTON =
   `flex h-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 hover:bg-sidebar-accent hover:text-foreground ${FOCUS_RING}`
 
+export function SidebarNestedButton({ children, className, ...props }: ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      className={cn(NESTED_ROW, props['aria-current'] === 'page' ? NESTED_LIT : NESTED_IDLE, className)}
+      onMouseEnter={() => triggerSFX('sfx:menu-hover')}
+      {...props}
+    >
+      <span className="truncate">{children}</span>
+    </button>
+  )
+}
+
 /** The line nested entries hang off, under their parent's icon. */
 function NestedGuide() {
   return <span aria-hidden className="absolute top-0 bottom-1 left-5 w-px bg-foreground/8" />
@@ -202,11 +215,12 @@ function SideMenuEntry({
   // A host's list given as `cond && <List />` is no list when the condition is false.
   const hasOwnList = tab.menuNested != null && tab.menuNested !== false
   const hasList = isParent || hasOwnList
+  const parentToggles = isParent && tab.menuOwnLabel !== null
   const ownOpen = activeTab === tab.id
   const shown = !collapsed || tab.noPanel === true
   // The panel behind this entry is on screen. A parent (Plugins) only shows or hides its list:
   // it is never the current entry, and the open panel's own row in the list carries the mark.
-  const current = shown && ownOpen && !isParent
+  const current = shown && ownOpen && !parentToggles
   // A parent whose list is hidden while its own panel or one of its entries is open carries the
   // mark that row would have shown.
   const holdsCurrent =
@@ -240,10 +254,10 @@ function SideMenuEntry({
         className={cn(
           'flex h-9 shrink-0 items-center rounded-[14px] transition-colors duration-200',
           lit ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent/50',
-          hasList && !isParent && 'pr-0.5',
+          hasList && !parentToggles && 'pr-0.5',
         )}
       >
-        {isParent ? (
+        {parentToggles ? (
           <button
             aria-controls={listId}
             aria-expanded={open}
@@ -273,7 +287,7 @@ function SideMenuEntry({
           </button>
         )}
         {tab.menuActions}
-        {hasOwnList ? (
+        {hasList && !parentToggles ? (
           <button
             aria-controls={listId}
             aria-expanded={open}
@@ -302,22 +316,16 @@ function SideMenuEntry({
           {nestedTabs.map((nested) => {
             const nestedLit = shown && activeTab === nested.id
             return (
-              <button
+              <SidebarNestedButton
                 aria-current={nestedLit ? 'page' : undefined}
-                className={cn(
-                  NESTED_ROW,
-                  nestedLit ? NESTED_LIT : NESTED_IDLE,
-                )}
                 key={nested.id}
                 onClick={() => pick(nested.id)}
-                onMouseEnter={() => triggerSFX('sfx:menu-hover')}
-                type="button"
               >
-                <span className="truncate">{nested.label}</span>
-              </button>
+                {nested.label}
+              </SidebarNestedButton>
             )
           })}
-          <button
+          {tab.menuOwnLabel !== null && <button
             aria-current={shown && ownOpen ? 'page' : undefined}
             className={cn(
               NESTED_ROW,
@@ -328,7 +336,7 @@ function SideMenuEntry({
             type="button"
           >
             <span className="truncate">{tab.menuOwnLabel ?? tab.label}</span>
-          </button>
+          </button>}
         </div>
       ) : hasOwnList ? (
         // The host's list stays mounted while hidden: it keeps its place and what it loaded.

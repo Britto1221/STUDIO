@@ -32,6 +32,7 @@ export type MaterialPickerProps = {
   onCreateMaterialRequest?: () => void
   /** Whether switching category tabs selects the tab's first material (paint mode does). */
   selectOnCategoryChange?: boolean
+  showCommunity?: boolean
 }
 
 function getCategoryLabel(category: string) {
@@ -50,6 +51,7 @@ export function MaterialPicker({
   disabled = false,
   onCreateMaterialRequest,
   selectOnCategoryChange = true,
+  showCommunity = true,
 }: MaterialPickerProps) {
   const i18n = usePascalI18n()
   const {
@@ -66,6 +68,7 @@ export function MaterialPicker({
     onSelectMaterialPreset,
     disabled,
     selectOnCategoryChange,
+    showCommunity,
   )
   const [previewItem, setPreviewItem] = useState<MaterialCatalogItem | null>(null)
 

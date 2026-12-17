@@ -9,8 +9,7 @@ import {
   type SidebarTab,
   type SnapshotCameraData,
 } from '@pascal-app/editor'
-import { PascalWebXRButton } from '@webxr/plugin/pascal-editor'
-import { Camera, Folder, Hammer, Layers, Package, Palette, Settings } from 'lucide-react'
+import { Camera, Folder, Hammer, Landmark, Layers, Package, Palette, Settings } from 'lucide-react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,10 +30,10 @@ import { useThumbnailAutosave } from '@/lib/use-thumbnail-autosave'
 import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
 import { KitchenCommands } from './kitchen-browser'
+import { MonumentCatalog } from './monument-catalog'
 import { PaintPanel } from './paint-panel'
 import { ChatGlyph, StudioContext, StudioPanel, StudioShortcut } from './studio-panel'
 import { EditorViewerToolbarLeft, EditorViewerToolbarRight } from './viewer-toolbar'
-import { useWebXRFeature, useWebXRInstalled, WebXRFeatureRuntime } from './webxr-feature-gate'
 
 export interface SceneMeta {
   id: string
@@ -53,7 +52,17 @@ export interface SceneMeta {
 // so the item source chips and tag filters add nothing — drop them and keep
 // the panel to plain categories.
 function EditorItemsPanel() {
-  return <ItemsPanel showSourceFilter={false} showTagFilters={false} />
+  return (
+    <ItemsPanel
+      extraCategory={{
+        label: 'Monuments',
+        icon: <Landmark aria-hidden className="size-7" />,
+        render: (search) => <MonumentCatalog search={search} />,
+      }}
+      showSourceFilter={false}
+      showTagFilters={false}
+    />
+  )
 }
 
 const SIDEBAR_TABS: (Omit<SidebarTab, 'label'> & {
@@ -168,7 +177,6 @@ function isLightPreviewQuery(searchParams: URLSearchParams): boolean {
 }
 
 export function SceneLoader(props: SceneLoaderProps) {
-  const webXRInstalled = useWebXRInstalled()
   // The editor follows its host's `.dark` class, and this app keeps the editor
   // dark: the page root carries it from the first paint, and <body> for the
   // menus and dialogs the editor portals there.
@@ -176,11 +184,7 @@ export function SceneLoader(props: SceneLoaderProps) {
     document.body.classList.add('dark')
     return () => document.body.classList.remove('dark')
   }, [])
-  return (
-    <WebXRFeatureRuntime enabled={webXRInstalled}>
-      <SceneEditor {...props} />
-    </WebXRFeatureRuntime>
-  )
+  return <SceneEditor {...props} />
 }
 
 function SceneEditor({ initialScene, meta: initialMeta, studioOwnerId }: SceneLoaderProps) {
@@ -233,7 +237,6 @@ function SceneEditor({ initialScene, meta: initialMeta, studioOwnerId }: SceneLo
     () => (renamedTo === null ? initialMeta : { ...initialMeta, name: renamedTo }),
     [initialMeta, renamedTo],
   )
-  const vr = useWebXRFeature()
   useLocalArtifactStore()
   useThumbnailAutosave({ sceneId: meta.id, enabled: true })
   const router = useRouter()
@@ -505,10 +508,10 @@ function SceneEditor({ initialScene, meta: initialMeta, studioOwnerId }: SceneLo
         }}
       >
         <Editor
+          browsePluginsInsidePanel
           pluginsMenuSection="Project"
           columnTabId="studio"
           disablePostFx={lightPreview}
-          immersive={vr?.session ? vr.immersive : undefined}
           layoutVersion="v2"
           navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
           onLoad={handleLoad}
@@ -519,19 +522,7 @@ function SceneEditor({ initialScene, meta: initialMeta, studioOwnerId }: SceneLo
           sidebarTabs={sidebarTabs}
           viewerBanner={<PoolSectionBanner />}
           viewerToolbarLeft={<EditorViewerToolbarLeft />}
-          viewerToolbarRight={
-            <EditorViewerToolbarRight
-              vrButton={
-                vr ? (
-                  <PascalWebXRButton
-                    className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-50"
-                    feature={vr}
-                  />
-                ) : null
-              }
-              vrLabel="Enter VR"
-            />
-          }
+          viewerToolbarRight={<EditorViewerToolbarRight />}
         />
       </StudioContext.Provider>
     </div>

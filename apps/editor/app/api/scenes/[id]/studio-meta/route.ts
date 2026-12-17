@@ -60,7 +60,10 @@ export function OPTIONS(request: Request) {
 async function pgDb() {
   const sql = getPostgresClient()
   await ensurePascalPostgresSchema(sql, resolvePostgresUrl() ?? 'default')
-  return sql
+  const [schema] = await sql<Array<{ ready: boolean }>>`
+    SELECT to_regclass('studio_project_meta') IS NOT NULL AS ready
+  `
+  return schema?.ready ? sql : null
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -80,6 +83,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const sql = await pgDb()
+  if (!sql) return sceneApiJson(request, { error: 'project_metadata_unavailable' }, { status: 503 })
   const rows = await sql<Array<{ meta_json: unknown }>>`
     SELECT meta_json FROM studio_project_meta WHERE scene_id = ${id}
   `
@@ -108,6 +112,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const sql = await pgDb()
+  if (!sql) return sceneApiJson(request, { error: 'project_metadata_unavailable' }, { status: 503 })
   const currentRows = await sql<Array<{ meta_json: Record<string, unknown> }>>`
     SELECT meta_json FROM studio_project_meta WHERE scene_id = ${id}
   `

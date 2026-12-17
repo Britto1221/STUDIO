@@ -415,7 +415,9 @@ export function PluginsView() {
   // One entry per plugin: a plugin can register several panels, the first carries its card.
   const entries: PluginEntry[] = Array.from(
     new Map(
-      panels.filter((panel) => panel.pluginId).map((panel) => [panel.pluginId as string, panel]),
+      panels
+        .filter((panel) => panel.pluginId && !panel.builtIn)
+        .map((panel) => [panel.pluginId as string, panel]),
     ),
   )
     .map(([id, panel]) => ({

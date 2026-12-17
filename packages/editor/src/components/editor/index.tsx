@@ -264,6 +264,7 @@ export interface EditorProps {
    * having its own. Defaults to a Plugins heading of its own.
    */
   pluginsMenuSection?: string
+  browsePluginsInsidePanel?: boolean
   viewerToolbarLeft?: ReactNode
   viewerToolbarRight?: ReactNode
   /**
@@ -1652,6 +1653,7 @@ function EditorContent({
   columnTabId,
   sideMenuFooter,
   pluginsMenuSection,
+  browsePluginsInsidePanel,
   viewerToolbarLeft,
   viewerToolbarRight,
   stageOverlay,
@@ -2144,10 +2146,12 @@ function EditorContent({
           ? {
               id: p.id,
               label: p.label,
-              menuOwnLabel: i18n._({
-                id: 'editor.sidebar.plugins.browse',
-                message: 'Browse plugins',
-              }),
+              menuOwnLabel: browsePluginsInsidePanel
+                ? null
+                : i18n._({
+                    id: 'editor.sidebar.plugins.browse',
+                    message: 'Browse plugins',
+                  }),
               section: pluginsMenuSection ?? p.section,
               mobileDefaultSnap: 0.5,
               mobileIcon: p.icon,

@@ -1,0 +1,1352 @@
+[
+  {
+    "id": "qutub-minar",
+    "name": "Qutub Minar",
+    "place": "Mehrauli, Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "gateway-of-india",
+    "name": "Gateway of India",
+    "place": "Apollo Bunder, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "taj-mahal",
+    "name": "Taj Mahal",
+    "place": "Agra, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "charminar",
+    "name": "Charminar",
+    "place": "Hyderabad, Telangana",
+    "state": "Telangana"
+  },
+  {
+    "id": "ram-mandir",
+    "name": "Ram Mandir",
+    "place": "Ayodhya, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "brihadeeswara-temple",
+    "name": "Brihadeeswara Temple",
+    "place": "Thanjavur, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "india-gate",
+    "name": "India Gate",
+    "place": "Kartavya Path, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "statue-of-unity",
+    "name": "Statue of Unity",
+    "place": "Ekta Nagar, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "howrah-bridge",
+    "name": "Howrah Bridge",
+    "place": "Kolkata, West Bengal",
+    "state": "West Bengal"
+  },
+  {
+    "id": "jagannath-puri-temple",
+    "name": "Jagannath Puri Temple",
+    "place": "Puri, Odisha",
+    "state": "Odisha"
+  },
+  {
+    "id": "golden-temple",
+    "name": "Golden Temple",
+    "place": "Amritsar, Punjab",
+    "state": "Punjab"
+  },
+  {
+    "id": "hawa-mahal",
+    "name": "Hawa Mahal",
+    "place": "Jaipur, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "konark-sun-temple",
+    "name": "Konark Sun Temple",
+    "place": "Konark, Odisha",
+    "state": "Odisha"
+  },
+  {
+    "id": "meenakshi-temple",
+    "name": "Meenakshi Temple",
+    "place": "Madurai, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "lotus-temple",
+    "name": "Lotus Temple",
+    "place": "Kalkaji, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "gol-gumbaz",
+    "name": "Gol Gumbaz",
+    "place": "Vijayapura, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "mysore-palace",
+    "name": "Mysore Palace",
+    "place": "Mysuru, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "sanchi-stupa",
+    "name": "Sanchi Stupa",
+    "place": "Sanchi, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "mahabodhi-temple",
+    "name": "Mahabodhi Temple",
+    "place": "Bodh Gaya, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "red-fort",
+    "name": "Red Fort",
+    "place": "Old Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "old-parliament-house",
+    "name": "Old Parliament House",
+    "place": "Sansad Marg, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "rashtrapati-bhavan",
+    "name": "Rashtrapati Bhavan",
+    "place": "Raisina Hill, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "humayuns-tomb",
+    "name": "Humayun’s Tomb",
+    "place": "Nizamuddin, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "jama-masjid",
+    "name": "Jama Masjid",
+    "place": "Chandni Chowk, Old Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "new-parliament-house",
+    "name": "New Parliament House",
+    "place": "Sansad Marg, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "dilwara-temples",
+    "name": "Dilwara Temples",
+    "place": "Mount Abu, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "akshardham",
+    "name": "Swaminarayan Akshardham",
+    "place": "New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "kandariya-mahadeva",
+    "name": "Kandariya Mahadeva Temple",
+    "place": "Khajuraho, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "ranakpur-jain-temple",
+    "name": "Ranakpur Jain Temple",
+    "place": "Ranakpur, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "chennakesava-temple",
+    "name": "Chennakesava Temple",
+    "place": "Somanathapura, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "victoria-memorial",
+    "name": "Victoria Memorial",
+    "place": "Maidan, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "csmt",
+    "name": "Chhatrapati Shivaji Maharaj Terminus",
+    "place": "Fort, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "kailasa-temple",
+    "name": "Kailasa Temple, Ellora",
+    "place": "Ellora, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "vittala-temple-hampi",
+    "name": "Vittala Temple, Hampi",
+    "place": "Hampi, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "padmanabhaswamy-temple",
+    "name": "Padmanabhaswamy Temple",
+    "place": "Thiruvananthapuram, Kerala",
+    "state": "Kerala"
+  },
+  {
+    "id": "basilica-of-bom-jesus",
+    "name": "Basilica of Bom Jesus",
+    "place": "Old Goa, Goa",
+    "state": "Goa"
+  },
+  {
+    "id": "kamakhya-temple",
+    "name": "Kamakhya Temple",
+    "place": "Nilachal Hill, Guwahati",
+    "state": "Assam"
+  },
+  {
+    "id": "tawang-monastery",
+    "name": "Tawang Monastery",
+    "place": "Tawang, Arunachal Pradesh",
+    "state": "Arunachal Pradesh"
+  },
+  {
+    "id": "amber-fort",
+    "name": "Amber Fort",
+    "place": "Amer, Jaipur",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "rani-ki-vav",
+    "name": "Rani ki Vav",
+    "place": "Patan, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "ramappa-temple",
+    "name": "Ramappa Temple",
+    "place": "Palampet, Telangana",
+    "state": "Telangana"
+  },
+  {
+    "id": "kedarnath-temple",
+    "name": "Kedarnath Temple",
+    "place": "Kedarnath, Uttarakhand",
+    "state": "Uttarakhand"
+  },
+  {
+    "id": "hazratbal-shrine",
+    "name": "Hazratbal Shrine",
+    "place": "Srinagar, Jammu and Kashmir",
+    "state": "Jammu and Kashmir"
+  },
+  {
+    "id": "shore-temple",
+    "name": "Shore Temple",
+    "place": "Mahabalipuram, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "gwalior-fort",
+    "name": "Gwalior Fort",
+    "place": "Gwalior, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "nalanda-mahavihara",
+    "name": "Nalanda Mahavihara",
+    "place": "Nalanda, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "tirumala-venkateswara-temple",
+    "name": "Tirumala Venkateswara Temple",
+    "place": "Tirumala, Andhra Pradesh",
+    "state": "Andhra Pradesh"
+  },
+  {
+    "id": "capitol-complex",
+    "name": "Capitol Complex, Chandigarh",
+    "place": "Sector 1, Chandigarh",
+    "state": "Chandigarh"
+  },
+  {
+    "id": "hidimba-devi-temple",
+    "name": "Hidimba Devi Temple",
+    "place": "Manali, Himachal Pradesh",
+    "state": "Himachal Pradesh"
+  },
+  {
+    "id": "bandra-worli-sea-link",
+    "name": "Bandra–Worli Sea Link",
+    "place": "Mumbai, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "buland-darwaza",
+    "name": "Buland Darwaza",
+    "place": "Fatehpur Sikri, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "panch-mahal",
+    "name": "Panch Mahal",
+    "place": "Fatehpur Sikri, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "bara-imambara",
+    "name": "Bara Imambara",
+    "place": "Lucknow, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "rumi-darwaza",
+    "name": "Rumi Darwaza",
+    "place": "Lucknow, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "chota-imambara",
+    "name": "Chota Imambara",
+    "place": "Lucknow, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "itmad-ud-daulah",
+    "name": "Itmad-ud-Daulah’s Tomb",
+    "place": "Agra, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "akbars-tomb",
+    "name": "Akbar’s Tomb",
+    "place": "Sikandra, Agra",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "agra-fort",
+    "name": "Agra Fort",
+    "place": "Agra, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "bibi-ka-maqbara",
+    "name": "Bibi Ka Maqbara",
+    "place": "Chhatrapati Sambhajinagar, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "safdarjung-tomb",
+    "name": "Safdarjung’s Tomb",
+    "place": "Lodhi Road, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "somnath-temple",
+    "name": "Somnath Temple",
+    "place": "Prabhas Patan, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "mallikarjuna-temple",
+    "name": "Mallikarjuna Temple",
+    "place": "Srisailam, Andhra Pradesh",
+    "state": "Andhra Pradesh"
+  },
+  {
+    "id": "mahakaleshwar-temple",
+    "name": "Mahakaleshwar Temple",
+    "place": "Ujjain, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "omkareshwar-temple",
+    "name": "Omkareshwar Temple",
+    "place": "Mandhata island, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "bhimashankar-temple",
+    "name": "Bhimashankar Temple",
+    "place": "Sahyadri hills, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "kashi-vishwanath-temple",
+    "name": "Kashi Vishwanath Temple",
+    "place": "Varanasi, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "trimbakeshwar-temple",
+    "name": "Trimbakeshwar Temple",
+    "place": "Trimbak, Nashik",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "baidyanath-temple",
+    "name": "Baidyanath Temple",
+    "place": "Deoghar, Jharkhand",
+    "state": "Jharkhand"
+  },
+  {
+    "id": "nageshwar-temple",
+    "name": "Nageshwar Temple",
+    "place": "Dwarka, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "ramanathaswamy-temple",
+    "name": "Ramanathaswamy Temple",
+    "place": "Rameswaram, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "grishneshwar-temple",
+    "name": "Grishneshwar Temple",
+    "place": "Verul, near Ellora",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "dhamek-stupa",
+    "name": "Dhamek Stupa",
+    "place": "Sarnath, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "ajanta-caves",
+    "name": "Ajanta Caves",
+    "place": "Ajanta, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "rumtek-monastery",
+    "name": "Rumtek Monastery",
+    "place": "Near Gangtok, Sikkim",
+    "state": "Sikkim"
+  },
+  {
+    "id": "thiksey-monastery",
+    "name": "Thiksey Monastery",
+    "place": "Near Leh, Ladakh",
+    "state": "Ladakh"
+  },
+  {
+    "id": "key-monastery",
+    "name": "Key Monastery",
+    "place": "Spiti Valley, Himachal Pradesh",
+    "state": "Himachal Pradesh"
+  },
+  {
+    "id": "gommateshwara",
+    "name": "Gommateshwara Statue",
+    "place": "Shravanabelagola, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "palitana-temples",
+    "name": "Palitana Temples",
+    "place": "Shatrunjaya hill, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "shikharji",
+    "name": "Shikharji",
+    "place": "Parasnath Hill, Jharkhand",
+    "state": "Jharkhand"
+  },
+  {
+    "id": "parshvanath-temple-khajuraho",
+    "name": "Parshvanath Temple, Khajuraho",
+    "place": "Khajuraho, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "soniji-ki-nasiyan",
+    "name": "Soniji Ki Nasiyan",
+    "place": "Ajmer, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "mehrangarh-fort",
+    "name": "Mehrangarh Fort",
+    "place": "Jodhpur, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "chittorgarh-fort",
+    "name": "Chittorgarh Fort",
+    "place": "Chittorgarh, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "jaisalmer-fort",
+    "name": "Jaisalmer Fort",
+    "place": "Jaisalmer, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "golconda-fort",
+    "name": "Golconda Fort",
+    "place": "Hyderabad, Telangana",
+    "state": "Telangana"
+  },
+  {
+    "id": "daulatabad-fort",
+    "name": "Daulatabad Fort",
+    "place": "Near Chhatrapati Sambhajinagar, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "city-palace-udaipur",
+    "name": "City Palace, Udaipur",
+    "place": "Udaipur, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "laxmi-vilas-palace",
+    "name": "Laxmi Vilas Palace",
+    "place": "Vadodara, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "fort-aguada",
+    "name": "Fort Aguada",
+    "place": "Candolim, Goa",
+    "state": "Goa"
+  },
+  {
+    "id": "bekal-fort",
+    "name": "Bekal Fort",
+    "place": "Kasaragod, Kerala",
+    "state": "Kerala"
+  },
+  {
+    "id": "cooch-behar-palace",
+    "name": "Cooch Behar Palace",
+    "place": "Cooch Behar, West Bengal",
+    "state": "West Bengal"
+  },
+  {
+    "id": "sher-shah-suri-tomb",
+    "name": "Sher Shah Suri’s Tomb",
+    "place": "Sasaram, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "cellular-jail",
+    "name": "Cellular Jail",
+    "place": "Port Blair, Andaman Islands",
+    "state": "Andaman and Nicobar"
+  },
+  {
+    "id": "shaheed-minar",
+    "name": "Shaheed Minar",
+    "place": "Maidan, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "tipu-sultan-gumbaz",
+    "name": "Tipu Sultan’s Gumbaz",
+    "place": "Srirangapatna, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "qutb-shahi-tombs",
+    "name": "Qutb Shahi Tombs",
+    "place": "Hyderabad, Telangana",
+    "state": "Telangana"
+  },
+  {
+    "id": "vivekananda-rock-memorial",
+    "name": "Vivekananda Rock Memorial",
+    "place": "Kanyakumari, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "jallianwala-bagh",
+    "name": "Jallianwala Bagh",
+    "place": "Amritsar, Punjab",
+    "state": "Punjab"
+  },
+  {
+    "id": "kargil-war-memorial",
+    "name": "Kargil War Memorial",
+    "place": "Dras, Ladakh",
+    "state": "Ladakh"
+  },
+  {
+    "id": "national-war-memorial",
+    "name": "National War Memorial",
+    "place": "Kartavya Path, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "kirti-mandir",
+    "name": "Kirti Mandir",
+    "place": "Porbandar, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "lingaraja-temple",
+    "name": "Lingaraja Temple",
+    "place": "Bhubaneswar, Odisha",
+    "state": "Odisha"
+  },
+  {
+    "id": "modhera-sun-temple",
+    "name": "Sun Temple, Modhera",
+    "place": "Modhera, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "dwarkadhish-temple",
+    "name": "Dwarkadhish Temple",
+    "place": "Dwarka, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "badrinath-temple",
+    "name": "Badrinath Temple",
+    "place": "Badrinath, Uttarakhand",
+    "state": "Uttarakhand"
+  },
+  {
+    "id": "jantar-mantar-jaipur",
+    "name": "Jantar Mantar, Jaipur",
+    "place": "Jaipur, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "chand-baori",
+    "name": "Chand Baori",
+    "place": "Abhaneri, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "bishnupur-temples",
+    "name": "Bishnupur Temples",
+    "place": "Bishnupur, West Bengal",
+    "state": "West Bengal"
+  },
+  {
+    "id": "dakshineswar-kali-temple",
+    "name": "Dakshineswar Kali Temple",
+    "place": "Dakshineswar, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "rang-ghar",
+    "name": "Rang Ghar",
+    "place": "Sivasagar, Assam",
+    "state": "Assam"
+  },
+  {
+    "id": "ujjayanta-palace",
+    "name": "Ujjayanta Palace",
+    "place": "Agartala, Tripura",
+    "state": "Tripura"
+  },
+  {
+    "id": "bhoramdeo-temple",
+    "name": "Bhoramdeo Temple",
+    "place": "Kabirdham, Chhattisgarh",
+    "state": "Chhattisgarh"
+  },
+  {
+    "id": "leh-palace",
+    "name": "Leh Palace",
+    "place": "Leh, Ladakh",
+    "state": "Ladakh"
+  },
+  {
+    "id": "virupaksha-temple-hampi",
+    "name": "Virupaksha Temple, Hampi",
+    "place": "Hampi, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "howrah-station",
+    "name": "Howrah Station",
+    "place": "Howrah, West Bengal",
+    "state": "West Bengal"
+  },
+  {
+    "id": "chennai-central",
+    "name": "Chennai Central",
+    "place": "Park Town, Chennai",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "charbagh-station",
+    "name": "Charbagh Station",
+    "place": "Lucknow, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "mumbai-airport-t2",
+    "name": "Mumbai Airport Terminal 2",
+    "place": "Sahar, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "bengaluru-airport-t2",
+    "name": "Bengaluru Airport Terminal 2",
+    "place": "Devanahalli, Bengaluru",
+    "state": "Karnataka"
+  },
+  {
+    "id": "chenab-rail-bridge",
+    "name": "Chenab Rail Bridge",
+    "place": "Reasi, Jammu and Kashmir",
+    "state": "Jammu and Kashmir"
+  },
+  {
+    "id": "new-pamban-bridge",
+    "name": "New Pamban Bridge",
+    "place": "Rameswaram, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "vidhana-soudha",
+    "name": "Vidhana Soudha",
+    "place": "Bengaluru, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "matrimandir",
+    "name": "Matrimandir",
+    "place": "Auroville, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "statue-of-equality",
+    "name": "Statue of Equality",
+    "place": "Muchintal, Hyderabad",
+    "state": "Telangana"
+  },
+  {
+    "id": "satish-dhawan-space-centre",
+    "name": "Satish Dhawan Space Centre",
+    "place": "Sriharikota, Andhra Pradesh",
+    "state": "Andhra Pradesh"
+  },
+  {
+    "id": "prem-mandir",
+    "name": "Prem Mandir",
+    "place": "Vrindavan, Mathura, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "iskcon-temple-bangalore",
+    "name": "ISKCON Temple Bangalore",
+    "place": "Hare Krishna Hill, Rajajinagar, Bengaluru",
+    "state": "Karnataka"
+  },
+  {
+    "id": "adiyogi",
+    "name": "Adiyogi Shiva Statue",
+    "place": "Isha Yoga Centre, Coimbatore, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "sheikh-chilli-tomb",
+    "name": "Sheikh Chilli’s Tomb",
+    "place": "Thanesar, Kurukshetra, Haryana",
+    "state": "Haryana"
+  },
+  {
+    "id": "martand-sun-temple",
+    "name": "Martand Sun Temple",
+    "place": "Mattan, Anantnag, Jammu and Kashmir",
+    "state": "Jammu and Kashmir"
+  },
+  {
+    "id": "jahaz-mahal",
+    "name": "Jahaz Mahal",
+    "place": "Mandu, Dhar, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "pancha-rathas",
+    "name": "Pancha Rathas",
+    "place": "Mamallapuram, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "airavatesvara-temple",
+    "name": "Airavatesvara Temple",
+    "place": "Darasuram, Kumbakonam, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "mukteswara-temple",
+    "name": "Mukteswara Temple",
+    "place": "Bhubaneswar, Odisha",
+    "state": "Odisha"
+  },
+  {
+    "id": "kumbhalgarh-fort",
+    "name": "Kumbhalgarh Fort",
+    "place": "Rajsamand, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "warangal-fort",
+    "name": "Warangal Fort",
+    "place": "Warangal, Telangana",
+    "state": "Telangana"
+  },
+  {
+    "id": "lepakshi-temple",
+    "name": "Lepakshi Temple",
+    "place": "Lepakshi, Sri Sathya Sai, Andhra Pradesh",
+    "state": "Andhra Pradesh"
+  },
+  {
+    "id": "jageshwar-temples",
+    "name": "Jageshwar Temples",
+    "place": "Jageshwar, Almora, Uttarakhand",
+    "state": "Uttarakhand"
+  },
+  {
+    "id": "hazarduari-palace",
+    "name": "Hazarduari Palace",
+    "place": "Murshidabad, West Bengal",
+    "state": "West Bengal"
+  },
+  {
+    "id": "shaniwar-wada",
+    "name": "Shaniwar Wada",
+    "place": "Pune, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "kangra-fort",
+    "name": "Kangra Fort",
+    "place": "Kangra, Himachal Pradesh",
+    "state": "Himachal Pradesh"
+  },
+  {
+    "id": "talatal-ghar",
+    "name": "Talatal Ghar",
+    "place": "Sivasagar, Assam",
+    "state": "Assam"
+  },
+  {
+    "id": "mattancherry-palace",
+    "name": "Mattancherry Palace",
+    "place": "Mattancherry, Kochi, Kerala",
+    "state": "Kerala"
+  },
+  {
+    "id": "se-cathedral",
+    "name": "Sé Cathedral",
+    "place": "Old Goa, Goa",
+    "state": "Goa"
+  },
+  {
+    "id": "laxman-temple-sirpur",
+    "name": "Laxman Temple, Sirpur",
+    "place": "Sirpur, Mahasamund, Chhattisgarh",
+    "state": "Chhattisgarh"
+  },
+  {
+    "id": "purana-qila",
+    "name": "Purana Qila",
+    "place": "Mathura Road, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "pattadakal-temples",
+    "name": "Pattadakal Temples",
+    "place": "Pattadakal, Bagalkot, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "vikramshila-mahavihara",
+    "name": "Vikramshila Mahavihara",
+    "place": "Antichak, Bhagalpur, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "jahangir-mahal-orchha",
+    "name": "Jahangir Mahal",
+    "place": "Orchha, Niwari, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "bhojeshwar-temple",
+    "name": "Bhojeshwar Temple",
+    "place": "Bhojpur, Raisen, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "lotus-mahal-hampi",
+    "name": "Lotus Mahal",
+    "place": "Zenana Enclosure, Hampi, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "takht-sri-hazur-sahib",
+    "name": "Takht Sri Hazur Sahib",
+    "place": "Nanded, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "takht-sri-patna-sahib",
+    "name": "Takht Sri Patna Sahib",
+    "place": "Patna City, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "takht-sri-keshgarh-sahib",
+    "name": "Takht Sri Keshgarh Sahib",
+    "place": "Anandpur Sahib, Punjab",
+    "state": "Punjab"
+  },
+  {
+    "id": "gurudwara-bangla-sahib",
+    "name": "Gurudwara Bangla Sahib",
+    "place": "Connaught Place, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "hemkund-sahib",
+    "name": "Hemkund Sahib",
+    "place": "Chamoli, Uttarakhand",
+    "state": "Uttarakhand"
+  },
+  {
+    "id": "st-pauls-cathedral-kolkata",
+    "name": "St Paul’s Cathedral, Kolkata",
+    "place": "Cathedral Road, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "san-thome-basilica",
+    "name": "San Thome Basilica",
+    "place": "Mylapore, Chennai",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "christ-church-shimla",
+    "name": "Christ Church, Shimla",
+    "place": "The Ridge, Shimla",
+    "state": "Himachal Pradesh"
+  },
+  {
+    "id": "immaculate-conception-panaji",
+    "name": "Church of Our Lady of the Immaculate Conception",
+    "place": "Panaji, Goa",
+    "state": "Goa"
+  },
+  {
+    "id": "solomons-temple-aizawl",
+    "name": "Solomon’s Temple, Aizawl",
+    "place": "Kidron Valley, Aizawl, Mizoram",
+    "state": "Mizoram"
+  },
+  {
+    "id": "st-francis-church-kochi",
+    "name": "St Francis Church, Kochi",
+    "place": "Fort Kochi, Kerala",
+    "state": "Kerala"
+  },
+  {
+    "id": "taj-ul-masajid",
+    "name": "Taj-ul-Masajid",
+    "place": "Bhopal, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "mecca-masjid-hyderabad",
+    "name": "Mecca Masjid",
+    "place": "Old City, Hyderabad",
+    "state": "Telangana"
+  },
+  {
+    "id": "adhai-din-ka-jhonpra",
+    "name": "Adhai Din Ka Jhonpra",
+    "place": "Ajmer, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "cheraman-juma-masjid",
+    "name": "Cheraman Juma Masjid",
+    "place": "Methala, Kodungallur, Kerala",
+    "state": "Kerala"
+  },
+  {
+    "id": "sidi-saiyyed-mosque",
+    "name": "Sidi Saiyyed Mosque",
+    "place": "Lal Darwaja, Ahmedabad",
+    "state": "Gujarat"
+  },
+  {
+    "id": "paradesi-synagogue",
+    "name": "Paradesi Synagogue",
+    "place": "Jew Town, Mattancherry, Kochi",
+    "state": "Kerala"
+  },
+  {
+    "id": "knesseth-eliyahoo-synagogue",
+    "name": "Knesseth Eliyahoo Synagogue",
+    "place": "Kala Ghoda, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "wadiaji-atash-behram",
+    "name": "Wadiaji Atash Behram",
+    "place": "Princess Street, Dhobi Talao, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "namdroling-monastery",
+    "name": "Namdroling Monastery",
+    "place": "Bylakuppe, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "dholavira",
+    "name": "Dholavira",
+    "place": "Khadir Bet, Kutch, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "lothal",
+    "name": "Lothal",
+    "place": "Saragwala, Ahmedabad, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "barabar-caves",
+    "name": "Barabar Caves",
+    "place": "Jehanabad, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "ashokan-pillar-vaishali",
+    "name": "Ashokan Pillar, Vaishali",
+    "place": "Kolhua, Vaishali, Bihar",
+    "state": "Bihar"
+  },
+  {
+    "id": "karla-caves",
+    "name": "Karla Caves",
+    "place": "Karla, Pune, Maharashtra",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "elephanta-caves",
+    "name": "Elephanta Caves",
+    "place": "Elephanta Island, Mumbai Harbour",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "gangaikonda-cholapuram",
+    "name": "Gangaikonda Cholapuram",
+    "place": "Ariyalur, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "kailasanathar-temple",
+    "name": "Kailasanathar Temple",
+    "place": "Kanchipuram, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "hoysaleswara-temple",
+    "name": "Hoysaleswara Temple",
+    "place": "Halebidu, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "durga-temple-aihole",
+    "name": "Durga Temple, Aihole",
+    "place": "Aihole, Bagalkot, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "teli-ka-mandir",
+    "name": "Teli ka Mandir",
+    "place": "Gwalior Fort, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "vadakkunnathan-temple",
+    "name": "Vadakkunnathan Temple",
+    "place": "Thrissur, Kerala",
+    "state": "Kerala"
+  },
+  {
+    "id": "masrur-temples",
+    "name": "Masrur Rock-cut Temples",
+    "place": "Masrur, Kangra, Himachal Pradesh",
+    "state": "Himachal Pradesh"
+  },
+  {
+    "id": "bateshwar-temples",
+    "name": "Bateshwar Temples",
+    "place": "Padavali, Morena, Madhya Pradesh",
+    "state": "Madhya Pradesh"
+  },
+  {
+    "id": "adalaj-stepwell",
+    "name": "Adalaj Stepwell",
+    "place": "Adalaj, Gandhinagar, Gujarat",
+    "state": "Gujarat"
+  },
+  {
+    "id": "agrasen-ki-baoli",
+    "name": "Agrasen ki Baoli",
+    "place": "Hailey Road, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "tughlaqabad-fort",
+    "name": "Tughlaqabad Fort",
+    "place": "Tughlaqabad, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "mahmud-gawan-madrasa",
+    "name": "Mahmud Gawan Madrasa",
+    "place": "Bidar, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "ibrahim-rauza",
+    "name": "Ibrahim Rauza",
+    "place": "Vijayapura, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "bara-gumbad",
+    "name": "Bara Gumbad",
+    "place": "Lodhi Gardens, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "viceregal-lodge-shimla",
+    "name": "Viceregal Lodge",
+    "place": "Observatory Hill, Shimla",
+    "state": "Himachal Pradesh"
+  },
+  {
+    "id": "eros-cinema",
+    "name": "Eros Cinema",
+    "place": "Churchgate, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "umaid-bhawan-palace",
+    "name": "Umaid Bhawan Palace",
+    "place": "Jodhpur, Rajasthan",
+    "state": "Rajasthan"
+  },
+  {
+    "id": "iim-ahmedabad",
+    "name": "IIM Ahmedabad",
+    "place": "Vastrapur, Ahmedabad",
+    "state": "Gujarat"
+  },
+  {
+    "id": "falaknuma-palace",
+    "name": "Falaknuma Palace",
+    "place": "Falaknuma, Hyderabad",
+    "state": "Telangana"
+  },
+  {
+    "id": "kangla-fort",
+    "name": "Kangla Fort",
+    "place": "Imphal, Manipur",
+    "state": "Manipur"
+  },
+  {
+    "id": "living-root-bridge-nongriat",
+    "name": "Double-Decker Living Root Bridge",
+    "place": "Nongriat, East Khasi Hills, Meghalaya",
+    "state": "Meghalaya"
+  },
+  {
+    "id": "kohima-war-cemetery",
+    "name": "Kohima War Cemetery",
+    "place": "Garrison Hill, Kohima, Nagaland",
+    "state": "Nagaland"
+  },
+  {
+    "id": "moti-daman-fort",
+    "name": "Moti Daman Fort",
+    "place": "Moti Daman, Daman",
+    "state": "Dadra and Nagar Haveli and Daman and Diu"
+  },
+  {
+    "id": "aayi-mandapam",
+    "name": "Aayi Mandapam",
+    "place": "Bharathi Park, Puducherry",
+    "state": "Puducherry"
+  },
+  {
+    "id": "bombay-high-court",
+    "name": "Bombay High Court",
+    "place": "Fort, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "rajabai-clock-tower",
+    "name": "Rajabai Clock Tower",
+    "place": "University of Mumbai, Fort, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "bmc-building",
+    "name": "Municipal Corporation Building",
+    "place": "Fort, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "mumbai-gpo",
+    "name": "General Post Office, Mumbai",
+    "place": "Fort, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "asiatic-society-town-hall",
+    "name": "Town Hall, Mumbai",
+    "place": "Horniman Circle, Mumbai",
+    "state": "Maharashtra"
+  },
+  {
+    "id": "telangana-high-court",
+    "name": "Telangana High Court",
+    "place": "Musi riverfront, Hyderabad",
+    "state": "Telangana"
+  },
+  {
+    "id": "calcutta-high-court",
+    "name": "Calcutta High Court",
+    "place": "Esplanade Row West, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "writers-building",
+    "name": "Writers’ Building",
+    "place": "B.B.D. Bagh, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "kolkata-gpo",
+    "name": "General Post Office, Kolkata",
+    "place": "B.B.D. Bagh, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "raj-bhavan-kolkata",
+    "name": "Raj Bhavan, Kolkata",
+    "place": "Esplanade, Kolkata",
+    "state": "West Bengal"
+  },
+  {
+    "id": "patna-high-court",
+    "name": "Patna High Court",
+    "place": "Bailey Road, Patna",
+    "state": "Bihar"
+  },
+  {
+    "id": "la-martiniere-lucknow",
+    "name": "La Martinière College",
+    "place": "Lucknow, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "madras-high-court",
+    "name": "Madras High Court",
+    "place": "George Town, Chennai",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "senate-house-chennai",
+    "name": "Senate House, University of Madras",
+    "place": "Chepauk, Chennai",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "ripon-building",
+    "name": "Ripon Building",
+    "place": "Park Town, Chennai",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "fort-st-george",
+    "name": "Fort St. George",
+    "place": "Chennai, Tamil Nadu",
+    "state": "Tamil Nadu"
+  },
+  {
+    "id": "karnataka-high-court",
+    "name": "Karnataka High Court (Attara Kacheri)",
+    "place": "Cubbon Park, Bengaluru",
+    "state": "Karnataka"
+  },
+  {
+    "id": "iisc-bangalore",
+    "name": "Indian Institute of Science",
+    "place": "Bengaluru, Karnataka",
+    "state": "Karnataka"
+  },
+  {
+    "id": "supreme-court-of-india",
+    "name": "Supreme Court of India",
+    "place": "Tilak Marg, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "secretariat-new-delhi",
+    "name": "North and South Block",
+    "place": "Raisina Hill, New Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "st-stephens-college",
+    "name": "St. Stephen’s College",
+    "place": "University Enclave, Delhi",
+    "state": "Delhi"
+  },
+  {
+    "id": "allahabad-high-court",
+    "name": "Allahabad High Court",
+    "place": "Prayagraj, Uttar Pradesh",
+    "state": "Uttar Pradesh"
+  },
+  {
+    "id": "iit-roorkee",
+    "name": "IIT Roorkee (Thomason College)",
+    "place": "Roorkee, Uttarakhand",
+    "state": "Uttarakhand"
+  },
+  {
+    "id": "forest-research-institute",
+    "name": "Forest Research Institute",
+    "place": "Dehradun, Uttarakhand",
+    "state": "Uttarakhand"
+  }
+]
