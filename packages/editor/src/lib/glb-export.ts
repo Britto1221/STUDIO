@@ -42,7 +42,7 @@ import { nodeDisplayLabel } from '@pascal-app/viewer/ui'
 import type { Object3D } from 'three'
 import * as THREE from 'three'
 import {
-  GLTFExporter,
+  type GLTFExporter,
   type GLTFExporterPlugin,
   type GLTFWriter,
 } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -385,13 +385,14 @@ export async function preparePortableSceneFromViewer(
 }
 
 /** Serialise a prepared scene; callers own the deadline (see `exportSceneToGlb`). */
-export function serializePreparedSceneToGlb(
+export async function serializePreparedSceneToGlb(
   prepared: GlbExport,
   options: Pick<GlbExportOptions, 'textures' | 'onlyVisible'> & {
     textureUtils: ExportTextureUtils
   },
 ): Promise<ArrayBuffer> {
-  const exporter = new GLTFExporter()
+  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
+  const exporter = new GLTFExporter() as GLTFExporter
   if ((options.textures ?? 'embed') === 'reference') {
     exporter.register(textureReferencePlugin)
   }

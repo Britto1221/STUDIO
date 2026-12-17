@@ -35,6 +35,7 @@ import {
   pages,
   region,
   restore,
+  studioRootKey,
   type Usage,
 } from '@/lib/studio-storage'
 import { Measure } from './studio-measure'
@@ -351,51 +352,66 @@ function FormParamInspector({
             />
           </label>
         )}
-        {(base.kind === 'extrude' || base.kind === 'loft' || base.kind === 'sweep') && (
-          <div className="studio-row">
+        <div className="studio-row">
+          <label>
+            Bend (°)
+            <input
+              aria-label="Form Bend"
+              type="number"
+              min="-180"
+              max="180"
+              step="5"
+              value={base.bendDegrees ?? 0}
+              onChange={(e) => {
+                const val = Number(e.target.value) || 0
+                setDraft({
+                  ...draft,
+                  base: {
+                    ...base,
+                    bendDegrees: val === 0 ? undefined : Math.max(-180, Math.min(180, val)),
+                  },
+                })
+              }}
+            />
+          </label>
+          <label>
+            Bend Axis
+            <select
+              aria-label="Form Bend Axis"
+              value={base.bendAxis ?? 'y'}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  base: { ...base, bendAxis: e.target.value as 'x' | 'y' | 'z' },
+                })
+              }
+            >
+              <option value="x">X axis</option>
+              <option value="y">Y axis</option>
+              <option value="z">Z axis</option>
+            </select>
+          </label>
+          {draft.array && 'count' in draft.array && (
             <label>
-              Bend (°)
+              Array Count
               <input
-                aria-label="Form Bend"
+                aria-label="Array Count"
                 type="number"
-                min="-180"
-                max="180"
-                step="5"
-                value={base.bendDegrees ?? 0}
+                min="2"
+                max="64"
+                step="1"
+                value={draft.array.count}
                 onChange={(e) => {
-                  const val = Number(e.target.value) || 0
+                  const count = Math.max(2, Math.min(64, Math.round(Number(e.target.value) || 2)))
                   setDraft({
                     ...draft,
-                    base: {
-                      ...base,
-                      bendDegrees: val === 0 ? undefined : Math.max(-180, Math.min(180, val)),
-                    },
+                    array: { ...draft.array!, count } as StudioFormInput['array'],
                   })
                 }}
               />
             </label>
-            {draft.array && 'count' in draft.array && (
-              <label>
-                Array Count
-                <input
-                  aria-label="Array Count"
-                  type="number"
-                  min="1"
-                  max="64"
-                  step="1"
-                  value={draft.array.count}
-                  onChange={(e) => {
-                    const count = Math.max(1, Math.min(64, Math.round(Number(e.target.value) || 1)))
-                    setDraft({
-                      ...draft,
-                      array: { ...draft.array!, count } as StudioFormInput['array'],
-                    })
-                  }}
-                />
-              </label>
-            )}
-          </div>
-        )}
+          )}
+        </div>
         <div className="studio-row">
           <label>
             Elevation Y (m)
@@ -557,6 +573,7 @@ export const StudioContext = createContext({
   sceneId: '',
   name: '',
   projectId: '',
+  ownerId: null as string | null,
   blocked: false,
   action: null as HTMLDivElement | null,
   nested: null as HTMLDivElement | null,
@@ -578,6 +595,7 @@ export function StudioPanel() {
     sceneId,
     name: projectName,
     projectId,
+    ownerId,
     blocked,
     action,
     nested,
@@ -613,7 +631,17 @@ export function StudioPanel() {
   const [category, setCategory] = useState('Notes')
   const [viewName, setViewName] = useState('')
   const camera = useRef<CameraPose | null>(null)
-  const root = 'studio:' + sceneId
+  const root = studioRootKey(sceneId, ownerId)
+  const syncServerMeta = (patch: {
+    book?: Omit<Book, 'share'>
+    specs?: Record<string, PersistedArchitecturalSpec>
+  }) => {
+    void fetch(`/api/scenes/${encodeURIComponent(sceneId)}/studio-meta`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {})
+  }
   useEffect(
     () =>
       subscribeCameraPose((pose) => {
@@ -624,26 +652,51 @@ export function StudioPanel() {
   const saveBook = (next: Book) => {
     setBook(next)
     void assets(root + ':book', next).catch(() => setActivity('Workspace save failed'))
+    const { share: _share, ...serverBook } = next
+    syncServerMeta({ book: serverBook })
   }
   function refresh() {
     void files(root)
       .then(setLibrary)
       .catch(() => setActivity('Library unavailable'))
     void fetch('/api/studio?scene=' + encodeURIComponent(sceneId))
-      .then((r) => r.json())
+      .then(async (r) => {
+        const data = await r.json().catch(() => null)
+        if (!r.ok) {
+          throw Error(data?.error || `Usage service error (${r.status})`)
+        }
+        return data
+      })
       .then((data) => {
         setUsage(data)
         if (data.monthly != null) setMonthly(String(data.monthly))
       })
-      .catch(() => setActivity('Local usage service unavailable'))
+      .catch((e) =>
+        setActivity(e instanceof Error && e.message ? e.message : 'Usage service unavailable'),
+      )
   }
   useEffect(() => {
     let active = true
     refresh()
-    Promise.all([assets<Book>(root + ':book'), assets<string[]>(root + ':threads')])
-      .then(([saved, list]) => {
+    Promise.all([
+      assets<Book>(root + ':book'),
+      assets<string[]>(root + ':threads'),
+      fetch(`/api/scenes/${encodeURIComponent(sceneId)}/studio-meta`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([saved, list, remote]) => {
         if (!active) return
-        setBook(saved ?? blankBook)
+        const remoteBook = remote?.meta?.book as Omit<Book, 'share'> | undefined
+        if (saved) {
+          setBook(saved)
+        } else if (remoteBook) {
+          const hydratedBook: Book = { ...blankBook, ...remoteBook, share: false }
+          setBook(hydratedBook)
+          void assets(root + ':book', hydratedBook)
+        } else {
+          setBook(blankBook)
+        }
         if (list?.length) {
           setThreads(list)
           setThread(list[0]!)
@@ -690,12 +743,18 @@ export function StudioPanel() {
       assets<Journal>(key),
       assets<string[]>(key + ':images'),
       assets<PersistedArchitecturalSpec>(key + ':spec'),
+      fetch(`/api/scenes/${encodeURIComponent(sceneId)}/studio-meta`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
     ])
-      .then(([saved, refs, savedSpec]) => {
+      .then(([saved, refs, savedSpec, remote]) => {
         if (mounted) {
           setJournal(saved ?? empty)
           setImages(refs ?? [])
-          setArchSpec(savedSpec ?? null)
+          const remoteSpec = remote?.meta?.specs?.[thread] as PersistedArchitecturalSpec | undefined
+          const activeSpec = savedSpec ?? remoteSpec ?? null
+          setArchSpec(activeSpec)
+          if (!savedSpec && remoteSpec) void assets(key + ':spec', remoteSpec)
           setQualityEval(null)
         }
       })
@@ -860,16 +919,20 @@ export function StudioPanel() {
         throw Error('Choose a supported local view above. No Gemini call made.')
       if (unsafe.current) throw Error('Resolve the save error before editing.')
       if (!Number(ceiling))
-        throw Error('Set a per-run USD ceiling in Settings before using Gemini.')
+        throw Error(
+          'Set a per-run USD ceiling in Studio tools (puzzle icon) -> Settings before using Gemini.',
+        )
       const runId = randomId(32)
       setText('')
       await record(
         resume ? 'Continuing unfinished work' : 'Starting · ' + images.length + ' references',
         '',
       )
-      let repairs = 0
+      let transportRetries = 0
+      let schemaRetries = 0
+      let visualRepairs = 0
       let changed = false
-      let reviewed = false
+      let lastFindings: string[] = []
       let reviewImage: string | undefined
       let reviewDoc: string | undefined
       let currentSpec = archSpec
@@ -945,7 +1008,7 @@ export function StudioPanel() {
             '',
           )
         if (body.error) {
-          if (body.error === 'Truncated stage' && repairs++ < 1) {
+          if (body.error === 'Truncated stage' && transportRetries++ < 1) {
             await record(body.error, 'No changes. Truncated. Use a smaller stage.')
             continue
           }
@@ -956,7 +1019,26 @@ export function StudioPanel() {
           state = { ...state, request: '' }
           await record(step.message, step.message)
           if (mode === 'Inspect') {
-            const evalRes = evaluateQualityGates(getSceneDocument(), currentSpec, command)
+            let inspectFindings = lastFindings
+            if (inspectFindings.length === 0) {
+              try {
+                const verifyCheck = prepare(
+                  getSceneDocument(),
+                  activeLevelId,
+                  { tool: 'verify_scene', input: {}, message: '', more: false },
+                  randomId(32),
+                )
+                inspectFindings = verifyCheck.findings
+              } catch {
+                // Keep empty findings if model itself threw on verify_scene
+              }
+            }
+            const evalRes = evaluateQualityGates(
+              getSceneDocument(),
+              currentSpec,
+              command,
+              inspectFindings,
+            )
             setQualityEval(evalRes)
           }
           setActivity('Awaiting input')
@@ -967,7 +1049,7 @@ export function StudioPanel() {
             `Inspect mode blocked geometry mutation (${step.tool}).`,
             `Blocked mutating tool ${step.tool} because mode is Inspect. Respond with verify_scene or answer.`,
           )
-          if (repairs++ < 1) continue
+          if (schemaRetries++ < 1) continue
           throw Error(`Inspect mode cannot execute mutating stage ${step.tool}.`)
         }
         const fingerprint = JSON.stringify([step.tool, step.input])
@@ -1011,7 +1093,7 @@ export function StudioPanel() {
             'Rejected ' + detail + ' Correct this stage only.',
           )
           if (detail.includes('Conflicting drawings')) throw Error(summary)
-          if (repairs++ < 2) {
+          if (schemaRetries++ < 2) {
             setActivity('Correcting ' + step.tool + '…')
             continue
           }
@@ -1046,6 +1128,7 @@ export function StudioPanel() {
               requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
             )
           }
+          lastFindings = proposal.findings
           if (
             step.tool === 'plan_architecture' &&
             'plan' in proposal.result &&
@@ -1059,6 +1142,7 @@ export function StudioPanel() {
             currentSpec = nextSpec
             setArchSpec(nextSpec)
             await assets(key + ':spec', nextSpec)
+            syncServerMeta({ specs: { [thread]: nextSpec } })
             const dir = nextSpec.plan.presentationDirection
             if (dir?.lighting && STILL_LIGHTING_MODES.some((m) => m.id === dir.lighting)) {
               setLighting(dir.lighting as StillRenderLighting)
@@ -1068,19 +1152,51 @@ export function StudioPanel() {
             }
           } else if (currentSpec) {
             const resObj = proposal.result as Record<string, unknown>
-            const producedIds =
-              typeof resObj.id === 'string'
-                ? [resObj.id]
-                : Array.isArray(resObj.ids)
-                  ? resObj.ids.filter((x): x is string => typeof x === 'string')
-                  : []
+            const extractIds = (obj: Record<string, unknown> | undefined) => {
+              if (!obj) return []
+              const out: string[] = []
+              if (typeof obj.id === 'string') out.push(obj.id)
+              if (Array.isArray(obj.ids)) {
+                for (const x of obj.ids) if (typeof x === 'string') out.push(x)
+              }
+              return out
+            }
+            const patchIds = proposal.patch
+              ? [
+                  ...proposal.patch.nodeCreates.map((c) => c.node.id),
+                  ...proposal.patch.nodeUpdates.map((u) => u.id),
+                ]
+              : []
+            const producedIds = [...new Set([...extractIds(resObj), ...patchIds])]
+            const rawCalls = Array.isArray(resObj.calls)
+              ? (resObj.calls as Array<{
+                  tool?: unknown
+                  status?: unknown
+                  result?: Record<string, unknown>
+                }>)
+              : undefined
+            const subCalls = rawCalls
+              ?.filter(
+                (c): c is { tool: string; status?: unknown; result?: Record<string, unknown> } =>
+                  typeof c.tool === 'string',
+              )
+              .map((c) => ({
+                tool: c.tool,
+                ok: c.status !== 'refused',
+                producedIds: extractIds(c.result),
+              }))
             const postRev = await sha256Hex(
               new TextEncoder().encode(JSON.stringify(getSceneDocument())),
             )
-            const nextSpec = advancePlanTasks(currentSpec, step.tool, producedIds, postRev)
+            const nextSpec = advancePlanTasks(currentSpec, step.tool, producedIds, postRev, {
+              ok: true,
+              revisionChanged: Boolean(proposal.patch) || postRev !== revision,
+              subCalls,
+            })
             currentSpec = nextSpec
             setArchSpec(nextSpec)
             await assets(key + ':spec', nextSpec)
+            syncServerMeta({ specs: { [thread]: nextSpec } })
           }
           state = { ...state, completed: [...state.completed, fingerprint] }
           await record(
@@ -1120,19 +1236,19 @@ export function StudioPanel() {
                 getSceneDocument(),
                 currentSpec,
                 command,
-                proposal?.findings ?? [],
+                proposal?.findings ?? lastFindings,
+                review?.issues ?? [],
               )
               setQualityEval(evalRes)
-              const issues = [...evalRes.blockingIssues, ...(review?.issues ?? [])]
+              const issues = [...evalRes.blockingIssues]
               const passedGates = evalRes.gates.filter((g) => g.passed).length
               await record(
                 `Inspection · saved front & isometric views · Quality Gates ${passedGates}/${evalRes.gates.length}` +
                   (issues.length ? ' · ' + issues.slice(0, 3).join(' · ') : ' · passed'),
                 evalRes.advisories.length ? 'Advisories: ' + evalRes.advisories.join(' ') : '',
               )
-              if (issues.length && i < 5 && repairs < 2) {
-                reviewed = true
-                repairs++
+              if (issues.length && i < 5 && visualRepairs < 2) {
+                visualRepairs++
                 reviewDoc = inspected
                 if (images.length < 6) reviewImage = review?.preview
                 await record(
@@ -1635,10 +1751,12 @@ export function StudioPanel() {
           <>
             <h3>Project files</h3>
             <div className="studio-row">
-              <button onClick={() => backup(root, projectName).catch(report)}>Backup</button>
+              <button onClick={() => backup(root, projectName, false, ownerId).catch(report)}>
+                Backup
+              </button>
               <button
                 disabled={busy || blocked}
-                onClick={() => backup(root, projectName, true).catch(report)}
+                onClick={() => backup(root, projectName, true, ownerId).catch(report)}
               >
                 Duplicate
               </button>
@@ -1653,7 +1771,7 @@ export function StudioPanel() {
                   if (!file) return
                   try {
                     if (file.size > 120000000) throw Error('120 MB limit')
-                    await restore(JSON.parse(await file.text()))
+                    await restore(JSON.parse(await file.text()), ownerId)
                   } catch (e) {
                     report(e)
                   }
@@ -1783,6 +1901,20 @@ export function StudioPanel() {
             : busyFile
               ? 'Reading reference…'
               : activity}
+          {!blocked && !busyFile && /USD ceiling/i.test(activity) && (
+            <>
+              {' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('Settings')
+                  setMenu(false)
+                }}
+              >
+                Open Settings
+              </button>
+            </>
+          )}
         </div>
         {busy && <button onClick={() => abort.current?.abort()}>Cancel</button>}
         {tab === 'Chat' && !busy && (

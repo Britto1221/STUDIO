@@ -1,3 +1,4 @@
+import { computeTriplanarUvs as buildTriplanarUvArray } from '@pascal-app/nodes/geometry'
 import {
   BufferGeometry,
   CatmullRomCurve3,
@@ -373,28 +374,7 @@ function resolveProfile(input: z.infer<typeof profileInput>): Pt2[] {
 }
 
 function computeTriplanarUvs(g: BufferGeometry) {
-  const pos = g.getAttribute('position')
-  const norm = g.getAttribute('normal')
-  const uvs = new Float32Array(pos.count * 2)
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      y = pos.getY(i),
-      z = pos.getZ(i)
-    const nx = norm ? Math.abs(norm.getX(i)) : 0
-    const ny = norm ? Math.abs(norm.getY(i)) : 1
-    const nz = norm ? Math.abs(norm.getZ(i)) : 0
-    if (ny >= nx && ny >= nz) {
-      uvs[i * 2] = x
-      uvs[i * 2 + 1] = z
-    } else if (nx >= nz) {
-      uvs[i * 2] = z
-      uvs[i * 2 + 1] = y
-    } else {
-      uvs[i * 2] = x
-      uvs[i * 2 + 1] = y
-    }
-  }
-  g.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
+  g.setAttribute('uv', new Float32BufferAttribute(buildTriplanarUvArray(g), 2))
 }
 
 function stripDegenerateTriangles(g: BufferGeometry) {
@@ -1183,7 +1163,65 @@ function withMetricFaceUvs(geom: BufferGeometry): BufferGeometry {
   return out
 }
 
+type CachedFormMesh = {
+  positions: number[]
+  normals: number[]
+  uvs: number[]
+  indices: number[]
+  doubleSided?: boolean
+}
+
+const MAX_FORM_CACHE_ENTRIES = 32
+const formGeometryCache = new Map<string, CachedFormMesh>()
+
+export function clearFormGeometryCache() {
+  formGeometryCache.clear()
+}
+
+function hasValidUvAttribute(geom: BufferGeometry): boolean {
+  const pos = geom.getAttribute('position')
+  const uv = geom.getAttribute('uv')
+  if (!pos || !uv || uv.count !== pos.count || uv.itemSize < 2 || uv.count === 0) return false
+  let minU = Infinity
+  let maxU = -Infinity
+  let minV = Infinity
+  let maxV = -Infinity
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i)
+    const v = uv.getY(i)
+    if (!Number.isFinite(u) || !Number.isFinite(v)) return false
+    if (u < minU) minU = u
+    if (u > maxU) maxU = u
+    if (v < minV) minV = v
+    if (v > maxV) maxV = v
+  }
+  return maxU - minU > 1e-4 || maxV - minV > 1e-4
+}
+
 export function compileForm(data: StudioFormInput) {
+  const cacheKey = JSON.stringify({
+    base: data.base,
+    operations: data.operations ?? null,
+    array: data.array ?? null,
+    instances: data.instances ?? null,
+  })
+  const cached = formGeometryCache.get(cacheKey)
+  if (cached) {
+    formGeometryCache.delete(cacheKey)
+    formGeometryCache.set(cacheKey, cached)
+    return [
+      {
+        positions: cached.positions.slice(),
+        normals: cached.normals.slice(),
+        uvs: cached.uvs.slice(),
+        indices: cached.indices.slice(),
+        color: data.color,
+        opacity: data.opacity ?? 1,
+        doubleSided: cached.doubleSided,
+      },
+    ]
+  }
+
   let brush = buildBrush(data.base)
   const evaluator = new Evaluator()
   evaluator.attributes = ['position', 'normal', 'uv']
@@ -1220,24 +1258,47 @@ export function compileForm(data: StudioFormInput) {
   if ((data.operations?.length ?? 0) > 0) stripDegenerateTriangles(g)
   validateAndOrientGeometry(g, allowOpen)
 
+  const preserveSourceUvs =
+    (data.operations?.length ?? 0) === 0 &&
+    (data.base.kind === 'loft' ||
+      data.base.kind === 'sweep' ||
+      (data.base.kind === 'mesh' && Boolean(data.base.uvs?.length)))
+
   const copies = data.instances ?? (data.array ? expandArrayInstances(data.array) : null)
   const buildPrimitive = (geom: BufferGeometry) => {
-    const mapped = withMetricFaceUvs(geom)
+    const keepUvs = preserveSourceUvs && hasValidUvAttribute(geom)
+    const mapped = keepUvs ? geom : withMetricFaceUvs(geom)
     try {
+      if (!mapped.getAttribute('normal')) mapped.computeVertexNormals()
       const pos = mapped.getAttribute('position')
       const norm = mapped.getAttribute('normal')
       const uv = mapped.getAttribute('uv')
-      return {
+      const indices = mapped.index
+        ? Array.from(mapped.index.array)
+        : Array.from({ length: pos.count }, (_, idx) => idx)
+      const meshData: CachedFormMesh = {
         positions: Array.from(pos.array),
         normals: Array.from(norm.array),
         uvs: Array.from(uv.array),
-        indices: Array.from(mapped.index!.array),
-        color: data.color,
-        opacity: data.opacity ?? 1,
+        indices,
         doubleSided: allowOpen ? true : undefined,
       }
+      if (formGeometryCache.size >= MAX_FORM_CACHE_ENTRIES) {
+        const oldestKey = formGeometryCache.keys().next().value
+        if (oldestKey !== undefined) formGeometryCache.delete(oldestKey)
+      }
+      formGeometryCache.set(cacheKey, meshData)
+      return {
+        positions: meshData.positions.slice(),
+        normals: meshData.normals.slice(),
+        uvs: meshData.uvs.slice(),
+        indices: meshData.indices.slice(),
+        color: data.color,
+        opacity: data.opacity ?? 1,
+        doubleSided: meshData.doubleSided,
+      }
     } finally {
-      mapped.dispose()
+      if (!keepUvs) mapped.dispose()
     }
   }
 

@@ -298,10 +298,13 @@ export class SqliteSceneStore implements SceneStore {
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
     const db = await this.database()
+    const columns =
+      opts.includeGraphHash === false
+        ? 'id, name, project_id, owner_id, thumbnail_url, version, created_at, updated_at, size_bytes, node_count'
+        : 'id, name, project_id, owner_id, thumbnail_url, version, created_at, updated_at, size_bytes, node_count, graph_json'
     const rows = db
       .query(
-        `SELECT id, name, project_id, owner_id, thumbnail_url, version,
-                created_at, updated_at, size_bytes, node_count, graph_json
+        `SELECT ${columns}
            FROM scenes
            ${where}
           ORDER BY updated_at DESC, id ASC

@@ -1,9 +1,6 @@
 'use client'
 
-// Node registry bootstrap is loaded once at the root via
-// `<ClientBootstrap>` in `app/layout.tsx` — no per-page side-effect
-// import here.
-import { type MessageDescriptor, usePascalI18n } from '@pascal-app/core'
+import { type MessageDescriptor, nodeRegistry, usePascalI18n } from '@pascal-app/core'
 import {
   applySceneGraphToEditor,
   Editor,
@@ -18,6 +15,10 @@ import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PoolSectionBanner } from '@/components/pool-section-banner'
+// Node registry bootstrap is loaded once at the root via
+// `<ClientBootstrap>` in `app/layout.tsx` — no per-page side-effect
+// import here.
+import { loadExternalPlugins } from '@/lib/bootstrap'
 import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
 import { useLocalArtifactStore } from '@/lib/local-artifact-store'
 import {
@@ -144,6 +145,7 @@ const SIDEBAR_TABS: (Omit<SidebarTab, 'label'> & {
 interface SceneLoaderProps {
   initialScene: SceneGraph
   meta: SceneMeta
+  studioOwnerId?: string | null
 }
 
 interface LiveSceneEvent {
@@ -181,7 +183,7 @@ export function SceneLoader(props: SceneLoaderProps) {
   )
 }
 
-function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
+function SceneEditor({ initialScene, meta: initialMeta, studioOwnerId }: SceneLoaderProps) {
   const i18n = usePascalI18n()
   const catalogVersion = i18n.getVersion()
   const [nested, setNested] = useState<HTMLDivElement | null>(null)
@@ -249,7 +251,21 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
 
   const lightPreview = isLightPreviewQuery(searchParams)
 
-  const handleLoad = useCallback(async () => initialScene, [initialScene])
+  const handleLoad = useCallback(async () => {
+    const needsPluginLoad =
+      (initialScene.installedPlugins?.length ?? 0) > 0 ||
+      Object.values(initialScene.nodes ?? {}).some(
+        (n) =>
+          n &&
+          typeof n === 'object' &&
+          'type' in n &&
+          !nodeRegistry.has((n as { type: string }).type),
+      )
+    if (needsPluginLoad) {
+      await loadExternalPlugins()
+    }
+    return initialScene
+  }, [initialScene])
 
   const handleRename = useCallback(
     async (name: string) => {
@@ -362,38 +378,62 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   )
 
   useEffect(() => {
-    const source = new EventSource(`/api/scenes/${meta.id}/events`)
+    let source: EventSource | null = null
+    let disposed = false
 
-    source.addEventListener('scene', (event) => {
-      let payload: LiveSceneEvent
-      try {
-        payload = JSON.parse((event as MessageEvent<string>).data) as LiveSceneEvent
-      } catch {
-        return
-      }
-      if (payload.sceneId !== meta.id) return
-      if (payload.version <= versionRef.current) return
+    const connect = () => {
+      if (disposed || source || document.visibilityState === 'hidden') return
+      source = new EventSource(`/api/scenes/${meta.id}/events`)
 
-      versionRef.current = payload.version
-      serverNodeCountRef.current = countGraphNodes(payload.graph)
-      const signature = sceneGraphSignature(payload.graph)
-      // SSE can deliver our save before its HTTP response. Reapplying that
-      // graph would reset tools and selection while the user keeps editing.
-      if (isPendingSceneGraphEcho(payload.graph, pendingGraphSignaturesRef.current)) return
-      lastRemoteGraphJsonRef.current = signature
-      suppressRemoteSaveUntilRef.current = Date.now() + 2500
-      applySceneGraphToEditor(payload.graph)
-      setConflict(false)
-      setSaveError(null)
-    })
+      source.addEventListener('scene', (event) => {
+        let payload: LiveSceneEvent
+        try {
+          payload = JSON.parse((event as MessageEvent<string>).data) as LiveSceneEvent
+        } catch {
+          return
+        }
+        if (payload.sceneId !== meta.id) return
+        if (payload.version <= versionRef.current) return
 
-    source.addEventListener('error', () => {
-      if (source.readyState === EventSource.CLOSED) {
-        setSaveError('Live scene connection closed')
-      }
-    })
+        versionRef.current = payload.version
+        serverNodeCountRef.current = countGraphNodes(payload.graph)
+        const signature = sceneGraphSignature(payload.graph)
+        // SSE can deliver our save before its HTTP response. Reapplying that
+        // graph would reset tools and selection while the user keeps editing.
+        if (isPendingSceneGraphEcho(payload.graph, pendingGraphSignaturesRef.current)) return
+        lastRemoteGraphJsonRef.current = signature
+        suppressRemoteSaveUntilRef.current = Date.now() + 2500
+        applySceneGraphToEditor(payload.graph)
+        setConflict(false)
+        setSaveError(null)
+      })
 
-    return () => source.close()
+      source.addEventListener('error', () => {
+        if (source && source.readyState === EventSource.CLOSED) {
+          setSaveError('Live scene connection closed')
+        }
+      })
+    }
+
+    const disconnect = () => {
+      if (!source) return
+      source.close()
+      source = null
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') disconnect()
+      else connect()
+    }
+
+    connect()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      disposed = true
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      disconnect()
+    }
   }, [meta.id])
 
   const handleThumb = useCallback(
@@ -461,6 +501,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           sceneId: meta.id,
           projectId: meta.projectId ?? 'default',
           name: meta.name,
+          ownerId: studioOwnerId ?? null,
         }}
       >
         <Editor

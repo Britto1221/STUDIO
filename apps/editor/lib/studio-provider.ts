@@ -236,6 +236,32 @@ interface PgLedgerRow {
   created_at: string
 }
 
+export async function queryPgUsageRows(
+  sql: ReturnType<typeof getPostgresClient>,
+  sceneId: string,
+  monthPrefix: string,
+  runId?: string,
+) {
+  return runId
+    ? sql<PgLedgerRow[]>`
+        SELECT id, user_id, scene_id, run_id, digest, model, status, reserve_usd,
+               tokens_in, tokens_out, thinking_tokens, cached_tokens, usd, reply_json, created_at
+          FROM studio_ai_ledger
+         WHERE created_at LIKE ${monthPrefix + '%'}
+            OR usd IS NULL
+            OR scene_id = ${sceneId}
+            OR run_id = ${runId}
+      `
+    : sql<PgLedgerRow[]>`
+        SELECT id, user_id, scene_id, run_id, digest, model, status, reserve_usd,
+               tokens_in, tokens_out, thinking_tokens, cached_tokens, usd, reply_json, created_at
+          FROM studio_ai_ledger
+         WHERE created_at LIKE ${monthPrefix + '%'}
+            OR usd IS NULL
+            OR scene_id = ${sceneId}
+      `
+}
+
 async function pgUsageReport(userId: string | null, sceneId: string, runId?: string) {
   const sql = await pgDb()
   const scope = userId ? `user:${userId}` : 'global'
@@ -256,15 +282,7 @@ async function pgUsageReport(userId: string | null, sceneId: string, runId?: str
   const globalMonthly = envGlobalCap ?? globalSetting?.monthly_limit ?? null
 
   const now = new Date().toISOString().slice(0, 7)
-  const rows = await sql<PgLedgerRow[]>`
-    SELECT id, user_id, scene_id, run_id, digest, model, status, reserve_usd,
-           tokens_in, tokens_out, thinking_tokens, cached_tokens, usd, reply_json, created_at
-      FROM studio_ai_ledger
-     WHERE created_at LIKE ${now + '%'}
-        OR usd IS NULL
-        OR scene_id = ${sceneId}
-        OR (${runId ?? null} IS NOT NULL AND run_id = ${runId ?? null})
-  `
+  const rows = await queryPgUsageRows(sql, sceneId, now, runId)
   let month = 0
   let globalMonth = 0
   let run = 0
@@ -395,16 +413,21 @@ export async function status(req: Request) {
   if (mode === 'supabase' || mode === 'password') {
     if (!userId) return Response.json({ error: 'Sign in required' }, { status: 401 })
   } else if (!/^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.get('host') ?? '')) {
-    return new Response(null, { status: 403 })
+    return Response.json({ error: 'Local editor only' }, { status: 403 })
   }
 
   const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen'
   let report
-  if (shouldUsePostgresStorage()) {
-    report = await pgUsageReport(userId, url.searchParams.get('scene') ?? '')
-  } else {
-    await mkdir(ledger, { recursive: true, mode: 0o700 })
-    report = await fileUsageReport(url.searchParams.get('scene') ?? '')
+  try {
+    if (shouldUsePostgresStorage()) {
+      report = await pgUsageReport(userId, url.searchParams.get('scene') ?? '')
+    } else {
+      await mkdir(ledger, { recursive: true, mode: 0o700 })
+      report = await fileUsageReport(url.searchParams.get('scene') ?? '')
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Usage storage unavailable'
+    return Response.json({ error: message }, { status: 500 })
   }
 
   return Response.json(

@@ -8,8 +8,7 @@
 // from hydrated pages) and every `NodeRenderer` resolves to `null`. The
 // `loaded` guard inside `../lib/bootstrap` keeps the side effect
 // idempotent under HMR.
-import '../lib/bootstrap'
-import { createI18n, defaultI18n, PascalI18nProvider } from '@pascal-app/core'
+import { createI18n, defaultI18n, PascalI18nProvider } from '@pascal-app/core/i18n'
 import {
   isBundledLocaleLoaded,
   type LocaleCatalog,

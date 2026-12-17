@@ -51,8 +51,7 @@ export function LoginForm({
           setAuthTab('signin')
           return
         }
-        router.push(next)
-        router.refresh()
+        router.replace(next)
         return
       }
       if (!response.ok) {
@@ -64,8 +63,7 @@ export function LoginForm({
         )
         return
       }
-      router.push(next)
-      router.refresh()
+      router.replace(next)
     } catch {
       setError('Could not reach the editor.')
     } finally {

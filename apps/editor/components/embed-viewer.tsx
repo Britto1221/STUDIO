@@ -1,6 +1,6 @@
 'use client'
 
-import { initSpatialGridSync, useScene } from '@pascal-app/core'
+import { initSpatialGridSync, nodeRegistry, useScene } from '@pascal-app/core'
 import {
   applySceneGraphToEditor,
   FirstPersonControls,
@@ -22,6 +22,7 @@ import Image from 'next/image'
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { EmbedCameraControls } from '@/components/embed-camera-controls'
+import { loadExternalPlugins } from '@/lib/bootstrap'
 import { useLocalArtifactStore } from '@/lib/local-artifact-store'
 import { cn } from '@/lib/utils'
 
@@ -55,15 +56,32 @@ export function EmbedViewer({ id, name, graph, chrome = true }: EmbedViewerProps
   useLocalArtifactStore()
 
   useEffect(() => {
-    useScene.getState().unloadScene()
-    applySceneGraphToEditor(graph)
-    // The editor's loader picks a level, as Preview opens on. The bare view has
-    // no floor list to leave it by, so it shows the whole building instead.
-    if (!chrome) useViewer.getState().resetSelection()
-    const stopSpatialSync = initSpatialGridSync()
-    setLoaded(true)
+    let active = true
+    let stopSpatialSync: (() => void) | undefined
+    const needsPluginLoad =
+      (graph.installedPlugins?.length ?? 0) > 0 ||
+      Object.values(graph.nodes ?? {}).some(
+        (n) =>
+          n &&
+          typeof n === 'object' &&
+          'type' in n &&
+          !nodeRegistry.has((n as { type: string }).type),
+      )
+    const init = async () => {
+      if (needsPluginLoad) await loadExternalPlugins()
+      if (!active) return
+      useScene.getState().unloadScene()
+      applySceneGraphToEditor(graph)
+      // The editor's loader picks a level, as Preview opens on. The bare view has
+      // no floor list to leave it by, so it shows the whole building instead.
+      if (!chrome) useViewer.getState().resetSelection()
+      stopSpatialSync = initSpatialGridSync()
+      setLoaded(true)
+    }
+    void init()
     return () => {
-      stopSpatialSync()
+      active = false
+      stopSpatialSync?.()
       useScene.getState().unloadScene()
     }
   }, [graph, chrome])

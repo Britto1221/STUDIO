@@ -6,7 +6,7 @@ import {
   loadBundledEnvironment,
   MAX_HDR_BYTES,
 } from '@/lib/geometry/hdr-environment'
-import { reduceStillGrain } from '@/lib/geometry/still-grain'
+import { reduceStillGrainAsync } from '@/lib/geometry/still-grain'
 import {
   STILL_LENS_OPTIONS,
   type StillCameraLens,
@@ -198,7 +198,7 @@ async function filterStill(blob: Blob, signal: AbortSignal) {
     // Yield once before running bilateral filtering so the UI status updates cleanly.
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
     checkAborted(signal)
-    pixels.data.set(reduceStillGrain(pixels.data, canvas.width, canvas.height))
+    pixels.data.set(await reduceStillGrainAsync(pixels.data, canvas.width, canvas.height, signal))
     context.putImageData(pixels, 0, 0)
     return await raceAbort(
       new Promise<Blob | null>((resolve) => canvas.toBlob((out) => resolve(out), 'image/png')),

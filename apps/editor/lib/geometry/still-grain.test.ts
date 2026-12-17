@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial } from 'three'
-import { reduceStillGrain } from './still-grain'
+import { reduceStillGrain, reduceStillGrainAsync } from './still-grain'
 import { cloneStillPbr } from './still-scene'
 
 describe('reduceStillGrain', () => {
@@ -61,6 +61,25 @@ describe('reduceStillGrain', () => {
 
     // 1px dark mullion at x=18 stays dark (not washed out to sky)
     expect(denoised[4 * (12 * width + 18)]!).toBeLessThan(120)
+  })
+
+  test('reduceStillGrainAsync matches synchronous output and respects AbortSignal', async () => {
+    const width = 16
+    const height = 16
+    const pixels = new Uint8ClampedArray(width * height * 4).fill(180)
+    pixels[4 * (5 * width + 5)] = 255
+    pixels[4 * (5 * width + 5) + 1] = 255
+    pixels[4 * (5 * width + 5) + 2] = 255
+
+    const syncOut = reduceStillGrain(pixels, width, height)
+    const asyncOut = await reduceStillGrainAsync(pixels, width, height)
+    expect(Array.from(asyncOut)).toEqual(Array.from(syncOut))
+
+    const controller = new AbortController()
+    controller.abort()
+    await expect(reduceStillGrainAsync(pixels, width, height, controller.signal)).rejects.toThrow(
+      /cancelled/i,
+    )
   })
 })
 

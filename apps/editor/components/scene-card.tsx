@@ -3,7 +3,7 @@
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { PascalMark, PRIMARY_PILL, SECONDARY_PILL } from './app-shell'
 
@@ -19,7 +19,7 @@ export interface SceneCardData {
 
 type Dialog = 'rename' | 'delete' | null
 
-export function SceneCard({ scene }: { scene: SceneCardData }) {
+export function SceneCard({ scene, footer }: { scene: SceneCardData; footer?: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
@@ -47,76 +47,80 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
   }
 
   return (
-    <li className="group relative">
-      <Link
-        className="block rounded-xl border border-border/50 bg-background p-2 transition-colors hover:border-border hover:bg-accent"
-        href={`/project/${scene.id}`}
-      >
-        <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-accent">
-          {scene.thumbnailUrl && !thumbnailFailed ? (
-            <img
-              alt=""
-              className="h-full w-full object-cover"
-              onError={() => setThumbnailFailed(true)}
-              // A load that failed before hydration never reaches `onError`.
-              ref={(img) => {
-                if (img?.complete && img.naturalWidth === 0) setThumbnailFailed(true)
-              }}
-              src={scene.thumbnailUrl}
-            />
-          ) : (
-            <PascalMark className="h-8 w-8 opacity-15" />
-          )}
-        </div>
-        <div className="px-1.5 pt-2.5 pb-1">
-          <h2 className="truncate pr-8 font-medium text-sm">{scene.name}</h2>
-          <p className="mt-0.5 text-muted-foreground text-xs">
-            {scene.nodeCount} {scene.nodeCount === 1 ? 'node' : 'nodes'} · Updated{' '}
-            <time dateTime={scene.updatedAt}>{scene.updatedLabel}</time>
-          </p>
-        </div>
-      </Link>
-
-      <div className="absolute right-3 bottom-3" ref={menuRef}>
-        <button
-          aria-expanded={menuOpen}
-          aria-haspopup="menu"
-          aria-label={`Actions for ${scene.name}`}
-          className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground',
-            menuOpen && 'bg-background text-foreground',
-          )}
-          onClick={() => setMenuOpen((open) => !open)}
-          type="button"
+    <li className="group">
+      <div className="relative">
+        <Link
+          className="block rounded-xl border border-border/50 bg-background p-2 transition-colors hover:border-border hover:bg-accent"
+          href={`/project/${scene.id}`}
+          prefetch={false}
         >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
-        {menuOpen && (
-          <div
-            className="absolute right-0 bottom-9 z-10 min-w-36 rounded-xl border border-border bg-popover p-1 text-sm shadow-2xl"
-            role="menu"
-          >
-            <button
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent"
-              onClick={() => openDialog('rename')}
-              role="menuitem"
-              type="button"
-            >
-              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-              Rename
-            </button>
-            <button
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
-              onClick={() => openDialog('delete')}
-              role="menuitem"
-              type="button"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </button>
+          <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-accent">
+            {scene.thumbnailUrl && !thumbnailFailed ? (
+              <img
+                alt=""
+                className="h-full w-full object-cover"
+                onError={() => setThumbnailFailed(true)}
+                // A load that failed before hydration never reaches `onError`.
+                ref={(img) => {
+                  if (img?.complete && img.naturalWidth === 0) setThumbnailFailed(true)
+                }}
+                src={scene.thumbnailUrl}
+              />
+            ) : (
+              <PascalMark className="h-8 w-8 opacity-15" />
+            )}
           </div>
-        )}
+          <div className="px-1.5 pt-2.5 pb-1">
+            <h2 className="truncate pr-8 font-medium text-sm">{scene.name}</h2>
+            <p className="mt-0.5 text-muted-foreground text-xs">
+              {scene.nodeCount} {scene.nodeCount === 1 ? 'node' : 'nodes'} · Updated{' '}
+              <time dateTime={scene.updatedAt}>{scene.updatedLabel}</time>
+            </p>
+          </div>
+        </Link>
+
+        <div className="absolute right-3 bottom-3" ref={menuRef}>
+          <button
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            aria-label={`Actions for ${scene.name}`}
+            className={cn(
+              'flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground',
+              menuOpen && 'bg-background text-foreground',
+            )}
+            onClick={() => setMenuOpen((open) => !open)}
+            type="button"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+          {menuOpen && (
+            <div
+              className="absolute right-0 bottom-9 z-10 min-w-36 rounded-xl border border-border bg-popover p-1 text-sm shadow-2xl"
+              role="menu"
+            >
+              <button
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent"
+                onClick={() => openDialog('rename')}
+                role="menuitem"
+                type="button"
+              >
+                <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                Rename
+              </button>
+              <button
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
+                onClick={() => openDialog('delete')}
+                role="menuitem"
+                type="button"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+      {footer}
 
       {dialog === 'rename' && <RenameDialog onClose={() => setDialog(null)} scene={scene} />}
       {dialog === 'delete' && <DeleteDialog onClose={() => setDialog(null)} scene={scene} />}

@@ -1,6 +1,6 @@
 'use client'
 
-import { usePascalI18n } from '@pascal-app/core'
+import { usePascalI18n } from '@pascal-app/core/i18n'
 import type { ElementFragmentId } from '@pascal-app/nodes/element-fragments'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'

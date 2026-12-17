@@ -1,3 +1,4 @@
+import { shouldUsePostgresStorage } from '@pascal-app/mcp/storage'
 import { canAccessScene } from '@/lib/scene-access'
 import {
   guardSceneApiRequest,
@@ -12,7 +13,9 @@ export const runtime = 'nodejs'
 
 type RouteParams = { params: Promise<{ id: string }> }
 
-const POLL_MS = 250
+const LOCAL_POLL_MS = 250
+const HOSTED_POLL_MS = 2500
+const HOSTED_STREAM_MAX_MS = 50_000
 const HEARTBEAT_MS = 15_000
 const MAX_EVENTS_PER_POLL = 50
 
@@ -45,10 +48,13 @@ export async function GET(request: Request, { params }: RouteParams) {
     Number.isFinite(afterFromHeader) ? afterFromHeader : 0,
   )
 
+  const isHosted = shouldUsePostgresStorage(process.env)
+  const pollMs = isHosted ? HOSTED_POLL_MS : LOCAL_POLL_MS
   const encoder = new TextEncoder()
   let closed = false
   let pollTimer: ReturnType<typeof setTimeout> | undefined
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined
+  let maxLifetimeTimer: ReturnType<typeof setTimeout> | undefined
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -61,6 +67,7 @@ export async function GET(request: Request, { params }: RouteParams) {
         closed = true
         if (pollTimer) clearTimeout(pollTimer)
         if (heartbeatTimer) clearInterval(heartbeatTimer)
+        if (maxLifetimeTimer) clearTimeout(maxLifetimeTimer)
         try {
           controller.close()
         } catch {
@@ -69,7 +76,10 @@ export async function GET(request: Request, { params }: RouteParams) {
       }
 
       request.signal.addEventListener('abort', close, { once: true })
-      enqueue('retry: 1000\n\n')
+      enqueue(`retry: ${isHosted ? 2500 : 1000}\n\n`)
+      if (isHosted) {
+        maxLifetimeTimer = setTimeout(close, HOSTED_STREAM_MAX_MS)
+      }
 
       const poll = async () => {
         if (closed) return
@@ -89,7 +99,7 @@ export async function GET(request: Request, { params }: RouteParams) {
           enqueue('event: error\n')
           enqueue(`data: ${JSON.stringify({ message })}\n\n`)
         } finally {
-          if (!closed) pollTimer = setTimeout(poll, POLL_MS)
+          if (!closed) pollTimer = setTimeout(poll, pollMs)
         }
       }
 

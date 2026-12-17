@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { AppCard } from '@/components/app-shell'
 import { resolvePublicUrl } from '@/lib/public-url'
 import { safeNextPath } from '@/lib/safe-next-path'
@@ -15,8 +16,12 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; error?: string }>
 }) {
   const [{ next, error }, headerStore] = await Promise.all([searchParams, headers()])
-  const { mode, request } = getServerComponentAuth(headerStore, '/login')
+  const { mode, user, request } = getServerComponentAuth(headerStore, '/login')
   const origin = resolvePublicUrl(request)
+  const target = safeNextPath(next, origin)
+  if ((mode === 'supabase' || mode === 'password') && user) {
+    redirect(target)
+  }
   const supabaseMode = mode === 'supabase'
 
   return (
@@ -34,7 +39,7 @@ export default async function LoginPage({
           Verification link expired or invalid. Sign in or create a new account below.
         </p>
       )}
-      <LoginForm next={safeNextPath(next, origin)} supabaseMode={supabaseMode} />
+      <LoginForm next={target} supabaseMode={supabaseMode} />
     </AppCard>
   )
 }

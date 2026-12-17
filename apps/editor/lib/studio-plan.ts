@@ -110,6 +110,22 @@ export type QualityEvaluation = {
   passed: boolean
   blockingIssues: string[]
   advisories: string[]
+  unresolvedTechnical: string[]
+  visualObservations: string[]
+}
+
+export interface AdvanceTaskCall {
+  tool: string
+  producedIds?: string[]
+  ok?: boolean
+  taskId?: string
+}
+
+export interface AdvanceTaskOptions {
+  taskId?: string
+  ok?: boolean
+  revisionChanged?: boolean
+  subCalls?: AdvanceTaskCall[]
 }
 
 /** Formats a compact specification summary for model stage context without exhausting token budgets. */
@@ -140,29 +156,90 @@ export function summarizePlanContext(spec: PersistedArchitecturalSpec | null | u
   }).slice(0, 2200)
 }
 
-/** Updates matching plan task statuses after a construction tool stage executes cleanly. */
+const MUTATING_PLAN_TOOLS = new Set([
+  'author_scene',
+  'architectural_form',
+  'add_door',
+  'add_window',
+  'create_room',
+  'paint',
+  'add_planting',
+  'add_hedge',
+  'add_tree',
+  'add_site_surface',
+  'set_ground_level',
+])
+
+/**
+ * Updates matching plan task statuses after a construction stage executes cleanly.
+ * Matches explicit `taskId`, prior `targets` overlap, or the earliest eligible task
+ * whose `dependsOn` prerequisites are all `done`. Never marks tasks complete on failed
+ * stages or unmet dependencies, and expands `run_batch` sub-calls in order.
+ */
 export function advancePlanTasks(
   spec: PersistedArchitecturalSpec,
   tool: string,
   producedIds: string[],
   nextRevision: string,
+  options: AdvanceTaskOptions = {},
 ): PersistedArchitecturalSpec {
-  let advanced = false
-  const tasks = spec.plan.tasks.map((task) => {
-    if (
-      !advanced &&
-      (task.status === 'pending' || task.status === 'in_progress') &&
-      task.tool === tool
-    ) {
-      advanced = true
-      return {
-        ...task,
-        status: 'done' as const,
-        ...(producedIds.length ? { targets: producedIds.slice(0, 12) } : {}),
-      }
+  const succeeded = options.ok !== false
+  const revisionChanged = options.revisionChanged ?? spec.sceneRevision !== nextRevision
+  const tasks = spec.plan.tasks.map((t) => ({ ...t }))
+  if (!succeeded) {
+    return {
+      plan: { ...spec.plan, tasks },
+      sceneRevision: nextRevision,
+      updatedAt: new Date().toISOString(),
     }
-    return task
-  })
+  }
+
+  const steps: AdvanceTaskCall[] =
+    tool === 'run_batch' && options.subCalls?.length
+      ? options.subCalls
+      : [{ tool, producedIds, ok: true, taskId: options.taskId }]
+
+  const doneIds = new Set(tasks.filter((t) => t.status === 'done').map((t) => t.id))
+
+  for (const step of steps) {
+    if (step.ok === false) continue
+    const stepIds = step.producedIds ?? producedIds
+    const hasEffect = stepIds.length > 0 || revisionChanged || !MUTATING_PLAN_TOOLS.has(step.tool)
+    if (!hasEffect) continue
+
+    const eligible = tasks.filter(
+      (t) =>
+        (t.status === 'pending' || t.status === 'in_progress') &&
+        (t.dependsOn ?? []).every((dep) => doneIds.has(dep)),
+    )
+    if (eligible.length === 0) continue
+
+    let matched =
+      (step.taskId
+        ? (eligible.find((t) => t.id === step.taskId && t.tool === step.tool) ??
+          eligible.find((t) => t.id === step.taskId))
+        : undefined) ??
+      (stepIds.length > 0
+        ? eligible.find(
+            (t) => t.tool === step.tool && t.targets?.some((id) => stepIds.includes(id)),
+          )
+        : undefined) ??
+      eligible.find((t) => t.tool === step.tool)
+
+    // A batch call containing build operations may match a coarse author_scene plan task only
+    // when no dedicated task matched cleanly.
+    if (!matched && step.taskId) {
+      matched = eligible.find((t) => t.id === step.taskId)
+    }
+    if (!matched) continue
+
+    matched.status = 'done'
+    if (stepIds.length > 0) {
+      matched.targets = [...new Set([...(matched.targets ?? []), ...stepIds])].slice(0, 16)
+    }
+    doneIds.add(matched.id)
+  }
+
   return {
     plan: { ...spec.plan, tasks },
     sceneRevision: nextRevision,
@@ -172,13 +249,15 @@ export function advancePlanTasks(
 
 /**
  * Evaluates deterministic architectural, geometric, compositional, detailing, and consistency
- * quality gates against the authoritative Pascal scene graph and active ArchitecturalSpec.
+ * quality gates against the authoritative Pascal scene graph, active ArchitecturalSpec, technical
+ * `verify_scene` findings, and image inspection observations.
  */
 export function evaluateQualityGates(
   doc: SceneSnapshot,
   spec: PersistedArchitecturalSpec | null | undefined,
   command: string,
   engineFindings: string[] = [],
+  visualObservations: string[] = [],
 ): QualityEvaluation {
   const nodes = Object.values(doc.nodes)
   const levels = nodes.filter((n) => n.type === 'level')
@@ -309,35 +388,52 @@ export function evaluateQualityGates(
       'Consider adding contextual courtyard or site planting to ground exterior views.',
     )
   }
+  const visualList = [...new Set(visualObservations.map((v) => v.trim()).filter(Boolean))]
 
   // 7. Consistency gate (single authoritative scene graph + task reconciliation)
   const consistencyIssues: string[] = []
   if (nodes.length === 0 || levels.length === 0) {
     consistencyIssues.push('Authoritative scene graph has no active level hierarchy.')
   }
+  const unfinishedPlanTasks =
+    spec?.plan.tasks.filter(
+      (t) =>
+        (t.status === 'pending' || t.status === 'in_progress') &&
+        t.tool !== 'verify_scene' &&
+        t.tool !== 'answer',
+    ) ?? []
+  if (unfinishedPlanTasks.length > 0 && nodes.length > 0) {
+    consistencyIssues.push(
+      `${unfinishedPlanTasks.length} planned task(s) remain incomplete (${unfinishedPlanTasks
+        .slice(0, 3)
+        .map((t) => t.title)
+        .join(', ')}).`,
+    )
+  }
 
+  const unresolvedTechnical = [...new Set([...geometryIssues, ...engineFindings])]
   const gates: QualityGateResult[] = [
     {
       id: 'intent',
       label: 'Intent',
       passed: intentIssues.length === 0,
-      summary: intentIssues[0] ?? 'Matches programme, enclosures, and requested forms.',
+      summary:
+        intentIssues[0] ?? 'Requested programme, enclosures, and architectural elements present.',
       blocking: true,
     },
     {
       id: 'geometry',
       label: 'Geometry',
       passed: geometryIssues.length === 0,
-      summary: geometryIssues[0] ?? 'Valid native nodes, openings, levels, and stair connectivity.',
+      summary:
+        geometryIssues[0] ?? 'Valid native nodes, openings, levels, and stair connectivity checks.',
       blocking: true,
     },
     {
       id: 'composition',
       label: 'Composition',
       passed: compositionIssues.length === 0,
-      summary:
-        compositionIssues[0] ??
-        'Coherent solid-void articulation, massing hierarchy, and planned form integration.',
+      summary: compositionIssues[0] ?? 'Solid-void articulation and planned custom forms present.',
       blocking: true,
     },
     {
@@ -351,16 +447,18 @@ export function evaluateQualityGates(
       id: 'material',
       label: 'Materials',
       passed: materialIssues.length === 0,
-      summary: materialIssues[0] ?? 'Coordinated PBR materials and finishes assigned.',
+      summary: materialIssues[0] ?? 'Architectural materials and finishes assigned.',
       blocking: false,
     },
     {
       id: 'presentation',
       label: 'Context & Framing',
-      passed: presentationAdvisories.length === 0,
+      passed: presentationAdvisories.length === 0 && visualList.length === 0,
       summary:
-        presentationAdvisories[0] ?? 'Contextual framing and entourage ready for presentation.',
-      blocking: false,
+        visualList[0] ??
+        presentationAdvisories[0] ??
+        'Visual frame checks clear (does not assert aesthetic quality).',
+      blocking: visualList.length > 0,
     },
     {
       id: 'consistency',
@@ -379,5 +477,7 @@ export function evaluateQualityGates(
     passed: blockingIssues.length === 0,
     blockingIssues,
     advisories,
+    unresolvedTechnical,
+    visualObservations: visualList,
   }
 }

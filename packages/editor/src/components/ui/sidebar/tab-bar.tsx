@@ -51,41 +51,6 @@ export type SidebarTab = {
   menuNested?: ReactNode
 }
 
-interface TabBarProps {
-  tabs: SidebarTab[]
-  activeTab: string
-  onTabChange: (id: string) => void
-}
-
-export function TabBar({ tabs, activeTab, onTabChange }: TabBarProps) {
-  return (
-    <div className="flex h-10 shrink-0 items-center gap-0.5 border-border/50 border-b px-2">
-      {tabs.map((tab) => {
-        const isActive = activeTab === tab.id
-        return (
-          <button
-            className={cn(
-              'relative h-7 rounded-[7px] px-3 font-medium text-[13px] transition-colors',
-              isActive
-                ? 'bg-sidebar-accent text-foreground'
-                : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground',
-            )}
-            key={tab.id}
-            onClick={() => {
-              triggerSFX('sfx:menu-click')
-              onTabChange(tab.id)
-            }}
-            onMouseEnter={() => triggerSFX('sfx:menu-hover')}
-            type="button"
-          >
-            {tab.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 interface SideMenuProps {
   tabs: SidebarTab[]
   /** Highlighted entry. While its panel is closed it stays lit only as a stage entry. */

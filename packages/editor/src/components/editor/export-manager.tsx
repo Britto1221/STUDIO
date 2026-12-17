@@ -5,30 +5,19 @@ import { disposeObject3DResources, snapLevelsToTruePositions, useViewer } from '
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import * as THREE from 'three'
-import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js'
-import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js'
 import { downloadProjectFile } from '../../lib/download-project-file'
 import {
-  exportSceneToGlb,
   prepareSceneForExport,
   prepareSceneForExportAsync,
   waitForExportGeometry,
 } from '../../lib/glb-export'
-import { exportPreparedSceneToIfc, ifcFileName } from '../../lib/ifc-export'
-import { exportSceneLevelsForPrint } from '../../lib/level-print-export'
 import type { ModelExport, ModelExportArtifact } from '../../lib/model-export'
 import {
   expandInstancedMeshes,
   fixReflectedMeshWinding,
   freezeDeformedMeshes,
 } from '../../lib/portable-export'
-import { exportSceneToPrint3mf } from '../../lib/print-3mf'
-import { filterPreparedSceneForPrintContent } from '../../lib/print-content-scope'
-import { exportSceneToPrintStl, mergePrintExportDiagnostics } from '../../lib/print-export'
-import { applySemanticPrintFeatureThickness } from '../../lib/print-feature-thickness'
-import { compileSemanticPrintShellWithManifold } from '../../lib/print-shell-compiler-manifold-worker'
 import { getSavedSceneDocument } from '../../lib/scene'
-import { exportSceneToUsdz } from '../../lib/usdz-export'
 import useEditor from '../../store/use-editor'
 
 // prepareSceneForExport neutralises container meshes (door/window hitbox roots,
@@ -160,6 +149,7 @@ export function ExportManager() {
         const { nodes, collections } = getSavedSceneDocument()
 
         if (format === 'glb') {
+          const { exportSceneToGlb } = await import('../../lib/glb-export')
           const warnings: string[] = []
           const buffer = await exportSceneToGlb(sceneGroup, nodes, {
             ...options,
@@ -170,6 +160,7 @@ export function ExportManager() {
         }
 
         if (format === 'usdz') {
+          const { exportSceneToUsdz } = await import('../../lib/usdz-export')
           const warnings: string[] = []
           const data = await exportSceneToUsdz(sceneGroup, nodes, {
             ...options,
@@ -200,6 +191,9 @@ export function ExportManager() {
           const printContent = options.printContent ?? 'structure'
           const isPrintFormat = format === 'print-stl' || format === 'print-3mf'
           if (isPrintFormat) {
+            const { filterPreparedSceneForPrintContent } = await import(
+              '../../lib/print-content-scope'
+            )
             exportScene = filterPreparedSceneForPrintContent(exportScene, nodes, printContent)
           }
           if (!isPrintFormat) {
@@ -211,6 +205,19 @@ export function ExportManager() {
           ensurePositionAttributes(exportScene)
 
           if (isPrintFormat) {
+            const [
+              { compileSemanticPrintShellWithManifold },
+              { exportSceneLevelsForPrint },
+              { exportSceneToPrint3mf },
+              { exportSceneToPrintStl, mergePrintExportDiagnostics },
+              { applySemanticPrintFeatureThickness },
+            ] = await Promise.all([
+              import('../../lib/print-shell-compiler-manifold-worker'),
+              import('../../lib/level-print-export'),
+              import('../../lib/print-3mf'),
+              import('../../lib/print-export'),
+              import('../../lib/print-feature-thickness'),
+            ])
             const printFormat = format === 'print-3mf' ? '3mf' : 'stl'
             const scale = options.printScale ?? 100
             const compileShells = printContent === 'structure'
@@ -289,6 +296,7 @@ export function ExportManager() {
           }
 
           if (format === 'stl') {
+            const { STLExporter } = await import('three/examples/jsm/exporters/STLExporter.js')
             const exporter = new STLExporter()
             const result = exporter.parse(exportScene, { binary: true })
             const blob = new Blob([result], { type: 'model/stl' })
@@ -296,6 +304,7 @@ export function ExportManager() {
           }
 
           if (format === 'ifc') {
+            const { exportPreparedSceneToIfc, ifcFileName } = await import('../../lib/ifc-export')
             const { data, warnings } = exportPreparedSceneToIfc(exportScene, nodes, {
               collections,
               projectName: options.projectName,
@@ -313,6 +322,7 @@ export function ExportManager() {
           }
 
           if (format === 'obj') {
+            const { OBJExporter } = await import('three/examples/jsm/exporters/OBJExporter.js')
             const exporter = new OBJExporter()
             const result = exporter.parse(exportScene)
             const blob = new Blob([result], { type: 'model/obj' })

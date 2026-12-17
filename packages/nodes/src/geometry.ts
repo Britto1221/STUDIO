@@ -8,6 +8,7 @@ export { resolveElementCuts } from './element/cuts'
 export { buildPlainElementGeometry } from './element/plain-geometry'
 export { buildElementRecipe, ELEMENT_RECIPE_IDS } from './element/recipes'
 export { decodeElementGeometry } from './element/serialized'
+export { computeTriplanarUvs } from './imported-mesh/plain-geometry'
 
 import {
   type AnyNode,
