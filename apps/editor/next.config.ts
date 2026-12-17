@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   ...(portableBuild
     ? { output: 'standalone' as const, outputFileTracingRoot: path.join(appDirectory, '../..') }
     : {}),
+  outputFileTracingIncludes: {
+    '/api/studio/pdf-worker': [
+      '../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+      './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+    ],
+  },
   logging: {
     browserToTerminal: true,
   },

@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { resolveDefaultDatabasePath, type SceneVersionStamp } from '@pascal-app/mcp/storage'
+import {
+  ensurePascalPostgresSchema,
+  getPostgresClient,
+  resolveDefaultDatabasePath,
+  resolvePostgresUrl,
+  type SceneVersionStamp,
+  shouldUsePostgresStorage,
+} from '@pascal-app/mcp/storage'
 import { getSceneStore } from './scene-store-server'
 
 const SCENE_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -14,26 +21,39 @@ const artifactIndexCache = new Map<string, ArtifactIndex>()
 const artifactIndexWrites = new Map<string, Promise<void>>()
 let artifactIndexRefresh: Promise<void> | null = null
 
+async function pgDb() {
+  const sql = getPostgresClient()
+  await ensurePascalPostgresSchema(sql, resolvePostgresUrl() ?? 'default')
+  return sql
+}
+
 function sharesDirectory(): string {
-  return join(dirname(resolveDefaultDatabasePath()), 'shares')
+  return join(dirname(/*turbopackIgnore: true*/ resolveDefaultDatabasePath()), 'shares')
 }
 
 function artifactIndexDirectory(): string {
-  return join(dirname(resolveDefaultDatabasePath()), 'shared-artifacts')
+  return join(dirname(/*turbopackIgnore: true*/ resolveDefaultDatabasePath()), 'shared-artifacts')
 }
 
 export function shareFile(id: string): string {
   if (!SCENE_ID.test(id)) throw new Error('Invalid scene id')
-  return join(sharesDirectory(), id)
+  return join(/*turbopackIgnore: true*/ sharesDirectory(), id)
 }
 
 function artifactIndexFile(id: string): string {
   if (!SCENE_ID.test(id)) throw new Error('Invalid scene id')
-  return join(artifactIndexDirectory(), id)
+  return join(/*turbopackIgnore: true*/ artifactIndexDirectory(), id)
 }
 
 export async function isSceneShared(id: string): Promise<boolean> {
   if (!SCENE_ID.test(id)) return false
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    const rows = await sql<Array<{ scene_id: string }>>`
+      SELECT scene_id FROM pascal_shares WHERE scene_id = ${id}
+    `
+    return rows.length > 0
+  }
   try {
     return (await stat(shareFile(id))).isFile()
   } catch (error) {
@@ -43,6 +63,27 @@ export async function isSceneShared(id: string): Promise<boolean> {
 }
 
 export async function setSceneShared(id: string, shared: boolean): Promise<void> {
+  if (!SCENE_ID.test(id)) throw new Error('Invalid scene id')
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    if (shared) {
+      const scene = await (await getSceneStore()).load(id)
+      if (!scene) throw new Error('Scene not found')
+      const hashes = [
+        ...new Set(JSON.stringify(scene.graph ?? null).match(ARTIFACT_REFERENCE) ?? []),
+      ]
+      await sql`
+        INSERT INTO pascal_shares (scene_id, version, artifact_hashes)
+        VALUES (${id}, ${scene.version}, ${JSON.stringify(hashes)}::jsonb)
+        ON CONFLICT (scene_id) DO UPDATE
+          SET version = EXCLUDED.version,
+              artifact_hashes = EXCLUDED.artifact_hashes
+      `
+    } else {
+      await sql`DELETE FROM pascal_shares WHERE scene_id = ${id}`
+    }
+    return
+  }
   const file = shareFile(id)
   if (shared) {
     await mkdir(dirname(file), { recursive: true })
@@ -65,6 +106,13 @@ export function deleteSceneShare(id: string): Promise<void> {
 }
 
 export async function sharedSceneIds(): Promise<string[]> {
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    const rows = await sql<Array<{ scene_id: string }>>`
+      SELECT scene_id FROM pascal_shares ORDER BY scene_id ASC
+    `
+    return rows.map((row) => row.scene_id)
+  }
   try {
     const entries = await readdir(sharesDirectory(), { withFileTypes: true })
     return entries
@@ -99,6 +147,13 @@ export async function updateSharedSceneArtifacts(id: string): Promise<void> {
  */
 export async function isArtifactShared(sha256: string): Promise<boolean> {
   if (!ARTIFACT_HASH.test(sha256)) return false
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    const rows = await sql<Array<{ scene_id: string }>>`
+      SELECT scene_id FROM pascal_shares WHERE artifact_hashes ? ${sha256} LIMIT 1
+    `
+    return rows.length > 0
+  }
   for (const id of await sharedSceneIds()) {
     const index = await readArtifactIndex(id)
     if (!index?.hashes.has(sha256)) continue
@@ -113,6 +168,7 @@ export async function isArtifactShared(sha256: string): Promise<boolean> {
  * volume does not multiply graph loads.
  */
 export function refreshSharedArtifactIndexes(): Promise<void> {
+  if (shouldUsePostgresStorage()) return Promise.resolve()
   artifactIndexRefresh ??= (async () => {
     try {
       for (const id of await sharedSceneIds()) {
@@ -149,6 +205,22 @@ function sameStamp(a: SceneVersionStamp | null, b: SceneVersionStamp | null): bo
 }
 
 async function indexSceneArtifacts(id: string): Promise<void> {
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    const scene = await (await getSceneStore()).load(id)
+    if (!scene) {
+      await sql`DELETE FROM pascal_shares WHERE scene_id = ${id}`
+      return
+    }
+    const hashes = [...new Set(JSON.stringify(scene.graph ?? null).match(ARTIFACT_REFERENCE) ?? [])]
+    await sql`
+      UPDATE pascal_shares
+         SET version = ${scene.version},
+             artifact_hashes = ${JSON.stringify(hashes)}::jsonb
+       WHERE scene_id = ${id}
+    `
+    return
+  }
   const scene = await (await getSceneStore()).load(id)
   if (scene) {
     await writeArtifactIndex(

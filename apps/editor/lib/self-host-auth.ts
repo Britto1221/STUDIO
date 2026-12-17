@@ -32,12 +32,50 @@ const LOGIN_MAX_TRACKED_KEYS = 10_000
  * `PASCAL_AUTH=loopback`. The Host check still applies on top of it so a page that
  * DNS-rebinds its own name to 127.0.0.1 cannot drive a loopback editor from a browser.
  */
-export type AuthMode = 'password' | 'open' | 'unconfigured'
+export type AuthMode = 'password' | 'supabase' | 'open' | 'unconfigured'
+
+export interface SessionUser {
+  id: string
+  email: string
+}
+
+export interface SupabaseAuthConfig {
+  url: string
+  anonKey: string
+  signingSecret: string
+}
+
+function hasPostgresEnv(env: NodeJS.ProcessEnv): boolean {
+  if (env.PASCAL_DB_PATH?.trim() || env.PASCAL_DATA_DIR?.trim()) return false
+  return Boolean(
+    env.POSTGRES_PRISMA_URL?.trim() ||
+      env.POSTGRES_URL_NON_POOLING?.trim() ||
+      env.POSTGRES_URL?.trim() ||
+      env.DATABASE_URL?.trim(),
+  )
+}
+
+export function resolveSupabaseAuthConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): SupabaseAuthConfig | null {
+  if (!hasPostgresEnv(env)) return null
+  const url = (env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL)?.trim().replace(/\/$/, '')
+  const anonKey = (
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_ANON_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  )?.trim()
+  const signingSecret = (env.SUPABASE_JWT_SECRET || env.SUPABASE_SECRET_KEY)?.trim()
+  if (!url || !anonKey || !signingSecret) return null
+  return { url, anonKey, signingSecret }
+}
 
 export function resolveAuthMode(request: Request, env: NodeJS.ProcessEnv = process.env): AuthMode {
   if (env.PASCAL_ADMIN_PASSWORD) return 'password'
   if (env.PASCAL_AUTH === 'proxy') return 'open'
   if (env.PASCAL_AUTH === 'loopback' && isLoopbackRequest(request)) return 'open'
+  if (resolveSupabaseAuthConfig(env)) return 'supabase'
   return 'unconfigured'
 }
 
@@ -52,6 +90,21 @@ export function issueSession(env: NodeJS.ProcessEnv = process.env, now = Date.no
   return `1.${issuedAt}.${sign(`${ADMIN_PRINCIPAL}:${issuedAt}`, env)}`
 }
 
+export function issueSupabaseSession(
+  user: SessionUser,
+  env: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): string {
+  const config = resolveSupabaseAuthConfig(env)
+  if (!config) throw new Error('Supabase auth is not configured')
+  const issuedAt = Math.floor(now / 1000)
+  const payload = Buffer.from(JSON.stringify({ id: user.id, email: user.email }), 'utf8').toString(
+    'base64url',
+  )
+  const sig = signWithKey(`supabase:${issuedAt}.${payload}`, config.signingSecret)
+  return `2.${issuedAt}.${payload}.${sig}`
+}
+
 export function verifySession(
   value: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
@@ -60,14 +113,45 @@ export function verifySession(
   return verifySigned(value, ADMIN_PRINCIPAL, SESSION_TTL_SECONDS, env, now)
 }
 
+function verifySupabaseSession(
+  value: string | undefined,
+  env: NodeJS.ProcessEnv,
+  now: number,
+): SessionUser | null {
+  const config = resolveSupabaseAuthConfig(env)
+  if (!value || !config) return null
+  const match = /^2\.(0|[1-9]\d{0,15})\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(value)
+  if (!match?.[1] || !match[2] || !match[3]) return null
+  const issuedAt = Number(match[1])
+  const payload = match[2]
+  const signature = match[3]
+  const ageSeconds = Math.floor(now / 1000) - issuedAt
+  if (ageSeconds < 0 || ageSeconds > SESSION_TTL_SECONDS) return null
+  if (!safeEqual(signature, signWithKey(`supabase:${issuedAt}.${payload}`, config.signingSecret))) {
+    return null
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      id?: unknown
+      email?: unknown
+    }
+    if (typeof parsed.id !== 'string' || !parsed.id || typeof parsed.email !== 'string') return null
+    return { id: parsed.id, email: parsed.email }
+  } catch {
+    return null
+  }
+}
+
 function verifySigned(
   value: string | undefined,
   purpose: string,
   ttlSeconds: number,
   env: NodeJS.ProcessEnv,
   now: number,
+  secretOverride?: string,
 ): boolean {
-  if (!value || !env.PASCAL_ADMIN_PASSWORD) return false
+  const secret = secretOverride ?? env.PASCAL_ADMIN_PASSWORD
+  if (!value || !secret) return false
   // One encoding per token: the login throttle keys on the device cookie's text.
   const match = /^1\.(0|[1-9]\d{0,15})\.([A-Za-z0-9_-]+)$/.exec(value)
   if (!match?.[1] || !match[2]) return false
@@ -75,16 +159,29 @@ function verifySigned(
   const signature = match[2]
   const ageSeconds = Math.floor(now / 1000) - issuedAt
   if (ageSeconds < 0 || ageSeconds > ttlSeconds) return false
-  return safeEqual(signature, sign(`${purpose}:${issuedAt}`, env))
+  return safeEqual(signature, signWithKey(`${purpose}:${issuedAt}`, secret))
 }
 
-/** The signed-in principal, or null when the request carries no valid session. */
+/** Authenticated session identity (`id` + `email`) across password and Supabase modes. */
+export function sessionUser(
+  request: Request,
+  env: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): SessionUser | null {
+  const cookie = readCookie(request, SESSION_COOKIE)
+  if (verifySession(cookie, env, now)) {
+    return { id: ADMIN_PRINCIPAL, email: ADMIN_PRINCIPAL }
+  }
+  return verifySupabaseSession(cookie, env, now)
+}
+
+/** The signed-in principal id, or null when the request carries no valid session. */
 export function sessionPrincipal(
   request: Request,
   env: NodeJS.ProcessEnv = process.env,
   now = Date.now(),
-): typeof ADMIN_PRINCIPAL | null {
-  return verifySession(readCookie(request, SESSION_COOKIE), env, now) ? ADMIN_PRINCIPAL : null
+): string | null {
+  return sessionUser(request, env, now)?.id ?? null
 }
 
 export function sessionCookie(request: Request, value: string, maxAge: number): string {
@@ -109,10 +206,11 @@ export function loginDeviceCookie(
   env: NodeJS.ProcessEnv = process.env,
   now = Date.now(),
 ): string {
+  const secret = env.PASCAL_ADMIN_PASSWORD || resolveSupabaseAuthConfig(env)?.signingSecret || ''
   const issuedAt = Math.floor(now / 1000)
   const parts = [
-    `${LOGIN_DEVICE_COOKIE}=1.${issuedAt}.${sign(`device:${issuedAt}`, env)}`,
-    'Path=/api/auth/login',
+    `${LOGIN_DEVICE_COOKIE}=1.${issuedAt}.${signWithKey(`device:${issuedAt}`, secret)}`,
+    'Path=/api/auth',
     'HttpOnly',
     'SameSite=Strict',
     `Max-Age=${LOGIN_DEVICE_TTL_SECONDS}`,
@@ -133,7 +231,8 @@ export function loginThrottleKey(
   now = Date.now(),
 ): string {
   const device = readCookie(request, LOGIN_DEVICE_COOKIE)
-  if (device && verifySigned(device, 'device', LOGIN_DEVICE_TTL_SECONDS, env, now)) {
+  const secret = env.PASCAL_ADMIN_PASSWORD || resolveSupabaseAuthConfig(env)?.signingSecret || ''
+  if (device && verifySigned(device, 'device', LOGIN_DEVICE_TTL_SECONDS, env, now, secret)) {
     return `device:${device}`
   }
   const address = trustedClientAddress(request, env)
@@ -191,11 +290,13 @@ function isSecureRequest(request: Request): boolean {
   return new URL(request.url).protocol === 'https:'
 }
 
-function sign(message: string, env: NodeJS.ProcessEnv): string {
-  const key = createHash('sha256')
-    .update(env.PASCAL_ADMIN_PASSWORD ?? '')
-    .digest()
+function signWithKey(message: string, secret: string): string {
+  const key = createHash('sha256').update(secret).digest()
   return createHmac('sha256', key).update(message).digest('base64url')
+}
+
+function sign(message: string, env: NodeJS.ProcessEnv): string {
+  return signWithKey(message, env.PASCAL_ADMIN_PASSWORD ?? '')
 }
 
 function readCookie(request: Request, name: string): string | undefined {

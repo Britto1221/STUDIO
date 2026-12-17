@@ -1,9 +1,11 @@
-import { Settings } from 'lucide-react'
+import { LogOut, Settings } from 'lucide-react'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 import { AppHeader, AppShell, ICON_BUTTON, PascalMark } from '@/components/app-shell'
 import { CreateProjectButton } from '@/components/create-project-button'
 import type { SceneCardData } from '@/components/scene-card'
 import { StudioProjects } from '@/components/studio-projects'
+import { getServerComponentAuth } from '@/lib/scene-access'
 import { getSceneOperations } from '@/lib/scene-store-server'
 import { sceneThumbnailUrl } from '@/lib/scene-thumbnails'
 
@@ -15,9 +17,9 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
-async function fetchScenes(): Promise<SceneCardData[]> {
+async function fetchScenes(ownerId?: string): Promise<SceneCardData[]> {
   const operations = await getSceneOperations()
-  const scenes = await operations.listScenes({ limit: 50 })
+  const scenes = await operations.listScenes({ ownerId, limit: 50 })
   return Promise.all(
     scenes.map(async (scene) => ({
       id: scene.id,
@@ -41,7 +43,9 @@ function nextProjectNumber(names: string[]): number {
 }
 
 export default async function HomePage() {
-  const scenes = await fetchScenes()
+  const { mode, user } = getServerComponentAuth(await headers(), '/')
+  const ownerId = mode === 'supabase' ? (user?.id ?? '__anonymous__') : undefined
+  const scenes = await fetchScenes(ownerId)
   const nextNumber = nextProjectNumber(scenes.map((scene) => scene.name))
 
   return (
@@ -51,6 +55,18 @@ export default async function HomePage() {
         <Link aria-label="Settings" className={ICON_BUTTON} href="/settings" title="Settings">
           <Settings className="h-4 w-4" />
         </Link>
+        {(mode === 'supabase' || mode === 'password') && user && (
+          <form action="/api/auth/logout" method="post">
+            <button
+              aria-label="Sign out"
+              className={ICON_BUTTON}
+              title={`Sign out (${user.email})`}
+              type="submit"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </form>
+        )}
       </AppHeader>
 
       <main className="mx-auto max-w-6xl px-6 py-10">

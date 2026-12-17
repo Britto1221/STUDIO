@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
 import { apiGraphSchema } from '@/lib/graph-schema'
+import { canAccessScene } from '@/lib/scene-access'
 import {
   guardSceneApiRequest,
   sceneApiJson,
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const operations = await getSceneOperations()
   try {
     const scene = await operations.loadStoredScene(id)
-    if (!scene) {
+    if (!scene || !canAccessScene(scene, request)) {
       return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
     }
     return sceneApiJson(
@@ -97,7 +98,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   const operations = await getSceneOperations()
   try {
     const existing = await operations.loadStoredScene(id)
-    if (!existing) {
+    if (!existing || !canAccessScene(existing, request)) {
       return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
     }
     if (
@@ -143,6 +144,10 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
   const operations = await getSceneOperations()
   try {
+    const existing = await operations.loadStoredScene(id)
+    if (!existing || !canAccessScene(existing, request)) {
+      return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
+    }
     const removed = await operations.deleteStoredScene(id, { expectedVersion: ifMatch })
     if (!removed) {
       return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
@@ -186,6 +191,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
   const operations = await getSceneOperations()
   try {
+    const existing = await operations.loadStoredScene(id)
+    if (!existing || !canAccessScene(existing, request)) {
+      return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
+    }
     const meta = await operations.renameStoredScene(id, parsed.data.name, { expectedVersion })
     return sceneApiJson(request, meta, {
       headers: { ETag: `"${meta.version}"` },

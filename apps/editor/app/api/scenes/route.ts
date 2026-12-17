@@ -1,6 +1,7 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiGraphSchema } from '@/lib/graph-schema'
+import { isMultiUserSupabaseMode } from '@/lib/scene-access'
 import { guardSceneApiRequest, sceneApiJson, sceneApiPreflight } from '@/lib/scene-api-security'
 import { updateSharedSceneArtifacts } from '@/lib/scene-sharing'
 import { getSceneOperations } from '@/lib/scene-store-server'
@@ -44,8 +45,12 @@ export async function GET(request: NextRequest) {
   }
 
   const operations = await getSceneOperations()
+  const ownerId = isMultiUserSupabaseMode(request)
+    ? (sessionPrincipal(request) ?? undefined)
+    : undefined
   const scenes = await operations.listScenes({
     projectId: parsed.data.projectId,
+    ownerId,
     limit: parsed.data.limit,
   })
   const scenesWithThumbnails = await Promise.all(
