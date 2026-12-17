@@ -387,7 +387,7 @@ function isTabHidden(): boolean {
 }
 
 /** A scene that stops settling for this long holds a node no system will ever build. */
-const SCENE_BUILD_STALL_MS = 15_000
+const SCENE_BUILD_STALL_MS = 30_000
 /** However busy the scene, a capture waits no longer than this for it. */
 const SCENE_BUILD_MAX_MS = 120_000
 

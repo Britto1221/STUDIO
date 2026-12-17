@@ -332,7 +332,10 @@ describe('bundled assets licence notice (ASSETS.md)', () => {
     try {
       const realFile = join(tempDir, 'real.txt')
       writeFileSync(realFile, 'ok', 'utf8')
-      symlinkSync(realFile, join(tempDir, 'sneaky-link.txt'))
+      if (process.platform === 'win32') {
+        const target = mkdtempSync(join(tempDir, 'target-'))
+        symlinkSync(target, join(tempDir, 'sneaky-link'), 'junction')
+      } else symlinkSync(realFile, join(tempDir, 'sneaky-link.txt'))
       expect(() => listFilesRecursive(tempDir)).toThrow(/Unexpected non-regular filesystem entry/u)
     } finally {
       rmSync(tempDir, { recursive: true, force: true })

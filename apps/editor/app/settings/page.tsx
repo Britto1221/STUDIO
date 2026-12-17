@@ -8,7 +8,7 @@ import { resolvePublicUrl } from '@/lib/public-url'
 import { resolveAuthMode } from '@/lib/self-host-auth'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Settings · Pascal' }
+export const metadata: Metadata = { title: 'Settings · Studio' }
 
 /** Server components see headers, not a Request; the auth helpers want the latter. */
 async function currentRequest(): Promise<Request> {

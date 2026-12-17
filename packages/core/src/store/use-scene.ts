@@ -1197,6 +1197,8 @@ export function nextSceneOperationState(
 }
 
 export type ApplySceneOperationPatchOptions = {
+  /** A locally authored operation needs the editor's normal autosave and journal. */
+  localEdit?: boolean
   /**
    * Record the change as one step this client can undo. Ignored changes stay outside local
    * history; replay changes only recorded fields. Refused (false) mid-interaction; retry
@@ -1294,7 +1296,7 @@ export function applySceneOperationPatch(
         }
       },
       {
-        origin: options.annotation ? 'local' : 'host',
+        origin: options.annotation || options.localEdit ? 'local' : 'host',
         history: options.undoable ? 'record' : 'ignore',
         publish: true,
       },

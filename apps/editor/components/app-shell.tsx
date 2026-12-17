@@ -22,14 +22,10 @@ export function AppShell({ children, className }: { children: ReactNode; classNa
 
 export function PascalLogo({ className }: { className?: string }) {
   return (
-    <Image
-      alt="Pascal"
-      className={cn('h-5 w-auto invert', className)}
-      height={20}
-      priority
-      src="/pascal-logo-full.svg"
-      width={100}
-    />
+    <span className="inline-flex items-center gap-2 font-semibold text-lg tracking-tight">
+      <PascalMark className={className} />
+      Studio
+    </span>
   )
 }
 
@@ -39,7 +35,7 @@ export function PascalMark({ className }: { className?: string }) {
       alt=""
       className={cn('h-5 w-5 invert', className)}
       height={20}
-      src="/pascal-logo-shape.svg"
+      src="/studio-mark.svg"
       width={20}
     />
   )

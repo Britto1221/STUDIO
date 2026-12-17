@@ -15,10 +15,10 @@ msgstr ""
 
 # Source-Hash: 8ffb1c5066e53a8d
 # Review: human
-# English: "Pascal home"
+# English: "Studio home"
 #: apps/editor/components/app-home-link.tsx
 msgid "app.appShell.pascalHome"
-msgstr "Главная Pascal"
+msgstr "Главная Studio"
 
 # Source-Hash: 534540df302975a6
 # Review: human
@@ -1488,17 +1488,17 @@ msgstr "Снова следовать"
 
 # Source-Hash: 4f073f8051cca3ef
 # Review: human
-# English: "Follow Pascal: Off"
+# English: "Follow Studio: Off"
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 msgid "editor.actionMenu.followPascalToggle.off"
-msgstr "Следовать за Pascal: выкл."
+msgstr "Следовать за Studio: выкл."
 
 # Source-Hash: 328ea04bb8cd12f4
 # Review: human
-# English: "Follow Pascal: On"
+# English: "Follow Studio: On"
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 msgid "editor.actionMenu.followPascalToggle.on"
-msgstr "Следовать за Pascal: вкл."
+msgstr "Следовать за Studio: вкл."
 
 # Source-Hash: 7f4dcb90defe1ac2
 # Review: human
@@ -21794,10 +21794,10 @@ msgstr "Блок отопления и вентиляции"
 
 # Source-Hash: f24a1089d9256460
 # Review: human
-# English: "Geometry preserved from an imported model when no native Pascal shape exists."
+# English: "Geometry preserved from an imported model when no native Studio shape exists."
 #: packages/nodes/src/i18n/definition-messages.ts
 msgid "node.importedMesh.description"
-msgstr "Геометрия из импортированной модели, сохранённая там, где нет подходящей встроенной формы Pascal."
+msgstr "Геометрия из импортированной модели, сохранённая там, где нет подходящей встроенной формы Studio."
 
 # Source-Hash: 9f9d11f287f722d7
 # Review: human

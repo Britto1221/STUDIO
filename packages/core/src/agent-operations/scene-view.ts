@@ -28,6 +28,7 @@ import { coveredStoreyId, isCeilingGeometry, isRoofGeometry } from '../services/
 import { EXPLODED_GAP, getLevelElevations } from '../services/storey'
 import { stairFootprintAABB } from '../systems/stair/stair-footprint'
 import { resolveWallExteriorSide } from '../systems/wall/wall-assembly'
+import { sampleWallCenterline } from '../systems/wall/wall-curve'
 import { itemLevelHeightRange, itemPlanAabbInLevel } from './item-space'
 import { pointInPolygon } from './plan-geometry'
 import { queryNodes } from './scene-queries'
@@ -474,6 +475,54 @@ function siteBox(node: AnyNode, baseY: number): SceneViewBox | null {
       max: [x + reach, baseY + Math.max(rise, 0.3), z + reach],
     }
   }
+  if (node.type === 'imported-mesh') {
+    const mesh = node as {
+      position?: [number, number, number]
+      rotation?: [number, number, number]
+      primitives?: { positions: number[] }[]
+    }
+    const [px, py, pz] = mesh.position ?? [0, 0, 0]
+    const [rx, ry, rz] = mesh.rotation ?? [0, 0, 0]
+    const cx = Math.cos(rx),
+      sx = Math.sin(rx)
+    const cy = Math.cos(ry),
+      sy = Math.sin(ry)
+    const cz = Math.cos(rz),
+      sz = Math.sin(rz)
+    let minX = Number.POSITIVE_INFINITY,
+      minY = Number.POSITIVE_INFINITY,
+      minZ = Number.POSITIVE_INFINITY
+    let maxX = Number.NEGATIVE_INFINITY,
+      maxY = Number.NEGATIVE_INFINITY,
+      maxZ = Number.NEGATIVE_INFINITY
+    for (const primitive of mesh.primitives ?? []) {
+      const pos = primitive.positions
+      for (let i = 0; i + 2 < pos.length; i += 3) {
+        const x0 = pos[i]!,
+          y0 = pos[i + 1]!,
+          z0 = pos[i + 2]!
+        // Intrinsic XYZ rotation matching Three.js Object3D default Euler('XYZ')
+        const y1 = y0 * cx - z0 * sx,
+          z1 = y0 * sx + z0 * cx
+        const x2 = x0 * cy + z1 * sy,
+          z2 = -x0 * sy + z1 * cy
+        const x3 = x2 * cz - y1 * sz,
+          y3 = x2 * sz + y1 * cz
+        const wx = px + x3,
+          wy = baseY + py + y3,
+          wz = pz + z2
+        if (wx < minX) minX = wx
+        if (wy < minY) minY = wy
+        if (wz < minZ) minZ = wz
+        if (wx > maxX) maxX = wx
+        if (wy > maxY) maxY = wy
+        if (wz > maxZ) maxZ = wz
+      }
+    }
+    if ([minX, minY, minZ, maxX, maxY, maxZ].every(Number.isFinite)) {
+      return tall({ min: [minX, minY, minZ], max: [maxX, maxY, maxZ] }, 0.3)
+    }
+  }
   return null
 }
 
@@ -697,7 +746,7 @@ export function sceneViewBounds(
   // faces are read through their kind (`capabilities.roofs`); a plugin's this runtime has not
   // registered frames as one on the level would.
   const held: SceneViewBox[] = []
-  const roofs: SceneViewBox[] = []
+  const structure: SceneViewBox[] = []
   let pluginTop = Number.NEGATIVE_INFINITY
   const upToStoreyTop = (levelId: string, at: { y: number }) => {
     const storey = elevations.get(levelId)
@@ -717,7 +766,9 @@ export function sceneViewBounds(
     const at = standingOf(nodes, level.id)
     if (node.type === 'wall')
       outlines.push({
-        points: [node.start, node.end].map((point) => onSite(point as Pt, at)),
+        points: node.curveOffset
+          ? sampleWallCenterline(node).map(({ x, y }) => onSite([x, y], at))
+          : [node.start, node.end].map((point) => onSite(point as Pt, at)),
         levelId: level.id,
       })
     else if (node.type === 'zone' && target?.id === node.id)
@@ -726,18 +777,24 @@ export function sceneViewBounds(
         levelId: level.id,
       })
     else if (node.type === 'item')
-      (isRoofGeometry(node) ? roofs : held).push(placedBox(itemBox(node, baseOf(level.id)), at))
+      (isRoofGeometry(node) ? structure : held).push(placedBox(itemBox(node, baseOf(level.id)), at))
     else if (node.type.includes(':')) upToStoreyTop(level.id, at)
     else {
       const box = levelChildBox(nodes, node, baseOf(level.id))
-      if (box) (node.type === 'roof' ? roofs : held).push(placedBox(box, at))
+      // A projecting colonnade or custom form frames the building even when its walls are present.
+      if (box)
+        (node.type === 'roof' || node.type === 'column' || node.type === 'imported-mesh'
+          ? structure
+          : held
+        ).push(placedBox(box, at))
       if (node.type === 'roof' && ((node as RoofNode).children ?? []).some(unreadFace))
         upToStoreyTop(level.id, at)
     }
   }
   const upTo = (box: SceneViewBox): SceneViewBox =>
     pluginTop > box.max[1] ? { min: box.min, max: [box.max[0], pluginTop, box.max[2]] } : box
-  if (!outlines.length && (held.length || roofs.length)) return upTo(union([...held, ...roofs]))
+  if (!outlines.length && (held.length || structure.length))
+    return upTo(union([...held, ...structure]))
   if (!outlines.length)
     refuse(
       'nothing_to_view',
@@ -760,7 +817,7 @@ export function sceneViewBounds(
       max[2] = Math.max(max[2], z)
     }
   }
-  return upTo(union([{ min, max }, ...roofs]))
+  return upTo(union([{ min, max }, ...structure]))
 }
 
 /** The box around boxes. */

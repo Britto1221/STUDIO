@@ -9,7 +9,7 @@ msgstr ""
 
 #: apps/editor/components/app-home-link.tsx
 msgid "app.appShell.pascalHome"
-msgstr "Pascal home"
+msgstr "Studio home"
 
 #: apps/editor/components/build-tab.tsx
 msgid "app.buildTab.addGate"
@@ -840,11 +840,11 @@ msgstr "Resume following"
 
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 msgid "editor.actionMenu.followPascalToggle.off"
-msgstr "Follow Pascal: Off"
+msgstr "Follow Studio: Off"
 
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 msgid "editor.actionMenu.followPascalToggle.on"
-msgstr "Follow Pascal: On"
+msgstr "Follow Studio: On"
 
 #: packages/editor/src/components/ui/action-menu/furnish-tools.tsx
 msgid "editor.actionMenu.furnishTools.appliance"
@@ -11873,7 +11873,7 @@ msgstr "HVAC Unit"
 
 #: packages/nodes/src/i18n/definition-messages.ts
 msgid "node.importedMesh.description"
-msgstr "Geometry preserved from an imported model when no native Pascal shape exists."
+msgstr "Geometry preserved from an imported model when no native Studio shape exists."
 
 #: packages/nodes/src/i18n/definition-messages.ts
 msgid "node.importedMesh.label"

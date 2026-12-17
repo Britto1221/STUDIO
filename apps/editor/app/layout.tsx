@@ -9,6 +9,11 @@ import { PASCAL_LOCALE_HEADER, resolveUiLocale } from '@/lib/ui-locale'
 import { ClientBootstrap } from './client-bootstrap'
 import './globals.css'
 
+export const metadata = {
+  title: 'Studio',
+  applicationName: 'Studio',
+  description: 'Design, edit and present architectural projects in Studio.',
+}
 registerDevLocales()
 
 const geistSans = localFont({

@@ -13,7 +13,7 @@ import {
   type SnapshotCameraData,
 } from '@pascal-app/editor'
 import { PascalWebXRButton } from '@webxr/plugin/pascal-editor'
-import { Hammer, Layers, Package, Palette, Settings } from 'lucide-react'
+import { Camera, Folder, Hammer, Layers, Package, Palette, Settings } from 'lucide-react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,6 +31,7 @@ import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
 import { KitchenCommands } from './kitchen-browser'
 import { PaintPanel } from './paint-panel'
+import { ChatGlyph, StudioContext, StudioPanel, StudioShortcut } from './studio-panel'
 import { EditorViewerToolbarLeft, EditorViewerToolbarRight } from './viewer-toolbar'
 import { useWebXRFeature, useWebXRInstalled, WebXRFeatureRuntime } from './webxr-feature-gate'
 
@@ -183,9 +184,45 @@ export function SceneLoader(props: SceneLoaderProps) {
 function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const i18n = usePascalI18n()
   const catalogVersion = i18n.getVersion()
+  const [nested, setNested] = useState<HTMLDivElement | null>(null)
+  const [action, setAction] = useState<HTMLDivElement | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: labels re-translate on a locale switch or a late registerMessages
   const sidebarTabs = useMemo(
-    () => SIDEBAR_TABS.map((tab) => ({ ...tab, label: i18n._(tab.label) })),
+    () => [
+      ...['build', 'paint', 'items', 'site'].map((id) => {
+        const tab = SIDEBAR_TABS.find((t) => t.id === id)!
+        return { ...tab, label: i18n._(tab.label), section: id === 'site' ? 'Project' : 'Design' }
+      }),
+      {
+        id: 'studio-files',
+        label: 'Files',
+        section: 'Project',
+        component: StudioShortcut,
+        icon: <Folder size={16} fill="currentColor" opacity={0.6} />,
+      },
+      {
+        id: 'studio-capture',
+        label: 'Capture',
+        section: 'Project',
+        component: StudioShortcut,
+        icon: <Camera size={16} opacity={0.65} />,
+      },
+      {
+        id: 'studio',
+        label: 'Chat',
+        component: StudioPanel,
+        section: '',
+        icon: <ChatGlyph />,
+        menuActions: <div ref={setAction} />,
+        menuNested: <div ref={setNested} />,
+      },
+      ...SIDEBAR_TABS.filter((t) => t.id === 'settings').map((t) => ({
+        ...t,
+        section: ' ',
+        label: i18n._(t.label),
+        icon: <Settings className="studio-settings" size={16} />,
+      })),
+    ],
     [i18n, catalogVersion],
   )
   // A rename must reach the autosave body, which sends `meta.name`.
@@ -415,33 +452,47 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         </div>
       )}
       <KitchenCommands />
-      <Editor
-        disablePostFx={lightPreview}
-        immersive={vr?.session ? vr.immersive : undefined}
-        layoutVersion="v2"
-        navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
-        onLoad={handleLoad}
-        onSaveSerialized={handleSave}
-        onThumbnailCapture={handleThumb}
-        projectId={meta.projectId ?? 'default'}
-        projectName={meta.name}
-        sidebarTabs={sidebarTabs}
-        viewerBanner={<PoolSectionBanner />}
-        viewerToolbarLeft={<EditorViewerToolbarLeft />}
-        viewerToolbarRight={
-          <EditorViewerToolbarRight
-            vrButton={
-              vr ? (
-                <PascalWebXRButton
-                  className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-50"
-                  feature={vr}
-                />
-              ) : null
-            }
-            vrLabel="Enter VR"
-          />
-        }
-      />
+      <StudioContext.Provider
+        key={meta.id}
+        value={{
+          action,
+          nested,
+          blocked: Boolean(conflict || saveError),
+          sceneId: meta.id,
+          projectId: meta.projectId ?? 'default',
+          name: meta.name,
+        }}
+      >
+        <Editor
+          pluginsMenuSection="Project"
+          columnTabId="studio"
+          disablePostFx={lightPreview}
+          immersive={vr?.session ? vr.immersive : undefined}
+          layoutVersion="v2"
+          navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
+          onLoad={handleLoad}
+          onSaveSerialized={handleSave}
+          onThumbnailCapture={handleThumb}
+          projectId={meta.projectId ?? 'default'}
+          projectName={meta.name}
+          sidebarTabs={sidebarTabs}
+          viewerBanner={<PoolSectionBanner />}
+          viewerToolbarLeft={<EditorViewerToolbarLeft />}
+          viewerToolbarRight={
+            <EditorViewerToolbarRight
+              vrButton={
+                vr ? (
+                  <PascalWebXRButton
+                    className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-50"
+                    feature={vr}
+                  />
+                ) : null
+              }
+              vrLabel="Enter VR"
+            />
+          }
+        />
+      </StudioContext.Provider>
     </div>
   )
 }

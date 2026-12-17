@@ -2,7 +2,8 @@ import { Settings } from 'lucide-react'
 import Link from 'next/link'
 import { AppHeader, AppShell, ICON_BUTTON, PascalMark } from '@/components/app-shell'
 import { CreateProjectButton } from '@/components/create-project-button'
-import { SceneCard, type SceneCardData } from '@/components/scene-card'
+import type { SceneCardData } from '@/components/scene-card'
+import { StudioProjects } from '@/components/studio-projects'
 import { getSceneOperations } from '@/lib/scene-store-server'
 import { sceneThumbnailUrl } from '@/lib/scene-thumbnails'
 
@@ -64,13 +65,9 @@ export default async function HomePage() {
         ) : (
           <>
             <h1 className="mb-6 font-semibold text-lg">Projects</h1>
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {scenes.map((scene) => (
-                <SceneCard key={scene.id} scene={scene} />
-              ))}
-            </ul>
           </>
         )}
+        <StudioProjects scenes={scenes} />
       </main>
     </AppShell>
   )

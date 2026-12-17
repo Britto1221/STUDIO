@@ -17,11 +17,11 @@ msgstr ""
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Pascal home"
+# English: "Studio home"
 #: apps/editor/components/app-home-link.tsx
 #, fuzzy
 msgid "app.appShell.pascalHome"
-msgstr "Accueil Pascal"
+msgstr "Accueil Studio"
 
 # Source-Hash: 534540df302975a6
 # Review: required
@@ -2079,21 +2079,21 @@ msgstr "Reprendre le suivi"
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Follow Pascal: Off"
+# English: "Follow Studio: Off"
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 #, fuzzy
 msgid "editor.actionMenu.followPascalToggle.off"
-msgstr "Suivre Pascal : désactivé"
+msgstr "Suivre Studio : désactivé"
 
 # Source-Hash: 328ea04bb8cd12f4
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Follow Pascal: On"
+# English: "Follow Studio: On"
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 #, fuzzy
 msgid "editor.actionMenu.followPascalToggle.on"
-msgstr "Suivre Pascal : activé"
+msgstr "Suivre Studio : activé"
 
 # Source-Hash: 7f4dcb90defe1ac2
 # Review: required
@@ -29316,11 +29316,11 @@ msgstr "Unité CVC"
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Geometry preserved from an imported model when no native Pascal shape exists."
+# English: "Geometry preserved from an imported model when no native Studio shape exists."
 #: packages/nodes/src/i18n/definition-messages.ts
 #, fuzzy
 msgid "node.importedMesh.description"
-msgstr "Géométrie conservée d’un modèle importé lorsqu’aucune forme Pascal native n’existe."
+msgstr "Géométrie conservée d’un modèle importé lorsqu’aucune forme Studio native n’existe."
 
 # Source-Hash: 9f9d11f287f722d7
 # Review: required

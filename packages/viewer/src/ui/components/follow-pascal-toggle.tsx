@@ -7,7 +7,7 @@ import { FLOATING_ACTIVE } from '../lib/floating'
 import { useFollowPascal } from '../store/use-follow-pascal'
 import { ActionButton } from './action-button'
 
-/** The toolbar's switch for Follow Pascal: the camera follows what the agent builds. */
+/** The toolbar's switch for Follow Studio: the camera follows what the agent builds. */
 export function FollowPascalToggle({
   className,
   tooltipClassName,
@@ -29,10 +29,10 @@ export function FollowPascalToggle({
       )}
       label={
         on
-          ? i18n._({ id: 'editor.actionMenu.followPascalToggle.on', message: 'Follow Pascal: On' })
+          ? i18n._({ id: 'editor.actionMenu.followPascalToggle.on', message: 'Follow Studio: On' })
           : i18n._({
               id: 'editor.actionMenu.followPascalToggle.off',
-              message: 'Follow Pascal: Off',
+              message: 'Follow Studio: Off',
             })
       }
       onClick={() => setOn(!on)}

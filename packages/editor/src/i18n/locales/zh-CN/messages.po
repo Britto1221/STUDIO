@@ -17,11 +17,11 @@ msgstr ""
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Pascal home"
+# English: "Studio home"
 #: apps/editor/components/app-home-link.tsx
 #, fuzzy
 msgid "app.appShell.pascalHome"
-msgstr "Pascal 首页"
+msgstr "Studio 首页"
 
 # Source-Hash: 534540df302975a6
 # Review: required
@@ -2079,21 +2079,21 @@ msgstr "恢复跟随"
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Follow Pascal: Off"
+# English: "Follow Studio: Off"
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 #, fuzzy
 msgid "editor.actionMenu.followPascalToggle.off"
-msgstr "跟随 Pascal：关"
+msgstr "跟随 Studio：关"
 
 # Source-Hash: 328ea04bb8cd12f4
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Follow Pascal: On"
+# English: "Follow Studio: On"
 #: packages/viewer/src/ui/components/follow-pascal-toggle.tsx
 #, fuzzy
 msgid "editor.actionMenu.followPascalToggle.on"
-msgstr "跟随 Pascal：开"
+msgstr "跟随 Studio：开"
 
 # Source-Hash: 7f4dcb90defe1ac2
 # Review: required
@@ -29316,11 +29316,11 @@ msgstr "暖通设备"
 # Review: required
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
-# English: "Geometry preserved from an imported model when no native Pascal shape exists."
+# English: "Geometry preserved from an imported model when no native Studio shape exists."
 #: packages/nodes/src/i18n/definition-messages.ts
 #, fuzzy
 msgid "node.importedMesh.description"
-msgstr "当没有对应的 Pascal 原生形体时，保留自导入模型的几何体。"
+msgstr "当没有对应的 Studio 原生形体时，保留自导入模型的几何体。"
 
 # Source-Hash: 9f9d11f287f722d7
 # Review: required

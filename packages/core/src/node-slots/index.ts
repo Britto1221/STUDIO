@@ -83,6 +83,8 @@ export function nodeSlotDeclarations(node: AnyNode): SlotDeclaration[] | null {
       return fenceSlots(node)
     case 'gutter':
       return gutterSlots()
+    case 'imported-mesh':
+      return [{ slotId: 'surface', label: 'Surface' }]
     case 'lean-to-extension':
       return leanToSlots()
     case 'procedural-item':

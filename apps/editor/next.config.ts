@@ -56,6 +56,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(appDirectory, '../..'),
     resolveAlias: {
+      'three-mesh-bvh/webgpu': './lib/geometry/three-mesh-bvh-webgpu-shim.js',
       '@pascal-app/core': './../../node_modules/@pascal-app/core',
       '@pascal-app/editor': './../../node_modules/@pascal-app/editor',
       '@pascal-app/viewer': './../../node_modules/@pascal-app/viewer',

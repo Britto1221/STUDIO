@@ -15,7 +15,8 @@ function importedMeshGeometryKey(node: ImportedMeshNode): string {
     id = ++nextPrimitiveKeyId
     primitiveKeyIds.set(node.primitives, id)
   }
-  return String(id)
+  if (!node.slots && !node.materialPreset && !node.material) return String(id)
+  return `${id}:${JSON.stringify([node.slots ?? null, node.materialPreset ?? null, node.material ?? null])}`
 }
 
 export const importedMeshRenderDefinition: NodeRenderDefinition<typeof ImportedMeshNode> & {
@@ -42,6 +43,7 @@ export const importedMeshRenderDefinition: NodeRenderDefinition<typeof ImportedM
     duplicable: true,
     deletable: true,
     presettable: false,
+    slots: () => [{ slotId: 'surface', label: 'Surface' }],
   },
   geometry: buildImportedMeshGeometry,
   geometryKey: importedMeshGeometryKey,

@@ -11,6 +11,7 @@ import { downloadProjectFile } from '../../lib/download-project-file'
 import {
   exportSceneToGlb,
   prepareSceneForExport,
+  prepareSceneForExportAsync,
   waitForExportGeometry,
 } from '../../lib/glb-export'
 import { exportPreparedSceneToIfc, ifcFileName } from '../../lib/ifc-export'
@@ -54,6 +55,83 @@ function ensurePositionAttributes(root: THREE.Object3D) {
 
 export function ExportManager() {
   const scene = useThree((state) => state.scene)
+  const camera = useThree((state) => state.camera)
+  useEffect(() => {
+    const provide = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          receive: (
+            loader: Promise<{
+              scene: THREE.Scene
+              camera: THREE.Camera
+              dispose: () => void
+            }>,
+          ) => void
+        }>
+      ).detail
+      detail.receive(
+        (async () => {
+          const sceneGroup = scene.getObjectByName('scene-renderer')
+          if (!sceneGroup) throw new Error('Open the 3D viewport first')
+          useViewer.getState().setExporting(true)
+          let prepared: Awaited<ReturnType<typeof prepareSceneForExportAsync>> | undefined
+          emitter.emit('thumbnail:before-capture', undefined)
+          const restoreLevels = snapLevelsToTruePositions()
+          try {
+            const { nodes } = getSavedSceneDocument()
+            await waitForExportGeometry(nodes, { onlyVisible: true })
+            prepared = await prepareSceneForExportAsync(sceneGroup, nodes, {
+              onlyVisible: true,
+              animations: 'none',
+              purpose: 'portable',
+            })
+            expandInstancedMeshes(prepared.scene)
+            prepared.scene.updateMatrixWorld(true)
+            freezeDeformedMeshes(prepared.scene)
+            fixReflectedMeshWinding(prepared.scene)
+            ensurePositionAttributes(prepared.scene)
+          } finally {
+            restoreLevels()
+            emitter.emit('thumbnail:after-capture', undefined)
+            useViewer.getState().setExporting(false)
+          }
+          const sourceScene = new THREE.Scene()
+          sourceScene.add(prepared.scene)
+          if (scene.background instanceof THREE.Color) {
+            sourceScene.background = scene.background.clone()
+          }
+          sourceScene.environmentIntensity = scene.environmentIntensity
+          scene.updateMatrixWorld(true)
+          scene.traverse((obj) => {
+            if (
+              obj instanceof THREE.DirectionalLight ||
+              obj instanceof THREE.PointLight ||
+              obj instanceof THREE.SpotLight
+            ) {
+              if (!obj.visible || obj.intensity <= 0) return
+              const light = obj.clone()
+              obj.getWorldPosition(light.position)
+              if ('target' in obj && 'target' in light) {
+                ;(obj as THREE.DirectionalLight).target.getWorldPosition(
+                  (light as THREE.DirectionalLight).target.position,
+                )
+                ;(light as THREE.DirectionalLight).target.updateMatrixWorld(true)
+                sourceScene.add((light as THREE.DirectionalLight).target)
+              }
+              sourceScene.add(light)
+            }
+          })
+          return {
+            scene: sourceScene,
+            camera: camera.clone(),
+            dispose: prepared.dispose,
+          }
+        })(),
+      )
+    }
+    window.addEventListener('studio:still-source', provide)
+    return () => window.removeEventListener('studio:still-source', provide)
+  }, [scene, camera])
   const setExportScene = useViewer((state) => state.setExportScene)
   const setModelExport = useEditor((state) => state.setModelExport)
 

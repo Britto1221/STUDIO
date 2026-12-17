@@ -1,5 +1,6 @@
 import type { SceneGraph } from '@pascal-app/editor'
 import Link from 'next/link'
+import { cache } from 'react'
 import { AppCard, PRIMARY_PILL } from '@/components/app-shell'
 import { SceneLoader, type SceneMeta } from '@/components/scene-loader'
 import { getSceneOperations } from '@/lib/scene-store-server'
@@ -11,9 +12,14 @@ interface SceneWithGraph extends SceneMeta {
   graph: SceneGraph
 }
 
-async function fetchScene(id: string): Promise<SceneWithGraph | null> {
+const fetchScene = cache(async (id: string): Promise<SceneWithGraph | null> => {
   const operations = await getSceneOperations()
   return (await operations.loadStoredScene(id)) as SceneWithGraph | null
+})
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const scene = await fetchScene((await params).id)
+  return { title: scene ? scene.name + ' · Studio' : 'Project not found · Studio' }
 }
 
 export default async function ScenePage({ params }: { params: Promise<{ id: string }> }) {

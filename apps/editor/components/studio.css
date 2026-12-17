@@ -1,0 +1,79 @@
+.studio{height:100%;min-height:0;display:flex;flex-direction:column;color:inherit;font:13px/1.5 inherit;font-size:13px;line-height:1.5;overflow-wrap:anywhere;--hair:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 5%,transparent)}
+.studio header,.studio-row{display:flex;align-items:center;gap:6px}
+.studio header{padding:12px 14px;justify-content:space-between}
+.studio header span,.studio small{opacity:.68}
+.studio nav,.studio-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 10px 10px}
+.studio-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;text-transform:capitalize}
+.studio :is(button,input:not([type=checkbox]),select,textarea){min-width:0;max-width:100%;padding:7px 9px;border:1px solid var(--hair);border-radius:8px;background:var(--wash);color:inherit;font-size:12px}
+.studio option{background:Canvas;color:CanvasText}
+.studio button{cursor:pointer;transition:background .15s}
+.studio button:hover{background:var(--hair)}
+.studio button:disabled{opacity:.5;cursor:default}
+.studio button[aria-pressed=true],.studio button.primary{background:#246859;color:white}
+.studio :is(input:not([type=checkbox]),textarea,select){display:block;width:100%}
+.studio textarea{resize:vertical;min-height:62px}
+.studio input[type=checkbox]{margin-right:6px}
+.studio-row>*{min-width:0;flex:auto}
+.studio-row>button{flex:0 0 auto;white-space:nowrap}
+.studio-scroll,.studio footer{display:flex;flex-direction:column;gap:10px;padding:12px;border-top:1px solid var(--hair)}
+.studio-scroll{flex:1;overflow:auto}
+.studio-scroll>*{flex-shrink:0}
+.studio footer{max-height:55%;overflow:auto}
+.studio article,.studio .mine{background:var(--wash);border-radius:12px;padding:12px}
+.studio p,.studio details{white-space:pre-line;margin:5px 0}
+.studio h3{font-size:14px;font-weight:600;margin:6px 0}
+.studio [role=status],.studio a{font-size:12px;font-weight:500}
+.studio :empty:is(.studio-row,[role=status]){display:none}
+.studio img{width:100%;border-radius:6px;object-fit:contain}
+.studio-row img{max-height:54px}
+.studio footer label{font-size:12px}
+.studio footer input[type=file]{padding:2px;border:0}
+.studio button.primary{min-width:66px}
+
+nav:has(.studio-chat-icon), .studio{background:#0d0d0f;color:#f5f5f6}
+nav:has(.studio-chat-icon)>div:last-child>div:has(.studio-settings){margin-top:auto;border-top:1px solid #1b1b1f;padding-top:8px;flex-shrink:0}
+nav:has(.studio-chat-icon)>div:last-child>div:has(.studio-settings)>p{display:none}
+nav:has(.studio-chat-icon)>div:last-child>div{flex-shrink:0}
+.studio-new{display:grid;place-items:center;width:24px;height:28px;color:#a3a3ae;cursor:pointer}
+.studio-new:hover,.studio-thread:hover{color:white;background:#222226;border-radius:7px}
+.studio-thread{position:relative;display:block;padding:6px 8px 6px 42px;white-space:nowrap;text-overflow:ellipsis;text-align:left;overflow:hidden;font-size:12px;width:100%;color:#aaaab4;cursor:pointer}
+.studio-thread[aria-current]{font-weight:600;color:#fff}
+.studio-thread[aria-current]::before{content:"";position:absolute;left:20px;top:6px;bottom:6px;width:1px;background:white}
+.studio header{gap:6px;padding:8px 12px;min-height:44px}
+.studio header strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:14px;font-weight:600}
+.studio header button,.studio .studio-controls button{display:flex;align-items:center;justify-content:center;border:none;background:transparent;padding:4px;color:#a2a2af}
+.studio header button:hover,.studio .studio-controls button:hover{color:white}
+.studio-scroll,.studio footer{border:0}
+.studio-scroll{padding:12px 0;scrollbar-width:thin;scrollbar-color:#303034 transparent}
+.studio-scroll>*:not(.studio-activity){margin-inline:12px}
+.studio .studio-run{margin-top:16px;margin-bottom:6px}
+.studio-run summary,.studio-activity summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:#aaaaba;font-size:12px}
+.studio-run summary strong,.studio-activity summary strong,.studio-step summary span{color:#f6f6fa}
+.studio-run summary>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#19191c;border:1px solid #222225}
+.studio img.studio-door{width:17px;height:17px;filter:invert(1);border-radius:0}
+.studio .studio-activity{background:#161618;border-top:1px solid #222225;margin:0;padding:0 20px 10px}
+.studio-activity summary{height:39px}
+.studio-activity summary>svg:first-child{margin-right:6px;flex:none}
+.studio-activity>summary>svg:last-child{margin-left:auto}
+.studio-activity em{color:#ffd237;font-style:normal}
+.studio .studio-step{margin:0;position:relative}
+.studio-step:not(:last-child)::after{content:"";position:absolute;top:32px;bottom:-8px;left:7px;width:1px;background:#353539}
+.studio-step summary span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.studio-step[open] summary>svg:last-child{transform:rotate(90deg)}
+.studio-step[data-error=true] summary>svg:first-child{color:#ffd237}
+.studio-step p{margin:0 0 0 30px;color:#c4c4ce;font-size:12px}
+.studio footer{padding:8px 12px;gap:9px}
+.studio footer [role=status]:not(:empty){align-self:center;background:#212124;border-radius:18px;max-height:94px;overflow:auto;padding:9px 16px;color:#b8b8c7;font-weight:400}
+.studio-compose{background:#272729;border:1px solid #37373c;border-radius:24px;padding:10px 8px 7px;box-shadow:0 2px 4px #0004}
+.studio .studio-compose textarea{background:transparent;border:none;resize:none;font-size:14px;min-height:62px;padding:8px 6px;outline:none;box-shadow:none}
+.studio-compose:focus-within{border-color:#515155}
+.studio-compose textarea::placeholder{color:#a6a6b1}
+.studio .studio-controls input[hidden]{display:none}
+.studio-controls{display:flex;align-items:center;gap:5px}
+.studio-controls .studio-mode{margin-left:auto;gap:5px}
+.studio-mode strong{color:white}
+.studio-mode span{overflow:hidden;text-overflow:ellipsis}
+.studio .studio-controls .primary{background:#eeeef0;color:#232325;min-width:32px;height:32px;border-radius:50%}
+.studio .studio-controls .primary:disabled{background:#69696e;opacity:1}
+.studio .studio-controls .primary:hover{color:#111}
+

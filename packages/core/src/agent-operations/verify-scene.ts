@@ -503,13 +503,23 @@ export const verifySceneSteps: AgentOperationSteps<VerifySceneInput | undefined>
         `${levelName} is the ground floor, but its floor datum stands ${seat.offset.toFixed(2)} m ${seat.offset > 0 ? 'over' : 'under'} grade (${seat.gradeElevation.toFixed(2)} m); a seated ground floor stands on it. set_ground_level on it seats the building.`,
         true,
       )
-    if (content.walls > 0 && content.zones === 0)
+    const levelWalls = ofType(onLevel(level.levelId), 'wall')
+    const looksLikeRoofParapet =
+      levelWalls.length > 0 &&
+      content.doors === 0 &&
+      content.windows === 0 &&
+      content.items === 0 &&
+      content.stairs === 0 &&
+      levelWalls.every((wall) => wallResolvedHeight(nodes, wall) <= 1.35) &&
+      (/roof|parapet|terrace/i.test(levelName) || content.zones === 0)
+    const isParapetOnly = level.role === 'support' || looksLikeRoofParapet
+    if (content.walls > 0 && content.zones === 0 && !isParapetOnly)
       report('walls_no_zones', `${levelName} has walls but no zones/rooms`)
     if (content.zones > 0 && content.slabs === 0)
       report('zones_no_slabs', `${levelName} has zones but no slabs/floors`)
-    if (content.zones > 0 && content.ceilings === 0)
+    if (content.zones > 0 && content.ceilings === 0 && !isParapetOnly)
       report('zones_no_ceilings', `${levelName} has zones but no ceilings`)
-    if (content.walls > 0 && content.doors === 0)
+    if (content.walls > 0 && content.doors === 0 && !isParapetOnly)
       report('walls_no_doors', `${levelName} has walls but no doors`)
     issues.push(...rooms.get(level.levelId)!)
     // A roof standing on the walls of the storey holding it: the ones move_roofs_to_roof_level
@@ -560,6 +570,16 @@ export const verifySceneSteps: AgentOperationSteps<VerifySceneInput | undefined>
   const storeysByBuilding = new Map<string, typeof levels>()
   for (const level of levels) {
     if (!level.isOccupiedStory) continue
+    const levelWalls = ofType(onLevel(level.levelId), 'wall')
+    const isParapetOnly =
+      level.content.doors === 0 &&
+      level.content.windows === 0 &&
+      level.content.items === 0 &&
+      level.content.stairs === 0 &&
+      levelWalls.length > 0 &&
+      levelWalls.every((wall) => wallResolvedHeight(nodes, wall) <= 1.35) &&
+      (/roof|parapet|terrace/i.test(level.levelName) || level.content.zones === 0)
+    if (isParapetOnly) continue
     const node = nodes[level.levelId] as AnyNode & { type: 'level' }
     const buildingId = levelBuildingId(nodes as Record<AnyNodeId, AnyNode>, node) ?? ''
     storeysByBuilding.set(buildingId, [...(storeysByBuilding.get(buildingId) ?? []), level])

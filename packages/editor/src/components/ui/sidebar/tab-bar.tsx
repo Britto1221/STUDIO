@@ -170,6 +170,7 @@ export function SideMenu({
             ) : null}
             {group.tabs.map((tab) => (
               <SideMenuEntry
+                initiallyOpen={!tabs.some(t=>t.menuNested) || tab.id!=='plugins'}
                 activeTab={activeTab}
                 collapsed={collapsed}
                 key={tab.id}
@@ -218,17 +219,19 @@ function SideMenuEntry({
   activeTab,
   collapsed,
   nestedTabs,
+  initiallyOpen,
   onTabClick,
   tab,
 }: {
   activeTab: string
   collapsed: boolean
+  initiallyOpen:boolean
   nestedTabs: SidebarTab[]
   onTabClick: (id: string) => void
   tab: SidebarTab
 }) {
   const i18n = usePascalI18n()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(initiallyOpen)
   const listId = useId()
   const isParent = nestedTabs.length > 0
   // A host's list given as `cond && <List />` is no list when the condition is false.

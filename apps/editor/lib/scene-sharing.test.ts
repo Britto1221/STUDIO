@@ -9,6 +9,7 @@ import {
   sharedSceneIds,
   shareFile,
 } from './scene-sharing'
+import { __resetSceneStoreForTests, getSceneStore } from './scene-store-server'
 
 test('scenes are private until shared and persist share flags beside the database', async () => {
   const tempDir = await mkdtemp(join(tmpdir(), 'scene-sharing-'))
@@ -19,6 +20,7 @@ test('scenes are private until shared and persist share flags beside the databas
   try {
     process.env.PASCAL_DATA_DIR = tempDir
     delete process.env.PASCAL_DB_PATH
+    __resetSceneStoreForTests()
     expect(shareFile('scene_1')).toBe(join(tempDir, 'shares', 'scene_1'))
     process.env.PASCAL_DB_PATH = join(tempDir, 'custom', 'scene.db')
     expect(shareFile('scene_1')).toBe(join(tempDir, 'custom', 'shares', 'scene_1'))
@@ -39,6 +41,8 @@ test('scenes are private until shared and persist share flags beside the databas
     expect(await isSceneShared('scene_1')).toBe(false)
     expect(await sharedSceneIds()).toEqual([])
   } finally {
+    ;(await getSceneStore()).close()
+    __resetSceneStoreForTests()
     for (const [key, value] of Object.entries(savedEnv)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value

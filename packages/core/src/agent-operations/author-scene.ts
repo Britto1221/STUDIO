@@ -122,6 +122,8 @@ export type AuthorSceneInput = {
   buildingId?: string
   /** Hosts compile finishes against the candidate before making one scene commit. */
   prepareOnly?: boolean
+  /** A host without a geometry-script compiler can omit implicit ceiling fixtures. */
+  automaticRoomLights?: boolean
 }
 
 /**
@@ -2287,6 +2289,7 @@ export function authorScene(
     ]
     const seen = new Set<string>()
     level.rooms.forEach((room, i) => {
+      if (input.automaticRoomLights === false) return
       const zone = written[report.ids[`room/${index}/${i}`] ?? ''] as ZoneNode | undefined
       if (!zone || seen.has(zone.id)) return
       seen.add(zone.id)
