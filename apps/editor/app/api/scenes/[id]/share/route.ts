@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { canAccessScene } from '@/lib/scene-access'
 import { guardSceneApiRequest, sceneApiJson, sceneApiPreflight } from '@/lib/scene-api-security'
 import { isSceneShared, setSceneShared } from '@/lib/scene-sharing'
 import { getSceneOperations } from '@/lib/scene-store-server'
@@ -18,6 +19,10 @@ export async function GET(request: Request, { params }: RouteParams) {
   const { id } = await params
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id))
     return sceneApiJson(request, { error: 'invalid' }, { status: 400 })
+  const operations = await getSceneOperations()
+  const existing = await operations.loadStoredScene(id)
+  if (!existing || !canAccessScene(existing, request))
+    return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
   return sceneApiJson(request, { shared: await isSceneShared(id) })
 }
 
@@ -31,7 +36,8 @@ export async function POST(request: Request, { params }: RouteParams) {
   if (!parsed.success) return sceneApiJson(request, { error: 'invalid_request' }, { status: 400 })
 
   const operations = await getSceneOperations()
-  if (!(await operations.loadStoredScene(id)))
+  const existing = await operations.loadStoredScene(id)
+  if (!existing || !canAccessScene(existing, request))
     return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
 
   await setSceneShared(id, parsed.data.shared)

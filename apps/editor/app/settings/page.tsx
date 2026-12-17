@@ -1,3 +1,4 @@
+import { shouldUsePostgresStorage } from '@pascal-app/mcp/storage'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
@@ -5,24 +6,16 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { AppHeader, AppShell, SECONDARY_PILL } from '@/components/app-shell'
 import { resolvePublicUrl } from '@/lib/public-url'
-import { resolveAuthMode } from '@/lib/self-host-auth'
+import { getServerComponentAuth } from '@/lib/scene-access'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Settings · Studio' }
 
-/** Server components see headers, not a Request; the auth helpers want the latter. */
-async function currentRequest(): Promise<Request> {
-  const h = await headers()
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost'
-  const proto = h.get('x-forwarded-proto') ?? 'http'
-  return new Request(`${proto}://${host}/settings`, { headers: h })
-}
-
 export default async function SettingsPage() {
-  const request = await currentRequest()
+  const { mode: authMode, user, request } = getServerComponentAuth(await headers(), '/settings')
   const publicUrl = resolvePublicUrl(request)
-  const authMode = resolveAuthMode(request)
   const agentTokenConfigured = Boolean(process.env.PASCAL_SCENE_API_TOKEN)
+  const usesPostgres = shouldUsePostgresStorage()
 
   return (
     <AppShell>
@@ -43,8 +36,12 @@ export default async function SettingsPage() {
               <code className="font-mono">{publicUrl}</code>
             </Row>
             <Row label="Version">{process.env.PASCAL_RUNTIME_VERSION || 'development'}</Row>
-            <Row label="Data directory">
-              <code className="font-mono">{process.env.PASCAL_DATA_DIR || '~/.pascal/data'}</code>
+            <Row label={usesPostgres ? 'Storage' : 'Data directory'}>
+              <code className="font-mono">
+                {usesPostgres
+                  ? 'Postgres / Supabase'
+                  : process.env.PASCAL_DATA_DIR || '~/.pascal/data'}
+              </code>
             </Row>
           </Section>
 
@@ -60,10 +57,14 @@ export default async function SettingsPage() {
             </p>
           </Section>
 
-          {authMode === 'password' && (
+          {(authMode === 'password' || authMode === 'supabase') && (
             <Section title="Account">
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <p className="text-muted-foreground text-sm">Signed in as the instance admin.</p>
+                <p className="text-muted-foreground text-sm">
+                  {authMode === 'supabase' && user
+                    ? `Signed in as ${user.email}.`
+                    : 'Signed in as the instance admin.'}
+                </p>
                 <form action="/api/auth/logout" method="post">
                   <button className={SECONDARY_PILL} type="submit">
                     Sign out

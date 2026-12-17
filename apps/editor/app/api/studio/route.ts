@@ -1,6 +1,8 @@
 import { configure, generate, status } from '@/lib/studio-provider'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
 export const POST = generate
 
 export const GET = status

@@ -7,12 +7,12 @@ export class DiskArtifactStore {
   readonly directory: string
 
   constructor(projectPath: string) {
-    this.directory = `${resolve(projectPath)}.artifacts`
+    this.directory = `${resolve(/*turbopackIgnore: true*/ projectPath)}.artifacts`
   }
 
   private path(sha256: string): string {
     if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error('Invalid artifact hash')
-    return join(this.directory, sha256)
+    return join(/*turbopackIgnore: true*/ this.directory, sha256)
   }
 
   async put(sha256: string, bytes: ArrayBuffer | Uint8Array): Promise<void> {
@@ -22,7 +22,7 @@ export class DiskArtifactStore {
       throw new Error('Artifact hash mismatch')
     }
     await mkdir(this.directory, { recursive: true })
-    const temporary = join(this.directory, `.${randomUUID()}`)
+    const temporary = join(/*turbopackIgnore: true*/ this.directory, `.${randomUUID()}`)
     try {
       await writeFile(temporary, data, { flag: 'wx' })
       // A hard link publishes complete bytes atomically without replacing another writer's file.

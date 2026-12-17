@@ -10,8 +10,10 @@ import { PASCAL_LOCALE_HEADER, resolveUiLocale } from '@/lib/ui-locale'
 const OPEN_PATHS = new Set([
   '/login',
   '/setup',
+  '/auth/callback',
   '/api/health',
   '/api/auth/login',
+  '/api/auth/signup',
   '/api/auth/logout',
 ])
 const OPEN_PREFIXES = ['/embed/']

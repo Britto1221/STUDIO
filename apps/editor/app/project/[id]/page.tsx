@@ -1,8 +1,10 @@
 import type { SceneGraph } from '@pascal-app/editor'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 import { cache } from 'react'
 import { AppCard, PRIMARY_PILL } from '@/components/app-shell'
 import { SceneLoader, type SceneMeta } from '@/components/scene-loader'
+import { buildServerComponentRequest, canAccessScene } from '@/lib/scene-access'
 import { getSceneOperations } from '@/lib/scene-store-server'
 import { cn } from '@/lib/utils'
 
@@ -13,8 +15,11 @@ interface SceneWithGraph extends SceneMeta {
 }
 
 const fetchScene = cache(async (id: string): Promise<SceneWithGraph | null> => {
+  const request = buildServerComponentRequest(await headers(), `/project/${id}`)
   const operations = await getSceneOperations()
-  return (await operations.loadStoredScene(id)) as SceneWithGraph | null
+  const scene = (await operations.loadStoredScene(id)) as SceneWithGraph | null
+  if (!scene || !canAccessScene(scene, request)) return null
+  return scene
 })
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {

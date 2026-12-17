@@ -1,3 +1,4 @@
+import { canAccessScene } from '@/lib/scene-access'
 import {
   guardSceneApiRequest,
   sceneApiJson,
@@ -31,7 +32,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   }
 
   const scene = await operations.loadStoredScene(id)
-  if (!scene) {
+  if (!scene || !canAccessScene(scene, request)) {
     return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
   }
 

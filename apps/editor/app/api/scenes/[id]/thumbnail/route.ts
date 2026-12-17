@@ -1,3 +1,4 @@
+import { canAccessScene } from '@/lib/scene-access'
 import {
   guardSceneApiRequest,
   sceneApiJson,
@@ -28,7 +29,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     return sceneApiJson(request, { error: 'too_large' }, { status: 413 })
 
   const operations = await getSceneOperations()
-  if (!(await operations.loadStoredScene(id)))
+  const existing = await operations.loadStoredScene(id)
+  if (!existing || !canAccessScene(existing, request))
     return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
 
   const chunks: Uint8Array[] = []
@@ -61,6 +63,10 @@ export async function GET(request: Request, { params }: RouteParams) {
   const { id } = await params
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id))
     return sceneApiJson(request, { error: 'invalid' }, { status: 400 })
+  const operations = await getSceneOperations()
+  const existing = await operations.loadStoredScene(id)
+  if (!existing || !canAccessScene(existing, request))
+    return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
   const bytes = await readSceneThumbnail(id)
   if (!bytes) return sceneApiJson(request, { error: 'not_found' }, { status: 404 })
   return withSceneApiHeaders(

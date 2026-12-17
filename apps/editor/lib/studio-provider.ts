@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import {
+  ensurePascalPostgresSchema,
+  getPostgresClient,
+  resolvePostgresUrl,
+  shouldUsePostgresStorage,
+} from '@pascal-app/mcp/storage'
 import { z } from 'zod'
 import { AGENT_GUIDE } from '../../../packages/mcp/src/resources/agent-guide'
+import { isLoopbackHostname, resolveAuthMode, sessionPrincipal } from './self-host-auth'
 import { contracts, payloadSchema, stage } from './studio-engine'
 import { forms } from './studio-forms'
 import { architecturalPlanSchema } from './studio-plan'
@@ -128,10 +135,11 @@ ARCHITECTURE & PLANNING WORKFLOW:
  ${JSON.stringify(tools, (key, value) => (key === 'description' && typeof value === 'string' ? value.slice(0, 260) : safe(key, value)))}`
 }
 
-const ledger = path.join(process.cwd(), '.studio-private')
+const ledger = path.join(/*turbopackIgnore: true*/ process.cwd(), '.studio-private')
 const legacyReserve = 2.07
-const lock = path.join(ledger, 'usage.lock')
-const settings = path.join(ledger, 'monthly')
+const lock = path.join(/*turbopackIgnore: true*/ ledger, 'usage.lock')
+const settings = path.join(/*turbopackIgnore: true*/ ledger, 'monthly')
+
 async function acquire() {
   await mkdir(ledger, { recursive: true, mode: 0o700 })
   try {
@@ -142,11 +150,31 @@ async function acquire() {
     throw e
   }
 }
+
 async function atomic(file: string, value: unknown) {
   await writeFile(file + '.tmp', JSON.stringify(value), { mode: 0o600 })
   await rename(file + '.tmp', file)
 }
-async function usageReport(sceneId: string, runId?: string) {
+
+function parsePositiveUsdEnv(name: string): number | null {
+  const raw = process.env[name]?.trim()
+  if (!raw) return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+function resolveRequestTimeoutMs(): number {
+  const raw = Number(process.env.AI_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw >= 15000 && raw <= 240000 ? raw : 150000
+}
+
+async function pgDb() {
+  const sql = getPostgresClient()
+  await ensurePascalPostgresSchema(sql, resolvePostgresUrl() ?? 'default')
+  return sql
+}
+
+async function fileUsageReport(sceneId: string, runId?: string) {
   const names = await readdir(ledger)
   const monthly = names.includes('monthly')
     ? z
@@ -160,7 +188,7 @@ async function usageReport(sceneId: string, runId?: string) {
   const records = []
   const now = new Date().toISOString().slice(0, 7)
   for (const name of names.filter((n) => /^[a-z0-9]{32}\.json$/.test(n))) {
-    const r = JSON.parse(await readFile(path.join(ledger, name), 'utf8'))
+    const r = JSON.parse(await readFile(path.join(/*turbopackIgnore: true*/ ledger, name), 'utf8'))
     const m = r.reply?.meter
     const cost = m?.usd ?? r.reserve ?? legacyReserve
     if (!r.date || r.date.startsWith(now) || m?.usd == null) month += cost
@@ -180,19 +208,142 @@ async function usageReport(sceneId: string, runId?: string) {
         held: m?.usd == null ? (r.reserve ?? legacyReserve) : 0,
       })
   }
-  return { monthly, month, run, records: records.sort((a, b) => b.date.localeCompare(a.date)) }
+  return {
+    monthly,
+    month,
+    run,
+    globalMonthly: null as number | null,
+    globalMonth: 0,
+    records: records.sort((a, b) => b.date.localeCompare(a.date)),
+  }
 }
-function authorize(req: Request) {
+
+interface PgLedgerRow {
+  id: string
+  user_id: string | null
+  scene_id: string
+  run_id: string | null
+  digest: string
+  model: string
+  status: string
+  reserve_usd: number
+  tokens_in: number | null
+  tokens_out: number | null
+  thinking_tokens: number | null
+  cached_tokens: number | null
+  usd: number | null
+  reply_json: unknown
+  created_at: string
+}
+
+async function pgUsageReport(userId: string | null, sceneId: string, runId?: string) {
+  const sql = await pgDb()
+  const scope = userId ? `user:${userId}` : 'global'
+  const settingsRows = await sql<Array<{ scope: string; monthly_limit: number | null }>>`
+    SELECT scope, monthly_limit FROM studio_ai_settings WHERE scope IN (${scope}, 'global')
+  `
+  const userSetting = settingsRows.find((r) => r.scope === scope)
+  const globalSetting = settingsRows.find((r) => r.scope === 'global')
+  const envDefaultUserCap = parsePositiveUsdEnv('STUDIO_DEFAULT_USER_MONTHLY_USD')
+  const envMaxUserCap = parsePositiveUsdEnv('STUDIO_MAX_USER_MONTHLY_USD')
+  const envGlobalCap = parsePositiveUsdEnv('STUDIO_GLOBAL_MONTHLY_LIMIT_USD')
+
+  let monthly: number | null =
+    userSetting !== undefined ? userSetting.monthly_limit : envDefaultUserCap
+  if (envMaxUserCap !== null) {
+    monthly = monthly === null ? envMaxUserCap : Math.min(monthly, envMaxUserCap)
+  }
+  const globalMonthly = envGlobalCap ?? globalSetting?.monthly_limit ?? null
+
+  const now = new Date().toISOString().slice(0, 7)
+  const rows = await sql<PgLedgerRow[]>`
+    SELECT id, user_id, scene_id, run_id, digest, model, status, reserve_usd,
+           tokens_in, tokens_out, thinking_tokens, cached_tokens, usd, reply_json, created_at
+      FROM studio_ai_ledger
+     WHERE created_at LIKE ${now + '%'}
+        OR usd IS NULL
+        OR scene_id = ${sceneId}
+        OR (${runId ?? null} IS NOT NULL AND run_id = ${runId ?? null})
+  `
+  let month = 0
+  let globalMonth = 0
+  let run = 0
+  const records = []
+  for (const r of rows) {
+    const cost = r.usd !== null ? Number(r.usd) : Number(r.reserve_usd ?? legacyReserve)
+    const countsThisMonth = !r.created_at || r.created_at.startsWith(now) || r.usd === null
+    if (countsThisMonth) {
+      globalMonth += cost
+      if (!userId || r.user_id === userId) month += cost
+    }
+    if (runId && r.run_id === runId && (!userId || r.user_id === userId)) run += cost
+    if (r.scene_id === sceneId && (!userId || r.user_id === userId)) {
+      records.push({
+        id: r.id,
+        date: r.created_at,
+        runId: r.run_id ?? '',
+        model: r.model,
+        status: r.status,
+        tokensIn: r.tokens_in ?? 0,
+        tokensOut: r.tokens_out ?? 0,
+        thinkingTokens: r.thinking_tokens ?? 0,
+        cached: r.cached_tokens ?? 0,
+        usd: r.usd === null ? null : Number(r.usd),
+        held: r.usd === null ? Number(r.reserve_usd ?? legacyReserve) : 0,
+      })
+    }
+  }
+  return {
+    monthly,
+    month,
+    run,
+    globalMonthly,
+    globalMonth,
+    records: records.sort((a, b) => b.date.localeCompare(a.date)),
+  }
+}
+
+function stripPort(host: string): string {
+  if (host.startsWith('[')) {
+    const end = host.indexOf(']')
+    return end === -1 ? host : host.slice(1, end)
+  }
+  return host.split(':')[0] ?? host
+}
+
+function authorize(req: Request): Response | undefined {
+  const mode = resolveAuthMode(req)
   const origin = req.headers.get('origin')
+  const host = req.headers.get('host')
+  if (!origin || !host || req.headers.get('sec-fetch-site') === 'cross-site') {
+    return Response.json({ error: 'Cross-origin request rejected' }, { status: 403 })
+  }
+  let parsedOrigin: URL
+  try {
+    parsedOrigin = new URL(origin)
+  } catch {
+    return Response.json({ error: 'Invalid origin' }, { status: 403 })
+  }
+  if (parsedOrigin.host !== host || req.headers.get('content-type') !== 'application/json') {
+    return Response.json({ error: 'Same-origin JSON request required' }, { status: 403 })
+  }
+  if (mode === 'supabase' || mode === 'password') {
+    if (!sessionPrincipal(req)) {
+      return Response.json({ error: 'Sign in required' }, { status: 401 })
+    }
+    return undefined
+  }
   if (
-    !origin ||
-    !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) ||
-    new URL(origin).host !== req.headers.get('host') ||
-    req.headers.get('content-type') !== 'application/json'
-  )
+    !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) &&
+    !isLoopbackHostname(stripPort(parsedOrigin.host))
+  ) {
     return Response.json({ error: 'Local editor only' }, { status: 403 })
+  }
+  return undefined
 }
+
 const conflict = () => Response.json({ error: 'Usage ledger locked' }, { status: 409 })
+
 export async function configure(req: Request) {
   const denied = authorize(req)
   if (denied) return denied
@@ -200,6 +351,31 @@ export async function configure(req: Request) {
     .object({ monthly: z.number().nonnegative().nullable() })
     .safeParse(await req.json().catch(() => null))
   if (!config.success) return Response.json({ error: 'Invalid limit' }, { status: 400 })
+
+  if (shouldUsePostgresStorage()) {
+    const mode = resolveAuthMode(req)
+    const userId = sessionPrincipal(req)
+    const maxCap = parsePositiveUsdEnv('STUDIO_MAX_USER_MONTHLY_USD')
+    if (mode === 'supabase' && maxCap !== null) {
+      if (config.data.monthly === null || config.data.monthly > maxCap) {
+        return Response.json(
+          { error: `Monthly allowance cannot exceed $${maxCap.toFixed(2)}` },
+          { status: 400 },
+        )
+      }
+    }
+    const sql = await pgDb()
+    const scope = userId ? `user:${userId}` : 'global'
+    await sql`
+      INSERT INTO studio_ai_settings (scope, monthly_limit, updated_at)
+      VALUES (${scope}, ${config.data.monthly}, NOW())
+      ON CONFLICT (scope) DO UPDATE
+        SET monthly_limit = EXCLUDED.monthly_limit,
+            updated_at = NOW()
+    `
+    return Response.json({ ok: true })
+  }
+
   if (!(await acquire())) return conflict()
   try {
     await atomic(settings, config.data.monthly)
@@ -208,15 +384,29 @@ export async function configure(req: Request) {
     await unlink(lock)
   }
 }
+
 export async function status(req: Request) {
   const url = new URL(req.url)
-  if (
-    !/^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.get('host') ?? '') ||
-    req.headers.get('sec-fetch-site') === 'cross-site'
-  )
+  const mode = resolveAuthMode(req)
+  if (req.headers.get('sec-fetch-site') === 'cross-site') {
     return new Response(null, { status: 403 })
-  await mkdir(ledger, { recursive: true, mode: 0o700 })
+  }
+  const userId = sessionPrincipal(req)
+  if (mode === 'supabase' || mode === 'password') {
+    if (!userId) return Response.json({ error: 'Sign in required' }, { status: 401 })
+  } else if (!/^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.get('host') ?? '')) {
+    return new Response(null, { status: 403 })
+  }
+
   const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen'
+  let report
+  if (shouldUsePostgresStorage()) {
+    report = await pgUsageReport(userId, url.searchParams.get('scene') ?? '')
+  } else {
+    await mkdir(ledger, { recursive: true, mode: 0o700 })
+    report = await fileUsageReport(url.searchParams.get('scene') ?? '')
+  }
+
   return Response.json(
     {
       configured:
@@ -225,11 +415,171 @@ export async function status(req: Request) {
         process.env.STUDIO_SYNTHETIC_E2E !== '1' &&
         process.env.NODE_ENV !== 'test',
       model,
-      ...(await usageReport(url.searchParams.get('scene') ?? '')),
+      ...report,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }
+
+function buildGeminiPayload(data: z.infer<typeof input>, system: string) {
+  return {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: JSON.stringify({
+              request: data.request,
+              scene: data.scene,
+              progress: data.progress,
+            }),
+          },
+          ...data.images.map((image) => ({
+            inlineData: { mimeType: 'image/jpeg', data: image.split(',')[1] },
+          })),
+        ],
+      },
+    ],
+    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
+  }
+}
+
+async function prepareGeneration(
+  req: Request,
+  data: z.infer<typeof input>,
+  model: string,
+  key: string,
+  available: number,
+) {
+  const parsedMode = (() => {
+    try {
+      const s = JSON.parse(data.scene) as { mode?: string }
+      return typeof s?.mode === 'string' ? s.mode : 'Design'
+    } catch {
+      return 'Design'
+    }
+  })()
+  const system = instructions(data.request, data.progress, parsedMode)
+  const request = buildGeminiPayload(data, system)
+  const pricing = pricingForModel(model)
+  const minReserve = minOutputReserveUsd(model, request.generationConfig.maxOutputTokens)
+  if (available < minReserve) {
+    return {
+      errorResponse: Response.json(
+        {
+          error:
+            'This stage requires at least $' +
+            minReserve.toFixed(6) +
+            ' available for output. No token count or generation sent.',
+        },
+        { status: 402 },
+      ),
+    }
+  }
+  const timeoutMs = resolveRequestTimeoutMs()
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model
+  const post = (method: string, value: unknown) =>
+    fetch(endpoint + ':' + method, {
+      method: 'POST',
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(timeoutMs)]),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(value),
+    })
+
+  const counted = await post('countTokens', {
+    generateContentRequest: { model: 'models/' + model, ...request },
+  })
+  let totalTokens: number
+  let tokenCountSource: 'provider' | 'fallback' = 'provider'
+  if (counted.ok) {
+    const parsedCount = z
+      .object({ totalTokens: z.number().int().positive().max(pricing.contextLimit) })
+      .parse(await counted.json())
+    totalTokens = parsedCount.totalTokens
+  } else if (counted.status === 404 || counted.status === 405 || counted.status === 501) {
+    totalTokens = conservativeInputTokens(request, pricing.contextLimit)
+    tokenCountSource = 'fallback'
+  } else {
+    return {
+      errorResponse: Response.json(
+        { error: 'Token count unavailable (HTTP ' + counted.status + '). No generation sent.' },
+        { status: 502 },
+      ),
+    }
+  }
+  if (totalTokens + request.generationConfig.maxOutputTokens > pricing.contextLimit) {
+    return {
+      errorResponse: Response.json(
+        { error: 'Request exceeds model context window. Simplify scene or attachments.' },
+        { status: 413 },
+      ),
+    }
+  }
+  const reserve = reserveUsd(model, totalTokens, request.generationConfig.maxOutputTokens)
+  if (available < reserve) {
+    return {
+      errorResponse: Response.json(
+        { error: 'This stage requires $' + reserve.toFixed(6) + ' available. No generation sent.' },
+        { status: 402 },
+      ),
+    }
+  }
+  req.signal.throwIfAborted()
+  return { request, totalTokens, tokenCountSource, reserve, post }
+}
+
+async function runGeminiCall(
+  model: string,
+  post: (method: string, value: unknown) => Promise<Response>,
+  request: ReturnType<typeof buildGeminiPayload>,
+) {
+  const pricing = pricingForModel(model)
+  const res = await post('generateContent', request)
+  const body = await res.json()
+  const candidate = body.candidates?.[0]
+  const usage = body.usageMetadata
+  const tokens = {
+    tokensIn: usage?.promptTokenCount ?? null,
+    toolTokensIn: usage?.toolUsePromptTokenCount ?? null,
+    tokensOut: usage?.candidatesTokenCount ?? null,
+    thinkingTokens: usage?.thoughtsTokenCount ?? null,
+  }
+  const meter = {
+    model,
+    tokensIn:
+      tokens.tokensIn === null && tokens.toolTokensIn === null
+        ? null
+        : (tokens.tokensIn ?? 0) + (tokens.toolTokensIn ?? 0),
+    tokensOut: tokens.tokensOut,
+    thinkingTokens: tokens.thinkingTokens,
+    cached: usage?.cachedContentTokenCount ?? 0,
+    usd:
+      pricing.known && tokens.tokensIn !== null && tokens.tokensOut !== null
+        ? estimateGeminiCostUsd(model, { ...tokens, cached: usage?.cachedContentTokenCount })
+        : null,
+  }
+  let reply: { stage?: z.infer<typeof stage>; meter: typeof meter; error?: string }
+  try {
+    if (!res.ok || candidate?.finishReason !== 'STOP') throw Error()
+    const text = candidate.content.parts
+      .filter((p: { thought?: boolean }) => !p.thought)
+      .map((p: { text: string }) => p.text)
+      .join('')
+    reply = { stage: stage.parse(JSON.parse(text)), meter }
+  } catch {
+    reply = {
+      meter,
+      error: !res.ok
+        ? 'Gemini HTTP ' + res.status
+        : candidate?.finishReason === 'MAX_TOKENS'
+          ? 'Truncated stage'
+          : 'Invalid or blocked response',
+    }
+  }
+  return { reply, meter, usage }
+}
+
 export async function generate(req: Request) {
   const denied = authorize(req)
   if (denied) return denied
@@ -249,29 +599,118 @@ export async function generate(req: Request) {
     process.env.STUDIO_SYNTHETIC_E2E === '1'
   )
     return Response.json({ error: 'Gemini disabled. Configure the local server.' }, { status: 503 })
+
   const data = parsed.data
-  const file = path.join(ledger, data.id + '.json')
+  const userId = sessionPrincipal(req)
   const digest = createHash('sha256')
     .update(JSON.stringify({ ...data, runId: undefined, ceiling: undefined }))
     .digest('hex')
+  const meta = {
+    digest,
+    model,
+    sceneId: data.sceneId,
+    runId: data.runId,
+    date: new Date().toISOString(),
+  }
+
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    try {
+      const existingRows = await sql<PgLedgerRow[]>`
+        SELECT id, digest, reply_json FROM studio_ai_ledger WHERE id = ${data.id}
+      `
+      if (existingRows[0]) {
+        return existingRows[0].digest === digest && existingRows[0].reply_json
+          ? Response.json(existingRows[0].reply_json)
+          : Response.json({ error: 'Stage already reserved. Usage unresolved.' }, { status: 409 })
+      }
+
+      const preReport = await pgUsageReport(userId, data.sceneId, data.runId)
+      const preAvailable = Math.min(
+        data.ceiling - preReport.run,
+        preReport.monthly === null ? Infinity : preReport.monthly - preReport.month,
+        preReport.globalMonthly === null
+          ? Infinity
+          : preReport.globalMonthly - preReport.globalMonth,
+      )
+      if (preAvailable <= 0) {
+        return Response.json({ error: 'Spending limit reached' }, { status: 402 })
+      }
+
+      const prep = await prepareGeneration(req, data, model, key, preAvailable)
+      if ('errorResponse' in prep) return prep.errorResponse
+
+      const reservedOk = await sql.begin(async (tx) => {
+        const q = tx as unknown as typeof sql
+        await q`SELECT pg_advisory_xact_lock(hashtext('studio_ai_ledger_global'))`
+        const dup = await q<Array<{ id: string }>>`
+          SELECT id FROM studio_ai_ledger WHERE id = ${data.id}
+        `
+        if (dup[0]) return 'conflict' as const
+
+        const live = await pgUsageReport(userId, data.sceneId, data.runId)
+        const availNow = Math.min(
+          data.ceiling - live.run,
+          live.monthly === null ? Infinity : live.monthly - live.month,
+          live.globalMonthly === null ? Infinity : live.globalMonthly - live.globalMonth,
+        )
+        if (availNow < prep.reserve) return 'budget' as const
+
+        const inserted = await q<Array<{ id: string }>>`
+          INSERT INTO studio_ai_ledger (
+            id, user_id, scene_id, run_id, digest, model, status, reserve_usd, created_at
+          ) VALUES (
+            ${data.id}, ${userId}, ${data.sceneId}, ${data.runId}, ${digest},
+            ${model}, 'pending', ${prep.reserve}, ${meta.date}
+          )
+          ON CONFLICT (id) DO NOTHING
+          RETURNING id
+        `
+        return inserted[0] ? ('ok' as const) : ('conflict' as const)
+      })
+
+      if (reservedOk === 'conflict') {
+        return Response.json(
+          { error: 'Stage already reserved. Usage unresolved.' },
+          { status: 409 },
+        )
+      }
+      if (reservedOk === 'budget') {
+        return Response.json(
+          {
+            error:
+              'This stage requires $' + prep.reserve.toFixed(6) + ' available. No generation sent.',
+          },
+          { status: 402 },
+        )
+      }
+
+      const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
+      const finalStatus = meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed'
+      await sql`
+        UPDATE studio_ai_ledger
+           SET status = ${finalStatus},
+               tokens_in = ${meter.tokensIn},
+               tokens_out = ${meter.tokensOut},
+               thinking_tokens = ${meter.thinkingTokens},
+               cached_tokens = ${meter.cached},
+               usd = ${meter.usd},
+               reply_json = ${sql.json(reply as never)},
+               usage_json = ${usage ? sql.json(usage as never) : null}
+         WHERE id = ${data.id}
+      `
+      return Response.json(reply)
+    } catch {
+      return Response.json(
+        { error: 'Request failed. Check usage ledger before retrying. Usage unknown.' },
+        { status: 502 },
+      )
+    }
+  }
+
+  const file = path.join(/*turbopackIgnore: true*/ ledger, data.id + '.json')
   if (!(await acquire())) return conflict()
   try {
-    const meta = {
-      digest,
-      model,
-      sceneId: data.sceneId,
-      runId: data.runId,
-      date: new Date().toISOString(),
-    }
-    const parsedMode = (() => {
-      try {
-        const s = JSON.parse(data.scene) as { mode?: string }
-        return typeof s?.mode === 'string' ? s.mode : 'Design'
-      } catch {
-        return 'Design'
-      }
-    })()
-    const system = instructions(data.request, data.progress, parsedMode)
     try {
       const previous = JSON.parse(await readFile(file, 'utf8'))
       return previous.digest === digest && previous.reply
@@ -280,131 +719,28 @@ export async function generate(req: Request) {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
     }
-    const report = await usageReport(data.sceneId, data.runId)
+    const report = await fileUsageReport(data.sceneId, data.runId)
     const available = Math.min(
       data.ceiling - report.run,
       report.monthly === null ? Infinity : report.monthly - report.month,
     )
     if (available <= 0) return Response.json({ error: 'Spending limit reached' }, { status: 402 })
-    const request = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: JSON.stringify({
-                request: data.request,
-                scene: data.scene,
-                progress: data.progress,
-              }),
-            },
-            ...data.images.map((image) => ({
-              inlineData: { mimeType: 'image/jpeg', data: image.split(',')[1] },
-            })),
-          ],
-        },
-      ],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
-    }
-    const pricing = pricingForModel(model)
-    const minReserve = minOutputReserveUsd(model, request.generationConfig.maxOutputTokens)
-    if (available < minReserve)
-      return Response.json(
-        {
-          error:
-            'This stage requires at least $' +
-            minReserve.toFixed(6) +
-            ' available for output. No token count or generation sent.',
-        },
-        { status: 402 },
-      )
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model
-    const post = (method: string, value: unknown) =>
-      fetch(endpoint + ':' + method, {
-        method: 'POST',
-        signal: AbortSignal.any([req.signal, AbortSignal.timeout(150000)]),
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(value),
-      })
-    const counted = await post('countTokens', {
-      generateContentRequest: { model: 'models/' + model, ...request },
-    })
-    let totalTokens: number
-    let tokenCountSource: 'provider' | 'fallback' = 'provider'
-    if (counted.ok) {
-      const parsedCount = z
-        .object({ totalTokens: z.number().int().positive().max(pricing.contextLimit) })
-        .parse(await counted.json())
-      totalTokens = parsedCount.totalTokens
-    } else if (counted.status === 404 || counted.status === 405 || counted.status === 501) {
-      totalTokens = conservativeInputTokens(request, pricing.contextLimit)
-      tokenCountSource = 'fallback'
-    } else {
-      return Response.json(
-        { error: 'Token count unavailable (HTTP ' + counted.status + '). No generation sent.' },
-        { status: 502 },
-      )
-    }
-    if (totalTokens + request.generationConfig.maxOutputTokens > pricing.contextLimit)
-      return Response.json(
-        { error: 'Request exceeds model context window. Simplify scene or attachments.' },
-        { status: 413 },
-      )
-    const reserve = reserveUsd(model, totalTokens, request.generationConfig.maxOutputTokens)
-    if (available < reserve)
-      return Response.json(
-        { error: 'This stage requires $' + reserve.toFixed(6) + ' available. No generation sent.' },
-        { status: 402 },
-      )
-    req.signal.throwIfAborted()
-    await atomic(file, { ...meta, reserve, totalTokens, tokenCountSource, status: 'pending' })
-    const res = await post('generateContent', request)
-    const body = await res.json()
-    const candidate = body.candidates?.[0]
-    const usage = body.usageMetadata
-    const tokens = {
-      tokensIn: usage?.promptTokenCount ?? null,
-      toolTokensIn: usage?.toolUsePromptTokenCount ?? null,
-      tokensOut: usage?.candidatesTokenCount ?? null,
-      thinkingTokens: usage?.thoughtsTokenCount ?? null,
-    }
-    const meter = {
-      model,
-      tokensIn:
-        tokens.tokensIn === null && tokens.toolTokensIn === null
-          ? null
-          : (tokens.tokensIn ?? 0) + (tokens.toolTokensIn ?? 0),
-      tokensOut: tokens.tokensOut,
-      thinkingTokens: tokens.thinkingTokens,
-      cached: usage?.cachedContentTokenCount ?? 0,
-      usd:
-        pricing.known && tokens.tokensIn !== null && tokens.tokensOut !== null
-          ? estimateGeminiCostUsd(model, { ...tokens, cached: usage?.cachedContentTokenCount })
-          : null,
-    }
-    let reply
-    try {
-      if (!res.ok || candidate?.finishReason !== 'STOP') throw Error()
-      const text = candidate.content.parts
-        .filter((p: { thought?: boolean }) => !p.thought)
-        .map((p: { text: string }) => p.text)
-        .join('')
-      reply = { stage: stage.parse(JSON.parse(text)), meter }
-    } catch {
-      reply = {
-        meter,
-        error: !res.ok
-          ? 'Gemini HTTP ' + res.status
-          : candidate?.finishReason === 'MAX_TOKENS'
-            ? 'Truncated stage'
-            : 'Invalid or blocked response',
-      }
-    }
+
+    const prep = await prepareGeneration(req, data, model, key, available)
+    if ('errorResponse' in prep) return prep.errorResponse
+
     await atomic(file, {
       ...meta,
-      reserve,
-      totalTokens,
+      reserve: prep.reserve,
+      totalTokens: prep.totalTokens,
+      tokenCountSource: prep.tokenCountSource,
+      status: 'pending',
+    })
+    const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
+    await atomic(file, {
+      ...meta,
+      reserve: prep.reserve,
+      totalTokens: prep.totalTokens,
       status: meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed',
       usage,
       reply,
