@@ -74,6 +74,28 @@ export function ensurePascalPostgresSchema(sql: Sql, cacheKey = 'default'): Prom
   if (existing) return existing
 
   const promise = (async () => {
+    // PostgreSQL requires CREATE even for no-op IF NOT EXISTS statements.
+    const [schema] = await sql<Array<{ ready: boolean }>>`
+      SELECT bool_and(to_regclass(name) IS NOT NULL) AS ready
+      FROM (VALUES
+        ('pascal_scenes'),
+        ('pascal_scene_revisions'),
+        ('pascal_scene_events'),
+        ('pascal_artifacts'),
+        ('pascal_thumbnails'),
+        ('pascal_shares'),
+        ('studio_ai_settings'),
+        ('studio_ai_ledger'),
+        ('idx_pascal_scenes_owner_updated'),
+        ('idx_pascal_scenes_project_updated'),
+        ('idx_pascal_scene_events_scene'),
+        ('idx_pascal_shares_hashes'),
+        ('idx_studio_ai_ledger_user_date'),
+        ('idx_studio_ai_ledger_scene_date')
+      ) AS required(name)
+    `
+    if (schema?.ready) return
+
     await sql`
       CREATE TABLE IF NOT EXISTS pascal_scenes (
         id TEXT PRIMARY KEY,
