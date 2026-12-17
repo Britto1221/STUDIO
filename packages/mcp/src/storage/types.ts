@@ -84,6 +84,8 @@ export interface SceneListOptions {
   projectId?: string
   ownerId?: string
   limit?: number
+  /** Set `false` for dashboard/card listings that do not need `graphHash` to avoid reading large `graph_json` blobs. */
+  includeGraphHash?: boolean
 }
 
 export interface SceneMutateOptions {

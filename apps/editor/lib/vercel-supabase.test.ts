@@ -1,5 +1,9 @@
 import { afterEach, expect, test } from 'bun:test'
-import { PostgresSceneStore, shouldUsePostgresStorage } from '@pascal-app/mcp/storage'
+import {
+  ensurePascalPostgresSchema,
+  PostgresSceneStore,
+  shouldUsePostgresStorage,
+} from '@pascal-app/mcp/storage'
 import type { Sql } from 'postgres'
 import { gateRequest } from '../proxy'
 import { canAccessScene } from './scene-access'
@@ -8,9 +12,11 @@ import {
   resolveAuthMode,
   resolveSupabaseAuthConfig,
   SESSION_COOKIE,
+  SESSION_TTL_SECONDS,
   sessionPrincipal,
   sessionUser,
 } from './self-host-auth'
+import { queryPgUsageRows } from './studio-provider'
 
 const OLD_ENV = { ...process.env }
 
@@ -217,4 +223,98 @@ test('PostgresSceneStore save, load, and ownerId listing round-trip against SQL 
   const listedB = await store.list({ ownerId: 'user-b' })
   expect(listedA.map((s) => s.id)).toEqual(['house-one'])
   expect(listedB).toEqual([])
+})
+
+test('queryPgUsageRows avoids untyped nullable Postgres parameters (42P18)', async () => {
+  const queries: Array<{ query: string; values: unknown[] }> = []
+  const runSql = (strings: TemplateStringsArray, ...values: unknown[]) => {
+    const query = strings.join('?').replace(/\s+/g, ' ').trim()
+    queries.push({ query, values })
+    if (query.includes('IS NOT NULL') && values.some((v) => v === null || v === undefined)) {
+      throw new Error('ERROR: could not determine data type of parameter (42P18)')
+    }
+    return Promise.resolve([])
+  }
+  const fakeSql = runSql as unknown as Sql
+
+  expect(await queryPgUsageRows(fakeSql, 'house-one', '2026-12')).toEqual([])
+  expect(await queryPgUsageRows(fakeSql, 'house-one', '2026-12', 'run123')).toEqual([])
+  expect(queries).toHaveLength(2)
+  expect(queries[0]!.values).not.toContain(null)
+  expect(queries[0]!.values).not.toContain(undefined)
+})
+
+test('ensurePascalPostgresSchema short-circuits DDL on warm-ready schema and PostgresSceneStore skips graph_json when includeGraphHash is false', async () => {
+  const ddlQueries: string[] = []
+  const readySql = ((strings: TemplateStringsArray) => {
+    const query = strings.join('?').replace(/\s+/g, ' ').trim()
+    ddlQueries.push(query)
+    if (query.includes('to_regclass')) {
+      return Promise.resolve([{ ready: true }])
+    }
+    return Promise.resolve([])
+  }) as unknown as Sql
+
+  await ensurePascalPostgresSchema(readySql, `ready-check-${Date.now()}`)
+  expect(ddlQueries).toHaveLength(1)
+  expect(ddlQueries[0]).toContain('to_regclass')
+
+  const listQueries: string[] = []
+  const listSql = Object.assign(
+    (strings: TemplateStringsArray) => {
+      const query = strings.join('?').replace(/\s+/g, ' ').trim()
+      listQueries.push(query)
+      if (query.includes('to_regclass')) {
+        return Promise.resolve([{ ready: true }])
+      }
+      if (query.startsWith('SELECT id, name, project_id')) {
+        return Promise.resolve([
+          {
+            id: 'proj-1',
+            name: ' Villa ',
+            project_id: 'proj-1',
+            owner_id: 'user-a',
+            thumbnail_url: null,
+            version: 2,
+            created_at: '2026-12-17T00:00:00.000Z',
+            updated_at: '2026-12-17T00:00:00.000Z',
+            size_bytes: 512,
+            node_count: 4,
+          },
+        ])
+      }
+      return Promise.resolve([])
+    },
+    { begin: async (fn: (tx: unknown) => Promise<unknown>) => fn(listSql) },
+  ) as unknown as Sql
+
+  const store = new PostgresSceneStore({ sql: listSql })
+  const summary = await store.list({ ownerId: 'user-a', includeGraphHash: false, limit: 25 })
+  expect(summary).toHaveLength(1)
+  expect(summary[0]!.graphHash).toBeUndefined()
+  const selectQuery = listQueries.find((q) => q.startsWith('SELECT id, name, project_id'))
+  expect(selectQuery).toBeDefined()
+  expect(selectQuery).not.toContain('graph_json')
+})
+
+test('expired Supabase session cookies are rejected cleanly for recovery redirect', () => {
+  const pastMs = Date.now() - (SESSION_TTL_SECONDS + 120) * 1000
+  const expiredToken = issueSupabaseSession(
+    { id: 'user-expired', email: 'old@example.com' },
+    SUPABASE_ENV,
+    pastMs,
+  )
+  const req = new Request('https://studio.vercel.app/', {
+    headers: {
+      host: 'studio.vercel.app',
+      cookie: `${SESSION_COOKIE}=${expiredToken}`,
+    },
+  })
+  expect(sessionPrincipal(req, SUPABASE_ENV)).toBeNull()
+  Object.assign(process.env, SUPABASE_ENV)
+  delete process.env.PASCAL_ADMIN_PASSWORD
+  delete process.env.PASCAL_AUTH
+  const res = gateRequest(req)
+  expect(res?.status).toBe(307)
+  expect(res?.headers.get('location')).toBe('https://studio.vercel.app/login')
 })

@@ -1,9 +1,9 @@
 import { loadBundledLocale } from '@pascal-app/editor/locales/lazy'
-import { Agentation } from 'agentation'
 import { GeistPixelSquare } from 'geist/font/pixel'
 import { Barlow, Inter } from 'next/font/google'
 import localFont from 'next/font/local'
 import { headers } from 'next/headers'
+import { DevDiagnostics } from '@/components/dev-diagnostics'
 import { registerDevLocales } from '@/lib/dev-locales'
 import { PASCAL_LOCALE_HEADER, resolveUiLocale } from '@/lib/ui-locale'
 import { ClientBootstrap } from './client-bootstrap'
@@ -61,7 +61,7 @@ export default async function RootLayout({
         >
           {children}
         </ClientBootstrap>
-        {enableDevDiagnostics && <Agentation />}
+        {enableDevDiagnostics && <DevDiagnostics />}
       </body>
     </html>
   )

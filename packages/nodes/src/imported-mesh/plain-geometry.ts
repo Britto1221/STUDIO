@@ -9,7 +9,7 @@ import {
 } from '../shared/geometry-draft'
 import type { RecipeDependencies } from '../shared/recipe-dependencies'
 
-function computeTriplanarUvs(geometry: BufferGeometry): Float32Array {
+export function computeTriplanarUvs(geometry: BufferGeometry): Float32Array {
   const pos = geometry.getAttribute('position')
   const norm = geometry.getAttribute('normal')
   const count = pos.count

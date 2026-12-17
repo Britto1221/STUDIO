@@ -2,7 +2,9 @@
   "name": "editor",
   "private": true,
   "scripts": {
-    "build": "turbo run build",
+    "build": "bun scripts/build.ts",
+    "build:studio": "turbo run build --filter=editor",
+    "build:all": "turbo run build",
     "dev": "dotenv -e ./.env -e ./.env.defaults -- turbo run dev --env-mode=loose",
     "lint": "biome lint",
     "lints": "bun run lint",
@@ -53,7 +55,6 @@
     "pofile-ts": "^4.0.3",
     "turbo": "^2.11.14",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "ultracite": "^8.3.2",
     "zod": "^4.6.7"
   },
   "engines": {
@@ -67,7 +68,6 @@
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.26",
     "next": "16.5.1",
-    "react-grab": "0.2.0",
     "three": "0.187.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

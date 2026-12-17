@@ -19,6 +19,7 @@ import {
   rowToSceneEvent,
   type SceneEventRow,
   type SceneRow,
+  type SceneSummaryRow,
   serializeGraph,
 } from './scene-store-shared'
 import { generateSlug, isValidSlug, sanitizeSlug } from './slug'
@@ -227,39 +228,77 @@ export class PostgresSceneStore implements SceneStore {
     const sql = await this.database()
     const requestedLimit = opts.limit ?? DEFAULT_LIST_LIMIT
     const limit = Number.isInteger(requestedLimit) && requestedLimit >= 0 ? requestedLimit : 0
+    const withHash = opts.includeGraphHash !== false
 
-    let rows: SceneRow[]
-    if (opts.projectId !== undefined && opts.ownerId !== undefined) {
-      rows = await sql<SceneRow[]>`
+    let rows: SceneSummaryRow[]
+    if (withHash) {
+      if (opts.projectId !== undefined && opts.ownerId !== undefined) {
+        rows = await sql<SceneRow[]>`
+          SELECT id, name, project_id, owner_id, thumbnail_url, version,
+                 created_at, updated_at, size_bytes, node_count, graph_json
+            FROM pascal_scenes
+           WHERE project_id = ${opts.projectId} AND owner_id = ${opts.ownerId}
+           ORDER BY updated_at DESC, id ASC
+           LIMIT ${limit}
+        `
+      } else if (opts.projectId !== undefined) {
+        rows = await sql<SceneRow[]>`
+          SELECT id, name, project_id, owner_id, thumbnail_url, version,
+                 created_at, updated_at, size_bytes, node_count, graph_json
+            FROM pascal_scenes
+           WHERE project_id = ${opts.projectId}
+           ORDER BY updated_at DESC, id ASC
+           LIMIT ${limit}
+        `
+      } else if (opts.ownerId !== undefined) {
+        rows = await sql<SceneRow[]>`
+          SELECT id, name, project_id, owner_id, thumbnail_url, version,
+                 created_at, updated_at, size_bytes, node_count, graph_json
+            FROM pascal_scenes
+           WHERE owner_id = ${opts.ownerId}
+           ORDER BY updated_at DESC, id ASC
+           LIMIT ${limit}
+        `
+      } else {
+        rows = await sql<SceneRow[]>`
+          SELECT id, name, project_id, owner_id, thumbnail_url, version,
+                 created_at, updated_at, size_bytes, node_count, graph_json
+            FROM pascal_scenes
+           ORDER BY updated_at DESC, id ASC
+           LIMIT ${limit}
+        `
+      }
+    } else if (opts.projectId !== undefined && opts.ownerId !== undefined) {
+      rows = await sql<SceneSummaryRow[]>`
         SELECT id, name, project_id, owner_id, thumbnail_url, version,
-               created_at, updated_at, size_bytes, node_count, graph_json
+               created_at, updated_at, size_bytes, node_count
           FROM pascal_scenes
          WHERE project_id = ${opts.projectId} AND owner_id = ${opts.ownerId}
          ORDER BY updated_at DESC, id ASC
          LIMIT ${limit}
       `
     } else if (opts.projectId !== undefined) {
-      rows = await sql<SceneRow[]>`
+      rows = await sql<SceneSummaryRow[]>`
         SELECT id, name, project_id, owner_id, thumbnail_url, version,
-               created_at, updated_at, size_bytes, node_count, graph_json
+               created_at, updated_at, size_bytes, node_count
           FROM pascal_scenes
          WHERE project_id = ${opts.projectId}
          ORDER BY updated_at DESC, id ASC
          LIMIT ${limit}
       `
     } else if (opts.ownerId !== undefined) {
-      rows = await sql<SceneRow[]>`
+      rows = await sql<SceneSummaryRow[]>`
         SELECT id, name, project_id, owner_id, thumbnail_url, version,
-               created_at, updated_at, size_bytes, node_count, graph_json
+               created_at, updated_at, size_bytes, node_count
           FROM pascal_scenes
          WHERE owner_id = ${opts.ownerId}
          ORDER BY updated_at DESC, id ASC
          LIMIT ${limit}
       `
     } else {
-      rows = await sql<SceneRow[]>`
+      rows = await sql<SceneSummaryRow[]>`
         SELECT id, name, project_id, owner_id, thumbnail_url, version,
-               created_at, updated_at, size_bytes, node_count, graph_json
+               created_at, updated_at, size_bytes, node_count
           FROM pascal_scenes
          ORDER BY updated_at DESC, id ASC
          LIMIT ${limit}

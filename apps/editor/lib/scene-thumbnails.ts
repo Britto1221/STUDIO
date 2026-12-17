@@ -82,6 +82,35 @@ export async function sceneThumbnailUrl(id: string): Promise<string | null> {
   }
 }
 
+export async function sceneThumbnailUrls(ids: readonly string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>()
+  const validIds = ids.filter((id) => SCENE_ID.test(id))
+  if (validIds.length === 0) return urls
+
+  if (shouldUsePostgresStorage()) {
+    const sql = await pgDb()
+    const rows = await sql<Array<{ scene_id: string; updated_at_ms: string | number }>>`
+      SELECT scene_id, updated_at_ms
+        FROM pascal_thumbnails
+       WHERE scene_id = ANY(${validIds})
+    `
+    for (const row of rows) {
+      if (row.updated_at_ms !== undefined && row.updated_at_ms !== null) {
+        urls.set(row.scene_id, `/api/scenes/${row.scene_id}/thumbnail?t=${row.updated_at_ms}`)
+      }
+    }
+    return urls
+  }
+
+  await Promise.all(
+    validIds.map(async (id) => {
+      const url = await sceneThumbnailUrl(id)
+      if (url) urls.set(id, url)
+    }),
+  )
+  return urls
+}
+
 export async function deleteSceneThumbnail(id: string): Promise<void> {
   if (!SCENE_ID.test(id)) throw new Error('Invalid scene id')
   if (shouldUsePostgresStorage()) {

@@ -77,7 +77,11 @@ export function hashGraphJson(graphJson: string): string {
   return createHash('sha256').update(graphJson).digest('hex')
 }
 
-export function rowToMeta(row: SceneRow): SceneMeta {
+export type SceneSummaryRow = Omit<SceneRow, 'graph_json'> & {
+  graph_json?: string | null
+}
+
+export function rowToMeta(row: SceneSummaryRow): SceneMeta {
   const editorUrl = editorUrlForScene(row.id)
   const version = Number(row.version)
   return {
@@ -94,7 +98,7 @@ export function rowToMeta(row: SceneRow): SceneMeta {
     editorUrl,
     url: editorUrl,
     published: true,
-    graphHash: hashGraphJson(row.graph_json),
+    ...(typeof row.graph_json === 'string' ? { graphHash: hashGraphJson(row.graph_json) } : {}),
   }
 }
 

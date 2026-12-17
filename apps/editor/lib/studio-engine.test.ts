@@ -7,15 +7,17 @@ import {
 } from '@pascal-app/core'
 import { sceneViewBounds } from '@pascal-app/core/agent-operations'
 import { expand, formatStageError, prepare, stage } from './studio-engine'
-import { compileForm, forms } from './studio-forms'
+import { clearFormGeometryCache, compileForm, forms } from './studio-forms'
 import {
   advancePlanTasks,
+  architecturalPlanSchema,
   evaluateQualityGates,
   type PersistedArchitecturalSpec,
   summarizePlanContext,
 } from './studio-plan'
 import { generate, instructions } from './studio-provider'
 import { reconcile } from './studio-readings'
+import { parseRestoreEntries, persistedSpecSchema, studioRootKey } from './studio-storage'
 import { frame, localViews, views } from './studio-views'
 
 const points = [
@@ -1012,4 +1014,171 @@ test('plan_architecture persists spec without mutating scene, quality gates catc
   )
   expect(bent[0]!.positions.length).toBeGreaterThan(24)
   expect(bent[0]!.uvs!.length).toBeGreaterThan(0)
+})
+
+test('advancePlanTasks tracks dependencies, failures, same-op tasks, run_batch, and inspect quality gates', () => {
+  let spec: PersistedArchitecturalSpec = {
+    plan: architecturalPlanSchema.parse({
+      mode: 'Design',
+      typology: 'Gallery',
+      concept: 'Twin pavilion',
+      designLanguage: 'Stone and bronze',
+      principles: ['hierarchy'],
+      programme: ['Gallery Hall'],
+      proportions: '12m x 8m',
+      circulationStrategy: 'Linear spine',
+      structuralExpression: 'Colonnade',
+      facadeStrategy: 'Deep louvers',
+      roofGeometry: 'Flat roof with oculus',
+      materialPalette: [{ element: 'Walls', material: 'library:concrete-plaster' }],
+      primaryForms: [
+        { name: 'Main Hall', role: 'envelope', method: 'native', purpose: 'Enclosure' },
+      ],
+      tasks: [
+        {
+          id: 't1',
+          phase: 'spatial',
+          title: 'Primary shell',
+          tool: 'author_scene',
+          dependsOn: [],
+          targets: ['wall_1'],
+          status: 'pending',
+        },
+        {
+          id: 't2',
+          phase: 'geometry',
+          title: 'Gallery wing',
+          tool: 'author_scene',
+          dependsOn: ['t1'],
+          targets: ['wall_2'],
+          status: 'pending',
+        },
+        {
+          id: 't3',
+          phase: 'refinement',
+          title: 'Verify geometry',
+          tool: 'verify_scene',
+          dependsOn: ['t2'],
+          targets: [],
+          status: 'pending',
+        },
+      ],
+    }),
+    sceneRevision: 'rev0',
+    updatedAt: '2026-12-17T00:00:00.000Z',
+  }
+
+  // Failed call leaves all tasks pending even if tool matches.
+  spec = advancePlanTasks(spec, 'author_scene', ['wall_1'], 'rev0', { ok: false })
+  expect(spec.plan.tasks.map((t) => t.status)).toEqual(['pending', 'pending', 'pending'])
+
+  // Succeeding on t1 does NOT mark t2 complete even though both use author_scene.
+  spec = advancePlanTasks(spec, 'author_scene', ['wall_1'], 'rev1', { ok: true })
+  expect(spec.plan.tasks[0]?.status).toBe('done')
+  expect(spec.plan.tasks[1]?.status).toBe('pending')
+  expect(spec.plan.tasks[2]?.status).toBe('pending')
+
+  // run_batch subCalls advance t2 when its dependency t1 is satisfied and targets overlap.
+  spec = advancePlanTasks(spec, 'run_batch', ['wall_2'], 'rev2', {
+    ok: true,
+    subCalls: [{ tool: 'author_scene', ok: true, producedIds: ['wall_2'] }],
+  })
+  expect(spec.plan.tasks[1]?.status).toBe('done')
+  expect(spec.plan.tasks[2]?.status).toBe('pending')
+
+  const inspectDoc = { rootNodeIds: [], nodes: {} } as never
+  const gates = evaluateQualityGates(
+    inspectDoc,
+    spec,
+    'Inspect',
+    ['Upper Gallery cannot be reached: no door'],
+    ['Roof edge silhouette needs crisp coping'],
+  )
+  expect(gates.unresolvedTechnical).toContain('Upper Gallery cannot be reached: no door')
+  expect(gates.visualObservations).toEqual(['Roof edge silhouette needs crisp coping'])
+  expect(gates.blockingIssues).toContain('Upper Gallery cannot be reached: no door')
+  expect(gates.passed).toBe(false)
+})
+
+test('compileForm preserves explicit mesh UVs and caches geometry across material-only changes', () => {
+  clearFormGeometryCache()
+  const parsed = forms.parse({
+    levelId: 'level_0',
+    name: 'Explicit UV Quad',
+    color: '#d8d0c2',
+    opacity: 1,
+    base: {
+      kind: 'mesh',
+      doubleSided: true,
+      vertices: [
+        [0, 0, 0],
+        [4, 0, 0],
+        [4, 3, 0],
+        [0, 3, 0],
+      ],
+      indices: [0, 1, 2, 0, 2, 3],
+      uvs: [
+        [0.125, 0.25],
+        [0.875, 0.25],
+        [0.875, 0.75],
+        [0.125, 0.75],
+      ],
+    },
+  })
+
+  const first = compileForm(parsed)
+  expect(Array.from(first[0]!.uvs!)).toEqual([0.125, 0.25, 0.875, 0.25, 0.875, 0.75, 0.125, 0.75])
+
+  const recolored = compileForm({ ...parsed, color: '#8f4f32', opacity: 0.75 })
+  expect(recolored[0]!.color).toBe('#8f4f32')
+  expect(recolored[0]!.opacity).toBe(0.75)
+  expect(recolored[0]!.uvs).toEqual(first[0]!.uvs)
+  expect(recolored[0]!.positions).toEqual(first[0]!.positions)
+})
+
+test('studioRootKey scopes owner storage and parseRestoreEntries validates :spec backups', () => {
+  expect(studioRootKey('scene-1', 'user-a')).toBe('studio:u:user-a:scene-1')
+  expect(studioRootKey('scene-1', 'user-b')).toBe('studio:u:user-b:scene-1')
+  expect(studioRootKey('scene-1', null)).toBe('studio:scene-1')
+
+  const validSpec = persistedSpecSchema.parse({
+    plan: architecturalPlanSchema.parse({
+      mode: 'Design',
+      typology: 'Courtyard House',
+      concept: 'Cloister',
+      designLanguage: 'Limestone and timber',
+      principles: ['symmetry'],
+      programme: ['Living Room', 'Courtyard'],
+      proportions: '14m x 14m',
+      circulationStrategy: 'Perimeter loggia',
+      structuralExpression: 'Load-bearing piers',
+      facadeStrategy: 'Recessed bays',
+      roofGeometry: 'Flat roof',
+      materialPalette: [{ element: 'Walls', material: 'library:concrete-plaster' }],
+      primaryForms: [{ name: 'Cloister', role: 'enclosure', method: 'native', purpose: 'House' }],
+      tasks: [
+        {
+          id: 't1',
+          phase: 'spatial',
+          title: 'Build cloister',
+          tool: 'author_scene',
+        },
+      ],
+    }),
+    sceneRevision: 'rev1',
+    updatedAt: '2026-12-17T00:00:00.000Z',
+  })
+
+  const parsed = parseRestoreEntries([
+    [':spec', validSpec],
+    [':chat:c1:spec', validSpec],
+  ])
+
+  expect(parsed).toEqual([
+    [':spec', validSpec],
+    [':chat:c1:spec', validSpec],
+  ])
+  expect(() => parseRestoreEntries([[':evil', { pwned: true }]])).toThrow(
+    /Invalid project attachment/i,
+  )
 })

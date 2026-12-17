@@ -23,8 +23,16 @@ export async function assets<T>(key: string, value?: T) {
   })
 }
 
-import { getSceneDocument } from '@pascal-app/core'
 import { z } from 'zod'
+import { architecturalPlanSchema } from './studio-plan'
+
+export function studioRootKey(sceneId: string, ownerId?: string | null): string {
+  if (!ownerId || ownerId === 'admin' || ownerId === 'local') {
+    return `studio:${sceneId}`
+  }
+  const safeOwner = ownerId.replace(/[^A-Za-z0-9_-]/g, '_')
+  return `studio:u:${safeOwner}:${sceneId}`
+}
 
 const point = z.tuple([z.number(), z.number(), z.number()])
 const bookSchema = z.object({
@@ -225,27 +233,23 @@ const pack = z.object({
     .passthrough(),
   items: z.array(z.tuple([z.string(), z.unknown()])).max(2000),
 })
-export async function backup(root: string, name: string, duplicate = false) {
-  const graph = getSceneDocument()
-  const items = []
-  for (const k of await keys(root)) {
-    const data = await assets(k)
-    items.push([k.slice(root.length), data instanceof Blob ? await encode(data) : data])
-  }
-  const bundle = { format: 'Studio/1', name, graph, items }
-  if (duplicate) return restore(bundle)
-  const file = new Blob([JSON.stringify(bundle)], { type: 'application/json' })
-  if (file.size > 120000000) throw Error('Package exceeds the 120 MB local limit')
-  download(file, name + '.studio.json')
-}
-export async function restore(input: unknown) {
-  const data = pack.parse(input)
-  const entries = data.items.map(([suffix, value]): [string, unknown] => {
+export const persistedSpecSchema = z.strictObject({
+  plan: architecturalPlanSchema,
+  sceneRevision: z.string().max(128),
+  updatedAt: z.string().max(64),
+})
+
+export function parseRestoreEntries(
+  items: readonly (readonly [string, unknown])[],
+): [string, unknown][] {
+  return items.map(([suffix, value]): [string, unknown] => {
     if (suffix === ':book')
       return [suffix, { ...bookSchema.parse(value), share: false, archived: false }]
     if (suffix === ':threads')
       return [suffix, z.array(z.string().regex(/^[a-z0-9]+$/)).parse(value)]
     if (/^(?::chat:[a-z0-9]+)?$/.test(suffix)) return [suffix, journal.parse(value)]
+    if (/^(?::chat:[a-z0-9]+)?:spec$/.test(suffix))
+      return [suffix, persistedSpecSchema.parse(value)]
     if (/^(?::chat:[a-z0-9]+)?:images$/.test(suffix))
       return [
         suffix,
@@ -269,6 +273,31 @@ export async function restore(input: unknown) {
     }
     throw Error('Invalid project attachment')
   })
+}
+
+export async function backup(
+  root: string,
+  name: string,
+  duplicate = false,
+  ownerId?: string | null,
+) {
+  const { getSceneDocument } = await import('@pascal-app/core')
+  const graph = getSceneDocument()
+  const items = []
+  for (const k of await keys(root)) {
+    const data = await assets(k)
+    items.push([k.slice(root.length), data instanceof Blob ? await encode(data) : data])
+  }
+  const bundle = { format: 'Studio/1', name, graph, items }
+  if (duplicate) return restore(bundle, ownerId)
+  const file = new Blob([JSON.stringify(bundle)], { type: 'application/json' })
+  if (file.size > 120000000) throw Error('Package exceeds the 120 MB local limit')
+  download(file, name + '.studio.json')
+}
+
+export async function restore(input: unknown, ownerId?: string | null) {
+  const data = pack.parse(input)
+  const entries = parseRestoreEntries(data.items)
   const response = await fetch('/api/scenes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -276,11 +305,11 @@ export async function restore(input: unknown) {
   })
   if (!response.ok) throw Error('Studio rejected the project (' + response.status + ')')
   const { id } = await response.json()
+  const targetRoot = studioRootKey(id, ownerId)
   const db = await assetStore()
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction('assets', 'readwrite')
-    for (const [suffix, value] of entries)
-      tx.objectStore('assets').put(value, 'studio:' + id + suffix)
+    for (const [suffix, value] of entries) tx.objectStore('assets').put(value, targetRoot + suffix)
     tx.oncomplete = () => {
       db.close()
       resolve()

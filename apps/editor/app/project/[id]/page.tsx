@@ -4,7 +4,11 @@ import Link from 'next/link'
 import { cache } from 'react'
 import { AppCard, PRIMARY_PILL } from '@/components/app-shell'
 import { SceneLoader, type SceneMeta } from '@/components/scene-loader'
-import { buildServerComponentRequest, canAccessScene } from '@/lib/scene-access'
+import {
+  buildServerComponentRequest,
+  canAccessScene,
+  getServerComponentAuth,
+} from '@/lib/scene-access'
 import { getSceneOperations } from '@/lib/scene-store-server'
 import { cn } from '@/lib/utils'
 
@@ -29,7 +33,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function ScenePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const scene = await fetchScene(id)
+  const [scene, { mode, user }] = await Promise.all([
+    fetchScene(id),
+    headers().then((h) => getServerComponentAuth(h, `/project/${id}`)),
+  ])
 
   if (!scene) {
     return (
@@ -46,5 +53,11 @@ export default async function ScenePage({ params }: { params: Promise<{ id: stri
   }
 
   const { graph, ...meta } = scene
-  return <SceneLoader initialScene={graph} meta={meta} />
+  return (
+    <SceneLoader
+      initialScene={graph}
+      meta={meta}
+      studioOwnerId={mode === 'supabase' ? (user?.id ?? null) : null}
+    />
+  )
 }

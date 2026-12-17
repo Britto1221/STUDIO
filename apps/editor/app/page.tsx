@@ -7,7 +7,7 @@ import type { SceneCardData } from '@/components/scene-card'
 import { StudioProjects } from '@/components/studio-projects'
 import { getServerComponentAuth } from '@/lib/scene-access'
 import { getSceneOperations } from '@/lib/scene-store-server'
-import { sceneThumbnailUrl } from '@/lib/scene-thumbnails'
+import { sceneThumbnailUrls } from '@/lib/scene-thumbnails'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,18 +19,19 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 
 async function fetchScenes(ownerId?: string): Promise<SceneCardData[]> {
   const operations = await getSceneOperations()
-  const scenes = await operations.listScenes({ ownerId, limit: 50 })
-  return Promise.all(
-    scenes.map(async (scene) => ({
-      id: scene.id,
-      name: scene.name,
-      version: scene.version,
-      nodeCount: scene.nodeCount,
-      thumbnailUrl: scene.thumbnailUrl ?? (await sceneThumbnailUrl(scene.id)),
-      updatedAt: scene.updatedAt,
-      updatedLabel: dateFormat.format(new Date(scene.updatedAt)),
-    })),
-  )
+  const scenes = await operations.listScenes({ ownerId, limit: 50, includeGraphHash: false })
+  const missingIds = scenes.filter((scene) => !scene.thumbnailUrl).map((scene) => scene.id)
+  const resolvedThumbs =
+    missingIds.length > 0 ? await sceneThumbnailUrls(missingIds) : new Map<string, string>()
+  return scenes.map((scene) => ({
+    id: scene.id,
+    name: scene.name,
+    version: scene.version,
+    nodeCount: scene.nodeCount,
+    thumbnailUrl: scene.thumbnailUrl ?? resolvedThumbs.get(scene.id) ?? null,
+    updatedAt: scene.updatedAt,
+    updatedLabel: dateFormat.format(new Date(scene.updatedAt)),
+  }))
 }
 
 /** `Project #n`: one past the highest number still in use, never below the count. */
@@ -52,7 +53,13 @@ export default async function HomePage() {
     <AppShell>
       <AppHeader>
         <CreateProjectButton nextNumber={nextNumber} />
-        <Link aria-label="Settings" className={ICON_BUTTON} href="/settings" title="Settings">
+        <Link
+          aria-label="Settings"
+          className={ICON_BUTTON}
+          href="/settings"
+          prefetch={false}
+          title="Settings"
+        >
           <Settings className="h-4 w-4" />
         </Link>
         {(mode === 'supabase' || mode === 'password') && user && (
@@ -83,7 +90,7 @@ export default async function HomePage() {
             <h1 className="mb-6 font-semibold text-lg">Projects</h1>
           </>
         )}
-        <StudioProjects scenes={scenes} />
+        <StudioProjects ownerId={mode === 'supabase' ? user?.id : undefined} scenes={scenes} />
       </main>
     </AppShell>
   )

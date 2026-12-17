@@ -290,9 +290,23 @@ function isSecureRequest(request: Request): boolean {
   return new URL(request.url).protocol === 'https:'
 }
 
+const derivedKeyCache = new Map<string, Buffer>()
+
+function derivedSigningKey(secret: string): Buffer {
+  let key = derivedKeyCache.get(secret)
+  if (!key) {
+    key = createHash('sha256').update(secret).digest()
+    if (derivedKeyCache.size >= 16) {
+      const oldest = derivedKeyCache.keys().next().value
+      if (oldest !== undefined) derivedKeyCache.delete(oldest)
+    }
+    derivedKeyCache.set(secret, key)
+  }
+  return key
+}
+
 function signWithKey(message: string, secret: string): string {
-  const key = createHash('sha256').update(secret).digest()
-  return createHmac('sha256', key).update(message).digest('base64url')
+  return createHmac('sha256', derivedSigningKey(secret)).update(message).digest('base64url')
 }
 
 function sign(message: string, env: NodeJS.ProcessEnv): string {

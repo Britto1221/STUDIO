@@ -59,7 +59,6 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "agentation": "^3.1.2",
-    "react-grab": "^0.2.0",
     "react-scan": "^0.5.7",
     "typescript": "7.0.2"
   }

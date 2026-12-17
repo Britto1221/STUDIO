@@ -53,7 +53,7 @@ export function getPostgresClient(env: NodeJS.ProcessEnv = process.env): Sql {
 
   const local = isLocalPostgresUrl(connectionUrl)
   const sql = postgres(connectionUrl, {
-    max: 1,
+    max: 4,
     idle_timeout: 20,
     connect_timeout: 15,
     prepare: false,
@@ -74,6 +74,21 @@ export function ensurePascalPostgresSchema(sql: Sql, cacheKey = 'default'): Prom
   if (existing) return existing
 
   const promise = (async () => {
+    const check = await sql<Array<{ ready?: boolean }>>`
+      SELECT (
+        to_regclass('public.pascal_scenes') IS NOT NULL
+        AND to_regclass('public.pascal_scene_revisions') IS NOT NULL
+        AND to_regclass('public.pascal_scene_events') IS NOT NULL
+        AND to_regclass('public.pascal_artifacts') IS NOT NULL
+        AND to_regclass('public.pascal_thumbnails') IS NOT NULL
+        AND to_regclass('public.pascal_shares') IS NOT NULL
+        AND to_regclass('public.studio_ai_settings') IS NOT NULL
+        AND to_regclass('public.studio_ai_ledger') IS NOT NULL
+        AND to_regclass('public.studio_project_meta') IS NOT NULL
+      ) AS ready
+    `.catch(() => [] as Array<{ ready?: boolean }>)
+    if (check[0]?.ready === true) return
+
     await sql`
       CREATE TABLE IF NOT EXISTS pascal_scenes (
         id TEXT PRIMARY KEY,
@@ -183,6 +198,14 @@ export function ensurePascalPostgresSchema(sql: Sql, cacheKey = 'default'): Prom
     await sql`
       CREATE INDEX IF NOT EXISTS idx_studio_ai_ledger_scene_date
         ON studio_ai_ledger (scene_id, created_at DESC)
+    `
+    await sql`
+      CREATE TABLE IF NOT EXISTS studio_project_meta (
+        scene_id TEXT PRIMARY KEY REFERENCES pascal_scenes(id) ON DELETE CASCADE,
+        owner_id TEXT,
+        meta_json JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
     `
   })().catch((err) => {
     cache?.delete(cacheKey)
