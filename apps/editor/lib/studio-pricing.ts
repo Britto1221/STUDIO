@@ -19,6 +19,13 @@ const MODEL_PRICING: {
   contextLimit: number
 }[] = [
   {
+    match: /^gpt-6\.2-sol$/,
+    inputPerMillion: 2,
+    outputPerMillion: 10,
+    cachedPerMillion: 0.1,
+    contextLimit: 272_000,
+  },
+  {
     match: /^gpt-6-luna$/,
     inputPerMillion: 0.1,
     outputPerMillion: 0.5,

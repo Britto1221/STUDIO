@@ -10,7 +10,7 @@ import {
 import { z } from 'zod'
 import { AGENT_GUIDE } from '../../../packages/mcp/src/resources/agent-guide'
 import { isLoopbackHostname, resolveAuthMode, sessionPrincipal } from './self-host-auth'
-import { contracts, payloadSchema, stage } from './studio-engine'
+import { allowed, contracts, payloadSchema, READ_ONLY_TOOLS, stage } from './studio-engine'
 import { forms } from './studio-forms'
 import { architecturalPlanSchema } from './studio-plan'
 import {
@@ -69,7 +69,10 @@ export function instructions(request: string, progress: string, mode = 'Design')
     'add_site_surface',
   ])
   if (
-    !progress.includes(' completed.') &&
+    !progress.split('\n').some((entry) => {
+      const tool = /^([\w_]+) completed\./.exec(entry.trim())?.[1]
+      return tool !== undefined && !READ_ONLY_TOOLS.has(tool)
+    }) &&
     !/\b(edit|move|paint|change|modify|update|rename)\b/i.test(request)
   )
     names.add('author_scene')
@@ -92,7 +95,9 @@ export function instructions(request: string, progress: string, mode = 'Design')
         description:
           c.name === 'author_scene'
             ? 'Native payload only, on an empty building. Give opening type explicitly.'
-            : c.description.slice(0, 580),
+            : c.name === 'run_batch'
+              ? `Batch only these allowed tools: ${allowed.join(', ')}. Use author_scene directly for full buildings.`
+              : c.description.slice(0, 580),
         input: z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any', reused: 'ref' }),
       }
     })
@@ -450,6 +455,9 @@ export async function status(req: Request) {
 }
 
 function providerConfig() {
+  if (process.env.STUDIO_AI_PROVIDER?.trim() === 'sol') {
+    return { key: process.env.OPENAI_API_KEY?.trim(), model: 'gpt-6.2-sol', supported: true }
+  }
   if (process.env.STUDIO_AI_PROVIDER?.trim() === 'luna') {
     return { key: process.env.OPENAI_API_KEY?.trim(), model: 'gpt-6-luna', supported: true }
   }
@@ -461,9 +469,9 @@ function providerConfig() {
   }
 }
 
-function buildLunaPayload(data: z.infer<typeof input>, system: string) {
+function buildOpenAIPayload(data: z.infer<typeof input>, system: string, model: string) {
   return {
-    model: 'gpt-6-luna',
+    model,
     instructions: system + '\nReturn one valid JSON stage object.',
     input: [
       {
@@ -471,11 +479,13 @@ function buildLunaPayload(data: z.infer<typeof input>, system: string) {
         content: [
           {
             type: 'input_text',
-            text: JSON.stringify({
-              request: data.request,
-              scene: data.scene,
-              progress: data.progress,
-            }),
+            text:
+              'Return one JSON stage object.\n' +
+              JSON.stringify({
+                request: data.request,
+                scene: data.scene,
+                progress: data.progress,
+              }),
           },
           ...data.images.map((image) => ({
             type: 'input_image',
@@ -486,7 +496,7 @@ function buildLunaPayload(data: z.infer<typeof input>, system: string) {
       },
     ],
     text: { format: { type: 'json_object' } },
-    reasoning: { effort: 'low' },
+    reasoning: { effort: model === 'gpt-6.2-sol' ? 'medium' : 'low' },
     max_output_tokens: 8192,
     store: false,
   }
@@ -533,8 +543,8 @@ async function prepareGeneration(
   })()
   const system = instructions(data.request, data.progress, parsedMode)
   const request = buildGeminiPayload(data, system)
-  const luna = model === 'gpt-6-luna'
-  const lunaRequest = buildLunaPayload(data, system)
+  const openAI = model === 'gpt-6-luna' || model === 'gpt-6.2-sol'
+  const openAIRequest = buildOpenAIPayload(data, system, model)
   const pricing = pricingForModel(model)
   const minReserve = minOutputReserveUsd(model, request.generationConfig.maxOutputTokens)
   if (available < minReserve) {
@@ -560,19 +570,19 @@ async function prepareGeneration(
       body: JSON.stringify(value),
     })
 
-  const postLuna = (suffix: string, value: unknown) =>
+  const postOpenAI = (suffix: string, value: unknown) =>
     fetch('https://api.openai.com/v1/responses' + suffix, {
       method: 'POST',
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(timeoutMs)]),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify(value),
     })
-  const counted = luna
-    ? await postLuna('/input_tokens', {
+  const counted = openAI
+    ? await postOpenAI('/input_tokens', {
         model,
-        instructions: lunaRequest.instructions,
-        input: lunaRequest.input,
-        text: lunaRequest.text,
+        instructions: openAIRequest.instructions,
+        input: openAIRequest.input,
+        text: openAIRequest.text,
       })
     : await post('countTokens', {
         generateContentRequest: { model: 'models/' + model, ...request },
@@ -585,9 +595,9 @@ async function prepareGeneration(
       .number()
       .int()
       .positive()
-      .parse(luna ? countBody.input_tokens : countBody.totalTokens)
+      .parse(openAI ? countBody.input_tokens : countBody.totalTokens)
   } else if (
-    !luna &&
+    !openAI &&
     (counted.status === 404 || counted.status === 405 || counted.status === 501)
   ) {
     totalTokens = conservativeInputTokens(request, pricing.contextLimit)
@@ -618,14 +628,13 @@ async function prepareGeneration(
     }
   }
   req.signal.throwIfAborted()
-  const execute = luna
-    ? () => runLunaCall(() => postLuna('', lunaRequest))
+  const execute = openAI
+    ? () => runOpenAICall(model, () => postOpenAI('', openAIRequest))
     : () => runGeminiCall(model, post, request)
   return { totalTokens, tokenCountSource, reserve, execute }
 }
 
-async function runLunaCall(post: () => Promise<Response>) {
-  const model = 'gpt-6-luna'
+async function runOpenAICall(model: string, post: () => Promise<Response>) {
   const response = await post()
   const body = await response.json()
   const usage = body.usage
@@ -660,7 +669,7 @@ async function runLunaCall(post: () => Promise<Response>) {
     reply = {
       meter,
       error: !response.ok
-        ? 'Luna HTTP ' + response.status
+        ? model + ' HTTP ' + response.status
         : body.incomplete_details?.reason === 'max_output_tokens'
           ? 'Truncated stage'
           : 'Invalid or blocked response',
