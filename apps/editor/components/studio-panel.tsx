@@ -716,6 +716,16 @@ export function StudioPanel() {
   const [images, setImages] = useState<string[]>([])
   const [journal, setJournal] = useState<Journal>(empty)
   const [busy, setBusy] = useState(false)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  useEffect(() => {
+    if (!busy) return
+    const startedAt = Date.now()
+    const timer = setInterval(
+      () => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)),
+      1000,
+    )
+    return () => clearInterval(timer)
+  }, [busy])
   const [lighting, setLighting] = useState<StillRenderLighting>('daylight')
   const [presentationStyle, setPresentationStyle] = useState<StillPresentationStyle>('realistic')
   const [lens, setLens] = useState<StillCameraLens>('viewport')
@@ -771,6 +781,7 @@ export function StudioPanel() {
     if (abort.current) return
     const control = new AbortController()
     abort.current = control
+    setElapsedSeconds(0)
     setBusy(true)
     let disposeSource: (() => void) | undefined
     try {
@@ -893,7 +904,9 @@ export function StudioPanel() {
     const control = new AbortController()
     abort.current = control
     const signal = control.signal
+    setElapsedSeconds(0)
     setBusy(true)
+    setActivity('Preparing your design…')
     let state = resume
       ? journal
       : {
@@ -973,7 +986,7 @@ export function StudioPanel() {
         await assets(pendingKey + ':progress', progress)
         await assets(pendingKey, { signature, id })
         signal.throwIfAborted()
-        setActivity('Gemini · stage ' + (i + 1) + ' of 6')
+        setActivity((usage?.model ?? 'AI') + ' · generating stage ' + (i + 1) + ' of 6…')
         let response: Response
         try {
           response = await fetch('/api/studio', {
@@ -1045,6 +1058,7 @@ export function StudioPanel() {
           }
           throw Error(body.error)
         }
+        setActivity('Validating stage ' + (i + 1) + ' of 6…')
         const step = stage.parse(body.stage)
         if (step.tool === 'answer') {
           state = { ...state, request: '' }
@@ -1139,6 +1153,7 @@ export function StudioPanel() {
         }
         signal.throwIfAborted()
         if (proposal) {
+          setActivity(`Applying ${step.tool.replaceAll('_', ' ')} · stage ${i + 1} of 6…`)
           if (
             proposal.patch &&
             !applySceneOperationPatch(proposal.patch, { undoable: true, localEdit: true })
@@ -1261,6 +1276,7 @@ export function StudioPanel() {
         if (!step.more) {
           if (changed) {
             try {
+              setActivity('Inspecting the generated model…')
               const inspected = JSON.stringify(getSceneDocument())
               const review = await render(['front', 'isometric'], signal)
               const evalRes = evaluateQualityGates(
@@ -1891,6 +1907,7 @@ export function StudioPanel() {
         )}
       </div>
       <footer>
+        {busy && <progress aria-label="Studio working" className="studio-progress" />}
         <div role="status">
           {blocked
             ? 'Editing paused · resolve save issue'
@@ -1912,7 +1929,12 @@ export function StudioPanel() {
             </>
           )}
         </div>
-        {busy && <button onClick={() => abort.current?.abort()}>Cancel</button>}
+        {busy && (
+          <div className="studio-row">
+            <span>{elapsedSeconds}s elapsed</span>
+            <button onClick={() => abort.current?.abort()}>Cancel</button>
+          </div>
+        )}
         {tab === 'Chat' && !busy && (
           <div className="studio-compose">
             {options && (
