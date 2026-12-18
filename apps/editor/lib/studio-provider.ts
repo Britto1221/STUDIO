@@ -421,8 +421,7 @@ export async function status(req: Request) {
     return Response.json({ error: 'Local editor only' }, { status: 403 })
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim()
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen'
+  const { key: apiKey, model, supported } = providerConfig()
   let report
   try {
     if (shouldUsePostgresStorage()) {
@@ -440,7 +439,7 @@ export async function status(req: Request) {
     {
       configured:
         Boolean(apiKey) &&
-        model === 'gemini-4-hydrogen' &&
+        supported &&
         process.env.STUDIO_SYNTHETIC_E2E !== '1' &&
         process.env.NODE_ENV !== 'test',
       model,
@@ -448,6 +447,49 @@ export async function status(req: Request) {
     },
     { headers: { 'Cache-Control': 'no-store' } },
   )
+}
+
+function providerConfig() {
+  if (process.env.STUDIO_AI_PROVIDER?.trim() === 'luna') {
+    return { key: process.env.OPENAI_API_KEY?.trim(), model: 'gpt-6-luna', supported: true }
+  }
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen'
+  return {
+    key: process.env.GEMINI_API_KEY?.trim(),
+    model,
+    supported: model === 'gemini-4-hydrogen',
+  }
+}
+
+function buildLunaPayload(data: z.infer<typeof input>, system: string) {
+  return {
+    model: 'gpt-6-luna',
+    instructions: system + '\nReturn one valid JSON stage object.',
+    input: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'input_text',
+            text: JSON.stringify({
+              request: data.request,
+              scene: data.scene,
+              progress: data.progress,
+            }),
+          },
+          ...data.images.map((image) => ({
+            type: 'input_image',
+            image_url: image,
+            detail: 'high',
+          })),
+        ],
+      },
+    ],
+    text: { format: { type: 'json_object' } },
+    reasoning: { effort: 'low' },
+    max_output_tokens: 8192,
+    store: false,
+  }
 }
 
 function buildGeminiPayload(data: z.infer<typeof input>, system: string) {
@@ -491,6 +533,8 @@ async function prepareGeneration(
   })()
   const system = instructions(data.request, data.progress, parsedMode)
   const request = buildGeminiPayload(data, system)
+  const luna = model === 'gpt-6-luna'
+  const lunaRequest = buildLunaPayload(data, system)
   const pricing = pricingForModel(model)
   const minReserve = minOutputReserveUsd(model, request.generationConfig.maxOutputTokens)
   if (available < minReserve) {
@@ -516,17 +560,36 @@ async function prepareGeneration(
       body: JSON.stringify(value),
     })
 
-  const counted = await post('countTokens', {
-    generateContentRequest: { model: 'models/' + model, ...request },
-  })
+  const postLuna = (suffix: string, value: unknown) =>
+    fetch('https://api.openai.com/v1/responses' + suffix, {
+      method: 'POST',
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(timeoutMs)]),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify(value),
+    })
+  const counted = luna
+    ? await postLuna('/input_tokens', {
+        model,
+        instructions: lunaRequest.instructions,
+        input: lunaRequest.input,
+        text: lunaRequest.text,
+      })
+    : await post('countTokens', {
+        generateContentRequest: { model: 'models/' + model, ...request },
+      })
   let totalTokens: number
   let tokenCountSource: 'provider' | 'fallback' = 'provider'
   if (counted.ok) {
-    const parsedCount = z
-      .object({ totalTokens: z.number().int().positive().max(pricing.contextLimit) })
-      .parse(await counted.json())
-    totalTokens = parsedCount.totalTokens
-  } else if (counted.status === 404 || counted.status === 405 || counted.status === 501) {
+    const countBody = await counted.json()
+    totalTokens = z
+      .number()
+      .int()
+      .positive()
+      .parse(luna ? countBody.input_tokens : countBody.totalTokens)
+  } else if (
+    !luna &&
+    (counted.status === 404 || counted.status === 405 || counted.status === 501)
+  ) {
     totalTokens = conservativeInputTokens(request, pricing.contextLimit)
     tokenCountSource = 'fallback'
   } else {
@@ -555,7 +618,55 @@ async function prepareGeneration(
     }
   }
   req.signal.throwIfAborted()
-  return { request, totalTokens, tokenCountSource, reserve, post }
+  const execute = luna
+    ? () => runLunaCall(() => postLuna('', lunaRequest))
+    : () => runGeminiCall(model, post, request)
+  return { totalTokens, tokenCountSource, reserve, execute }
+}
+
+async function runLunaCall(post: () => Promise<Response>) {
+  const model = 'gpt-6-luna'
+  const response = await post()
+  const body = await response.json()
+  const usage = body.usage
+  const tokensIn = usage?.input_tokens ?? null
+  const totalOut = usage?.output_tokens ?? null
+  const thinkingTokens = usage?.output_tokens_details?.reasoning_tokens ?? 0
+  const tokensOut = totalOut === null ? null : Math.max(0, totalOut - thinkingTokens)
+  const cached = usage?.input_tokens_details?.cached_tokens ?? 0
+  const meter = {
+    model,
+    tokensIn,
+    tokensOut,
+    thinkingTokens,
+    cached,
+    usd:
+      tokensIn === null || totalOut === null
+        ? null
+        : estimateGeminiCostUsd(model, { tokensIn, tokensOut, thinkingTokens, cached }),
+  }
+  let reply: { stage?: z.infer<typeof stage>; meter: typeof meter; error?: string }
+  try {
+    if (!response.ok || body.status !== 'completed') throw Error()
+    const text = (body.output ?? [])
+      .flatMap((item: { type: string; content?: { type: string; text?: string }[] }) =>
+        item.type === 'message' ? (item.content ?? []) : [],
+      )
+      .filter((part: { type: string }) => part.type === 'output_text')
+      .map((part: { text: string }) => part.text)
+      .join('')
+    reply = { stage: stage.parse(JSON.parse(text)), meter }
+  } catch {
+    reply = {
+      meter,
+      error: !response.ok
+        ? 'Luna HTTP ' + response.status
+        : body.incomplete_details?.reason === 'max_output_tokens'
+          ? 'Truncated stage'
+          : 'Invalid or blocked response',
+    }
+  }
+  return { reply, meter, usage }
 }
 
 async function runGeminiCall(
@@ -682,19 +793,17 @@ export async function generate(req: Request) {
   const parsed = input.safeParse(await req.json().catch(() => null))
   if (!parsed.success)
     return Response.json({ error: 'Invalid request or image size' }, { status: 400 })
-  const key = process.env.GEMINI_API_KEY?.trim()
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen'
+  const { key, model, supported } = providerConfig()
   if (
     !key ||
-    !/^gemini-[\w.-]+$/.test(model) ||
-    model !== 'gemini-4-hydrogen' ||
+    !supported ||
     process.env.NODE_ENV === 'test' ||
     process.env.STUDIO_SYNTHETIC_E2E === '1'
   )
     return Response.json(
       {
         error:
-          'Gemini is unavailable. Ask your Studio administrator to check the provider configuration.',
+          'AI provider is unavailable. Ask your Studio administrator to check the provider configuration.',
       },
       { status: 503 },
     )
@@ -785,7 +894,7 @@ export async function generate(req: Request) {
       }
 
       const executeAndRecord = async () => {
-        const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
+        const { reply, meter, usage } = await prep.execute()
         const finalStatus = meter.usd === null ? 'unresolved' : reply.error ? 'failed' : 'completed'
         await sql`
           UPDATE studio_ai_ledger
@@ -845,7 +954,7 @@ export async function generate(req: Request) {
       status: 'pending',
     })
     const executeAndRecord = async () => {
-      const { reply, meter, usage } = await runGeminiCall(model, prep.post, prep.request)
+      const { reply, meter, usage } = await prep.execute()
       await atomic(file, {
         ...meta,
         reserve: prep.reserve,

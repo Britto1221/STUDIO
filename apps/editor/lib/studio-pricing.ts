@@ -19,6 +19,13 @@ const MODEL_PRICING: {
   contextLimit: number
 }[] = [
   {
+    match: /^gpt-6-luna$/,
+    inputPerMillion: 0.1,
+    outputPerMillion: 0.5,
+    cachedPerMillion: 0.01,
+    contextLimit: 272_000,
+  },
+  {
     match: /^(?:models\/)?gemini-4-hydrogen$/i,
     inputPerMillion: 1.5,
     outputPerMillion: 7.5,

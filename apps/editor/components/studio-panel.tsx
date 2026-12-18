@@ -931,7 +931,7 @@ export function StudioPanel() {
         return
       }
       if (/^(?:show|export|render|view|download|capture)\b/i.test(command.trim()))
-        throw Error('Choose a supported local view above. No Gemini call made.')
+        throw Error('Choose a supported local view above. No AI call made.')
       if (unsafe.current) throw Error('Resolve the save error before editing.')
       const runId = randomId(32)
       setText('')
@@ -1010,7 +1010,7 @@ export function StudioPanel() {
           signal.throwIfAborted()
           if (fetchError instanceof TypeError) {
             throw Error(
-              'Network connection dropped while waiting for Gemini. Check Settings usage ledger before retrying.',
+              'Network connection dropped while waiting for the AI provider. Check Settings usage ledger before retrying.',
             )
           }
           throw fetchError
@@ -1749,7 +1749,7 @@ export function StudioPanel() {
                 checked={book.share}
                 onChange={(e) => saveBook({ ...book, share: e.target.checked })}
               />{' '}
-              Include open entries in Gemini requests
+              Include open entries in AI requests
             </label>
             <select value={category} onChange={(e) => setCategory(e.target.value)}>
               {[
@@ -1863,7 +1863,7 @@ export function StudioPanel() {
         )}
         {tab === 'Settings' && (
           <>
-            <h3>Gemini connection</h3>
+            <h3>AI connection</h3>
             <p>{usage?.configured ? usage.model : 'Disabled or unavailable'}</p>
             <h3>Project usage</h3>
             {usage && <p>Month including pending usage · ${usage.month.toFixed(6)}</p>}

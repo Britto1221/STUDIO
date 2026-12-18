@@ -135,3 +135,53 @@ countStatus = 200
 console.log(
   'Unresolved reservation, private metadata, monthly limit, pre-count block, fallback and free replay passed',
 )
+
+process.env.STUDIO_AI_PROVIDER = 'luna'
+process.env.OPENAI_API_KEY = 'offline-placeholder'
+let lunaCalls = 0
+let lunaCounts = 0
+globalThis.fetch = async (url, options) => {
+  const payload = JSON.parse(String(options?.body))
+  assert.equal(payload.model, 'gpt-6-luna')
+  assert.equal(new Headers(options?.headers).get('Authorization'), 'Bearer offline-placeholder')
+  if (String(url).endsWith('/input_tokens')) {
+    lunaCounts++
+    return Response.json({ input_tokens: 1000 })
+  }
+  lunaCalls++
+  assert.equal(payload.max_output_tokens, 8192)
+  assert.equal(payload.store, false)
+  return Response.json({
+    status: 'completed',
+    output: [
+      {
+        type: 'message',
+        content: [
+          {
+            type: 'output_text',
+            text: JSON.stringify({ tool: 'get_walls', input: {}, message: 'Inspect', more: false }),
+          },
+        ],
+      },
+    ],
+    usage: {
+      input_tokens: 1000,
+      output_tokens: 100,
+      output_tokens_details: { reasoning_tokens: 20 },
+    },
+  })
+}
+assert.equal((await report()).model, 'gpt-6-luna')
+const lunaId = randomId(32)
+const lunaReply = await (await generate(request(lunaId))).json()
+assert.equal(lunaReply.stage.tool, 'get_walls')
+assert.equal(lunaReply.meter.model, 'gpt-6-luna')
+assert.equal(lunaReply.meter.tokensOut, 80)
+assert.equal(lunaReply.meter.thinkingTokens, 20)
+assert.equal(lunaReply.meter.usd, 0.00015)
+assert.deepEqual(await (await generate(request(lunaId))).json(), lunaReply)
+assert.equal(lunaCounts, 1)
+assert.equal(lunaCalls, 1)
+console.log(
+  'Luna transport passed: input counting, JSON stage, reasoning cost, reservation and replay',
+)
