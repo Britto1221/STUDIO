@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Download, LogOut } from "lucide-react";
 import { signOut } from "@/features/auth/actions";
 import { requireUser } from "@/lib/supabase/server";
@@ -72,6 +73,20 @@ export default async function SettingsPage() {
         <Panel>
           <PanelHeader title="Password" />
           <PasswordForm />
+        </Panel>
+
+        <Panel>
+          <PanelHeader title="About, Legal & Third-Party Notices" />
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+            <p className="text-sm text-ink-muted">
+              Open-source library attributions, engineering limits, privacy disclosure, and terms of use.
+            </p>
+            <div className="flex flex-wrap gap-3 text-sm font-medium">
+              <Link href="/about" className="text-accent hover:underline">About &amp; licenses</Link>
+              <Link href="/privacy" className="text-accent hover:underline">Privacy</Link>
+              <Link href="/terms" className="text-accent hover:underline">Terms</Link>
+            </div>
+          </div>
         </Panel>
 
         <Panel className="border-danger/30">

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowUpRight, BrickWall, Grid2X2, Layers, MoveDiagonal, Ruler, Search, Sheet, Star, TriangleRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { cardLift, EmptyState } from "@/components/ui/misc";
+import { EmptyState } from "@/components/ui/misc";
 import { CALCULATORS, type CalculatorGroup } from "./registry";
 
 const icons = { Scale: MoveDiagonal, Units: Ruler, "Area & volume": Grid2X2, Circulation: TriangleRight,
@@ -23,7 +23,7 @@ export function Catalogue({ favourites }: { favourites: string[] }) {
   });
   return (
     <div className="space-y-6">
-      <div className="sm:rounded-xl sm:border sm:border-line sm:bg-raised sm:p-4">
+      <div className="border-b border-line pb-4">
         <div className="relative max-w-xl">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
           <Input aria-label="Search calculators" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
@@ -47,9 +47,9 @@ export function Catalogue({ favourites }: { favourites: string[] }) {
         const Icon = icons[group];
         return <section key={group}>
           <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink"><Icon aria-hidden className="size-4 text-accent" /> {group}</h2>
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-x-5 border-t border-line lg:grid-cols-2">
             {items.map((item) => <li key={item.slug}>
-              <Link className={`group flex h-full min-h-[90px] justify-between gap-3 rounded-xl border border-line bg-raised p-4 ${cardLift}`}
+              <Link className="group flex h-full min-h-16 justify-between gap-3 border-b border-line px-1 py-3 hover:bg-surface"
                 href={`/app/measure/${item.slug}`}>
                 <div className="min-w-0">
                   <span className="text-sm font-semibold text-ink">{item.name}</span>

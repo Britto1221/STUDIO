@@ -11,7 +11,7 @@ import { ruledSurface } from "./ruled-surface";
 // of one material are merged into one static mesh: GLB export, the path tracer's BVH and section caps all see
 // real triangles, and a repeated element costs one draw call instead of one per copy.
 
-export type ComponentSlot = "body" | "accent" | "metal" | "glass" | "diffuser";
+export type ComponentSlot = "leaf" | "body" | "accent" | "metal" | "glass" | "diffuser";
 type Profile = [number, number][];
 
 class Parts {
@@ -47,6 +47,37 @@ class Parts {
 
 const at = (x: number, y: number, z: number, rotationY = 0) =>
   new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), rotationY), new T.Vector3(1, 1, 1));
+
+/** Seeded leaf clusters add gaps and surface detail without a vegetation texture or a mesh per leaf. */
+function leafCluster(width: number, height: number, depth: number, seed: number, count: number) {
+  let state = seed;
+  const sample = () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const positions: number[] = [];
+  const centre = new T.Vector3(), along = new T.Vector3(), across = new T.Vector3();
+  const leaf: [number, number, number][] = [[-1, 0, 0], [0, -0.56, 0], [0, 0, 0.24], [0, -0.56, 0], [1, 0, 0], [0, 0, 0.24],
+    [1, 0, 0], [0, 0.56, 0], [0, 0, 0.24], [0, 0.56, 0], [-1, 0, 0], [0, 0, 0.24]];
+  const normal = new T.Vector3();
+  for (let i = 0; i < count; i++) {
+    const angle = sample() * Math.PI * 2, y = sample() * 2 - 1;
+    const distance = 0.16 + 0.84 * Math.cbrt(sample());
+    const lateral = Math.sqrt(1 - y * y);
+    centre.set(width * distance * lateral * Math.cos(angle), height * y * distance, depth * distance * lateral * Math.sin(angle));
+    const length = Math.min(Math.max(width, depth) * 0.29, 0.14) * (0.58 + sample() * 0.54);
+    const heading = sample() * Math.PI * 2;
+    along.set(Math.cos(heading), sample() - 0.5, Math.sin(heading)).setLength(length);
+    across.set(-Math.sin(heading), sample() - 0.5, Math.cos(heading)).setLength(length * 0.75);
+    normal.crossVectors(across, along).setLength(length);
+    for (const [a, b, c] of leaf) positions.push(centre.x + a * along.x + b * across.x + c * normal.x,
+      centre.y + a * along.y + b * across.y + c * normal.y, centre.z + a * along.z + b * across.z + c * normal.z);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 /** Lathe with UVs in metres: u around the circumference at the widest radius, v along the profile. */
 function lathe(profile: Profile, segments: number, tile: number, phiStart = 0, phiLength = 2 * Math.PI) {
@@ -1055,16 +1086,31 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
         const cx = xStart + i * stride;
         if (spec.shape === "tree") {
           const r = spec.radius ?? Math.max(1.1, w * 0.45);
-          const trunkR = Math.max(0.1, r * 0.11);
+          const trunkR = Math.max(0.065, r * 0.075);
           const trunkH = spec.height * 0.45;
           parts.add("body", new T.CylinderGeometry(trunkR * 0.72, trunkR * 1.15, trunkH, 10).translate(0, trunkH / 2, 0), at(cx, 0, 0));
           const canopyH = spec.height - trunkH;
           if (detail < 3) {
             parts.add("accent", new T.DodecahedronGeometry(r, 1).scale(1, canopyH / (2 * r), 1), at(cx, trunkH + canopyH * 0.48, 0));
           } else {
-            const crown = (radius: number, height: number) =>
-              new T.IcosahedronGeometry(1, detail === 4 ? 3 : 1).scale(radius, height, radius);
-            parts.add("accent", crown(r * 0.53, canopyH * 0.41), at(cx, trunkH + canopyH * 0.58, 0));
+            const addCrown = (radius: number, height: number, x: number, y: number, z: number, seed: number) => {
+              const canopy = new T.IcosahedronGeometry(1, 1).scale(radius, height, radius);
+              if (detail >= 4) {
+                // A sparse inner mass keeps the crown readable at distance. Offset sprays break the silhouette.
+                canopy.scale(0.38, 0.46, 0.38);
+                const sprays = count > 12 ? 3 : 7;
+                for (let j = 0; j < sprays; j++) {
+                  const yaw = seed * 0.83 + j * 2.4;
+                  const lift = (j / (sprays - 1) - 0.5) * 0.91;
+                  const spread = radius * (0.53 - Math.abs(lift) * 0.44);
+                  parts.add(j % 3 === 0 ? "accent" : "leaf",
+                    leafCluster(radius * 0.53, height * 0.52, radius * 0.53, seed * 13 + j, count > 12 ? 18 : 68),
+                    at(x + Math.cos(yaw) * spread, y + lift * height, z + Math.sin(yaw) * spread), false);
+                }
+              }
+              parts.add("accent", canopy, at(x, y, z), false);
+            };
+            addCrown(r * 0.53, canopyH * 0.41, cx, trunkH + canopyH * 0.58, 0, i * 13 + 1);
             const start = new T.Vector3(0, trunkH * 0.76, 0);
             for (let branch = 0; branch < 6; branch++) {
               const angle = branch * Math.PI / 3 + i * 0.57;
@@ -1075,12 +1121,18 @@ export function buildComponent(spec: ComponentSpec, tile: number, detail = 4): P
               const midpoint = start.clone().lerp(end, 0.5);
               parts.add("body", new T.CylinderGeometry(trunkR * 0.19, trunkR * 0.44, direction.length(), 7)
                 .applyQuaternion(rotation).translate(midpoint.x, midpoint.y, midpoint.z), at(cx, 0, 0));
-              parts.add("accent", crown(r * (0.42 - 0.045 * (branch % 3)), canopyH * 0.28), at(cx + end.x, end.y + canopyH * 0.09, end.z));
+              addCrown(r * (0.42 - 0.045 * (branch % 3)), canopyH * 0.28, cx + end.x, end.y + canopyH * 0.09, end.z, i * 13 + branch + 2);
             }
           }
         } else if (spec.shape === "shrub") {
-          parts.add("accent", new T.IcosahedronGeometry(1, detail >= 3 ? 2 : 0).scale(w * 0.37, spec.height * 0.5, d * 0.48), at(cx - w * 0.1, spec.height / 2, 0));
-          parts.add("accent", new T.IcosahedronGeometry(1, detail >= 3 ? 1 : 0).scale(w * 0.26, spec.height * 0.36, d * 0.35), at(cx + w * 0.24, spec.height * 0.36, d * 0.08));
+          const shrubDetail = detail >= 3 ? 1 : 0;
+          const core = detail >= 4 ? 0.48 : 1;
+          parts.add("accent", new T.IcosahedronGeometry(1, shrubDetail).scale(w * 0.37 * core, spec.height * 0.5 * core, d * 0.48 * core), at(cx - w * 0.1, spec.height / 2, 0), false);
+          parts.add("accent", new T.IcosahedronGeometry(1, shrubDetail).scale(w * 0.26 * core, spec.height * 0.36 * core, d * 0.35 * core), at(cx + w * 0.24, spec.height * 0.36, d * 0.08), false);
+          if (detail >= 4) {
+            parts.add("leaf", leafCluster(w * 0.37, spec.height * 0.46, d * 0.48, i * 7 + 1, 78), at(cx - w * 0.1, spec.height / 2, 0), false);
+            parts.add("accent", leafCluster(w * 0.26, spec.height * 0.33, d * 0.35, i * 7 + 2, 50), at(cx + w * 0.24, spec.height * 0.36, d * 0.08), false);
+          }
         } else if (spec.shape === "water-basin") {
           const rim = Math.min(0.35, Math.min(w, d) * 0.08);
           for (const side of [-1, 1]) {

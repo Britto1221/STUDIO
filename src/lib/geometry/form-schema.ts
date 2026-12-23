@@ -6,6 +6,44 @@ const length = z.number().positive().max(1_000_000);
 export const formPoint = z.tuple([coordinate, coordinate]);
 export const formPoint3 = z.tuple([coordinate, coordinate, coordinate]);
 export const formProfile = z.object({ elevation: coordinate, outline: z.array(formPoint).min(3).max(64), crease: z.boolean().optional() });
+export const loftProfileStages = z.array(z.object({
+  elevation: coordinate,
+  offset: formPoint.optional(),
+  rotationDeg: z.number().min(-360).max(360).optional(),
+  scaleX: z.number().min(0.05).max(4).optional(),
+  scaleY: z.number().min(0.05).max(4).optional(),
+  crease: z.boolean().optional(),
+})).min(2).max(16).describe("Ascending heights. Scale, rotate about pivot, then offset.");
+
+/** Expand compact construction input into the same editable profiles used by every loft. */
+export function resolveLoftProfiles(input: {
+  profiles?: z.infer<typeof formProfile>[] | null;
+  outline?: z.infer<typeof formPoint>[] | null;
+  profileStages?: z.infer<typeof loftProfileStages> | null;
+  profilePivot?: z.infer<typeof formPoint> | null;
+}) {
+  if (input.profiles) {
+    if (input.profileStages) return { error: "Use explicit profiles or outline and profileStages, not both." } as const;
+    return { profiles: input.profiles } as const;
+  }
+  const { outline, profileStages } = input;
+  if (!outline || !profileStages) return { error: "Supply loft profiles, or an outline and profileStages." } as const;
+  const [px, py] = input.profilePivot ?? [
+    outline.reduce((sum, point) => sum + point[0], 0) / outline.length,
+    outline.reduce((sum, point) => sum + point[1], 0) / outline.length,
+  ];
+  return { profiles: profileStages.map(({ elevation, offset = [0, 0], rotationDeg = 0, scaleX = 1, scaleY = 1, crease }) => {
+    const radians = rotationDeg * Math.PI / 180;
+    const cos = Math.cos(radians), sin = Math.sin(radians);
+    return {
+      elevation, crease,
+      outline: outline.map(([x, y]): [number, number] => {
+        const dx = (x - px) * scaleX, dy = (y - py) * scaleY;
+        return [px + offset[0] + dx * cos - dy * sin, py + offset[1] + dx * sin + dy * cos];
+      }),
+    };
+  }) } as const;
+}
 export const formCurveKinds = ["polyline", "arc", "bezier", "spline", "ellipse"] as const;
 export const formRoles = [
   "canopy", "balcony", "roof", "shell", "screen", "rail",

@@ -23,7 +23,10 @@ export const projectInput = z.object({
     .max(30)
     .transform((rows) => Object.fromEntries(rows.filter((r) => r.key !== "").map((r) => [r.key, r.value]))),
   starterStages: z.array(z.enum(STARTER_STAGE_NAMES as [string, ...string[]])).max(30).optional(),
-});
+}).refine(
+  (v) => !v.start_date || !v.submission_date || v.submission_date >= v.start_date,
+  { message: "Submission date must be on or after the start date", path: ["submission_date"] },
+);
 export type ProjectFormInput = z.input<typeof projectInput>;
 
 export const id = z.uuid();

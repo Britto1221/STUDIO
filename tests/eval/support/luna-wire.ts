@@ -1,10 +1,11 @@
 import type { Content } from "@google/genai";
 import { z } from "zod";
-import { ConstructionPlan, Programs } from "@/lib/vision/construction-schema";
+import { ConstructionPlan, Programs, ReferenceConstructionPlan } from "@/lib/vision/construction-schema";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
 
 const fullSchemas = new Map(Object.entries({
   create_architectural_program: z.object({ plan: ConstructionPlan }),
+  build_reference_model: z.object({ plan: ReferenceConstructionPlan }),
   create_spatial_program: z.object({ program: SpatialProgram }),
   create_reusable_assembly: z.object({ definition: Programs.shape.definitions.element }),
 }).map(([name, schema]) => [name, z.toJSONSchema(schema, { io: "input" })]));
@@ -26,21 +27,48 @@ export type GoogleRequest = {
   tools?: { functionDeclarations?: { name: string; description?: string; parametersJsonSchema?: object }[] }[];
 };
 
+type WireUserPart =
+  | { type: "input_text"; text: string }
+  | { type: "input_image"; image_url: string; detail: "auto" };
+
 export function lunaInput(body: GoogleRequest, model: string) {
-  const input = body.contents.flatMap((content) => (content.parts ?? []).flatMap((part): object[] => {
-    if (part.functionCall) {
-      const call = part.functionCall;
-      return [{ type: "function_call", name: call.name, call_id: call.id, arguments: JSON.stringify(call.args ?? {}) }];
+  const input = body.contents.flatMap((content) => {
+    const role = content.role === "model" ? "assistant" : "user";
+    const items: object[] = [];
+    let userParts: WireUserPart[] = [];
+    const flushUser = () => {
+      if (userParts.length) {
+        inputPush(userParts);
+        userParts = [];
+      }
+    };
+    const inputPush = (parts: WireUserPart[]) => {
+      if (parts.length === 1 && parts[0].type === "input_text") {
+        items.push({ role, content: parts[0].text });
+      } else {
+        items.push({ role, content: parts });
+      }
+    };
+    for (const part of content.parts ?? []) {
+      if (part.functionCall) {
+        flushUser();
+        const call = part.functionCall;
+        items.push({ type: "function_call", name: call.name, call_id: call.id, arguments: JSON.stringify(call.args ?? {}) });
+      } else if (part.functionResponse) {
+        flushUser();
+        const response = part.functionResponse;
+        items.push({ type: "function_call_output", call_id: response.id, output: JSON.stringify(response.response ?? {}) });
+      } else if (part.inlineData?.data) {
+        if (role !== "user") continue;
+        userParts.push({ type: "input_image", image_url: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`, detail: "auto" });
+      } else if (part.text) {
+        if (role === "user") userParts.push({ type: "input_text", text: part.text });
+        else items.push({ role, content: part.text });
+      }
     }
-    if (part.functionResponse) {
-      const response = part.functionResponse;
-      return [{ type: "function_call_output", call_id: response.id, output: JSON.stringify(response.response ?? {}) }];
-    }
-    if (part.inlineData?.data) {
-      return [{ role: "user", content: [{ type: "input_image", image_url: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`, detail: "low" }] }];
-    }
-    return part.text ? [{ role: content.role === "model" ? "assistant" : "user", content: part.text }] : [];
-  }));
+    flushUser();
+    return items;
+  });
   return {
     model, input, instructions: body.systemInstruction.parts?.map(({ text }) => text).filter(Boolean).join("\n"),
     // The Gemini declarations omit some size constraints. The Responses adapter retains them.

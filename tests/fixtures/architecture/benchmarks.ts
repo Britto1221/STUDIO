@@ -101,7 +101,7 @@ const B: Benchmark = {
       { name: "Crown", parent: "Wings", role: "ornament", method: "component" },
     ] },
     levels: [storey("Ground", 4.2, true), storey("First", 3.2, false, [core]), storey("Second", 3.2, false, [core]), storey("Third", 3.2, false, [core])],
-    stairs: [0, 1, 2].map((from) => ({ name: `Core stair ${from + 1}`, from, path: [[14, 3] as P, [14, 8.6] as P], width: 1.2 })),
+    stairs: [0, 1, 2].map((from) => ({ name: `Core stair ${from + 1}`, from, path: [[14, 2.39] as P, [14, 8.6] as P], width: 1.2 })),
     columns: [0, 1, 2, 3].flatMap((level) => [[6, 6], [18, 6], [24, 6], [6, 19]].map((at) => ({ level, at: at as P, radius: 0.25 }))),
     roof: { kind: "flat", pitchDeg: 0 },
     materials: { floor: "#b9b2a9", walls: "#d9cfc2", ceiling: "#efebe5", roof: "#6b6f72" },

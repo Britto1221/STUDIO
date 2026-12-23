@@ -9,9 +9,10 @@ import { Badge, EmptyState, Panel, PanelHeader } from "@/components/ui/misc";
 import { checkFile } from "@/lib/security/file-signature";
 import { BUCKET, signedUrl, storagePaths, uploadObject } from "@/lib/storage";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { formatBytes, formatDate } from "@/lib/utils";
+import { formatBytes, formatDate, safeFileName } from "@/lib/utils";
 import type { ProjectFile } from "@/types/db";
 import { deleteFile, registerFile, renameFile } from "../actions";
+import { ConfirmButton } from "./bits";
 import { Dialog } from "./dialog";
 import { useRun } from "./use-run";
 
@@ -42,9 +43,9 @@ export function ProjectFilesPanel({ userId, projectId, files }: { userId: string
             const client = supabaseBrowser();
             const path = storagePaths.projectFile(userId, projectId, file.name);
             await uploadObject(client, path, file, check.mime);
-            const register = () => registerFile({ projectId, path, name: file.name.slice(0, 200), mime: check.mime, size: file.size, kind });
-            const result = await register().catch(register);
-            if (!result.ok) await client.storage.from(BUCKET).remove([path]);
+            const register = () => registerFile({ projectId, path, name: safeFileName(file.name).slice(0, 200), mime: check.mime, size: file.size, kind });
+            const result = await register().catch(register).catch(() => ({ ok: false as const, error: "Could not register the uploaded file." }));
+            if (!result.ok) await client.storage.from(BUCKET).remove([path]).catch(() => null);
             return result;
           }, { ok: "File uploaded", onOk: () => form.reset() });
         }}>
@@ -74,9 +75,13 @@ export function ProjectFilesPanel({ userId, projectId, files }: { userId: string
               const url = await signedUrl(supabaseBrowser(), file.storage_path);
               return url ? { ok: true, url } : { ok: false, error: "Could not open this private preview." };
             }, { onOk: ({ url }) => setPreview({ file, url }) })}>Preview</Button> :
-              file.url ? <Button size="sm" asChild><a href={file.url} target="_blank" rel="noreferrer">Open <ArrowUpRight aria-hidden /></a></Button> : null}
+              <Button size="sm" disabled={pending} onClick={() => run(async () => {
+                const url = await signedUrl(supabaseBrowser(), file.storage_path);
+                return url ? { ok: true, url } : { ok: false, error: "Could not open this private file." };
+              }, { onOk: ({ url }) => { window.open(url, "_blank", "noopener,noreferrer"); } })}>Open <ArrowUpRight aria-hidden /></Button>}
             <Button size="sm" disabled={pending} onClick={() => run(async () => {
-              const { data } = await supabaseBrowser().storage.from(BUCKET).createSignedUrl(file.storage_path, 60, { download: file.name });
+              const safeDownload = safeFileName(file.name);
+              const { data } = await supabaseBrowser().storage.from(BUCKET).createSignedUrl(file.storage_path, 60, { download: safeDownload });
               return data ? { ok: true, url: data.signedUrl } : { ok: false, error: "Could not download this private file." };
             }, { onOk: ({ url }) => {
               const link = document.createElement("a");
@@ -84,9 +89,8 @@ export function ProjectFilesPanel({ userId, projectId, files }: { userId: string
               link.click();
             } })}><Download aria-hidden />Download</Button>
             <Button size="sm" disabled={pending} onClick={() => setActive(file)}>Rename</Button>
-            <Button size="sm" variant="danger" disabled={pending} onClick={() => {
-              if (window.confirm(`Delete “${file.name}” from this project?`)) run(() => deleteFile(file.id, projectId), { ok: "File deleted" });
-            }}>Delete</Button>
+            <ConfirmButton label="Delete" confirmLabel="Confirm delete" disabled={pending}
+              onConfirm={() => run(() => deleteFile(file.id, projectId), { ok: "File deleted" })} />
           </div>
         </li>)}
       </ul> : <EmptyState title={filter ? "No files in this category" : "No project files"} body={filter ? undefined : "Upload drawings, sketches, notes, or references to this private project."} />}

@@ -8,6 +8,7 @@ import { BUCKET, listAllObjects, removeObjects } from "@/lib/storage";
 import { ALLOWED_UPLOADS } from "@/lib/security/file-signature";
 import { buildStarterTasks, parseSpecValue, slugifyKey, type Result } from "./helpers";
 import { feedbackInput, fileInput, id as uuid, milestoneInput, noteInput, projectInput, specInput, taskInput } from "./schemas";
+import { safeFileName } from "@/lib/utils";
 
 const bad = (e: z.ZodError): { ok: false; error: string } => ({ ok: false, error: e.issues[0]?.message ?? "Check the form and try again." });
 const failed = (what: string): { ok: false; error: string } => ({ ok: false, error: `Could not ${what}. Try again.` });
@@ -229,8 +230,9 @@ export async function registerFile(input: unknown): Promise<Result> {
   if (registered.data) return { ok: true };
   const { data: object } = await supabase.storage.from(BUCKET).info(f.path);
   if (!object || object.size !== f.size || object.contentType !== f.mime) return { ok: false, error: "The uploaded file does not match the file details." };
+  const safeName = safeFileName(f.name).slice(0, 200);
   const { error } = await supabase.from("project_files").insert({
-    project_id: f.projectId, storage_path: f.path, name: f.name, mime: f.mime, size_bytes: f.size, kind: f.kind,
+    project_id: f.projectId, storage_path: f.path, name: safeName, mime: f.mime, size_bytes: f.size, kind: f.kind,
   });
   if (error && error.code !== "23505") return failed("save the file");
   await supabase.rpc("refresh_storage_usage");
@@ -242,7 +244,8 @@ export async function renameFile(fileId: string, projectId: string, name: string
   const { supabase } = await requireUser();
   const n = z.string().trim().min(1).max(200).safeParse(name);
   if (!uuid.safeParse(fileId).success || !n.success) return { ok: false, error: "Enter a name up to 200 characters." };
-  const { error } = await supabase.from("project_files").update({ name: n.data }).eq("id", fileId);
+  const safeName = safeFileName(n.data).slice(0, 200);
+  const { error } = await supabase.from("project_files").update({ name: safeName }).eq("id", fileId);
   if (error) return failed("rename the file");
   page(projectId, "/files");
   return { ok: true };
@@ -253,10 +256,9 @@ export async function deleteFile(fileId: string, projectId: string): Promise<Res
   if (!uuid.safeParse(fileId).success) return failed("delete the file");
   const { data: row } = await supabase.from("project_files").select("storage_path").eq("id", fileId).eq("project_id", projectId).maybeSingle();
   if (!row) return { ok: false, error: "File not found." };
-  const { error: storageError } = await supabase.storage.from(BUCKET).remove([row.storage_path]);
-  if (storageError) return failed("remove the file from storage");
   const { error } = await supabase.from("project_files").delete().eq("id", fileId).eq("project_id", projectId);
   if (error) return failed("delete the file");
+  await supabase.storage.from(BUCKET).remove([row.storage_path]).catch(() => null);
   await supabase.rpc("refresh_storage_usage");
   page(projectId, "/files");
   return { ok: true };

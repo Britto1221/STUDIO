@@ -268,6 +268,24 @@ export function evaluateSpatialFulfillment(program: SpatialProgram, input: Geome
     });
   }
 
+  // Accessible route / ramp check when explicitly called for in the programme
+  const needsRampOrLift = /\b(?:accessible|wheelchair|step-free|ramp)\b/i.test([
+    program.circulation.primarySpine,
+    ...program.circulation.verticalCores,
+    ...program.circulation.entrances,
+    ...program.spaces.flatMap((s) => [s.name, ...(s.interiorElements ?? [])]),
+  ].join(" "));
+  const hasRampOrCore = (model.forms ?? []).some((f) => f.role === "core" || (f.kind === "component" && f.component.type === "ramp"));
+  if (needsRampOrLift && !hasRampOrCore) {
+    findings.push({
+      category: "blocked-circulation",
+      severity: "issue",
+      message: "Programme specifies accessible or ramped circulation, but no accessible ramp or lift core exists in the model.",
+      elementIds: [],
+      basis: "inferred",
+    });
+  }
+
   // Entry portals connecting exterior site to interior spaces
   if (entries.size === 0 && (program.spaces.some(isGradeEntry) ||
     (program.circulation.entrances.length > 0 && assigned.some(({ room }) => room)))) {

@@ -37,6 +37,22 @@ const triangles = (object: THREE.Object3D) => meshes(object).reduce((sum, mesh) 
 }, 0);
 
 describe("façade grammar", () => {
+  it("renders editable pane divisions in the styled and plain wall paths", () => {
+    const original = model({ styles: ["contemporary"] });
+    const opening = original.openings.find(({ kind }) => kind === "window")!;
+    const edit = applyOperations(original, [{ kind: "set_opening", openingId: opening.id, paneGrid: { columns: 4, rows: 2 } }]);
+    expect(edit.ok).toBe(true);
+    if (!edit.ok) throw new Error("Expected the pane edit to succeed.");
+    expect(edit.model.openings.find(({ id }) => id === opening.id)?.paneGrid).toEqual({ columns: 4, rows: 2 });
+    for (const plain of [false, true]) {
+      const before = plain ? { ...original, facade: undefined, design: undefined } : original;
+      const after = { ...before, openings: edit.model.openings };
+      expect(triangles(buildReferenceScene(after, { detail: 3 }).object))
+        .toBeGreaterThan(triangles(buildReferenceScene(before, { detail: 3 }).object));
+    }
+    const clear = normaliseOperation({ kind: "set_opening", openingId: opening.id, paneGrid: null });
+    expect(clear).toMatchObject({ ok: true, operation: { paneGrid: null } });
+  });
   it("keeps tropical window louvres off a glazed door and respects an open window", () => {
     const geometry = model({ styles: ["tropical"] });
     const opening = geometry.openings.find(({ kind }) => kind === "window")!;

@@ -39,12 +39,26 @@ const CALCULATOR_RUNNERS: Record<string, CalculatorRunner> = {
     ],
   },
   "scale-change": {
-    run: scaleChange,
+    run: (inputs) => scaleChange({
+      ...inputs,
+      fromScale: inputs.fromScale !== undefined ? String(inputs.fromScale) : undefined,
+      toScale: inputs.toScale !== undefined ? String(inputs.toScale) : undefined,
+    }),
     defaults: { length: 100, fromScale: "100", toScale: "50" },
     fields: [
       { key: "length", label: "Line length", type: "number", unit: "mm", min: 1, step: 10 },
-      { key: "fromScale", label: "From 1:", type: "number", min: 1, step: 10 },
-      { key: "toScale", label: "To 1:", type: "number", min: 1, step: 10 },
+      {
+        key: "fromScale",
+        label: "From 1:",
+        type: "select",
+        options: ["10", "20", "50", "100", "200", "500"].map((v) => ({ label: `1:${v}`, value: v })),
+      },
+      {
+        key: "toScale",
+        label: "To 1:",
+        type: "select",
+        options: ["10", "20", "50", "100", "200", "500"].map((v) => ({ label: `1:${v}`, value: v })),
+      },
     ],
   },
   "scale-identify": {
@@ -57,8 +71,28 @@ const CALCULATOR_RUNNERS: Record<string, CalculatorRunner> = {
   },
   "cad-units": {
     run: cadUnits,
-    defaults: { mode: "mm-to-m", value: 3600 },
-    fields: [{ key: "value", label: "Value", type: "number", min: 0 }],
+    defaults: { drawingUnit: "mm", targetUnit: "m", scale: "100", textHeight: 2.5 },
+    fields: [
+      {
+        key: "drawingUnit",
+        label: "Drawing units",
+        type: "select",
+        options: [{ label: "Millimetres (mm)", value: "mm" }, { label: "Metres (m)", value: "m" }],
+      },
+      {
+        key: "targetUnit",
+        label: "Target units",
+        type: "select",
+        options: [{ label: "Millimetres (mm)", value: "mm" }, { label: "Metres (m)", value: "m" }],
+      },
+      {
+        key: "scale",
+        label: "Plot scale",
+        type: "select",
+        options: ["10", "20", "50", "100", "200", "500"].map((v) => ({ label: `1:${v}`, value: v })),
+      },
+      { key: "textHeight", label: "Paper text height", type: "number", unit: "mm", min: 0.5, step: 0.5 },
+    ],
   },
   length: {
     run: lengthConvert,
@@ -94,8 +128,12 @@ const CALCULATOR_RUNNERS: Record<string, CalculatorRunner> = {
   },
   "built-up-area": {
     run: builtUpArea,
-    defaults: { carpet: 120, wallPercent: 12, commonPercent: 20 },
-    fields: [{ key: "carpet", label: "Carpet area", type: "number", unit: "m²", min: 1 }],
+    defaults: { carpet: 120, walls: 16, balcony: 0, balconyInBuiltUp: "no", loading: 20 },
+    fields: [
+      { key: "carpet", label: "Carpet area", type: "number", unit: "m²", min: 1, step: 5 },
+      { key: "walls", label: "Wall area", type: "number", unit: "m²", min: 0, step: 2 },
+      { key: "loading", label: "Common-area loading", type: "number", unit: "%", min: 0, step: 5 },
+    ],
   },
   volume: {
     run: volumeCalc,

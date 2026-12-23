@@ -1,4 +1,4 @@
-import { applyEdit, type Edit } from "./canonical";
+import { applyEdit, isConfirmed, type Edit } from "./canonical";
 import type { Geometry } from "@/lib/vision/schemas";
 import { MATERIAL_NAMES, materialColour } from "./materials";
 
@@ -6,9 +6,10 @@ import { MATERIAL_NAMES, materialColour } from "./materials";
 // Nothing is guessed: an element must be named, and a change to confirmed architecture must say so.
 
 /** Materials named in a sentence, with the colour the model stores for them. */
-const MATERIALS: Record<string, { material: string; color: string }> = Object.fromEntries(
-  MATERIAL_NAMES.map((name) => [name, { material: name, color: materialColour(name) }]),
-);
+const MATERIALS = [...MATERIAL_NAMES].sort((a, b) => b.length - a.length).map((name) => ({
+  name,
+  pattern: new RegExp(`\\b${name.replaceAll("-", "(?:-|\\s+)")}\\b`, "i"),
+}));
 
 export type CorrectionResult =
   | { ok: true; model: Geometry; summary: string }
@@ -51,7 +52,7 @@ export function applyCorrection(model: Geometry, sentence: string): CorrectionRe
   const confirm = /\bconfirm\b/i.test(text) && !removal;
   const height = /\b(higher|taller|lower|shorter|height)\b/i.test(text) ? metres(text) : null;
   const move = /\bmove\b.*\bend\b.*?(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/i.exec(text);
-  const material = Object.keys(MATERIALS).find((name) => new RegExp(`\\b${name}\\b`, "i").test(text));
+  const material = MATERIALS.find(({ pattern }) => pattern.test(text))?.name;
 
   if (!wallId) {
     if (removal || confirm || height !== null || material || move) return refuse("Name the element, for example “wall 3”.");
@@ -77,9 +78,11 @@ export function applyCorrection(model: Geometry, sentence: string): CorrectionRe
     edit = { kind: "set_wall_height", wallId, height: Math.round(target * 1000) / 1000, acknowledge };
     summary = `Set the height of wall ${wallId} to ${Math.round(target * 1000) / 1000} m.`;
   } else if (material) {
-    const { material: name, color } = MATERIALS[material];
-    edit = { kind: "set_material", elementId: wallId, material: name, color };
-    summary = `Set wall ${wallId} to ${name}.`;
+    if (!acknowledge && isConfirmed(model, wallId) && model.elementMaterials?.some((finish) => finish.elementId === wallId)) {
+      return refuse(`Wall ${wallId} has a confirmed finish. Say “anyway” to change it.`, true);
+    }
+    edit = { kind: "set_material", elementId: wallId, material, color: materialColour(material) };
+    summary = `Set wall ${wallId} to ${material.replaceAll("-", " ")}.`;
   } else {
     return refuse("I could not tell which change to make. Say the height, the material, the end to move, or remove or confirm the wall.");
   }

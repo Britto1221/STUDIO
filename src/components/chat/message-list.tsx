@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Copy, Pencil, RotateCcw } from "lucide-react";
 import type { Artifact3dBlock, ArtifactMonumentBlock, ChatMessageView } from "@/lib/chat/schema";
 import { GenUiRenderer } from "./gen-ui/cards";
-import { StudioMascot } from "./mascot";
+import { ChatProgressIndicator, type ChatRequestPhase } from "./progress-indicator";
+import { Mark } from "@/components/shell/mark";
 
 function InlineProse({ text }: { text: string }) {
   const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
@@ -41,9 +42,11 @@ function InlineProse({ text }: { text: string }) {
 function FormattedProse({ text }: { text: string }) {
   const paragraphs = text.split(/\n{2,}/);
   return (
-    <div className="space-y-2.5 text-[15px] leading-relaxed text-ink">
+    <div className="max-w-[70ch] space-y-3 text-[15px] leading-[1.7] wrap-anywhere text-ink">
       {paragraphs.map((para, idx) => {
         const lines = para.split("\n");
+        const heading = lines.length === 1 ? /^#{1,6}\s+(.+)$/.exec(para) : null;
+        if (heading) return <h2 key={idx} className="font-display text-xl leading-snug"><InlineProse text={heading[1]} /></h2>;
         const isList = lines.every((l) => /^\s*[-•]\s+/.test(l));
         if (isList) {
           return (
@@ -74,6 +77,7 @@ function ToolActivityBadge({ message }: { message: ChatMessageView }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink"
       >
         {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
@@ -93,9 +97,12 @@ function ToolActivityBadge({ message }: { message: ChatMessageView }) {
   );
 }
 
-export function MessageList({
+export const MessageList = memo(function MessageList({
   messages,
   sending,
+  chatPhase = sending ? "processing" : "idle",
+  progressLabel = "Processing your request…",
+  progressStartedAtMs = null,
   onOpen3d,
   onOpenMonument,
   onPickPrompt,
@@ -104,6 +111,9 @@ export function MessageList({
 }: {
   messages: ChatMessageView[];
   sending: boolean;
+  chatPhase?: ChatRequestPhase;
+  progressLabel?: string;
+  progressStartedAtMs?: number | null;
   onOpen3d: (block: Artifact3dBlock) => void;
   onOpenMonument?: (block: ArtifactMonumentBlock) => void;
   onPickPrompt: (prompt: string) => void;
@@ -114,20 +124,24 @@ export function MessageList({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
 
-  function handleCopy(id: string, text: string) {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
+  async function handleCopy(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
+    } catch {
+      setCopiedId(null);
+    }
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5 px-3 pt-4 pb-6 sm:px-5">
+    <div data-chat-transcript className="mx-auto w-full max-w-3xl space-y-7 px-3 pt-6 pb-4 sm:px-7 sm:pt-10">
       {messages.map((msg, idx) => {
         if (msg.role === "user") {
           const isEditing = editingId === msg.id;
           return (
-            <div key={msg.id} className="group flex flex-col items-end gap-1">
-              <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-line bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-ink shadow-[0_1px_2px_rgba(53,50,46,0.03)] sm:max-w-[75%]">
+            <div key={msg.id} data-chat-turn="user" className="group flex scroll-mt-5 flex-col items-end gap-1">
+              <div className="max-w-[92%] rounded-xl rounded-br-sm bg-surface px-4 py-2.5 text-[15px] leading-relaxed wrap-anywhere text-ink sm:max-w-[75%]">
                 {msg.attachments?.length ? (
                   <div className="mb-2 flex flex-wrap gap-1.5">
                     {msg.attachments.map((att) =>
@@ -137,7 +151,7 @@ export function MessageList({
                           key={att.id}
                           src={att.dataUrl}
                           alt={att.name}
-                          className="h-20 w-auto rounded-lg border border-line object-cover"
+                          className="h-auto max-h-24 max-w-full rounded-md object-contain"
                         />
                       ) : (
                         <span key={att.id} className="rounded-lg border border-line bg-raised px-2 py-0.5 text-[11px]">
@@ -160,10 +174,11 @@ export function MessageList({
                   >
                     <textarea
                       rows={2}
+                      maxLength={8000}
                       value={editDraft}
                       onChange={(e) => setEditDraft(e.target.value)}
                       aria-label="Edit prompt"
-                      className="w-full min-w-[220px] resize-y rounded-lg border border-line bg-raised px-2.5 py-1.5 text-[14px] text-ink focus:outline-none sm:min-w-[320px]"
+                      className="w-full min-w-0 resize-y rounded-lg border border-line bg-raised px-2.5 py-1.5 text-base text-ink sm:min-w-[20rem]"
                     />
                     <div className="flex justify-end gap-2">
                       <button
@@ -206,14 +221,14 @@ export function MessageList({
 
         const isLast = idx === messages.length - 1;
         return (
-          <article key={msg.id} className="flex flex-col gap-1.5">
-            <div className="flex items-start gap-3">
-              <StudioMascot
-                state={msg.errorCode ? "error" : "idle"}
-                size="sm"
-                className="mt-0.5 shrink-0"
-              />
-              <div className="min-w-0 flex-1 space-y-2">
+          <article key={msg.id} data-chat-turn="assistant" aria-label="Studio response" className="min-w-0 scroll-mt-5 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
+                <span className="flex size-6 items-center justify-center rounded-md bg-matcha text-ink">
+                  <Mark className="size-4" />
+                </span>
+                Studio
+              </div>
+              <div className="min-w-0 space-y-2">
                 {msg.content ? <FormattedProse text={msg.content} /> : null}
                 {msg.blocks?.map((block) => (
                   <GenUiRenderer
@@ -248,17 +263,17 @@ export function MessageList({
                   ) : null}
                 </div>
               </div>
-            </div>
           </article>
         );
       })}
 
       {sending ? (
-        <div className="flex items-center gap-3 py-2">
-          <StudioMascot state="thinking" size="sm" />
-          <span className="text-[13px] font-medium text-ink-muted">Drafting & checking geometry...</span>
-        </div>
+        <ChatProgressIndicator
+          phase={chatPhase === "idle" ? "processing" : chatPhase}
+          label={progressLabel}
+          startedAtMs={progressStartedAtMs}
+        />
       ) : null}
     </div>
   );
-}
+});

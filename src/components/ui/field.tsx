@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 
 const control =
   "w-full rounded-md border border-line bg-raised px-3 text-sm text-ink placeholder:text-ink-faint " +
-  "transition-colors duration-150 hover:border-line-strong focus-visible:border-accent focus-visible:outline-none " +
-  "focus-visible:ring-2 focus-visible:ring-accent/25 disabled:opacity-60 aria-[invalid=true]:border-danger";
+  "transition-colors duration-150 hover:border-line-strong focus-visible:border-accent " +
+  "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-60 aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(control, "h-11 md:h-10", props.type === "number" && "num", className)} {...props} />;

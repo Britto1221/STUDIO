@@ -69,8 +69,8 @@ async function deleteTestSession(page: Page, title: string) {
   await expect(page).toHaveURL(/\/app\/vision\/?$/);
 }
 
-// Live writes are enabled only with an explicitly supplied disposable account. Keep traces away from credentials.
-test.use({ trace: "off", screenshot: "off", video: "off" });
+// Live writes are enabled only with an explicitly supplied disposable account. Keep recorded artifacts away from credentials there.
+if (process.env.E2E_LIVE === "1") test.use({ trace: "off", screenshot: "off", video: "off" });
 test.describe("disposable Studio account", () => {
   test.skip(!email || !password, "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD for a disposable Studio account.");
 
@@ -198,6 +198,30 @@ test.describe("disposable Studio account", () => {
       const confirm = page.getByRole("dialog", { name: `Delete "${projectName}"?`, exact: true });
       await confirm.getByRole("button", { name: "Delete permanently", exact: true }).click();
       await expect(page).toHaveURL(/\/app\/projects\/?$/);
+    });
+
+    await test.step("Verify Imperial Measure output formatting and diagram captions", async () => {
+      await page.goto("/app/settings");
+      await page.getByLabel("Preferred units", { exact: true }).selectOption("imperial");
+      await page.getByRole("button", { name: "Save profile", exact: true }).click();
+      await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
+
+      try {
+        await page.goto("/app/measure/staircase");
+        await page.getByLabel("Floor-to-floor height", { exact: true }).fill("120");
+        await page.getByLabel("Desired riser height", { exact: true }).fill("6");
+        await page.getByLabel("Tread depth", { exact: true }).fill("11");
+        await page.getByLabel("Stair width", { exact: true }).fill("42");
+        await page.getByRole("button", { name: "Calculate", exact: true }).click();
+        await expect(page.getByRole("heading", { name: "Calculation steps (Metric SI base)", exact: true })).toBeVisible();
+        await expect(page.getByText("Diagram dimensions shown in Metric SI base units; converted imperial outputs appear above.", { exact: true })).toBeVisible();
+        await expect(page.locator("dl dd").filter({ hasText: /\(.*mm\)/ }).first()).toBeVisible();
+      } finally {
+        await page.goto("/app/settings");
+        await page.getByLabel("Preferred units", { exact: true }).selectOption("metric");
+        await page.getByRole("button", { name: "Save profile", exact: true }).click();
+        await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
+      }
     });
 
     // Sign-out lives in Settings on every screen size (the phone shell has no sign-out button).

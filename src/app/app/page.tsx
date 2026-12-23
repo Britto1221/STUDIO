@@ -18,10 +18,7 @@ export default async function AppHomePage({
   if ((conversationParam !== undefined && (typeof conversationParam !== "string" || !UUID_RE.test(conversationParam)))
     || (projectParam !== undefined && (typeof projectParam !== "string" || !UUID_RE.test(projectParam)))) notFound();
 
-  const [{ data: profile }, loaded] = await Promise.all([
-    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-    conversationParam ? getConversationWithMessages(supabase, conversationParam) : Promise.resolve(null),
-  ]);
+  const loaded = conversationParam ? await getConversationWithMessages(supabase, conversationParam) : null;
   if (conversationParam && !loaded?.conversation) notFound();
   const projectId = loaded?.conversation ? loaded.conversation.project_id : projectParam;
   const project = projectId ? await supabase.from("projects").select("id,name").eq("id", projectId).maybeSingle() : null;
@@ -84,7 +81,6 @@ export default async function AppHomePage({
       initialActiveTitle={initialActiveTitle}
       initialActiveArtifactId={initialActiveArtifactId}
       project={project?.data ?? undefined}
-      userName={profile?.display_name ?? null}
       userId={user.id}
     />
   );

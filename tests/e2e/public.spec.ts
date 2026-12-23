@@ -49,3 +49,25 @@ test("security headers are present", async ({ request }) => {
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["x-powered-by"]).toBeUndefined();
 });
+
+test("health endpoint and public legal disclosures render without authentication", async ({ page, request }) => {
+  const health = await request.get("/api/health");
+  expect(health.status()).toBe(200);
+  const json = await health.json();
+  expect(json).toMatchObject({ ok: true, service: "studio" });
+
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "About Studio & Open-Source Notices", exact: true })).toBeVisible();
+  await expect(page.getByText(/three-mesh-bvh \(0\.9\.18\) & three-gpu-pathtracer \(0\.0\.28\)/)).toBeVisible();
+  await expect(page.getByText("Poly Haven HDRI Environments")).toBeVisible();
+
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy Notice", exact: true })).toBeVisible();
+  await expect(page.getByText("Owner Review Required Before Publication")).toBeVisible();
+  await expect(page.getByText(/Vercel for web hosting.*Supabase.*Google Gemini API/i)).toBeVisible();
+  await expect(page.getByText(/delete_my_data\(\)/)).toBeVisible();
+
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { name: "Terms of Use", exact: true })).toBeVisible();
+  await expect(page.getByText("3. Intellectual Property & Generated Content")).toBeVisible();
+});

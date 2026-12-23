@@ -127,11 +127,11 @@ export default async function ProjectOverview({ params }: PageProps<"/app/projec
               <ul className="divide-y divide-line">
                 {entries.map((e) => (
                   <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
+                    <Link href={`/app/measure/${e.calculator}?entry=${e.id}`} className="min-w-0 flex-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                       <p className="break-words text-sm font-medium text-ink">{e.label || e.calculator}</p>
                       <p className="break-words text-sm text-ink-muted">{e.summary}</p>
                       <p className="num text-xs text-ink-faint">{e.calculator} · {formatDate(e.created_at)}</p>
-                    </div>
+                    </Link>
                     <DetachButton entryId={e.id} projectId={id} />
                   </li>
                 ))}

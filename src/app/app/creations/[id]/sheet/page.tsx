@@ -42,7 +42,7 @@ export default async function ModelSheetPage({ params }: { params: Promise<{ id:
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+    <div className="mx-auto max-w-6xl">
       <Link href={model.conversation_id ? `/app?c=${model.conversation_id}` : "/app/creations"} className="text-sm text-accent hover:underline">Back to source</Link>
       <h1 className="mt-2 font-display text-2xl">{model.title}</h1>
       <p className="text-sm text-ink-muted">Model revision {model.version}</p>

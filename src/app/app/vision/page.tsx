@@ -23,8 +23,8 @@ export default async function VisionPage({ searchParams }: PageProps<"/app/visio
   const selectedProject = projects.data.find((p) => p.id === params.project)?.id;
 
   return (
-    <>
-      <PageHeader title="Vision" description="Prepare architectural references and a rendering brief for ChatGPT or another image tool." />
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title="Vision" description="Review architectural references, develop a rendering brief and assemble presentation sheets." />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.7fr)]">
         <Panel className="order-2 xl:order-1">
           <PanelHeader title="Recent sessions" />
@@ -59,6 +59,6 @@ export default async function VisionPage({ searchParams }: PageProps<"/app/visio
           <NewVisionForm projects={projects.data} initialProject={selectedProject} />
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

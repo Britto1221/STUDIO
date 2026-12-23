@@ -42,10 +42,10 @@ export function modelSketchSvg(input: Geometry, title: string, view: SketchView,
 <text x="15" y="13" font-size="4.8">${heading}</text>
 <text x="15" y="20" font-size="3.1">${SKETCH_VIEWS[view]}${measured ? ` · 1:${scale}` : ""}</text></g>
 ${compact ? "" : `<g id="vector-tone" fill="#eeede8"><path d="${scene.tone.map(closed).join("")}"/></g>`}
-${scene.hatchEdges.length ? `<g id="material-hatch" fill="none" stroke="#969188" stroke-width=".12"><path d="${segments(scene.hatchEdges)}"/></g>` : ""}
-<g id="visible-edges" fill="none" stroke="#343632" stroke-linecap="round" stroke-width=".22"><path d="${segments(interiorEdges)}"/></g>
-<g id="silhouette-edges" fill="none" stroke="#2b2d29" stroke-linecap="round" stroke-width=".38"><path d="${segments(scene.silhouetteEdges)}"/></g>
-<g id="section-poche" fill="#dad8cf" fill-rule="evenodd" stroke="#343632" stroke-width=".45">${scene.cutFill.map((p) => `<path d="${p.map(closed).join("")}"/>`).join("")}<path fill="none" d="${segments(scene.cutEdges)}"/></g>
+${scene.hatchEdges.length ? `<g id="material-hatch" fill="none" stroke="#9b958b" stroke-width=".11"><path d="${segments(scene.hatchEdges)}"/></g>` : ""}
+<g id="visible-edges" fill="none" stroke="#3b3e39" stroke-linecap="round" stroke-linejoin="round" stroke-width=".2"><path d="${segments(interiorEdges)}"/></g>
+<g id="silhouette-edges" fill="none" stroke="#1d1f1c" stroke-linecap="round" stroke-linejoin="round" stroke-width=".44"><path d="${segments(scene.silhouetteEdges)}"/></g>
+<g id="section-poche" fill="#dad8cf" fill-rule="evenodd" stroke="#1d1f1c" stroke-linejoin="round" stroke-width=".48">${scene.cutFill.map((p) => `<path d="${p.map(closed).join("")}"/>`).join("")}<path fill="none" d="${segments(scene.cutEdges)}"/></g>
 </svg>`;
   } finally {
     drawing.dispose();

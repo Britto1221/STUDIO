@@ -2,10 +2,49 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, re
 import { join } from "node:path";
 import { z } from "zod";
 import { lunaInput, type GoogleRequest } from "./luna-wire";
+import { decodeUtf8 } from "@/lib/chat/utf8";
 
 export const LUNA_SINGLE = { model: "gpt-6-luna", attempts: 24, input: 100_000, output: 8192, ceiling: 450_000_000 } as const;
 export const LUNA_CONTINUATION = { attempts: 40, phaseAttempts: 10, failureLimit: 3, durationMs: 20 * 60_000 } as const;
+export const STUDIO_COMPARISON = {
+  luna: { model: LUNA_SINGLE.model, input: 16_000, output: 4096, ceiling: 40_000_000, inputRate: 138, outputRate: 550 },
+  sol: { model: "gpt-6.2-sol", input: 16_000, output: 4096, ceiling: 1_080_000_000, inputRate: 5500, outputRate: 11_000 },
+} as const;
+export type StudioComparisonArm = keyof typeof STUDIO_COMPARISON;
+export const comparisonLimits = { attempts: 8, phaseAttempts: 3, failureLimit: 3, durationMs: 20 * 60_000 };
 type ExecutionLimits = Record<keyof typeof LUNA_CONTINUATION, number>;
+
+export function effectiveEvaluationLimits(kind: "single" | "continuation" | StudioComparisonArm) {
+  if (kind === "single") {
+    return {
+      evaluation: "single Luna",
+      model: LUNA_SINGLE.model,
+      ceilingUsd: LUNA_SINGLE.ceiling / 1_000_000_000,
+      maximumGenerationAttempts: LUNA_SINGLE.attempts,
+      maximumInputTokens: LUNA_SINGLE.input,
+      maximumOutputTokens: LUNA_SINGLE.output,
+    };
+  }
+  if (kind === "continuation") {
+    return {
+      evaluation: "Luna continuation",
+      model: LUNA_SINGLE.model,
+      ceilingUsd: 0.15,
+      ...LUNA_CONTINUATION,
+      maximumInputTokens: LUNA_SINGLE.input,
+      maximumOutputTokens: LUNA_SINGLE.output,
+    };
+  }
+  const profile = STUDIO_COMPARISON[kind];
+  return {
+    evaluation: `Studio comparison (${kind})`,
+    model: profile.model,
+    ceilingUsd: profile.ceiling / 1_000_000_000,
+    ...comparisonLimits,
+    maximumInputTokens: profile.input,
+    maximumOutputTokens: profile.output,
+  };
+}
 // USD nanounits. Include cache-write and regional premiums in the reservation.
 const upperCost = (input: number, output: number) => input * 138 + output * 550;
 const tokenCount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -31,9 +70,23 @@ const failure = (status: number, message: string) => Response.json({ error: { co
 
 export function openLunaSingleAdapter(directory: string, send: Transport, ceiling: number = LUNA_SINGLE.ceiling,
   execution?: { limits: ExecutionLimits; phase: string }) {
-  if (!Number.isSafeInteger(ceiling) || ceiling < 1 || ceiling > LUNA_SINGLE.ceiling) throw new Error("Invalid Luna spending cap.");
+  return openStudioAdapter(directory, send, ceiling, execution);
+}
+
+export function openStudioComparisonArm(directory: string, send: Transport, arm: StudioComparisonArm, phase: string) {
+  if (!["planning", "envelope", "site", "review"].includes(phase)) throw new Error("Invalid Studio comparison phase.");
+  return openStudioAdapter(directory, send, STUDIO_COMPARISON[arm].ceiling, { limits: comparisonLimits, phase }, arm);
+}
+
+function openStudioAdapter(directory: string, send: Transport, ceiling: number,
+  execution?: { limits: ExecutionLimits; phase: string }, arm?: StudioComparisonArm) {
+  const profile = arm ? STUDIO_COMPARISON[arm] : LUNA_SINGLE;
+  const cost = "inputRate" in profile
+    ? (input: number, output: number) => input * profile.inputRate + output * profile.outputRate
+    : upperCost;
+  if (!Number.isSafeInteger(ceiling) || ceiling < 1 || ceiling > profile.ceiling) throw new Error("Invalid Studio spending cap.");
   mkdirSync(directory, { recursive: true });
-  const file = join(directory, "budget.json");
+  const file = join(directory, arm ? `comparison-${arm}-budget.json` : "budget.json");
   const lock = join(directory, "run.lock");
   const lockFd = openSync(lock, "wx");
   let ledger: Ledger;
@@ -41,7 +94,7 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
     writeFileSync(lockFd, String(process.pid));
     ledger = existsSync(file) ? ledgerSchema.parse(JSON.parse(readFileSync(file, "utf8"))) : { version: 1, checks: 0, halted: false, attempts: [] };
     if (ledger.attempts.length > ledger.checks || ledger.attempts.some(({ input, usage }) =>
-      usage && invalidUsage(usage, input))) throw new Error("Invalid Luna budget journal.");
+      input > profile.input || (usage && invalidUsage(usage, input, profile.output)))) throw new Error("Invalid Studio budget journal.");
   } catch (error) {
     closeSync(lockFd);
     unlinkSync(lock);
@@ -55,7 +108,7 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
     renameSync(temporary, file);
   };
   const spending = () => ledger.attempts.reduce((total, { input, usage }) => total +
-    (usage ? billedTokenUpperBound(usage) : upperCost(input, LUNA_SINGLE.output)), 0);
+    (usage ? arm ? cost(usage.input_tokens, usage.output_tokens) : billedTokenUpperBound(usage) : cost(input, profile.output)), 0);
   const maxAttempts = execution?.limits.attempts ?? LUNA_SINGLE.attempts;
   const outOfTime = () => execution && ledger.startedAt !== undefined && Date.now() - ledger.startedAt >= execution.limits.durationMs;
   const failedRecently = () => execution && ledger.attempts.length >= execution.limits.failureLimit &&
@@ -73,7 +126,7 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
     async generate(body: GoogleRequest, signal?: AbortSignal | null) {
       signal?.throwIfAborted();
       if (closed || active) throw new Error("Luna accepts one request at a time in an open journal.");
-      if (ledger.halted || ledger.checks >= maxAttempts || spending() + upperCost(0, LUNA_SINGLE.output) > ceiling || outOfTime() || failedRecently()) {
+      if (ledger.halted || ledger.checks >= maxAttempts || spending() + cost(0, profile.output) > ceiling || outOfTime() || failedRecently()) {
         return failure(429, "The single evaluation reached its request or spending limit.");
       }
       if (execution && ledger.attempts.filter(({ phase }) => phase === execution.phase).length >= execution.limits.phaseAttempts) {
@@ -81,7 +134,7 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
       }
       active = true;
       try {
-        const input = lunaInput(body, LUNA_SINGLE.model);
+        const input = lunaInput(body, profile.model);
         if (execution) ledger.startedAt ??= Date.now();
         ledger.checks++;
         persist();
@@ -89,21 +142,21 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
         const requestSignal = deadline && signal ? AbortSignal.any([deadline, signal]) : deadline || signal;
         const count = await send("/input_tokens", input, requestSignal);
         if (!count.ok) return failure(count.status, "The input token count could not be verified.");
-        const parsed = tokenCount.max(LUNA_SINGLE.input).safeParse((await count.json())?.input_tokens);
+        const parsed = tokenCount.max(profile.input).safeParse((await count.json())?.input_tokens);
         if (!parsed.success) return failure(422, "The request exceeds the evaluation input ceiling or has an invalid token count.");
         requestSignal?.throwIfAborted();
         if (outOfTime()) return failure(429, "The evaluation reached its maximum duration.");
-        if (spending() + upperCost(parsed.data, LUNA_SINGLE.output) > ceiling) return failure(429, "The request cannot be reserved within the evaluation budget.");
+        if (spending() + cost(parsed.data, profile.output) > ceiling) return failure(429, "The request cannot be reserved within the evaluation budget.");
         const attempt: Ledger["attempts"][number] = { input: parsed.data, ...(execution ? { phase: execution.phase } : {}) };
         ledger.attempts.push(attempt);
         persist();
         const response = await send("", { ...input, reasoning: { effort: "medium" }, service_tier: "default", store: false,
-          truncation: "disabled", max_output_tokens: LUNA_SINGLE.output }, requestSignal);
+          truncation: "disabled", max_output_tokens: profile.output }, requestSignal);
         attempt.status = response.status;
         persist();
         if (!response.ok) return failure(response.status, "The evaluation provider could not complete this attempt.");
-        const parsedResult = resultSchema.safeParse(await response.json());
-        if (!parsedResult.success || parsedResult.data.model !== LUNA_SINGLE.model || parsedResult.data.service_tier !== "default") {
+        const parsedResult = resultSchema.safeParse(JSON.parse(decodeUtf8(new Uint8Array(await response.arrayBuffer()))));
+        if (!parsedResult.success || parsedResult.data.model !== profile.model || parsedResult.data.service_tier !== "default") {
           ledger.halted = true;
           persist();
           return failure(422, "The provider response did not confirm the authorised model and service tier.");
@@ -112,7 +165,7 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
         const measured = usageSchema.safeParse(result.usage);
         const usage = measured.success ? measured.data : undefined;
         const reasoning = usage?.output_tokens_details?.reasoning_tokens ?? 0;
-        if (usage && invalidUsage(usage, parsed.data)) {
+        if (usage && invalidUsage(usage, parsed.data, profile.output)) {
           ledger.halted = true;
           persist();
           return failure(422, "Provider usage exceeded the reservation. The evaluation was halted.");
@@ -120,7 +173,9 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
         if (usage) attempt.usage = usage;
         if (execution) attempt.outcome = result.status === "completed" ? "completed" : "incomplete";
         persist();
-        const parts = result.output.flatMap((entry): object[] => {
+        if (result.status !== "completed" && result.status !== "incomplete")
+          return failure(422, "The evaluation stopped without a completed response.");
+        const parts = result.status === "incomplete" ? [] : result.output.flatMap((entry): object[] => {
           if (entry.type === "function_call") {
             try {
               if (!entry.call_id || !entry.name || !entry.arguments) throw new Error("Malformed Luna tool call.");
@@ -141,8 +196,8 @@ export function openLunaSingleAdapter(directory: string, send: Transport, ceilin
   };
 }
 
-function invalidUsage(usage: Usage, input: number) {
-  return usage.input_tokens > input || usage.output_tokens > LUNA_SINGLE.output ||
+function invalidUsage(usage: Usage, input: number, output: number) {
+  return usage.input_tokens > input || usage.output_tokens > output ||
     (usage.output_tokens_details?.reasoning_tokens ?? 0) > usage.output_tokens ||
     (usage.input_tokens_details?.cached_tokens ?? 0) + (usage.input_tokens_details?.cache_write_tokens ?? 0) > usage.input_tokens;
 }

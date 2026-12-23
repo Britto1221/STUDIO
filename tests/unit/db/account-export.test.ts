@@ -34,5 +34,6 @@ it("streams an owner-scoped JSON export beyond the fixed response limit", async 
   expect(data.conversations).toEqual([]);
   expect(data.chat_messages).toEqual([]);
   expect(data.artifacts).toEqual([]);
+  expect(data.project_model_revisions).toEqual([]);
   expect(data.storageObjects).toEqual(["owner/vision/source.png"]);
 });

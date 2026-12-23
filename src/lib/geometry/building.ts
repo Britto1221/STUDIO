@@ -2,8 +2,9 @@ import type { ElementShape, Geometry, SketchModel, SketchSpace } from "@/lib/vis
 import { layoutElementId, thin } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
 import { DEFAULT_MATERIALS } from "./room";
-import { distanceToSegment, pointInPolygon, polygonArea } from "./validate";
+import { pointInPolygon, polygonArea } from "./validate";
 import { wallPath } from "./wall-path";
+import { exteriorSide } from "./exterior-side";
 
 /** Share of a's area that lies inside b, by sampling a grid over a's bounds. */
 function coveredShare(a: P[], b: P[], steps = 14): number {
@@ -294,7 +295,9 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
   const storey = model.storeyHeight ?? 3.3;
   if (!model.storeyHeight) report.assumptions.push(`Storey height ${storey} m is assumed${calibrated ? "" : " relative to the proportional plan"}.`);
   const thickness = 0.23;
-  report.assumptions.push("Wall thickness 0.23 m is assumed throughout.");
+  report.assumptions.push(model.externalWallThickness === undefined
+    ? "Wall thickness 0.23 m is assumed throughout."
+    : `Interior wall thickness 0.23 m is assumed; identified exterior walls use ${model.externalWallThickness} m.`);
 
   // 5. Levels from the storey names in the drawing.
   const names = [...new Set(placed.map((p) => p.level))].sort((a, b) => levelRank(a) - levelRank(b));
@@ -363,15 +366,44 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
     const hasGraph = activeLayouts.some(({ source }) => room.source === source && room.layoutRoom);
     for (let i = 0; !hasGraph && i < edges; i++) {
       const a = room.points[i], b = room.points[(i + 1) % n];
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;
-      const covered = walls.some((w) => (w.base ?? 0) === level.base &&
-        distanceToSegment(a, w.a, w.b) <= tolerance && distanceToSegment(b, w.a, w.b) <= tolerance);
-      if (covered) continue;
-      walls.push({
-        id: `${room.space.id}.w${i}`, a, b, thickness, height: storey, base: level.base, spaceId: room.space.id,
-        provenance: provenanceOf(room.space), levelId: level.id, ...(curved ? { curveId: `${room.space.id}.curve` } : {}),
-      });
-      evidence.set(`${room.space.id}.w${i}`, room.source);
+      const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+      if (length < 1e-6) continue;
+      const ux = dx / length, uy = dy / length;
+      const along = (p: P) => (p[0] - a[0]) * ux + (p[1] - a[1]) * uy;
+      const offLine = (p: P) => Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux);
+      const epsilon = Math.max(1e-6, Math.min(tolerance * 0.02, 0.005));
+      const covered = [];
+      const linked = roomWalls.get(room.space.id) ?? [];
+      for (const wall of walls) {
+        if (wall.curveOffset || (wall.base ?? 0) !== level.base ||
+          offLine(wall.a) > epsilon || offLine(wall.b) > epsilon) continue;
+        const [lo, hi] = [along(wall.a), along(wall.b)].sort((x, y) => x - y);
+        const start = Math.max(0, lo), end = Math.min(length, hi);
+        if (end - start <= epsilon) continue;
+        covered.push([start, end]);
+        linked.push(wall.id);
+      }
+      // Adjacent rooms can describe only part of the same wall. Create the
+      // uncovered intervals, keeping the existing wall as the shared boundary.
+      covered.sort((x, y) => x[0] - y[0]);
+      const gaps: number[][] = [];
+      let cursor = 0;
+      for (const [start, end] of covered) {
+        if (start - cursor > epsilon) gaps.push([cursor, start]);
+        cursor = Math.max(cursor, end);
+      }
+      if (length - cursor > epsilon) gaps.push([cursor, length]);
+      for (const [part, [start, end]] of gaps.entries()) {
+        const id = `${room.space.id}.w${i}${part ? `.part${part}` : ""}`;
+        const at = (distance: number): P => [a[0] + ux * distance, a[1] + uy * distance];
+        walls.push({
+          id, a: at(start), b: at(end), thickness, height: storey, base: level.base, spaceId: room.space.id,
+          provenance: provenanceOf(room.space), levelId: level.id, ...(curved ? { curveId: `${room.space.id}.curve` } : {}),
+        });
+        linked.push(id);
+        evidence.set(id, room.source);
+      }
+      roomWalls.set(room.space.id, [...new Set(linked)]);
     }
     if (room.closed && Math.abs(polygonArea(room.points)) > 1e-6) {
       slabs.push({
@@ -380,6 +412,13 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
         base: level.base, thickness: 0.15, provenance: provenanceOf(room.space), levelId: level.id,
       });
       evidence.set(`${room.space.id}.slab`, room.source);
+    }
+  }
+
+  // Apply the confirmed dimension only where the slab boundary identifies an exterior wall.
+  if (model.externalWallThickness !== undefined) {
+    for (const wall of walls) {
+      if (!wall.curveOffset && exteriorSide(wall, { walls, slabs, units: "m" })) wall.thickness = model.externalWallThickness;
     }
   }
 
@@ -479,7 +518,18 @@ export function buildingFromSketch(model: SketchModel, aspects: number[]): Build
       report.unplaced.push({ id: item.space.id, label: item.space.label, reason: "Not on any wall of its floor." });
       continue;
     }
-    placeOpening(item.space.id, item.space.label, item.kind as "door" | "window", centre, span, wall.w, item.source, provenanceOf(item.space));
+    // A two-point opening marks its jambs. Measure along the host rather than
+    // replacing a narrow opening with the generic door/window minimum.
+    const path = wallPath(wall.w);
+    const jambs = item.space.shape.kind === "polyline" && item.points.length === 2
+      ? item.points.map((point) => path.project(point).offset) : null;
+    const tracedWidth = jambs ? Math.abs(jambs[1] - jambs[0]) : 0;
+    if (jambs && tracedWidth > 1e-6) {
+      const hostCentre = path.frame((jambs[0] + jambs[1]) / (2 * path.length)).point;
+      placeOpening(item.space.id, item.space.label, item.kind as "door" | "window", hostCentre, tracedWidth, wall.w, item.source, provenanceOf(item.space), true);
+    } else {
+      placeOpening(item.space.id, item.space.label, item.kind as "door" | "window", centre, span, wall.w, item.source, provenanceOf(item.space));
+    }
   }
   if (openings.length) report.assumptions.push("Door and window heights and sills are assumed.");
 

@@ -113,10 +113,10 @@ export const LIGHTING_PRESETS: Record<LightingPreset, LightingPresetSpec> = {
     sunColor: 0xfff1dc,
     sunIntensity: 2.9,
     fillColor: 0xdbe6f2,
-    fillIntensity: 0.65,
+    fillIntensity: 0.68,
     hemiSky: 0xe6eff7,
-    hemiGround: 0x9b8f7e,
-    hemiIntensity: 0.65,
+    hemiGround: 0xa69884,
+    hemiIntensity: 0.72,
     interiorIntensity: 6,
     exposure: 1,
     background: 0xe7edf1,
@@ -274,18 +274,31 @@ export function buildLighting(
   if (quality.shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
-    // The shadow camera covers the building's bounding sphere and nothing more, so shadow texels stay small.
     const camera = sun.shadow.camera;
-    camera.left = camera.bottom = -radius;
-    camera.right = camera.top = radius;
+    camera.position.copy(sun.position);
+    camera.lookAt(centre);
+    camera.updateMatrixWorld();
+    // Fit the caster bounds in light space. Broad, low buildings spend fewer texels on empty sky.
+    const corner = new THREE.Vector3();
+    let halfWidth = 0, halfHeight = 0;
+    for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+      corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      halfWidth = Math.max(halfWidth, Math.abs(corner.x));
+      halfHeight = Math.max(halfHeight, Math.abs(corner.y));
+    }
+    camera.right = halfWidth * 1.08 + 0.05;
+    camera.top = halfHeight * 1.08 + 0.05;
+    camera.left = -camera.right;
+    camera.bottom = -camera.top;
     camera.near = radius * 0.5;
     camera.far = radius * 4.5;
     camera.updateProjectionMatrix();
     sun.shadow.bias = -0.0003;
     // A normal bias fixed at 3 cm lifted shadows off every moulding and plinth, so contact shadows went missing.
     // It now follows the shadow texel size, which is what acne actually depends on.
-    sun.shadow.normalBias = Math.max(0.006, (radius * 2 / quality.shadowMapSize) * 0.9);
-    sun.shadow.radius = 4;
+    sun.shadow.normalBias = Math.max(0.006, (Math.max(camera.right, camera.top) * 2 / quality.shadowMapSize) * 0.9);
+    // Softer penumbra for diffuse skies, tighter contact shadows under direct sun.
+    sun.shadow.radius = spec.preset === "overcast" ? 5 : spec.preset === "daylight" ? 2.5 : 4;
   }
 
   const interior: THREE.SpotLight[] = [];

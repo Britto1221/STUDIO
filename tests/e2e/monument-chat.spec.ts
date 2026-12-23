@@ -11,7 +11,7 @@ test(`builds and reopens the actual ${name} source artifact without a provider c
   await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_TEST_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/?$/);
-  await page.getByPlaceholder("Ask me anything...").fill(`Build me the ${name}`);
+  await page.getByRole("textbox", { name: "Message Studio" }).fill(`Build me the ${name}`);
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByRole("button", { name: "Open source model" })).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL(/\?c=/);

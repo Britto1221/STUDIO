@@ -44,13 +44,16 @@ export function FeedbackPanel({ projectId, feedback }: { projectId: string; feed
       )}
       {records.length ? (
         <ul className="divide-y divide-line">
-          {records.map((record) => (
+          {records.map((record) => {
+            const day = record.feedback_date.slice(0, 10);
+            const date = new Date(day);
+            return (
             <li key={record.id} className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <time dateTime={record.feedback_date} className="num text-xs text-ink-muted">
-                    {dateLabel.format(new Date(`${record.feedback_date}T00:00:00Z`))}
-                  </time>
+                  {Number.isNaN(date.getTime()) ? <span className="text-xs text-ink-muted">Date unavailable</span> : (
+                    <time dateTime={day} className="num text-xs text-ink-muted">{dateLabel.format(date)}</time>
+                  )}
                   <Badge tone={record.status === "resolved" ? "accent" : record.status === "in_progress" ? "warn" : "neutral"}>{statuses[record.status]}</Badge>
                   <PriorityBadge priority={record.priority} />
                 </div>
@@ -75,7 +78,8 @@ export function FeedbackPanel({ projectId, feedback }: { projectId: string; feed
                   onConfirm={() => run(() => deleteFeedback(record.id, projectId), { ok: "Correction deleted" })} />
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : <EmptyState icon={<MessageSquareText />} title={feedback.length ? "No corrections match this status" : "No faculty feedback yet"}
         body={feedback.length ? "Select another status to see other corrections." : "Record a studio review and track the changes it calls for."} />}
@@ -91,7 +95,7 @@ export function FeedbackPanel({ projectId, feedback }: { projectId: string; feed
         }}>
           {error && <Notice tone="danger">{error}</Notice>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Review date">{(id) => <Input id={id} type="date" name="feedback_date" defaultValue={selected?.feedback_date ?? toIso(new Date())} required />}</Field>
+            <Field label="Review date">{(id) => <Input id={id} type="date" name="feedback_date" defaultValue={selected?.feedback_date.slice(0, 10) ?? toIso(new Date())} required />}</Field>
             <Field label="Faculty or reviewer">{(id) => <Input id={id} name="given_by" maxLength={120} defaultValue={selected?.given_by ?? ""} />}</Field>
           </div>
           <Field label="Related drawing or project">{(id) => <Input id={id} name="related_to" maxLength={200} defaultValue={selected?.related_to ?? ""} placeholder="For example, ground-floor plan" />}</Field>

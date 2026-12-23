@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cardLift, titleBlockLabel } from "@/components/ui/misc";
+import { titleBlockLabel } from "@/components/ui/misc";
 import { formatDate, cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/db";
 import { StatusBadge } from "./bits";
@@ -11,19 +11,18 @@ export function ProjectCard({ id, name, status, cover, subtitle, done, total, su
 }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <Link href={`/app/projects/${id}`} className={cn("group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-raised", cardLift)}>
+    <Link href={`/app/projects/${id}`} className="flex h-full flex-col overflow-hidden rounded-lg border border-line bg-raised hover:border-line-strong">
       {cover ? (
         <div className="aspect-[16/9] overflow-hidden border-b border-line bg-surface">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-[1.03]" />
+          <img src={cover} alt="" loading="lazy" decoding="async" className="size-full object-contain" />
         </div>
       ) : null}
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className={titleBlockLabel}>Project</span>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <span className="min-w-0 font-display text-[19px] leading-snug wrap-anywhere text-ink">{name}</span>
           <StatusBadge status={status} />
         </div>
-        <span className="line-clamp-2 font-display text-[19px] leading-snug text-ink">{name}</span>
         {subtitle ? <span className="text-sm text-ink-muted">{subtitle}</span> : null}
       </div>
       <dl className="grid grid-cols-2 divide-x divide-line border-t border-line">

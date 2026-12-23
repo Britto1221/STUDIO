@@ -4,6 +4,7 @@ import { archCurve, archRise, type ArchShape } from "./component-schema";
 import { insideWithMargin, latticeHoles } from "./components";
 import type { Facade } from "./facade-schema";
 import { worldScaleBoxUv } from "./pbr";
+import type { PaneGrid } from "../vision/construction-schema";
 
 // The façade grammar: an exterior straight wall built as an articulated façade instead of a box with rectangular
 // holes. Openings are cut with their true heads; glass sits at a reveal behind the outer face; each opening gets
@@ -21,7 +22,7 @@ import { worldScaleBoxUv } from "./pbr";
 
 type P = [number, number];
 type Opening = { id: string; kind: "door" | "window" | "passage"; offset: number; width: number; height: number; sill: number;
-  assembly?: "open" | "glazed" | "solid" };
+  assembly?: "open" | "glazed" | "solid"; paneGrid?: PaneGrid };
 
 export type FacadeWall = {
   id: string; length: number; height: number; thickness: number; glazed: boolean;
@@ -48,7 +49,7 @@ export type FacadeMaterials = { body: THREE.Material; accent: THREE.Material; fr
 export type FacadeDetail = 3 | 4;
 
 type Cut = { id: string; kind: Opening["kind"] | "niche"; x0: number; w: number; sill: number; top: number; head: ArchShape;
-  springing: number; rise: number; assembly?: Opening["assembly"]; index: number };
+  springing: number; rise: number; assembly?: Opening["assembly"]; paneGrid?: PaneGrid; index: number };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -164,7 +165,7 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
   };
   [...wall.openings].sort((a, b) => a.offset - b.offset).forEach((opening, index) => cuts.push(shapeCut({
     id: opening.id, kind: opening.kind, x0: opening.offset, w: opening.width, sill: opening.sill,
-    top: Math.min(H - 0.05, opening.sill + opening.height), assembly: opening.assembly, index,
+    top: Math.min(H - 0.05, opening.sill + opening.height), assembly: opening.assembly, paneGrid: opening.paneGrid, index,
   }, opening.kind === "window" ? facade.head : facade.doorHead)));
   const windows = cuts.filter(({ kind }) => kind === "window");
   const typical = (windows.length ? windows : cuts).slice().sort((a, b) => a.w - b.w)[Math.floor((windows.length || cuts.length) / 2)];
@@ -333,7 +334,14 @@ export function buildFacadeWall(wall: FacadeWall, facade: Facade, materials: Fac
     };
     const mullion = (x: number, ya: number, yb: number) => yb > ya && pieces.add(materials.frame, block(cx + x - bar / 2, cx + x + bar / 2, ya, yb, z), id);
     const transom = (y: number) => pieces.add(materials.frame, block(cut.x0, cut.x0 + cut.w, y - bar / 2, y + bar / 2, z), id);
-    if (facade.glazing === "cross") {
+    if (cut.kind === "window" && cut.paneGrid) {
+      const { columns, rows } = cut.paneGrid;
+      for (let i = 1; i < columns; i++) {
+        const x = cut.w * (i / columns - 0.5);
+        mullion(x, y0, intrados(x));
+      }
+      for (let j = 1; j < rows; j++) transom(y0 + (rect - y0) * j / rows);
+    } else if (facade.glazing === "cross") {
       mullion(0, y0, intrados(0));
       transom(cut.head === "flat" ? y0 + (cut.top - y0) * 0.68 : rect);
     } else if (facade.glazing === "grid") {

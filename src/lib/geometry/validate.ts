@@ -151,7 +151,7 @@ export function validateGeometry(g: Geometry): GeometryValidation {
       for (const [index, hole] of (form.holes ?? []).entries()) {
         if (Math.abs(polygonArea(hole)) < tol * tol || isSelfIntersecting(hole)) {
           err(`${path}.holes[${index}]`, "Extrude hole must be a simple ring with area.");
-        } else if (hole.some((p) => !pointInPolygon(p, form.outline))) {
+        } else if (hole.some((p, k) => !pointInPolygon(p, form.outline) || !segmentInsideRing(p, hole[(k + 1) % hole.length], form.outline, EPS))) {
           err(`${path}.holes[${index}]`, "Extrude hole must lie inside the outer outline.");
         }
       }
@@ -259,6 +259,14 @@ export function validateGeometry(g: Geometry): GeometryValidation {
   g.stairs?.forEach((s, i) => {
     if (!(s.width > 0)) err(`stairs[${i}].width`, "Stair width must be greater than zero.");
     if (!(s.top > s.base)) err(`stairs[${i}].top`, "A stair must rise.");
+    const baseSlabs = (g.slabs ?? []).filter((slab) => Math.abs(slab.base - s.base) <= tol && !slab.role);
+    const start = s.path[0];
+    if (start && baseSlabs.length && !baseSlabs.some((slab) =>
+      (pointInPolygon(start, slab.outline) || slab.outline.some((p, k) =>
+        distanceToSegment(start, p, slab.outline[(k + 1) % slab.outline.length]) <= tol)) &&
+      !(slab.holes ?? []).some((hole) => pointInPolygon(start, hole)))) {
+      warn(`stairs[${i}].path`, "Stair start does not meet a base-level slab. Confirm its support or external access.");
+    }
   });
   g.slabs?.forEach((s, i) => {
     if (Math.abs(polygonArea(s.outline)) < tol * tol) err(`slabs[${i}].outline`, "Slab outline has no area.");
@@ -266,7 +274,7 @@ export function validateGeometry(g: Geometry): GeometryValidation {
     for (const [j, hole] of (s.holes ?? []).entries()) {
       const path = `slabs[${i}].holes[${j}]`;
       if (Math.abs(polygonArea(hole)) < tol * tol || isSelfIntersecting(hole)) err(path, "Slab void must be a simple ring with area.");
-      if (hole.some((p) => !pointInPolygon(p, s.outline))) err(path, "Slab void must lie inside the slab outline.");
+      if (hole.some((p, k) => !pointInPolygon(p, s.outline) || !segmentInsideRing(p, hole[(k + 1) % hole.length], s.outline, EPS))) err(path, "Slab void must lie inside the slab outline.");
     }
   });
 

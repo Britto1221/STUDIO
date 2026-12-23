@@ -22,6 +22,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [recent, setRecent] = useState<Recent>({ projects: [], sessions: [], conversations: [] });
+  const [loadState, setLoadState] = useState<{ loading: boolean; error: boolean }>({ loading: false, error: false });
 
   useEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -31,10 +32,17 @@ export function CommandPalette() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setOpen((o) => !o);
+        setOpen((o) => {
+          const next = !o;
+          if (next) setLoadState({ loading: true, error: false });
+          return next;
+        });
       }
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      setLoadState({ loading: true, error: false });
+      setOpen(true);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener(EVENT, onOpen);
     return () => {
@@ -52,7 +60,11 @@ export function CommandPalette() {
       sb.from("vision_sessions").select("id,title").order("updated_at", { ascending: false }).limit(5),
       sb.from("conversations").select("id,title").eq("archived", false).order("updated_at", { ascending: false }).limit(8),
     ]).then(([p, s, c]) => {
-      if (!cancelled) setRecent({ projects: p.data ?? [], sessions: s.data ?? [], conversations: c.data ?? [] });
+      if (cancelled) return;
+      setRecent({ projects: p.data ?? [], sessions: s.data ?? [], conversations: c.data ?? [] });
+      setLoadState({ loading: false, error: Boolean(p.error || s.error || c.error) });
+    }).catch(() => {
+      if (!cancelled) setLoadState({ loading: false, error: true });
     });
     return () => {
       cancelled = true;
@@ -82,6 +94,8 @@ export function CommandPalette() {
       >
         <Command.Input autoFocus placeholder="Search pages, calculators, projects…" className="h-12 w-full border-b border-line bg-transparent px-4 text-[15px] outline-none placeholder:text-ink-faint" />
         <Command.List className="max-h-[50vh] overflow-y-auto p-1">
+          {loadState.loading ? <p className="px-4 py-2 text-xs text-ink-muted" role="status">Loading recent workspace items…</p> : null}
+          {loadState.error ? <p className="px-4 py-2 text-xs text-danger" role="status">Some workspace items could not be loaded.</p> : null}
           <Command.Empty className="px-4 py-6 text-sm text-ink-muted">Nothing matches.</Command.Empty>
           <Command.Group heading="Go to" className={group}>
             {[...NAV, SETTINGS_NAV].map((n) => (

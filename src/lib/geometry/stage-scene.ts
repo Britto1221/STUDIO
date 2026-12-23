@@ -38,6 +38,7 @@ export function resolveSceneStage(
   presentation: ModelPresentation,
   sceneSettings?: Geometry["sceneSettings"],
   overridePreset?: LightingPreset,
+  span = 1,
 ): ResolvedSceneStage {
   const presetSpec = lightingPresetSpec(sceneSettings, overridePreset);
   const basePresentation = MODEL_PRESENTATIONS[presentation];
@@ -59,7 +60,8 @@ export function resolveSceneStage(
   return {
     background,
     exposure,
-    fogDensity: presetSpec.fogDensity * 0.45,
+    // Keep the same atmospheric perspective at architectural scale and at tower scale.
+    fogDensity: presetSpec.fogDensity * 0.45 / Math.max(1, span / 60),
     presetSpec,
   };
 }
@@ -79,7 +81,9 @@ export function stageArchitectureScene(params: {
   groundMode?: "apron" | "shadow-only";
 }) {
   const { scene, renderer, geometry, bounds, quality, presentation, lightingPreset, groundMode = "apron" } = params;
-  const stage = resolveSceneStage(presentation, geometry.sceneSettings, lightingPreset);
+  const size = bounds.getSize(new THREE.Vector3());
+  const span = Math.max(size.x, size.y, size.z, 1);
+  const stage = resolveSceneStage(presentation, geometry.sceneSettings, lightingPreset, span);
 
   renderer.setClearColor(stage.background, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -94,8 +98,6 @@ export function stageArchitectureScene(params: {
   scene.add(lighting.group);
 
   const centre = bounds.getCenter(new THREE.Vector3());
-  const size = bounds.getSize(new THREE.Vector3());
-  const span = Math.max(size.x, size.y, size.z, 1);
   const groundGeom = new THREE.PlaneGeometry(span * 6, span * 6);
   const groundMat = groundMode === "apron" && presentation === "realistic" && quality.tier !== "low"
     ? new THREE.MeshStandardMaterial({ color: stage.presetSpec.groundColor, roughness: 0.94, metalness: 0 })

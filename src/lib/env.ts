@@ -63,6 +63,14 @@ export type AiConfig =
  */
 export type Recognition = "single" | "multipass" | "layout";
 
+export const PRIMARY_GEMINI_MODEL = "gemini-4-hydrogen";
+
+const isGeminiModelId = (model: string) => /^(?:models\/)?gemini-/i.test(model.trim()) && !/luna/i.test(model);
+const isIsolatedEvalHarness = (apiKey: string) =>
+  process.env.NODE_ENV === "test" &&
+  Boolean(process.env.VITEST || process.env.VITEST_WORKER_ID) &&
+  (apiKey === "local-adapter-only" || apiKey === "local-evaluation-route-adapter");
+
 /** Server-only. Never import from a client component. */
 export function aiConfig(): AiConfig {
   if (process.env.STUDIO_SYNTHETIC_E2E === "1") {
@@ -85,10 +93,15 @@ export function aiConfig(): AiConfig {
     recognition: e.AI_RECOGNITION,
   };
   if (!e.GEMINI_API_KEY) return { enabled: false, reason: "GEMINI_API_KEY is not set", ...limits };
-  if (!e.GEMINI_MODEL) return { enabled: false, reason: "GEMINI_MODEL is not set", ...limits };
+  const model = e.GEMINI_MODEL ?? PRIMARY_GEMINI_MODEL;
+  const layoutModel = e.GEMINI_LAYOUT_MODEL ?? model;
+  const evalHarness = isIsolatedEvalHarness(e.GEMINI_API_KEY);
+  if (!evalHarness && (!isGeminiModelId(model) || !isGeminiModelId(layoutModel))) {
+    return { enabled: false, reason: "Testing-only or non-Gemini models cannot be used in production.", ...limits };
+  }
   return {
-    enabled: true, apiKey: e.GEMINI_API_KEY, model: e.GEMINI_MODEL,
-    layoutModel: e.GEMINI_LAYOUT_MODEL ?? e.GEMINI_MODEL, layoutTimeoutMs: Math.min(e.AI_LAYOUT_TIMEOUT_MS, 220_000),
+    enabled: true, apiKey: e.GEMINI_API_KEY, model,
+    layoutModel, layoutTimeoutMs: Math.min(e.AI_LAYOUT_TIMEOUT_MS, 220_000),
     ...limits,
   };
 }

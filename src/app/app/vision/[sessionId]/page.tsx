@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { aiConfig } from "@/lib/env";
+import { visionAnalysisConfig } from "@/lib/vision/analysis-provider";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
 import { signedUrls } from "@/lib/storage";
 import { requireUser } from "@/lib/supabase/server";
 import { Depth, Geometry, SessionState, TaskMode, VerificationReport } from "@/lib/vision/schemas";
+import { getAgentSummary } from "@/lib/agent/agent-service";
 import { VisionStudio } from "@/features/vision/studio";
 import { visionInput, type VisionAsset, type VisionVersion } from "@/features/vision/session";
 
@@ -19,7 +21,7 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
     supabase.from("vision_sessions").select("*").eq("id", sessionId).eq("user_id", user.id).maybeSingle(),
     supabase.from("vision_assets").select("id,role,storage_path,name,mime,size_bytes,width,height")
       .eq("session_id", sessionId).in("role", ["source", "render", "reference"]).order("created_at"),
-    supabase.from("projects").select("id,name").order("name"),
+    supabase.from("projects").select("id,name").neq("status", "archived").order("name"),
     supabase.from("profiles").select("ai_enabled,ai_consent_at").eq("id", user.id).maybeSingle(),
     supabase.from("vision_prompt_versions").select("id,target,label,concise,detailed,constraints_text,negative,edited,created_at")
       .eq("session_id", sessionId).order("created_at", { ascending: false }).limit(30),
@@ -43,6 +45,17 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
   const savedModel = projectFacts?.data.find((fact) => fact.key === PROJECT_GEOMETRY_KEY);
   const projectModel = Geometry.safeParse(savedModel?.value);
 
+  const analysisConfig = visionAnalysisConfig();
+  const geminiConfig = aiConfig();
+  const hasAiConsent = Boolean(profile.data?.ai_enabled && profile.data.ai_consent_at);
+  const synthetic = process.env.STUDIO_SYNTHETIC_E2E === "1";
+  const agentSummary = await getAgentSummary(supabase, user.id, sessionId);
+  const agentReady = !synthetic && hasAiConsent && geminiConfig.enabled && analysisConfig.enabled;
+  const agentBlockedReason = synthetic ? "Live AI is disabled in synthetic tests."
+    : !hasAiConsent ? "Enable AI and record AI consent in your account."
+      : !analysisConfig.enabled ? analysisConfig.reason ?? "Drawing interpretation is not configured on this server."
+        : !geminiConfig.enabled ? geminiConfig.reason ?? "Gemini reasoning is not configured on this server."
+          : null;
   return <VisionStudio
     key={sessionId}
     id={sessionId}
@@ -65,8 +78,13 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
       }];
     })}
     sharedModel={projectModel.success && savedModel ? { geometry: projectModel.data, updatedAt: savedModel.updated_at } : null}
-    aiAvailable={(aiConfig().enabled || process.env.STUDIO_SYNTHETIC_E2E === "1") && Boolean(profile.data?.ai_enabled && profile.data.ai_consent_at)}
-    aiBlocked={!aiConfig().enabled && process.env.STUDIO_SYNTHETIC_E2E !== "1" ? "server" : !profile.data?.ai_enabled ? "off" : !profile.data.ai_consent_at ? "consent" : null}
+    analysisProvider={synthetic ? "gemini" : analysisConfig.provider}
+    analysisAvailable={(analysisConfig.enabled || synthetic) && hasAiConsent}
+    aiAvailable={(synthetic || (analysisConfig.provider === "gemini" && aiConfig().enabled)) && hasAiConsent}
+    aiBlocked={!analysisConfig.enabled && !synthetic ? "server" : !profile.data?.ai_enabled ? "off" : !profile.data.ai_consent_at ? "consent" : null}
+    agentSummary={agentSummary}
+    agentReady={agentReady}
+    agentBlockedReason={agentBlockedReason}
     versions={versions.data as VisionVersion[]}
     initialReport={parsedReports[0] ?? null}
     reportHistory={parsedReports.slice(1).map(({ report }) => report)}

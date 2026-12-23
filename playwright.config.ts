@@ -3,6 +3,10 @@ import { defineConfig, devices } from "@playwright/test";
 const synthetic = process.env.E2E_LIVE !== "1";
 const PORT = Number(process.env.E2E_PORT ?? (synthetic ? 48330 : 3100));
 const MOCK_PORT = Number(process.env.E2E_MOCK_PORT ?? 48329);
+// All browser projects share one mock Supabase process backed by PGlite (one connection).
+// One worker keeps database work sequential and removes contention. Reports and artifacts go
+// to a dedicated directory so recovered evidence from earlier runs is never overwritten.
+const REPORT_DIR = process.env.E2E_REPORT_DIR ?? "test-results/phase-3c1-baseline";
 if (synthetic) Object.assign(process.env, {
   E2E_LOCAL_LAYOUT: "1",
   E2E_GEMINI: "0",
@@ -16,13 +20,21 @@ if (synthetic) Object.assign(process.env, {
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
+  workers: synthetic ? 1 : undefined,
   retries: 0,
-  reporter: [["list"]],
+  outputDir: `${REPORT_DIR}/artifacts`,
+  reporter: [
+    ["list"],
+    ["json", { outputFile: `${REPORT_DIR}/report.json` }],
+    ["html", { outputFolder: `${REPORT_DIR}/html-report`, open: "never" }],
+  ],
   use: {
     baseURL: `http://${synthetic ? "127.0.0.1" : "localhost"}:${PORT}`,
     ...(synthetic && process.env.STUDIO_CHROMIUM_EXECUTABLE ? { launchOptions: { executablePath: process.env.STUDIO_CHROMIUM_EXECUTABLE } } : {}),
     serviceWorkers: synthetic ? "block" : "allow",
     actionTimeout: 15_000,
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
     trace: "retain-on-failure",
   },
   projects: [

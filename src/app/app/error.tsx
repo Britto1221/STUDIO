@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error(error);
+    if (process.env.NODE_ENV !== "production") console.error(error);
   }, [error]);
   return (
     <div className="mx-auto flex max-w-md flex-col items-start gap-3 py-16">

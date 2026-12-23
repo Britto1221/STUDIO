@@ -153,5 +153,31 @@ describe("architectural self-inspection and expanded knowledge", () => {
     expect(clashingFurniture.geometry).not.toBeNull();
     const clashReport = inspectModel(clashingFurniture.geometry!);
     expect(clashReport.findings.some((f) => f.category === "unintended-intersection" && /Desk A.*Desk B/i.test(f.message))).toBe(true);
+    expect(clashReport.technicalDefectCount).toBeGreaterThanOrEqual(1);
+    expect(clashReport.designQuality.critique.some((c) => c.category === "unintended-intersection")).toBe(false);
+  });
+
+  it("separates architectural design quality evaluation from technical defects and respects minimal intent", () => {
+    const monolithic = compileConstruction(base({
+      design: {
+        intent: "Minimal monolithic pavilion with austere cast-in-situ surfaces.",
+        confirmed: [],
+        missing: [],
+        styles: ["minimalism"],
+        principles: ["proportion"],
+        roofStrategy: "Flat sculptural roof",
+        materialStrategy: "Board-formed concrete",
+        facade: { cornice: "none", reveal: 0, fins: 0 },
+        sides: { left: "plain", right: "plain", rear: "plain" },
+      },
+    }), 0);
+    expect(monolithic.geometry).not.toBeNull();
+    const report = inspectModel(monolithic.geometry!);
+    expect(report.ok).toBe(true);
+    expect(report.technicalDefectCount).toBe(0);
+    expect(report.designQuality).toMatchObject({
+      intentionalSimplicity: true,
+      facadeDepth: "restrained",
+    });
   });
 });

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   BookOpen,
   Box,
@@ -11,6 +12,7 @@ import {
   MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Search,
   Trash2,
   X,
@@ -19,17 +21,7 @@ import type { ConversationRow } from "@/types/db";
 import { cn } from "@/lib/utils";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { isActive, NAV, SETTINGS_NAV } from "./nav";
-
-/** Studio mark: a door and its swing, as drawn in plan. */
-export function Mark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M6 19V5" strokeLinecap="round" />
-      <path d="M6 5a14 14 0 0 1 14 14" strokeOpacity="0.55" />
-      <path d="M3.5 19H20" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { Mark } from "./mark";
 
 const SECONDARY_LINKS = [
   { href: "/app/creations", label: "Creations", icon: Box },
@@ -41,13 +33,16 @@ type SidebarProps = {
   collapsed: boolean;
   pathname: string;
   activeConversationId?: string;
-  recentChats: ConversationRow[];
+  recentChats: ConversationSummary[];
   displayName: string;
   signOut: () => Promise<void>;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onDeleteConversation: (id: string) => void;
+  onRenameConversation: (conversation: ConversationSummary) => void;
 };
+
+type ConversationSummary = Pick<ConversationRow, "id" | "title">;
 
 function SidebarContent({
   isMobile = false,
@@ -60,18 +55,17 @@ function SidebarContent({
   onToggleCollapse,
   onCloseMobile,
   onDeleteConversation,
+  onRenameConversation,
 }: SidebarProps) {
   const compact = !isMobile && collapsed;
   const allNavItems = [
-    { href: "/app", label: "Chat", icon: NAV[0].icon, exact: true },
+    ...NAV,
     ...SECONDARY_LINKS,
-    ...NAV.slice(1),
-    SETTINGS_NAV,
   ];
 
   return (
-    <div className="flex h-full flex-col">
-      <div className={cn("flex h-14 items-center px-3", compact ? "justify-center" : "justify-between")}>
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+      <div className={cn("flex h-16 shrink-0 items-center px-3", compact ? "justify-center" : "justify-between")}>
         {!compact ? (
           <Link href="/app" onClick={onCloseMobile} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface">
             <Mark className="size-5 text-ink" />
@@ -104,10 +98,11 @@ function SidebarContent({
           href="/app"
           onClick={onCloseMobile}
           className={cn(
-            "flex items-center gap-2.5 rounded-xl border border-line bg-raised px-3 py-2 text-[13px] font-medium text-ink shadow-2xs transition-colors hover:bg-matcha/45",
+              "flex min-h-10 items-center gap-2.5 rounded-lg border border-line bg-raised px-3 py-2 text-[13px] font-medium text-ink hover:bg-matcha/45",
             compact && "justify-center px-0",
           )}
-          title="New conversation"
+          aria-label={compact ? "New conversation" : undefined}
+          title={compact ? "New conversation" : undefined}
         >
           <MessageSquarePlus className="size-4 shrink-0 text-accent" />
           {!compact ? <span>New chat</span> : null}
@@ -129,24 +124,22 @@ function SidebarContent({
             <Search className="size-4 shrink-0" />
             {!compact ? <span>Search</span> : null}
           </span>
-          {!compact ? (
-            <kbd className="rounded bg-surface px-1.5 py-0.5 font-sans text-[10px] text-ink-faint">⌘K</kbd>
-          ) : null}
         </button>
       </div>
 
       <nav aria-label="Workspace navigation" className="mt-3 space-y-0.5 px-2.5">
         {allNavItems.map(({ href, label, icon: Icon, ...rest }) => {
-          const active = isActive(pathname, href, "exact" in rest ? rest.exact : false);
+          const active = isActive(pathname, href, "exact" in rest ? rest.exact : false) && !(href === "/app" && activeConversationId);
           return (
             <Link
               key={href}
               href={href}
               onClick={onCloseMobile}
               aria-current={active ? "page" : undefined}
+              aria-label={compact ? label : undefined}
               title={compact ? label : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] transition-colors",
+                "flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors max-md:min-h-11",
                 compact && "justify-center px-0",
                 active
                   ? "bg-matcha/70 font-medium text-ink"
@@ -161,21 +154,22 @@ function SidebarContent({
       </nav>
 
       {!compact && recentChats.length > 0 ? (
-        <div className="mt-5 flex min-h-0 flex-1 flex-col px-2.5">
-          <p className="mb-1.5 px-3 text-[11px] font-medium tracking-wide text-ink-faint uppercase">
+        <div className="mt-5 flex min-h-24 flex-1 flex-col px-2.5">
+          <p className="mb-1.5 px-3 text-xs font-medium text-ink-muted">
             Recent chats
           </p>
           <ul className="flex-1 space-y-0.5 overflow-y-auto pr-0.5">
-            {recentChats.slice(0, 18).map((conv) => {
+            {recentChats.map((conv) => {
               const selected = pathname === "/app" && activeConversationId === conv.id;
               return (
                 <li key={conv.id} className="group flex items-center gap-1">
                   <Link
                     href={`/app?c=${conv.id}`}
                     onClick={onCloseMobile}
+                    aria-current={selected ? "page" : undefined}
                     className={cn(
                       "flex-1 truncate rounded-lg px-3 py-1.5 text-[12px] transition-colors",
-                      selected ? "bg-surface font-medium text-ink" : "text-ink-muted hover:bg-surface/70 hover:text-ink",
+                      selected ? "bg-matcha font-medium text-ink" : "text-ink-muted hover:bg-raised hover:text-ink",
                     )}
                     title={conv.title}
                   >
@@ -183,9 +177,17 @@ function SidebarContent({
                   </Link>
                   <button
                     type="button"
+                    onClick={() => onRenameConversation(conv)}
+                    aria-label={`Rename conversation ${conv.title}`}
+                    className="flex size-8 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-raised hover:text-ink max-md:size-10"
+                  >
+                    <Pencil className="size-3.5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onDeleteConversation(conv.id)}
                     aria-label={`Delete conversation ${conv.title}`}
-                    className={cn("size-8 shrink-0 items-center justify-center rounded text-ink-faint hover:text-danger", isMobile ? "flex" : "hidden group-hover:flex group-focus-within:flex")}
+                    className="flex size-8 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-raised hover:text-danger max-md:size-10"
                   >
                     <Trash2 className="size-3" />
                   </button>
@@ -198,7 +200,14 @@ function SidebarContent({
         <div className="flex-1" />
       )}
 
-      <div className="border-t border-line/70 px-3 py-3">
+      <div className="shrink-0 space-y-2 border-t border-line px-3 py-3">
+        <Link href={SETTINGS_NAV.href} onClick={onCloseMobile}
+          aria-current={isActive(pathname, SETTINGS_NAV.href) ? "page" : undefined}
+          aria-label={compact ? SETTINGS_NAV.label : undefined} title={compact ? SETTINGS_NAV.label : undefined}
+          className={cn("flex min-h-9 items-center gap-2 rounded-lg px-2 text-[13px] text-ink-muted hover:bg-raised hover:text-ink aria-[current=page]:bg-matcha aria-[current=page]:text-ink", compact && "justify-center")}>
+          <SETTINGS_NAV.icon className="size-4 shrink-0" aria-hidden />
+          {!compact ? SETTINGS_NAV.label : null}
+        </Link>
         {!compact ? (
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[12px] font-medium text-ink-muted">{displayName}</span>
@@ -209,7 +218,7 @@ function SidebarContent({
                 aria-label="Sign out"
               >
                 <LogOut className="size-3.5" />
-                <span>Out</span>
+                <span>Sign out</span>
               </button>
             </form>
           </div>
@@ -249,18 +258,72 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
+  const [createdChats, setCreatedChats] = useState<ConversationSummary[]>([]);
+  const [renamedChats, setRenamedChats] = useState<Record<string, string>>({});
+  const [renameTarget, setRenameTarget] = useState<ConversationSummary | null>(null);
+  const [renamePending, setRenamePending] = useState(false);
+  const [renameError, setRenameError] = useState("");
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const renameRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCollapsed(localStorage.getItem("sk-sidebar") === "collapsed");
+    try { setCollapsed(localStorage.getItem("sk-sidebar") === "collapsed"); } catch { /* Storage can be unavailable. */ }
   }, []);
 
+  useEffect(() => {
+    const viewport = window.matchMedia("(min-width: 48rem)");
+    const onResize = () => { if (viewport.matches) drawerRef.current?.close(); };
+    const onCreated = (event: Event) => {
+      const conversation = (event as CustomEvent<ConversationSummary>).detail;
+      event.preventDefault();
+      setCreatedChats((previous) => [conversation, ...previous.filter(({ id }) => id !== conversation.id)].slice(0, 24));
+      router.replace(`/app?c=${encodeURIComponent(conversation.id)}`, { scroll: false });
+    };
+    viewport.addEventListener("change", onResize);
+    window.addEventListener("studio:conversation-created", onCreated);
+    return () => {
+      viewport.removeEventListener("change", onResize);
+      window.removeEventListener("studio:conversation-created", onCreated);
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (renameTarget && !renameRef.current?.open) renameRef.current?.showModal();
+  }, [renameTarget]);
+
   const toggleSidebar = () => {
-    setCollapsed((c) => {
-      localStorage.setItem("sk-sidebar", c ? "open" : "collapsed");
-      return !c;
-    });
+    try { localStorage.setItem("sk-sidebar", collapsed ? "open" : "collapsed"); } catch { /* Storage can be unavailable. */ }
+    setCollapsed(!collapsed);
   };
+
+  function openRename(conversation: ConversationSummary) {
+    setRenameError("");
+    setRenameTarget(conversation);
+  }
+
+  async function renameConversation(formData: FormData) {
+    if (!renameTarget || renamePending) return;
+    const title = String(formData.get("title") ?? "").trim();
+    if (!title) { setRenameError("Enter a conversation name."); return; }
+    setRenamePending(true);
+    setRenameError("");
+    try {
+      const response = await fetch("/api/conversations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: renameTarget.id, title }),
+      });
+      const result = await response.json() as { conversation?: ConversationSummary };
+      if (!response.ok || !result.conversation) throw new Error("Rename failed");
+      setRenamedChats((previous) => ({ ...previous, [renameTarget.id]: title }));
+      renameRef.current?.close();
+    } catch {
+      setRenameError("Could not rename this conversation. Please try again.");
+    } finally {
+      setRenamePending(false);
+    }
+  }
 
   async function handleDeleteConversation(id: string) {
     if (!window.confirm("Delete this conversation? This cannot be undone.")) return;
@@ -271,21 +334,24 @@ export function AppShell({
       setDeletedIds((prev) => new Set(prev).add(id));
       if (activeConversationId === id) router.push("/app");
     } catch {
-      window.alert("Could not delete this conversation. Please try again.");
+      toast.error("Could not delete this conversation. Please try again.");
     }
   }
 
-  const visibleChats = conversations.filter((c) => !deletedIds.has(c.id));
+  const knownIds = new Set(conversations.map(({ id }) => id));
+  const visibleChats = [...createdChats.filter(({ id }) => !knownIds.has(id)), ...conversations]
+    .filter(({ id }) => !deletedIds.has(id)).slice(0, 24)
+    .map((chat) => ({ ...chat, title: renamedChats[chat.id] ?? chat.title }));
   const isChatRoute = pathname === "/app";
 
   return (
-    <div className="flex min-h-dvh bg-canvas text-ink">
+    <div className={cn("flex min-h-dvh bg-canvas text-ink", isChatRoute && "chat-shell")}>
       {/* Desktop collapsible sidebar */}
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "hidden shrink-0 border-r border-line/80 bg-surface/55 transition-[width] duration-200 ease-[var(--ease-out)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col",
-          collapsed ? "md:w-[68px]" : "md:w-[252px]",
+          "hidden shrink-0 border-r border-line bg-surface transition-[width] duration-200 ease-[var(--ease-out)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col",
+          collapsed ? "md:w-16" : "md:w-60",
         )}
       >
         <SidebarContent
@@ -296,23 +362,18 @@ export function AppShell({
           displayName={displayName}
           signOut={signOut}
           onToggleCollapse={toggleSidebar}
-          onCloseMobile={() => setDrawerOpen(false)}
+          onCloseMobile={() => drawerRef.current?.close()}
           onDeleteConversation={handleDeleteConversation}
+          onRenameConversation={openRename}
         />
       </aside>
 
       {/* Mobile drawer overlay */}
-      {drawerOpen ? (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px]"
-            onClick={() => setDrawerOpen(false)}
-            aria-hidden="true"
-          />
-          <aside
-            aria-label="Mobile workspace drawer"
-            className="relative z-10 flex h-dvh w-[280px] max-w-[85vw] flex-col border-r border-line bg-canvas shadow-xl"
-          >
+      <dialog ref={drawerRef} id="studio-navigation" aria-label="Navigation menu"
+        onClose={() => setDrawerOpen(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) drawerRef.current?.close(); }}
+        className="studio-drawer fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 max-w-[88vw] border-r border-line bg-surface text-ink backdrop:bg-black/35 md:hidden">
+          <aside aria-label="Mobile workspace drawer" className="h-full">
             <SidebarContent
               isMobile
               collapsed={false}
@@ -322,21 +383,23 @@ export function AppShell({
               displayName={displayName}
               signOut={signOut}
               onToggleCollapse={toggleSidebar}
-              onCloseMobile={() => setDrawerOpen(false)}
+              onCloseMobile={() => drawerRef.current?.close()}
               onDeleteConversation={handleDeleteConversation}
+              onRenameConversation={openRename}
             />
           </aside>
-        </div>
-      ) : null}
+      </dialog>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Minimal mobile header (replaces old bottom tab bar so chat composer owns the bottom cleanly) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line/70 bg-canvas/92 px-3 backdrop-blur-md md:hidden">
+        <header className="studio-mobile-bar sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between border-b border-line bg-canvas md:hidden">
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => { drawerRef.current?.showModal(); setDrawerOpen(true); }}
             aria-label="Open navigation menu"
-            className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface"
+            aria-controls="studio-navigation"
+            aria-expanded={drawerOpen}
+            className="flex size-11 items-center justify-center rounded-lg text-ink hover:bg-surface"
           >
             <Menu className="size-5" />
           </button>
@@ -359,12 +422,32 @@ export function AppShell({
           id="main"
           className={cn(
             "flex-1",
-            isChatRoute ? "px-0 py-0" : "px-4 py-5 pb-10 md:px-8 md:py-7",
+            isChatRoute ? "flex min-h-0 min-w-0 flex-col" : "px-4 py-5 pb-10 md:px-8 md:py-7",
           )}
         >
           {children}
         </main>
       </div>
+      <dialog ref={renameRef} aria-label="Rename conversation"
+        onClose={() => setRenameTarget(null)}
+        onCancel={(event) => { if (renamePending) event.preventDefault(); }}
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-raised p-5 text-ink backdrop:bg-black/35">
+        {renameTarget ? (
+          <form action={renameConversation} className="space-y-4">
+            <h2 className="font-display text-xl">Rename conversation</h2>
+            <label className="block text-sm">
+              Conversation name
+              <input name="title" autoFocus required maxLength={160} defaultValue={renameTarget.title}
+                className="mt-2 w-full rounded-lg border border-line-strong bg-canvas px-3 py-2" />
+            </label>
+            {renameError ? <p role="alert" className="text-sm text-danger">{renameError}</p> : null}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={renamePending} onClick={() => renameRef.current?.close()} className="min-h-10 rounded-lg px-3 text-sm hover:bg-surface">Cancel</button>
+              <button type="submit" disabled={renamePending} className="min-h-10 rounded-lg bg-accent px-3 text-sm text-accent-ink disabled:opacity-60">{renamePending ? "Saving…" : "Save name"}</button>
+            </div>
+          </form>
+        ) : null}
+      </dialog>
       <CommandPalette />
     </div>
   );

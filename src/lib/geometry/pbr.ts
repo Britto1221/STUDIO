@@ -6,7 +6,8 @@ import * as THREE from "three";
 // the element's own colour still decides its hue. Texture scale is in metres, set through the meshes' UVs.
 
 export type SurfaceKind = "brick" | "stone" | "marble" | "sandstone" | "terracotta" | "timber" | "render" | "plaster" | "concrete"
-  | "glass" | "tile" | "roof" | "frame" | "metal" | "limestone" | "granite" | "copper" | "bronze" | "lead";
+  | "steel" | "aluminium" | "corten" | "glass" | "tile" | "roof" | "frame" | "metal" | "limestone" | "granite" | "copper" | "bronze" | "lead"
+  | "polished-concrete" | "plywood" | "soil" | "grass" | "foliage" | "frosted-glass" | "water" | "curtain-wall";
 
 const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile: number }> = {
   brick: { roughness: 0.86, metalness: 0, tile: 0.9 },
@@ -16,12 +17,23 @@ const SURFACE: Record<SurfaceKind, { roughness: number; metalness: number; tile:
   marble: { roughness: 0.5, metalness: 0, tile: 1.6 },
   sandstone: { roughness: 0.88, metalness: 0, tile: 0.9 },
   terracotta: { roughness: 0.72, metalness: 0, tile: 0.6 },
+  steel: { roughness: 0.32, metalness: 0.95, tile: 1 },
+  aluminium: { roughness: 0.43, metalness: 0.88, tile: 1 },
+  corten: { roughness: 0.84, metalness: 0.16, tile: 1.4 },
   metal: { roughness: 0.5, metalness: 0.85, tile: 1 },
   timber: { roughness: 0.62, metalness: 0, tile: 1.2 },
   render: { roughness: 0.9, metalness: 0, tile: 2 },
   plaster: { roughness: 0.92, metalness: 0, tile: 2 },
   concrete: { roughness: 0.82, metalness: 0, tile: 2 },
+  "polished-concrete": { roughness: 0.26, metalness: 0, tile: 1.6 },
+  plywood: { roughness: 0.54, metalness: 0, tile: 1.22 },
+  soil: { roughness: 0.96, metalness: 0, tile: 0.65 },
+  grass: { roughness: 0.88, metalness: 0, tile: 0.85 },
+  foliage: { roughness: 0.72, metalness: 0, tile: 1 },
   glass: { roughness: 0.04, metalness: 0, tile: 1 },
+  "curtain-wall": { roughness: 0.19, metalness: 0.38, tile: 7.2 },
+  "frosted-glass": { roughness: 0.36, metalness: 0, tile: 1 },
+  water: { roughness: 0.1, metalness: 0, tile: 1 },
   tile: { roughness: 0.55, metalness: 0, tile: 1.2 },
   roof: { roughness: 0.75, metalness: 0.1, tile: 1.5 },
   frame: { roughness: 0.45, metalness: 0.6, tile: 1 },
@@ -58,9 +70,9 @@ export const PHOTO_SURFACES: Partial<Record<SurfaceKind, { folder: string; size:
 export const tileSize = (kind: SurfaceKind) => SURFACE[kind].tile;
 
 const MATERIAL_SURFACE: Record<string, SurfaceKind> = {
-  steel: "metal", aluminium: "metal", corten: "copper", "perforated-metal": "metal",
+  "perforated-metal": "metal",
   "ceramic-tile": "tile", "clay-roof-tile": "roof", "tensile-fabric": "render", gfrc: "concrete",
-  "exposed-concrete": "concrete", "lime-finish": "plaster", "rammed-earth": "terracotta", grass: "render",
+  "exposed-concrete": "concrete", "lime-finish": "plaster", "rammed-earth": "terracotta",
 };
 
 /** A canonical material name (or a surface role) as a surface kind. Unknown names read as plaster. */
@@ -101,8 +113,13 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
         const bed = y % (SIZE / 4) < 3;
         const head = (x + shift) % (SIZE / 2) < 3;
         v = bed || head ? 252 : 200 + n * 35;
-      } else if (kind === "timber") {
-        v = 205 + 30 * (0.5 + 0.5 * Math.sin((x / SIZE) * Math.PI * 18 + Math.sin((y / SIZE) * Math.PI * 2) * 2)) + n * 15;
+      } else if (kind === "timber" || kind === "plywood") {
+        const grain = 0.5 + 0.5 * Math.sin((x / SIZE) * Math.PI * 18 + Math.sin((y / SIZE) * Math.PI * 2) * 2);
+        v = kind === "plywood" ? 218 + grain * 21 + n * 9 : 205 + grain * 30 + n * 15;
+      } else if (kind === "curtain-wall") {
+        // Two bands of backed glazing per tile, with subtle differences between coated panels.
+        const panel = (Math.floor(x / 32) * 5 + Math.floor(y / 64) * 3) % 7;
+        v = y % 64 < 7 ? 175 + panel * 3 : 218 + panel * 4 + n * 3;
       } else if (kind === "tile") {
         const joint = x % (SIZE / 2) < 2 || y % (SIZE / 2) < 2;
         v = joint ? 190 : 238 + n * 14;
@@ -127,9 +144,20 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
         const warp = Math.sin((x / SIZE) * Math.PI * (5 + slab) + Math.sin((y / SIZE) * Math.PI * 7) * 1.4) + 0.4 * Math.sin((y / SIZE) * Math.PI * 17);
         v = joint ? 222 : 240 - slab * 2 + n * 8 - Math.max(0, 1 - Math.abs(warp) * 12) * 12;
       } else if (kind === "terracotta") {
-        v = 226 + n * 26 - (y % (SIZE / 4) < 2 ? 18 : 0);
+        // Modular terracotta louvers / kiln-fired blocks with subtle horizontal and staggered vertical joints.
+        const row = Math.floor(y / (SIZE / 4));
+        const shift = (row % 2) * (SIZE / 4);
+        const joint = y % (SIZE / 4) < 2 || (x + shift) % (SIZE / 2) < 1;
+        v = joint ? 202 : 224 + (row % 3) * 4 + n * 24;
       } else if (kind === "concrete") {
-        v = 215 + n * 40;
+        // Architectural concrete with soft formwork lift lines and aggregate variation.
+        const lift = y % (SIZE / 2) < 1 ? -14 : 0;
+        v = 216 + lift + n * 38;
+      } else if (kind === "polished-concrete") {
+        v = n < 0.12 ? 196 + n * 90 : 231 + n * 17;
+      } else if (kind === "soil" || kind === "grass") {
+        const patch = Math.sin(x * 2 * Math.PI / 32) * Math.sin(y * 2 * Math.PI / 64);
+        v = kind === "soil" ? 203 + patch * 11 + n * 30 : 208 + patch * 14 + n * 28;
       } else if (kind === "roof") {
         v = y % (SIZE / 8) < 3 ? 190 : 225 + n * 25;
       }
@@ -143,6 +171,21 @@ export function surfacePattern(kind: SurfaceKind): Uint8Array {
 }
 
 const RELIEF: Partial<Record<SurfaceKind, number>> = { brick: 2.2, stone: 1.6, sandstone: 1.8, limestone: 1.2, granite: 0.4, tile: 1.2, timber: 0.6, roof: 1.4, terracotta: 1, concrete: 0.5, lead: 2, copper: 1.6 };
+/** Per-surface normal map scale so smooth finishes stay subtle while masonry/seams catch grazing daylight. */
+const NORMAL_SCALE: Partial<Record<SurfaceKind, number>> = {
+  brick: 0.72,
+  stone: 0.68,
+  sandstone: 0.65,
+  limestone: 0.45,
+  granite: 0.28,
+  tile: 0.42,
+  timber: 0.34,
+  roof: 0.68,
+  terracotta: 0.52,
+  concrete: 0.32,
+  lead: 0.55,
+  copper: 0.48,
+};
 
 /** Tangent-space normals from a pattern's brightness: joints and grain read as relief under grazing light. */
 export function surfaceNormals(kind: SurfaceKind): Uint8Array | null {
@@ -181,7 +224,7 @@ export type SurfaceFactory = {
  * Creates and caches surfaces. `textures: false` gives plain PBR colours (low-quality devices); `relief: false`
  * keeps the colour patterns but leaves out normal maps.
  */
-export function surfaceFactory(options: { textures?: boolean; relief?: boolean; library?: string } = {}): SurfaceFactory {
+export function surfaceFactory(options: { textures?: boolean; relief?: boolean; library?: string; exportTransmission?: boolean } = {}): SurfaceFactory {
   const pending: Promise<void>[] = [];
   const photos = new Map<string, THREE.Texture>();
   /** A photographed map, scaled so the mesh's UVs (in units of the kind's procedural tile) give its real size. */
@@ -250,14 +293,31 @@ export function surfaceFactory(options: { textures?: boolean; relief?: boolean; 
         // transmission read as no glass at all (the sky straight through a tower); 60 % through a grey tint keeps the
         // pane present, with the interior darker than the reflection, as tinted low-e glazing is in daylight. Devices
         // without textures get a darker blended pane instead of transmission, which costs an extra pass.
-        material = options.textures === false
+        material = options.textures === false && !options.exportTransmission
           ? new THREE.MeshPhysicalMaterial({ color: "#5d6f76", roughness: 0.04, metalness: 0, transparent: true, opacity: 0.62,
             ior: 1.52, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false })
-          : new THREE.MeshPhysicalMaterial({ color: "#9fb2b2", roughness: 0.03, metalness: 0, transmission: 0.6, thickness: 0.012,
-            ior: 1.52, specularIntensity: 1, envMapIntensity: 2, side: THREE.FrontSide, attenuationColor: new THREE.Color("#c8ddd6"), attenuationDistance: 0.6 });
-        void color;
+          : new THREE.MeshPhysicalMaterial({ color: "#839eab", roughness: 0.085, metalness: 0, transmission: 0.6, thickness: 0.012,
+            ior: 1.52, specularIntensity: 1, envMapIntensity: 1.65, side: THREE.FrontSide, attenuationColor: new THREE.Color("#c8ddd6"), attenuationDistance: 0.6 });
+      } else if (kind === "foliage") {
+        material = new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
+      } else if (kind === "curtain-wall") {
+        material = new THREE.MeshPhysicalMaterial({ color, roughness, metalness, clearcoat: 0.85, clearcoatRoughness: 0.1,
+          envMapIntensity: 1.35, side: THREE.DoubleSide, ...(options.textures !== false ? { map: texture(kind) } : {}),
+        });
+      } else if (kind === "frosted-glass" || kind === "water") {
+        const water = kind === "water";
+        material = options.textures === false && !options.exportTransmission
+          ? new THREE.MeshPhysicalMaterial({
+            color, roughness, ior: water ? 1.333 : 1.52, transparent: true,
+            opacity: water ? 0.66 : 0.8, depthWrite: false, side: THREE.DoubleSide,
+          })
+          : new THREE.MeshPhysicalMaterial({
+            color: "#ffffff", roughness, ior: water ? 1.333 : 1.52,
+            transmission: water ? 0.85 : 0.65, thickness: water ? 0.09 : 0.012,
+            attenuationColor: new THREE.Color(color), attenuationDistance: water ? 0.35 : 0.08,
+          });
       } else {
-        const textured = options.textures !== false && kind !== "frame" && kind !== "metal" && kind !== "bronze";
+        const textured = options.textures !== false && kind !== "frame" && kind !== "metal" && kind !== "steel" && kind !== "aluminium" && kind !== "bronze";
         const set = textured && options.library ? PHOTO_SURFACES[kind] : undefined;
         if (set) {
           // Photographed albedo, roughness and relief at real scale; the element's colour tints it.
@@ -269,10 +329,11 @@ export function surfaceFactory(options: { textures?: boolean; relief?: boolean; 
           });
         } else {
           const relief = textured && options.relief !== false ? normalMap(kind) : undefined;
+          const nScale = NORMAL_SCALE[kind] ?? 0.5;
           material = new THREE.MeshStandardMaterial({
             color, roughness, metalness, side: THREE.DoubleSide,
             ...(textured ? { map: texture(kind) } : {}),
-            ...(relief ? { normalMap: relief, normalScale: new THREE.Vector2(0.6, 0.6) } : {}),
+            ...(relief ? { normalMap: relief, normalScale: new THREE.Vector2(nScale, nScale) } : {}),
           });
         }
       }

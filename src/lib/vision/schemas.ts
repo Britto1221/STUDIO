@@ -3,7 +3,9 @@ import { DELIVERABLES, SHEET_DELIVERABLES, SHEET_SECTIONS } from "./deliverables
 import { PlanLayout } from "./layout-schema";
 import { Form } from "@/lib/geometry/form-schema";
 import { FacadeSpec } from "@/lib/geometry/facade-schema";
-import { ConstructionPlan, DoorSwing, RoofDrainage } from "./construction-schema";
+import { ConstructionPlan, DoorSwing, PaneGrid, RoofDrainage } from "./construction-schema";
+import { SceneSettings } from "../geometry/scene-settings";
+export { CameraComposition, LightingPreset, SceneSettings } from "../geometry/scene-settings";
 import { EditableMass } from "../model/mass-schema";
 
 export const DeliverableKinds = z.array(z.enum(DELIVERABLES)).max(DELIVERABLES.length);
@@ -383,10 +385,14 @@ export const Analysis = z.object({
 });
 export type Analysis = z.infer<typeof Analysis>;
 
-/** Keep initial reference recognition compact. Chat construction tools still expose the full mass recipe. */
-export const AnalysisProviderSchema = Analysis.extend({ construction: ConstructionPlan.extend({
-  masses: z.array(ConstructionPlan.shape.masses.unwrap().element.omit({ plateStep: true, facadeEdges: true })).max(12).optional(),
-}).nullable().optional() });
+/** Keep initial reference recognition compact; server-attached fields (`plan`, `layouts`) and Chat-only room/site/program fields are excluded. */
+export const AnalysisProviderSchema = Analysis.omit({ plan: true, layouts: true }).extend({
+  construction: ConstructionPlan.omit({ siteAreas: true, programs: true }).extend({
+    levels: z.array(ConstructionPlan.shape.levels.element.omit({ rooms: true })).min(1).max(8),
+    masses: z.array(ConstructionPlan.shape.masses.unwrap().element.omit({ plateStep: true, facadeEdges: true })).max(12).optional(),
+    roof: ConstructionPlan.shape.roof.omit({ drainage: true }),
+  }).nullable().optional(),
+});
 
 export const AnswerValue = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("value"), value: z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(120)).max(20)]) }),
@@ -439,25 +445,6 @@ export const GEOMETRY_PROVENANCE = ["confirmed", "observed", "derived", "inferre
 const geometryProvenance = z.enum(GEOMETRY_PROVENANCE);
 const geometryId = z.string().max(60);
 
-export const LightingPreset = z.enum([
-  "daylight",
-  "golden-hour",
-  "overcast",
-  "twilight",
-  "interior",
-  "studio",
-]);
-export type LightingPreset = z.infer<typeof LightingPreset>;
-
-export const SceneSettings = z.object({
-  lightingPreset: LightingPreset.optional(),
-  sunAzimuthDeg: z.number().min(-180).max(360).optional(),
-  sunElevationDeg: z.number().min(2).max(88).optional(),
-  exposure: z.number().min(0.4).max(1.8).optional(),
-  preferredView: z.string().max(40).optional(),
-});
-export type SceneSettings = z.infer<typeof SceneSettings>;
-
 export const Geometry = z.object({
   units: z.enum(["m", "mm", "ft"]),
   /** Imported or entered survey evidence in the model's plan axes and units. */
@@ -509,6 +496,7 @@ export const Geometry = z.object({
         assembly: z.enum(["open", "glazed", "solid"]).optional(),
         /** Offset from the host wall centre plane, along the positive wall normal in model units. */
         recess: z.number().finite().optional(),
+        paneGrid: PaneGrid.optional(),
         swing: DoorSwing.optional(),
         levelId: geometryId.optional(),
         provenance: geometryProvenance.optional(),
@@ -579,6 +567,12 @@ export const Geometry = z.object({
     ceiling: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     roof: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
+  surfaceMaterials: z.object({
+    floor: z.string().max(40).optional(),
+    walls: z.string().max(40).optional(),
+    ceiling: z.string().max(40).optional(),
+    roof: z.string().max(40).optional(),
+  }).optional(),
   // A whole building reconstructed from drawings. Absent on a single-room model.
   /** proportional: plan proportions only, heights a display assumption; calibrated: scaled from a known dimension. */
   basis: z.object({ kind: z.enum(["proportional", "calibrated"]), note: z.string().max(300) }).optional(),
@@ -769,6 +763,8 @@ export const SketchModel = z.object({
   calibration: z.object({ spaceId: z.string().max(40), axis: z.enum(["long", "short"]), metres: z.number().positive().max(2000) }).optional(),
   /** Floor-to-floor height in metres, when given. */
   storeyHeight: z.number().positive().max(20).optional(),
+  /** Confirmed external wall thickness in metres. Interior walls retain their own assumption. */
+  externalWallThickness: z.number().min(0.05).max(2).optional(),
   /** Walls-first layouts of plan references, as read or as corrected in the 2D review. They give the walls. */
   layouts: z.array(PlanLayout).max(MAX_SOURCES).optional(),
   planRegistrations: Analysis.shape.planRegistrations,

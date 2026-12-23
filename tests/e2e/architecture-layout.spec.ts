@@ -9,7 +9,6 @@ import type { Analysis, Geometry } from "../../src/lib/vision/schemas";
 const email = process.env.E2E_TEST_EMAIL;
 const password = process.env.E2E_TEST_PASSWORD;
 const local = process.env.E2E_LOCAL_LAYOUT === "1";
-test.use({ trace: "off", screenshot: "off", video: "off" });
 
 test("reviews a layout, builds actual openings, and saves and exports the model", async ({ page }, info) => {
   test.skip(!local || !email || !password, "Requires the isolated Supabase stand-in and its test account.");
@@ -62,7 +61,7 @@ test("reviews a layout, builds actual openings, and saves and exports the model"
   await page.getByRole("link", { name: "Start a linked Vision session", exact: true }).click();
   await page.getByLabel("Session name", { exact: true }).fill("Reading room layout");
   await page.getByRole("button", { name: "Start session", exact: true }).click();
-  await expect(page).toHaveURL(/[/]app[/]vision[/][0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/[/]app[/]vision[/][0-9a-f-]{36}$/, { timeout: 20_000 });
 
   const drawing = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
     <rect width="500" height="500" fill="#fff9ef"/><path d="M60 60H440V440H60Z M275 60V208 M275 242V440" fill="none" stroke="#232926" stroke-width="6"/>

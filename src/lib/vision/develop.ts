@@ -138,7 +138,7 @@ export function developElevations(plan: ConstructionPlan, options: { precedents?
     const undrawnFront = !drawn && !storey.visibleIn?.length && edges.every((edge) => edge.side !== "front" || !storey.perimeter[edges.indexOf(edge)].visibleIn?.length);
     return { ...storey, perimeter: storey.perimeter.map((edge, i) => {
       const { side, length } = edges[i];
-      if ((side === "front" ? !undrawnFront : shown.has(side)) || edge.openings?.length || edge.glazed) return edge;
+      if ((side === "front" ? !undrawnFront : shown.has(side)) || edge.openEdge || edge.windowRun || edge.openings?.length || edge.glazed) return edge;
       const treatment = side === "front" ? "continue" : treatmentFor(side);
       const openings = developWall(length, own, treatment, side, { height: storey.height, upper: level > 0 });
       if (!openings.length) return edge;

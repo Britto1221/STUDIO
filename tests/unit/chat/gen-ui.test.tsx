@@ -59,7 +59,7 @@ describe("Chat GenUI Components & Mascot", () => {
   });
 
   it("opens attachment & tool sheet from the composer + button", () => {
-    render(
+    const { container } = render(
       <ChatComposer
         value=""
         onChange={vi.fn()}
@@ -72,7 +72,9 @@ describe("Chat GenUI Components & Mascot", () => {
       />,
     );
 
-    expect(screen.getByPlaceholderText("Ask me anything...")).toBeTruthy();
+    const sheet = container.querySelector("dialog")!;
+    sheet.showModal = vi.fn(() => sheet.setAttribute("open", ""));
+    expect(screen.getByRole("textbox", { name: "Message Studio" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open attachments and tools" }));
     expect(screen.getByRole("dialog", { name: "Attachments and architectural tools" })).toBeTruthy();
     expect(screen.getByText("Camera")).toBeTruthy();

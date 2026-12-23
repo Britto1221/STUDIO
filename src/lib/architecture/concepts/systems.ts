@@ -159,4 +159,12 @@ export const SYSTEM_CONCEPTS: Concept[] = [
     "A framed shallow architectural reflecting pool or courtyard water basin.",
     { kind: "component", type: "landscape", preset: { shape: "water-basin", width: 8, depth: 4, height: 0.45, count: 1 } },
     { parameters: ["width", "depth", "height"] }),
+  element("civic-forecourt", "Civic forecourt", ["entry plaza", "processional forecourt", "threshold plaza", "public plaza"],
+    "A landscaped arrival plaza coordinating stepped stone paving, water cooling, shaded pergola/canopy and edge planting before the entrance.",
+    { kind: "composition", how: "Compose in one step with compose_architectural_assembly (system: 'civic-forecourt', outline or side)." },
+    { principles: ["threshold", "procession", "climate-responsive-design"], styles: ["neoclassical", "modernism", "tropical", "critical-regionalism"] }),
+  element("double-height-atrium", "Double-height atrium", ["double-height hall", "two-storey atrium", "gallery void", "multi-height space"],
+    "A vertical spatial volume carving through one or more upper slabs with protective gallery balustrades and top daylight.",
+    { kind: "composition", how: "Use compose_double_height_space across upper slabs with guardrail and optional skylight." },
+    { principles: ["spatial-continuity", "compression-and-release"], related: ["atrium", "threshold"] }),
 ];

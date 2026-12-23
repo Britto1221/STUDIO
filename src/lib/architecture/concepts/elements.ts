@@ -282,4 +282,8 @@ export const ELEMENTS: Concept[] = [
     form("sweep", "Fin sweeps whose width/height vary with endWidth/endHeight, or lofted envelopes with changing profiles."), { styles: ["parametricism"] }),
   modern("curved-wall", "Curved wall", ["curving facade", "rounded wall", "arc wall", "bowed facade"], "A wall following an arc or free curve in plan.",
     native("curved-wall", "A perimeter wall with a curve offset (signed bulge from the chord midpoint); split large arcs into several walls.")),
+  modern("hyperbolic-paraboloid", "Hyperbolic paraboloid", ["hypar shell", "saddle shell", "warped concrete roof", "paraboloid canopy"],
+    "A doubly curved anticlastic saddle surface ruled by two families of straight lines, stiffening thin shells through geometric curvature.",
+    { kind: "composition", how: "Compose a sweeping saddle canopy with compose_architectural_assembly (system: 'sculptural-canopy') or ruled multi-profile loft." },
+    { styles: ["organic", "modernism", "futuristic"], principles: ["double-curved-surface", "structural-expression"] }),
 ];

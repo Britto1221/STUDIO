@@ -13,6 +13,7 @@ const TABLES: [table: string, order: string[]][] = [
   ["project_note_revisions", ["created_at", "id"]],
   ["project_feedback", ["created_at", "id"]],
   ["project_specs", ["created_at", "id"]],
+  ["project_model_revisions", ["created_at", "id"]],
   ["calculator_entries", ["created_at", "id"]],
   ["calculator_favourites", ["created_at", "calculator"]],
   ["vision_sessions", ["created_at", "id"]],

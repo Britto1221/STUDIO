@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { ANALYZE_SYSTEM } from "@/lib/gemini/prompts";
 
@@ -107,8 +107,10 @@ async function model(args: { system: string; parts: { text?: string }[] }) {
 // and the 5 s test timeout measures the route only.
 let analyzeVision: (typeof import("@/lib/gemini/vision"))["analyzeVision"];
 beforeAll(async () => {
+  vi.stubEnv("STUDIO_VISION_PROVIDER", "gemini");
   ({ analyzeVision } = await import("@/lib/gemini/vision"));
 }, 60_000);
+afterAll(() => vi.unstubAllEnvs());
 
 async function analyse(textOnly = false) {
   const images = textOnly ? [] : [{ mime: "image/jpeg", data: fs.readFileSync("tests/fixtures/sketches/school-plan-a.jpg", "base64") }];

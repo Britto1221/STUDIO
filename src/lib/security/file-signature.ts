@@ -51,5 +51,6 @@ export function checkFileBytes(head: Uint8Array, declared: string, size: number)
 /** Browser helper: reads the first 4 KB of a File and checks it. */
 export async function checkFile(file: File): Promise<FileCheck> {
   const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
-  return checkFileBytes(head, file.type, file.size);
+  const declared = file.type || (/\.md$/i.test(file.name) ? "text/markdown" : /\.txt$/i.test(file.name) ? "text/plain" : "");
+  return checkFileBytes(head, declared, file.size);
 }

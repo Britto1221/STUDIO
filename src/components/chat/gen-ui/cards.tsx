@@ -338,7 +338,7 @@ export function ModelArtifactCard({
       <button
         type="button"
         onClick={() => onOpen3d?.(block)}
-        className="group block w-full text-left focus-visible:outline-none"
+        className="group block w-full rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         aria-label={`Open ${block.title} in interactive 3D viewer`}
       >
         <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-line bg-surface">
@@ -347,7 +347,7 @@ export function ModelArtifactCard({
           <img
             src={block.thumbnailUrl}
             alt={`${block.title} 3D architectural preview`}
-            className="size-full object-cover transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-[1.02]"
+            className="size-full object-contain"
           />
           <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-line/80 bg-raised/92 px-2.5 py-1 text-[11px] font-medium text-ink backdrop-blur-sm">
             <Box className="size-3.5 text-accent" />

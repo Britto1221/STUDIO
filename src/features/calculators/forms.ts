@@ -142,7 +142,7 @@ export const FORMS: Record<string, Config | undefined> = {
   ] },
   masonry: { calculate: masonry, fields: () => [
     choice("kind", "Material", [["brick", "Brick"], ["block", "Block"]]), measure("area", "Net wall face area", "m2"),
-    measure("length", "Unit length", "m"), measure("height", "Unit height", "m"), measure("depth", "Unit depth", "m"),
+    measure("length", "Unit length", "m", "0.215"), measure("height", "Unit height", "m", "0.065"), measure("depth", "Unit depth", "m", "0.1025"),
     measure("joint", "Mortar joint thickness", "m", "0.01"), number("layers", "Identical leaves", undefined, "1"), waste,
   ] },
   finishes: { calculate: finishes, fields: (f) => [
@@ -153,9 +153,9 @@ export const FORMS: Record<string, Config | undefined> = {
       : [measure("length", "Piece length"), measure("width", "Piece width"), number("pack", "Pieces per pack", undefined, "1")]), waste,
   ] },
   "concrete-mix": { calculate: concreteMix, fields: () => [
-    measure("volume", "Wet concrete volume", "m3"), waste, number("dryFactor", "Dry-volume factor"),
-    number("cement", "Cement parts"), number("sand", "Sand parts"), number("aggregate", "Aggregate parts"),
-    number("density", "Bulk cement density", "kg/m³"), number("bag", "Cement bag mass", "kg"),
+    measure("volume", "Wet concrete volume", "m3"), waste, number("dryFactor", "Dry-volume factor", undefined, "1.54"),
+    number("cement", "Cement parts", undefined, "1"), number("sand", "Sand parts", undefined, "1.5"), number("aggregate", "Aggregate parts", undefined, "3"),
+    number("density", "Bulk cement density", "kg/m³", "1440"), number("bag", "Cement bag mass", "kg", "50"),
   ] },
 };
 

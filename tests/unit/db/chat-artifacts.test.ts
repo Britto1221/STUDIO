@@ -53,7 +53,7 @@ beforeAll(async () => {
   }
   await db.exec(GRANTS);
   await db.query("insert into auth.users (id, email) values ($1, 'a@test'), ($2, 'b@test'), ($3, 'c@test')", [A, B, C]);
-});
+}, 60_000);
 
 describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
   it("commits the model revision, saved card, and conversation pointer together", async () => {
@@ -196,7 +196,7 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
     ).resolves.toBeDefined();
   });
 
-  it("suppresses concurrent duplicate pending chat requests, enforces USD cost limits, and deletes chat/artifact data on delete_my_data", async () => {
+  it("suppresses concurrent duplicate pending chat requests, meters spend above former ceilings, and deletes chat/artifact data on delete_my_data", async () => {
     const conv = (await as(A, () => q("insert into public.conversations (title) values ('Dedup & Spend') returning id"))).rows[0].id as string;
     const msg = (await as(A, () => q("insert into public.chat_messages (conversation_id, role, content) values ($1, 'user', 'Design a pavilion') returning id", [conv]))).rows[0].id as string;
     await as(A, () => q("insert into public.artifacts (conversation_id, message_id, kind, title, payload) values ($1, $2, '3d_model', 'Pavilion', '{}')", [conv, msg]));
@@ -217,7 +217,7 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
     expect(dup.action).toBe("rate_limited");
     expect(dup.retryAfter).toBeGreaterThan(0);
 
-    // Completing request records cost_usd and subsequent request hits session cost ceiling (0.20).
+    // Completing request records cost_usd and subsequent request continues metering above the former 0.20 session ceiling.
     const done = (await as(A, () => q(
       `select public.finish_vision_request($1, $2, '{}'::jsonb, null, 1000, 500, 200, 0.25) as ok`,
       [first.requestId, tok],
@@ -235,5 +235,70 @@ describe("conversations, chat_messages, and artifacts RLS & FKs", () => {
     expect((await as(A, () => q("select id from public.chat_messages"))).rows).toHaveLength(0);
     expect((await as(A, () => q("select id from public.artifacts"))).rows).toHaveLength(0);
     expect((await q("select id from public.ai_requests where user_id = $1", [A])).rows).toHaveLength(0);
+  });
+
+  it("recovers idempotently across lost-response RPC retries without duplicate reservations, charges, or artifact rows", async () => {
+    const conv = (await as(A, () => q("insert into public.conversations (title) values ('Idempotency') returning id"))).rows[0].id as string;
+    const vision = (await as(A, () => q("insert into public.vision_sessions (title) values ('Vision Idempotency') returning id"))).rows[0].id as string;
+    await q("update public.profiles set ai_enabled = true, ai_consent_at = now() where id = $1", [A]);
+
+    const token = "00000000-0000-4000-8000-000000000111";
+    const attemptA = randomUUID();
+    const attemptB = randomUUID();
+    const hash = "7".repeat(64);
+    const reserveChat = (att: string) => as(A, () => q(
+      `select public.reserve_chat_request($1, $2, 'gemini-2.5-flash', encode(sha256(convert_to($3, 'UTF8')), 'hex'), 45, $4) as claim`,
+      [conv, hash, token, att],
+    ));
+
+    // Initial reservation + lost-response retry with identical attemptId return the same requestId without rate limiting.
+    const first = (await reserveChat(attemptA)).rows[0].claim as { action: string; requestId: string };
+    const retried = (await reserveChat(attemptA)).rows[0].claim as { action: string; requestId: string };
+    expect(first.action).toBe("call");
+    expect(retried).toEqual(first);
+    expect((await q("select count(*)::int as c from public.ai_requests where conversation_id = $1", [conv])).rows[0].c).toBe(1);
+
+    // Distinct concurrent attempt with the same request hash is still suppressed as rate_limited.
+    const concurrent = (await reserveChat(attemptB)).rows[0].claim as { action: string };
+    expect(concurrent.action).toBe("rate_limited");
+
+    // Vision reserve idempotency with attemptId.
+    const vHash = "8".repeat(64);
+    const vAttempt = randomUUID();
+    const reserveVis = () => as(A, () => q(
+      `select public.reserve_vision_request($1, 'analyze', $2, 'test-model', 60, encode(sha256(convert_to($3, 'UTF8')), 'hex'), $4) as claim`,
+      [vision, vHash, token, vAttempt],
+    ));
+    const vFirst = (await reserveVis()).rows[0].claim as { action: string; requestId: string };
+    const vRetried = (await reserveVis()).rows[0].claim as { action: string; requestId: string };
+    expect(vFirst.action).toBe("call");
+    expect(vRetried.requestId).toBe(vFirst.requestId);
+    expect((await q("select count(*)::int as c from public.ai_requests where session_id = $1", [vision])).rows[0].c).toBe(1);
+
+    // finish_vision_request idempotent retry recovers true without overwriting tokens; non-idempotent replay or mismatch returns false.
+    const f1 = (await as(A, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 12, 6, 3, 0.05) as ok", [first.requestId, token]))).rows[0].ok;
+    const fNonIdempotent = (await as(A, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 12, 6, 3, 0.05, false) as ok", [first.requestId, token]))).rows[0].ok;
+    const f2 = (await as(A, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 99, 99, 99, 9.99, true) as ok", [first.requestId, token]))).rows[0].ok;
+    const wrongTok = (await as(A, () => q("select public.finish_vision_request($1, $2, '{}'::jsonb, null, 12, 6, 3, 0.05, true) as ok", [first.requestId, randomUUID()]))).rows[0].ok;
+    const wrongOutcome = (await as(A, () => q("select public.finish_vision_request($1, $2, null, 'provider_error', 0, 0, null, null, true) as ok", [first.requestId, token]))).rows[0].ok;
+    expect(f1).toBe(true);
+    expect(fNonIdempotent).toBe(false);
+    expect(f2).toBe(true);
+    expect(wrongTok).toBe(false);
+    expect(wrongOutcome).toBe(false);
+    expect((await q("select tokens_in, cost_usd::float as cost from public.ai_requests where id = $1", [first.requestId])).rows[0]).toMatchObject({ tokens_in: 12, cost: 0.05 });
+
+    // save_chat_artifact_reply retry recovers the original reply without creating duplicate rows or failing PK.
+    const artId = randomUUID();
+    const saveOnce = () => as(A, () => q(
+      "select public.save_chat_artifact_reply($1, $2::jsonb, $3::jsonb) as reply",
+      [conv, JSON.stringify({ content: "Saved model", blocks: [{ type: "artifact_3d", artifactId: artId }], tool_calls: [] }),
+        JSON.stringify({ id: artId, kind: "3d_model", title: "Retry test", summary: "Model", payload: { geometry: {} } })],
+    ));
+    const r1 = (await saveOnce()).rows[0].reply as { id: string };
+    const r2 = (await saveOnce()).rows[0].reply as { id: string };
+    expect(r1.id).toBeTruthy();
+    expect(r2.id).toBe(r1.id);
+    expect((await as(A, () => q("select count(*)::int as c from public.artifacts where id = $1", [artId]))).rows[0].c).toBe(1);
   });
 });

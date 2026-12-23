@@ -29,7 +29,7 @@ export default async function CalculatorPage({ params, searchParams }: {
   const [profile, favourite, projects, saved] = await Promise.all([
     supabase.from("profiles").select("units").eq("id", user.id).maybeSingle(),
     supabase.from("calculator_favourites").select("calculator").eq("user_id", user.id).eq("calculator", slug).maybeSingle(),
-    supabase.from("projects").select("id, name").eq("user_id", user.id).order("name"),
+    supabase.from("projects").select("id, name").eq("user_id", user.id).neq("status", "archived").order("name"),
     entryId.success ? supabase.from("calculator_entries").select("id, inputs, label, project_id, result, summary").eq("id", entryId.data)
       .eq("user_id", user.id).eq("calculator", slug).maybeSingle() : null,
   ]);

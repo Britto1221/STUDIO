@@ -123,7 +123,7 @@ export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABAS
         await db.exec("commit");
         return result;
       } catch (e) {
-        await db.exec("rollback");
+        try { await db.exec("rollback"); } catch {}
         throw e;
       }
     });
@@ -383,7 +383,13 @@ export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABAS
       const [sig, exp] = String(url.searchParams.get("token") ?? "").split(".");
       const full = `${m[1]}/${m[2]}`;
       if (!exp || Number(exp) < Date.now() / 1000 || signToken(full, exp).split(".")[0] !== sig) return { status: 400, json: { statusCode: "400", error: "InvalidJWT", message: "invalid signature" } };
-      return blob(m[1], m[2]);
+      const object = await blob(m[1], m[2]);
+      if (object.status === 200 && url.searchParams.has("download")) {
+        const filename = url.searchParams.get("download") || full.split("/").at(-1);
+        const encoded = encodeURIComponent(filename).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16)}`);
+        object.headers["Content-Disposition"] = `attachment; filename*=UTF-8''${encoded}`;
+      }
+      return object;
     }
     if (!uid) return { status: 400, json: { statusCode: "403", error: "Unauthorized", message: "missing auth" } };
     const visible = (bucket, name) => asUser(uid, async () => (await db.query("select * from storage.objects where bucket_id = $1 and name = $2", [bucket, name])).rows[0]);
@@ -495,6 +501,9 @@ export async function startMockSupabase({ port = Number(process.env.MOCK_SUPABAS
     res.writeHead(out.status, { ...cors, ...(out.raw ? {} : { "Content-Type": "application/json" }), ...(out.headers ?? {}) });
     res.end(out.raw ?? (out.json === null || out.json === undefined ? "" : JSON.stringify(out.json)));
   });
+  server.keepAliveTimeout = 60_000;
+  server.headersTimeout = 65_000;
+  server.requestTimeout = 120_000;
   try {
     await new Promise((resolve, reject) => {
       server.once("error", reject);

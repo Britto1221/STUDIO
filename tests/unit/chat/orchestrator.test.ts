@@ -27,6 +27,38 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     expect(result.blocks).toHaveLength(3);
     expect(result.blocks).toContainEqual(expect.objectContaining({ thumbnailUrl: expect.stringMatching(/^data:image\/png;base64,/) }));
   });
+
+  it("renders an exact saved-model viewpoint without inference or a new revision", async () => {
+    const provider = vi.fn();
+    const model = fixtureModel();
+    const result = await runChatOrchestrator({ message: "Render the front elevation", activeGeometry: model, geminiSynthesis: provider });
+    expect(provider).not.toHaveBeenCalled();
+    expect(result.createdGeometry).toBeUndefined();
+    expect(result.blocks).toEqual([expect.objectContaining({ title: "Front elevation (front)", geometry: model, previewOnly: true })]);
+  });
+
+  it("captures four unique elevations from one unchanged revision locally", async () => {
+    const model = fixtureModel(), before = structuredClone(model), provider = vi.fn();
+    const result = await runChatOrchestrator({ message: "Show all four sides", activeGeometry: model, geminiSynthesis: provider });
+    expect(provider).not.toHaveBeenCalled();
+    expect(result.blocks).toHaveLength(4);
+    for (const [i, view] of ["front","rear","left","right"].entries()) {
+      expect(result.blocks[i]).toMatchObject({ title: expect.stringContaining("(" + view + ")"), geometry: before, previewOnly: true });
+    }
+    expect(model).toEqual(before);
+  });
+
+  it("does not interpret descriptive mentions as offline edit commands", async () => {
+    const result = await runChatOrchestrator({ message: "Should this roof be gable or flat?", activeGeometry: fixtureModel() });
+    expect(result.createdGeometry).toBeUndefined();
+  });
+
+  it("routes a façade-only material request without recolouring all walls", async () => {
+    const provider = vi.fn().mockResolvedValue({ replyText: "Which façade?", usedTools: [] });
+    const result = await runChatOrchestrator({ message: "Change the façade to sandstone", activeGeometry: fixtureModel(), geminiSynthesis: provider });
+    expect(provider).toHaveBeenCalledOnce();
+    expect(result.createdGeometry).toBeUndefined();
+  });
   it("selects the pinned Red Fort builder without invoking the provider", async () => {
     const provider = vi.fn();
     const result = await runChatOrchestrator({ message: "Build me the Red Fort", geminiSynthesis: provider });
@@ -123,6 +155,13 @@ describe("Chat Orchestrator & Tool Dispatch", () => {
     });
     expect(edited.createdGeometry).toBeDefined();
     expect(edited.createdGeometry?.materials?.walls).not.toBe(created.createdGeometry?.materials?.walls);
+    const floorEdit = await runChatOrchestrator({
+      message: "Change the floor finish to polished concrete",
+      activeGeometry: edited.createdGeometry,
+    });
+    expect(floorEdit.createdOperations).toEqual([{ kind: "set_surface_material", surface: "floor", material: "polished-concrete" }]);
+    expect(floorEdit.createdGeometry?.surfaceMaterials).toMatchObject({ floor: "polished-concrete", walls: "sandstone" });
+    expect(floorEdit.createdGeometry?.walls).toEqual(edited.createdGeometry?.walls);
   });
 
   it("routes a school brief that mentions circulation and stairs to architectural synthesis", async () => {

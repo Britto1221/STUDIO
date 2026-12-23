@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createReferenceCamera, createSectionPlane, defaultOrientation, interiorStation, sizeReferenceCamera, type ReferenceView, type SectionPlane } from "@/lib/geometry/camera-views";
+import { createReferenceCamera, createSectionPlane, interiorStation, sceneViewOptions, sizeReferenceCamera, type ReferenceView, type SectionPlane } from "@/lib/geometry/camera-views";
 import { buildReferenceScene, buildSectionFaces } from "@/lib/geometry/reference-scene";
 import { METRES_PER } from "@/lib/geometry/units";
 import { roomBoundary } from "@/lib/geometry/room-boundary";
@@ -147,7 +147,8 @@ export async function withModelCapture<T>(
         if (plane.normal[cut.axis] > 0) frame.min[cut.axis] = coordinate;
         else frame.max[cut.axis] = coordinate;
       }
-      const camera = createReferenceCamera(frame, view, defaultOrientation(view, cut), null, view === "interior" ? interiorStation(geometry) : null);
+      const { orientation, eyeHeight, fov } = sceneViewOptions(geometry.sceneSettings, view, cut);
+      const camera = createReferenceCamera(frame, view, orientation, eyeHeight, view === "interior" ? interiorStation(geometry) : null, fov);
       sizeReferenceCamera(camera.camera, 4 / 3, camera.halfFrame, camera.extent);
       let cutSurface: THREE.Mesh | undefined;
       if (plane) {

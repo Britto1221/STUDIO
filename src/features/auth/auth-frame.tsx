@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 /**
  * Sign-in layout. The left panel is a measured section through a dog-legged stair,
  * drawn the way a student would on an A2 sheet: the one illustrative moment in the app.
@@ -32,11 +34,16 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
           <p className="mt-1">Measure, organise and prepare every sheet of the studio year.</p>
         </div>
       </div>
-      <div className="flex items-center justify-center px-6 py-12">
+      <div className="flex flex-col items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <h1 className="font-display text-[30px] leading-tight tracking-[-0.01em]">{title}</h1>
           <p className="mb-8 mt-1.5 text-sm text-ink-muted">{subtitle}</p>
           {children}
+          <footer className="mt-8 flex flex-wrap gap-4 border-t border-line/70 pt-4 text-xs text-ink-muted">
+            <Link href="/about" className="hover:text-ink hover:underline">About &amp; licenses</Link>
+            <Link href="/privacy" className="hover:text-ink hover:underline">Privacy</Link>
+            <Link href="/terms" className="hover:text-ink hover:underline">Terms</Link>
+          </footer>
         </div>
       </div>
     </div>

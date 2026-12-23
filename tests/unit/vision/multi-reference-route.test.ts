@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { ANALYZE_SYSTEM } from "@/lib/gemini/prompts";
 
@@ -101,8 +101,10 @@ async function model(args: { system: string; parts: { text?: string }[] }) {
 
 let analyzeVision: (typeof import("@/lib/gemini/vision"))["analyzeVision"];
 beforeAll(async () => {
+  vi.stubEnv("STUDIO_VISION_PROVIDER", "gemini");
   ({ analyzeVision } = await import("@/lib/gemini/vision"));
 }, 60_000);
+afterAll(() => vi.unstubAllEnvs());
 
 function jpeg(name: string) {
   return { mime: "image/jpeg" as const, data: fs.readFileSync(`tests/fixtures/sketches/${name}`).toString("base64") };

@@ -7,6 +7,7 @@ import { roomBoundary } from "./room-boundary";
 import { wallPath } from "./wall-path";
 import { componentExtent } from "./component-schema";
 import type { Form } from "./form-schema";
+import type { ReferenceViewId } from "./scene-settings";
 
 type InteriorForm = Extract<Form, { kind: "component" }>;
 
@@ -161,12 +162,17 @@ export const referenceViews = {
   "human-eye": { label: "Human-eye perspective", projection: "perspective", azimuth: 30, elevation: 0, orbit: true },
   section: { label: "Section", projection: "orthographic", azimuth: 0, elevation: 0, orbit: false },
   "sectional-perspective": { label: "Sectional perspective", projection: "perspective", azimuth: 22, elevation: 16, orbit: true },
-} as const;
+} as const satisfies Record<typeof ReferenceViewId.enum[keyof typeof ReferenceViewId.enum], { label: string; projection: string; azimuth: number; elevation: number; orbit: boolean }>;
 
 export type ReferenceView = keyof typeof referenceViews;
+export function isReferenceView(value: unknown): value is ReferenceView {
+  return typeof value === "string" && Object.hasOwn(referenceViews, value);
+}
 export type Orientation = { azimuth: number; elevation: number };
 export type SectionPlane = { axis: "x" | "y" | "z"; position: number; flipped: boolean };
 const perspectiveFov = 42;
+const framingFov = new WeakMap<THREE.PerspectiveCamera, number>();
+const pendingFit = new WeakMap<THREE.PerspectiveCamera, { bounds: THREE.Box3; target: THREE.Vector3 }>();
 
 export function defaultOrientation(view: ReferenceView, section: SectionPlane): Orientation {
   if (view !== "section" && view !== "sectional-perspective") return referenceViews[view];
@@ -182,16 +188,38 @@ export function defaultOrientation(view: ReferenceView, section: SectionPlane): 
   return { azimuth, elevation: base.elevation };
 }
 
+export function sceneViewOptions(settings: Geometry["sceneSettings"], view: ReferenceView, section: SectionPlane) {
+  const perspective = referenceViews[view].projection === "perspective";
+  const acceptsComposition = view === (settings?.preferredView ?? "perspective")
+    && ((perspective && view !== "sectional-perspective") || view === "orthographic" || view === "axonometric" || view === "isometric");
+  const composition = acceptsComposition ? settings?.cameraComposition : undefined;
+  const preset = defaultOrientation(view, section);
+  return {
+    orientation: {
+      azimuth: composition?.azimuthDeg ?? preset.azimuth,
+      elevation: view === "interior" ? preset.elevation : composition?.elevationDeg ?? preset.elevation,
+    },
+    eyeHeight: perspective ? composition?.eyeHeightMetres ?? null : null,
+    fov: perspective ? composition?.verticalFovDeg : undefined,
+  };
+}
+
+function perspectiveCamera(fov: number, near: number, far: number) {
+  const camera = new THREE.PerspectiveCamera(fov, 1, near, far);
+  framingFov.set(camera, fov);
+  return camera;
+}
+
 /**
  * A camera inside the building at eye height. It stands at the station when there is one (inside a room), else at the
  * building's centre; the azimuth turns it from the station's own direction. Its target is the look point.
  */
-function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, halfFrame: number, station?: InteriorStation | null) {
+function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, halfFrame: number, fov: number, station?: InteriorStation | null) {
   const centre = bounds.getCenter(new THREE.Vector3());
   const [x, z] = station?.at ?? [centre.x, centre.z];
   const eye = (station?.base ?? bounds.min.y) + eyeHeight;
   const yaw = (station?.yaw ?? 0) + THREE.MathUtils.degToRad(azimuth);
-  const camera = new THREE.PerspectiveCamera(perspectiveFov, 1, 0.05, halfFrame * 50);
+  const camera = perspectiveCamera(fov, 0.05, halfFrame * 50);
   camera.position.set(x, eye, z);
   const look = new THREE.Vector3(x + Math.sin(yaw) * halfFrame, eye + Math.tan(station?.pitch ?? 0) * halfFrame, z + Math.cos(yaw) * halfFrame);
   camera.lookAt(look);
@@ -199,14 +227,27 @@ function interiorCamera(bounds: THREE.Box3, azimuth: number, eyeHeight: number, 
   return { camera, target: look, halfFrame, extent: undefined };
 }
 
-export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, orientation: Orientation, eyeHeight: number | null = null, station?: InteriorStation | null) {
+/** Presentation proportions for exported and interactive views. Elevations share a world scale. */
+export function viewAspect(bounds: THREE.Box3, view: ReferenceView, extent?: { x: number; y: number }) {
+  const span = bounds.getSize(new THREE.Vector3());
+  if (["front", "rear", "left", "right", "section"].includes(view))
+    return THREE.MathUtils.clamp(Math.max(span.x, span.z) / Math.max(0.1, span.y * 1.28), 0.75, 3.4);
+  if (view === "top" || view === "bottom" || view === "isometric" || view === "axonometric")
+    return THREE.MathUtils.clamp((extent?.x ?? 1) / Math.max(0.01, extent?.y ?? 1), 0.82, 2.3);
+  if (view === "aerial") return 1.12;
+  if (view === "sectional-perspective") return 2.1;
+  return 16 / 9;
+}
+
+export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, orientation: Orientation, eyeHeight: number | null = null, station?: InteriorStation | null,
+  fov = perspectiveFov) {
   const target = bounds.getCenter(new THREE.Vector3());
   const halfFrame = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.25) * 1.12;
-  if (view === "interior") return interiorCamera(bounds, orientation.azimuth, eyeHeight ?? 1.6, halfFrame, station);
-  const distance = halfFrame / Math.sin(THREE.MathUtils.degToRad(perspectiveFov / 2));
+  if (view === "interior") return interiorCamera(bounds, orientation.azimuth, eyeHeight ?? 1.6, halfFrame, fov, station);
+  const distance = halfFrame / Math.sin(THREE.MathUtils.degToRad(fov / 2));
   const perspective = referenceViews[view].projection === "perspective";
   const camera = perspective
-    ? new THREE.PerspectiveCamera(perspectiveFov, 1, halfFrame / 1000, halfFrame * 50)
+    ? perspectiveCamera(fov, halfFrame / 1000, halfFrame * 50)
     : new THREE.OrthographicCamera(-halfFrame, halfFrame, halfFrame, -halfFrame, halfFrame / 1000, halfFrame * 50);
   const yaw = THREE.MathUtils.degToRad(orientation.azimuth);
   const pitch = THREE.MathUtils.degToRad(orientation.elevation);
@@ -227,6 +268,9 @@ export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, o
   }
   camera.lookAt(target);
   camera.updateMatrixWorld();
+  if (camera instanceof THREE.PerspectiveCamera && height === null && (view === "perspective" || view === "aerial" || view === "sectional-perspective")) {
+    pendingFit.set(camera, { bounds: bounds.clone(), target: target.clone() });
+  }
   // Orthographic views fit the box as projected, so a wide, low building fills the frame.
   let extent: { x: number; y: number } | undefined;
   if (!perspective) {
@@ -238,7 +282,11 @@ export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, o
       x = Math.max(x, Math.abs(p.x - c.x));
       y = Math.max(y, Math.abs(p.y - c.y));
     }
-    extent = { x: Math.max(x, 0.25) * 1.08, y: Math.max(y, 0.25) * 1.08 };
+    if (["front", "rear", "left", "right"].includes(view)) {
+      const size = bounds.getSize(new THREE.Vector3());
+      x = Math.max(size.x, size.z) / 2;
+    }
+    extent = { x: Math.max(x, 0.25) * 1.055, y: Math.max(y, 0.25) * 1.055 };
   }
   return { camera, target, halfFrame, extent };
 }
@@ -246,9 +294,28 @@ export function createReferenceCamera(bounds: THREE.Box3, view: ReferenceView, o
 export function sizeReferenceCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, aspect: number, halfFrame: number, extent?: { x: number; y: number }) {
   if (camera instanceof THREE.PerspectiveCamera) {
     camera.aspect = aspect;
-    const slope = Math.tan(THREE.MathUtils.degToRad(perspectiveFov / 2));
+    const slope = Math.tan(THREE.MathUtils.degToRad((framingFov.get(camera) ?? perspectiveFov) / 2));
     const halfAngle = Math.atan(slope / Math.min(1, aspect));
     camera.fov = THREE.MathUtils.radToDeg(2 * halfAngle);
+    const fit = pendingFit.get(camera);
+    if (fit) {
+      pendingFit.delete(camera);
+      const { bounds, target } = fit;
+      const inverse = camera.matrixWorldInverse;
+      const direction = camera.position.clone().sub(target);
+      const originalDistance = direction.length();
+      const halfHeight = Math.tan(halfAngle) * 0.88;
+      const halfWidth = halfHeight * aspect;
+      const corner = new THREE.Vector3();
+      let distance = camera.near * 2;
+      for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+        corner.set(x, y, z).applyMatrix4(inverse);
+        const frontFromTarget = originalDistance + corner.z;
+        distance = Math.max(distance, frontFromTarget + Math.max(Math.abs(corner.x) / halfWidth, Math.abs(corner.y) / halfHeight, camera.near * 2));
+      }
+      camera.position.copy(target).add(direction.setLength(distance));
+      camera.updateMatrixWorld();
+    }
   } else {
     const vertical = extent ? Math.max(extent.y, extent.x / aspect) : halfFrame / Math.min(1, aspect);
     camera.top = vertical;
@@ -257,6 +324,39 @@ export function sizeReferenceCamera(camera: THREE.PerspectiveCamera | THREE.Orth
     camera.right = vertical * aspect;
   }
   camera.updateProjectionMatrix();
+}
+
+/** Tighten an initial perspective using real vertex projections. Never crop a
+ * distant instance or change a user's orbit. Large scenes keep the box fit. */
+export function fitProjectedModel(camera: THREE.PerspectiveCamera, model: THREE.Object3D) {
+  model.updateWorldMatrix(true, true);
+  camera.updateMatrixWorld(true);
+  const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const matrix = new THREE.Matrix4(), instance = new THREE.Matrix4(), p = new THREE.Vector3();
+  let extent = 0, budget = 2_000_000;
+  model.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh) || budget < 0) return;
+    const positions = mesh.geometry.getAttribute("position");
+    if (!positions) return;
+    const count = mesh instanceof THREE.InstancedMesh ? mesh.count : 1;
+    budget -= positions.count * count;
+    if (budget < 0) return;
+    for (let j = 0; j < count; j++) {
+      matrix.multiplyMatrices(vp, mesh.matrixWorld);
+      if (mesh instanceof THREE.InstancedMesh) {
+        mesh.getMatrixAt(j, instance);
+        matrix.multiply(instance);
+      }
+      for (let i = 0; i < positions.count; i++) {
+        p.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+        extent = Math.max(extent, Math.abs(p.x), Math.abs(p.y));
+      }
+    }
+  });
+  if (budget >= 0 && extent > 0 && extent < 0.93) {
+    camera.zoom *= Math.min(1.8, 0.93 / extent);
+    camera.updateProjectionMatrix();
+  }
 }
 
 export function createSectionPlane(bounds: THREE.Box3, { axis, position, flipped }: SectionPlane) {

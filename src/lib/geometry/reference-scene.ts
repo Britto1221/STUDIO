@@ -58,14 +58,19 @@ function occupiedZones(wall: Geometry["walls"][number], forms: NonNullable<Geome
   return zones;
 }
 
-export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail; assets?: boolean; /** Base URL of the photographed material library (public/materials). */ library?: string } = {}) {
+export function buildReferenceScene(input: Geometry, options: { textures?: boolean; relief?: boolean; detail?: SceneDetail; assets?: boolean; exportTransmission?: boolean; /** Base URL of the photographed material library (public/materials). */ library?: string } = {}) {
   const geometry = convertGeometry(input, "m");
   const object = new THREE.Group();
   const surfaces = surfaceFactory(options);
-  const wallMaterial = surfaces.get("plaster", geometry.materials.walls);
-  const floorMaterial = surfaces.get("tile", geometry.materials.floor);
-  const ceilingMaterial = surfaces.get("plaster", geometry.materials.ceiling);
-  const roofSurfaceKind: SurfaceKind = geometry.roof.material ? surfaceKind(geometry.roof.material, "roof")
+  const finishes = geometry.surfaceMaterials;
+  const wallSurfaceKind = surfaceKind(finishes?.walls);
+  const floorSurfaceKind = surfaceKind(finishes?.floor, "floor");
+  const ceilingSurfaceKind = surfaceKind(finishes?.ceiling, "ceiling");
+  const wallMaterial = surfaces.get(wallSurfaceKind, geometry.materials.walls);
+  const floorMaterial = surfaces.get(floorSurfaceKind, geometry.materials.floor);
+  const ceilingMaterial = surfaces.get(ceilingSurfaceKind, geometry.materials.ceiling);
+  const roofFinish = finishes?.roof ?? geometry.roof.material;
+  const roofSurfaceKind: SurfaceKind = roofFinish ? surfaceKind(roofFinish, "roof")
     : geometry.roof.kind === "flat" || geometry.roof.kind === "none" ? "concrete" : "roof";
   const roofMaterial = surfaces.get(roofSurfaceKind, geometry.materials.roof);
   const frameMaterial = surfaces.get("frame", FRAME);
@@ -76,7 +81,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   cap.rotateX(-Math.PI / 2);
   // A building from drawings has a slab per space instead of one floor outline.
   if (!geometry.slabs?.length) {
-    const floor = new THREE.Mesh(scaleUv(cap.clone(), tileSize("tile")), floorMaterial);
+    const floor = new THREE.Mesh(scaleUv(cap.clone(), tileSize(floorSurfaceKind)), floorMaterial);
     floor.receiveShadow = true;
     floor.userData = { kind: "floor" };
     object.add(floor);
@@ -86,7 +91,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   const own = new Map((geometry.elementMaterials ?? []).map((item) => [item.elementId, item]));
   const surfaceOf = (id: string): { material: THREE.Material; kind: SurfaceKind } => {
     const item = own.get(id);
-    if (!item) return { material: wallMaterial, kind: "plaster" };
+    if (!item) return { material: wallMaterial, kind: wallSurfaceKind };
     const kind = surfaceKind(item.material);
     return { material: surfaces.get(kind, item.color), kind };
   };
@@ -118,10 +123,12 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     object.add(assembly);
 
     const surface = surfaceOf(wall.id);
-    const glazed = detail >= 2 && (wall.glazed || surface.kind === "glass");
+    const isGlazingFinish = surface.kind === "glass" || surface.kind === "frosted-glass";
+    const glazed = detail >= 2 && (wall.glazed || isGlazingFinish);
+    const wallGlazing = isGlazingFinish ? surface.material : glassMaterial;
     const wallOpenings = geometry.openings.filter(({ wallId }) => wallId === wall.id).sort((a, b) => a.offset - b.offset);
     const facade = wall.facade ? facadeFor(styles, { ...geometry.facade, ...wall.facade }) : defaultFacade;
-    const out = detail >= 3 && !path.arc ? exteriorSide(wall, geometry) : 0;
+    const out = detail >= 3 ? exteriorSide(wall, geometry) : 0;
     if (detail >= 3 && !glazed && !path.arc && geometry.rooms?.some((room) => room.wallIds?.includes(wall.id))) {
       const trim = surfaces.get("timber", shade(geometry.materials.walls, 0.79));
       const sides = out ? [-out] : [-1, 1];
@@ -138,7 +145,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
         start = opening.offset + opening.width;
       }
     }
-    if (facade && out) {
+    if (facade && out && !path.arc) {
       const base = wall.base ?? 0, top = base + wall.height;
       const above = geometry.walls.some((other) => Math.abs((other.base ?? 0) - top) < 0.05
         && distanceToSegment([(other.a[0] + other.b[0]) / 2, (other.a[1] + other.b[1]) / 2], wall.a, wall.b) < Math.max(wall.thickness, other.thickness));
@@ -150,7 +157,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
         top: !above, pitched: geometry.roof.kind === "gable" || geometry.roof.kind === "shed",
         occupied: occupiedZones(wall, geometry.forms ?? [], length, base),
       }, facade, {
-        body: surface.material, accent: surfaces.get(surface.kind, shade(color, 0.86)), frame: frameMaterial, glass: glassMaterial,
+        body: surface.material, accent: surfaces.get(surface.kind, shade(color, 0.86)), frame: frameMaterial, glass: wallGlazing,
         leaf: surfaces.get("timber", "#574236"), tile: tileSize(surface.kind),
       }, detail as FacadeDetail);
       for (const mesh of meshes) {
@@ -202,7 +209,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     function pane(from: number, to: number, bottom: number, top: number, inset = 0, opaque = false) {
       if (to - from <= 1e-8 || top - bottom <= 1e-8) return;
       const depth = opaque ? 0.045 : 0.02;
-      const material = opaque ? surfaces.get("timber", "#574236") : glassMaterial;
+      const material = opaque ? surfaces.get("timber", "#574236") : wallGlazing;
       const kind = opaque ? "door-leaf" : "glass";
       if (path.arc) return ribbon(from, to, bottom, top, depth, material, kind, inset);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(to - from, top - bottom, depth), material);
@@ -223,14 +230,14 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     }
     const openings = detail >= 2 ? wallOpenings : [];
     let start = 0;
-    for (const { id, offset, width, height, sill, kind, assembly: openingAssembly, recess } of openings) {
+    for (const { id, offset, width, height, sill, kind, assembly: openingAssembly, recess, paneGrid } of openings) {
       panel(start, offset, 0, wall.height);
       panel(offset, offset + width, 0, sill);
       panel(offset, offset + width, sill + height, wall.height);
       start = offset + width;
       if (glazed && openingAssembly === undefined) continue;
       const depth = Math.max(0.06, wall.thickness * 0.5);
-      const inset = THREE.MathUtils.clamp(recess ?? 0, -(wall.thickness - depth) / 2, (wall.thickness - depth) / 2);
+      const inset = THREE.MathUtils.clamp(recess ?? (out && !glazed ? out * wall.thickness * 0.12 : 0), -(wall.thickness - depth) / 2, (wall.thickness - depth) / 2);
       const frame = Math.min(0.05, width / 5, height / 5);
       member(offset + frame / 2, sill + height / 2, frame, height, depth, inset);
       member(offset + width - frame / 2, sill + height / 2, frame, height, depth, inset);
@@ -238,17 +245,46 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
       if (kind === "window") {
         member(offset + width / 2, sill + frame / 2, width, frame, depth, inset);
         if (detail >= 3 && out && !glazed && sill > 0.08) {
-          const ledge = solid(new THREE.Mesh(new THREE.BoxGeometry(width + 0.06, 0.055, wall.thickness + 0.085),
-            surfaces.get("limestone", shade(geometry.materials.walls, 0.87))), "window-sill", wall.id);
-          ledge.position.set(offset + width / 2, sill + 0.014, out * 0.034);
-          ledge.userData.openingId = id;
-          ledge.userData.section = false;
-          assembly.add(ledge);
+          if (path.arc) {
+            ribbon(Math.max(0, offset - 0.03), Math.min(length, offset + width + 0.03), sill - 0.0135, sill + 0.0415,
+              wall.thickness + 0.085, surfaces.get("limestone", shade(geometry.materials.walls, 0.87)), "window-sill", -out * 0.034);
+          } else {
+            const ledge = solid(new THREE.Mesh(new THREE.BoxGeometry(width + 0.06, 0.055, wall.thickness + 0.085),
+              surfaces.get("limestone", shade(geometry.materials.walls, 0.87))), "window-sill", wall.id);
+            ledge.position.set(offset + width / 2, sill + 0.014, out * 0.034);
+            ledge.userData.openingId = id;
+            ledge.userData.section = false;
+            assembly.add(ledge);
+          }
         }
+      }
+      if (detail >= 4 && out && !path.arc && !glazed && openingAssembly !== "open" && kind !== "passage" && width > 0.12 && height > 0.12) {
+        // A projecting head with a drip edge, and a narrow outer stop around the recessed leaf.
+        const head = sill + height;
+        if (head + 0.095 < wall.height && offset >= 0.05 && start <= length - 0.05) {
+          const lintel = solid(new THREE.Mesh(new THREE.BoxGeometry(width + 0.10, 0.085, 0.065),
+            surfaces.get(surface.kind, shade(geometry.materials.walls, 0.88))), "opening-head", wall.id);
+          lintel.position.set(offset + width / 2, head + 0.043, out * (wall.thickness / 2 + 0.031));
+          lintel.userData.section = false;
+          assembly.add(lintel);
+        }
+        const stop = -out * (wall.thickness / 2 - 0.012);
+        for (const x of [offset + 0.012, offset + width - 0.012]) member(x, sill + height / 2, 0.024, height, 0.028, stop);
+        member(offset + width / 2, head - 0.012, width - 0.048, 0.024, 0.028, stop);
       }
       const filled = openingAssembly === "solid" || openingAssembly === "glazed" || (kind === "window" && openingAssembly !== "open");
       if (filled) pane(offset + frame, offset + width - frame, sill + (kind === "window" ? frame : 0.018),
         sill + height - frame, inset, openingAssembly === "solid");
+      if (paneGrid && kind === "window" && filled && openingAssembly !== "solid") {
+        const clearWidth = width - 2 * frame, clearHeight = height - 2 * frame;
+        const bar = Math.min(frame, clearWidth / (paneGrid.columns * 2), clearHeight / (paneGrid.rows * 2));
+        for (let col = 1; col < paneGrid.columns; col++) {
+          member(offset + frame + clearWidth * col / paneGrid.columns, sill + height / 2, bar, clearHeight, depth, inset);
+        }
+        for (let row = 1; row < paneGrid.rows; row++) {
+          member(offset + width / 2, sill + frame + clearHeight * row / paneGrid.rows, clearWidth, bar, depth, inset);
+        }
+      }
     }
     panel(start, length, 0, wall.height);
     // Frame and infill boxes share the wall's selection ID and never participate in section
@@ -302,6 +338,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     if (own.has(slab.id)) return surfaceOf(slab.id).material;
     if (slab.role === "roof") return roofMaterial;
     if (slab.role === "site") return surfaces.get("stone", geometry.materials.floor);
+    if (finishes?.floor) return floorMaterial;
     if (geometry.rooms?.some((room) => room.slabId === slab.id && /living|bedroom|reading|library|classroom/i.test(room.label))) {
       return surfaces.get("timber", geometry.materials.floor);
     }
@@ -346,16 +383,18 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
     const slots = (slot: ComponentSlot) => seating ? slot === "body" ? surfaces.get("concrete", geometry.materials.floor)
       : slot === "metal" ? surfaces.get("metal", "#353b40")
       : surfaces.get(custom ? kind : "frame", custom?.color ?? "#506779")
-      : isTree && slot === "accent" ? surfaces.get("plaster", "#5c7c4a")
+      : slot === "leaf" ? surfaces.get("foliage", isTree ? "#86954c" : "#839644")
+      : isTree && slot === "accent" ? surfaces.get("foliage", "#485f32")
+      : comp?.type === "landscape" && comp.shape === "shrub" && slot === "accent" ? surfaces.get("foliage", "#627949")
       : compType === "landscape" && slot === "accent" ? surfaces.get("plaster", "#65824f")
-      : isWater && slot === "glass" ? surfaces.get("glass", "#6fa1ad")
+      : isWater && slot === "glass" ? surfaces.get("water", "#6fa1ad")
       : compType === "furniture" && slot === "accent" ? surfaces.get("render", "#5f6e78")
       : compType === "fixture" && slot === "accent" ? surfaces.get("metal", "#3b4046")
       : slot === "diffuser" ? (diffuser ??= new THREE.MeshStandardMaterial({
         color: "#fff4de", emissive: "#ffe3ad", emissiveIntensity: 0.34, roughness: 0.7,
       }))
       : slot === "glass" ? glassMaterial : slot === "metal" ? surfaces.get("metal", compType === "truss" || compType === "staircase" || compType === "ramp" || compType === "balcony" || compType === "skylight" ? "#454b52" : "#b8955a")
-      : slot === "accent" ? (kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
+      : slot === "accent" ? (kind === "curtain-wall" ? surfaces.get("metal", "#9da9af") : kind === "glass" ? frameMaterial : surfaces.get(kind, shade(color, 0.86))) : body;
     const group = buildFormMesh(form, body, form.role === "landscape" || form.role === "plinth" ? Math.max(tileSize(kind), 4.5) : tileSize(kind), slots, detail, chairs);
     group.userData = { kind: "form", id: form.id, role: form.role, levelId: form.levelId, provenance: form.provenance,
       roofCover: isRoofCover(form) };
@@ -364,7 +403,7 @@ export function buildReferenceScene(input: Geometry, options: { textures?: boole
   }
 
   const wallTop = Math.max(0, ...geometry.walls.map(({ height, base }) => (base ?? 0) + height));
-  const ceiling = new THREE.Mesh(cap, ceilingMaterial);
+  const ceiling = new THREE.Mesh(scaleUv(cap, tileSize(ceilingSurfaceKind)), ceilingMaterial);
   ceiling.position.y = wallTop;
   ceiling.userData = { kind: "ceiling" };
   ceiling.receiveShadow = true;

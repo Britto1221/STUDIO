@@ -19,6 +19,14 @@ const eslintConfig = defineConfig([
     ".claude/skills/**",
     "test-results/**",
     "playwright-report/**",
+    // Local worktrees, vendored copies, and benchmark artifacts are not Studio application code.
+    ".worktrees/**",
+    ".tools/**",
+    "studio-pascal/**",
+    "studio-autonomy-benchmark/**",
+    "studio-quality-benchmark/**",
+    "studio-repair-experiments/**",
+    "studio-production-benchmark/**",
   ]),
 ]);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import trace from "../../fixtures/sketches/school-plan-a.trace.json";
-import { sketchWithAnswers } from "@/lib/vision/answers";
+import { externalWallThicknessFact, sketchWithAnswers, uniformStoreyHeightFact } from "@/lib/vision/answers";
 import { buildingFromSketch } from "@/lib/geometry/building";
 import { SketchModel, type SpecFact } from "@/lib/vision/schemas";
 
@@ -45,5 +45,21 @@ describe("confirmed storey height reaches the reconstruction", () => {
   it("ignores an unconfirmed fact", () => {
     const unconfirmed: SpecFact = { ...height("3.4", "m"), provenance: "unknown" };
     expect(sketchWithAnswers(model, [unconfirmed]).storeyHeight).toBeUndefined();
+  });
+
+  it("preserves the exact uniform height stated in the brief", () => {
+    const fact = uniformStoreyHeightFact("Each floor is 3.048 m high.");
+    expect(fact).toBeDefined();
+    expect(sketchWithAnswers(model, [fact!]).storeyHeight).toBeCloseTo(3.048, 5);
+  });
+
+  it("applies a confirmed external thickness without changing internal partitions", () => {
+    const fact = externalWallThicknessFact("External wall thickness: 300 mm.");
+    expect(fact?.value).toBe("0.3");
+    const result = buildingFromSketch(sketchWithAnswers(model, [fact!]), aspects);
+    expect(result.geometry?.walls.some((wall) => wall.thickness === 0.3)).toBe(true);
+    expect(result.geometry?.walls.some((wall) => wall.thickness === 0.23)).toBe(true);
+    expect(sketchWithAnswers(model, [{ ...fact!, provenance: "unknown" }]).externalWallThickness).toBeUndefined();
+    expect(externalWallThicknessFact("Interior wall thickness: 300 mm.")).toBeUndefined();
   });
 });

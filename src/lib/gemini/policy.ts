@@ -159,9 +159,23 @@ function walk(v: unknown, s: Json | undefined, key: string): unknown {
   }
   if (v && typeof v === "object") {
     const props = (s.properties ?? {}) as Record<string, Json>;
+    const extra = s.additionalProperties;
+    const extraSchema = extra && typeof extra === "object" ? extra as Json : undefined;
+    // z.record(z.string(), z.unknown()) compiles to { type: "object", additionalProperties: {} }.
+    // Such maps carry arbitrary keys (for example tool arguments), so keep them instead of
+    // dropping every undeclared property. Fixed-shape objects have declared properties and
+    // additionalProperties: false, so unknown keys are still removed.
+    const keepUnknown = extra === true || extra === undefined || (extraSchema !== undefined && Object.keys(extraSchema).length === 0);
+    const walkUnknown = extraSchema !== undefined && Object.keys(extraSchema).length > 0 ? extraSchema : undefined;
     const out: Record<string, unknown> = {};
     for (const [k, prop] of Object.entries(props)) {
       if (Object.hasOwn(v, k)) out[k] = walk((v as Record<string, unknown>)[k], prop, k);
+    }
+    if (keepUnknown || walkUnknown) {
+      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+        if (Object.hasOwn(props, k)) continue;
+        out[k] = walkUnknown ? walk(val, walkUnknown, k) : val;
+      }
     }
     return clipRegion(out);
   }

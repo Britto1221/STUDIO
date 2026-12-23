@@ -3,14 +3,18 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
 import type { Geometry } from "../../src/lib/vision/schemas";
+import type { ConstructionPlan } from "../../src/lib/vision/construction-schema";
 import { architecturalFixtures, fixtureAnalysis } from "../fixtures/architecture/scenes";
 import { stressBenchmarks } from "../fixtures/architecture/stress";
 import { expect, test } from "./local-test";
 
 const local = process.env.E2E_LOCAL_LAYOUT === "1";
 const hardwareChrome = local && process.env.E2E_RENDER_CHROMIUM_CHANNEL === "chrome";
+const reflectingBasin: NonNullable<ConstructionPlan["components"]>[number] = {
+  label: "Reflecting basin", type: "landscape", shape: "water-basin", level: 0, at: [5, -3], width: 3, depth: 1.6,
+  height: 0.35, finish: { material: "stone" },
+};
 test.use({
-  trace: "off", screenshot: "off", video: "off",
   ...(hardwareChrome ? { channel: "chrome", launchOptions: { chromiumSandbox: true } }
     : local && process.env.E2E_SYNTHETIC_WEBGPU_ADAPTER === "swiftshader"
     ? { launchOptions: { chromiumSandbox: true, args: ["--use-webgpu-adapter=swiftshader", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader"] } } : {}),
@@ -169,12 +173,17 @@ test("builds and edits a reusable construction program in the model viewer", asy
   test.skip(!local || info.project.name !== "desktop", "Uses an isolated construction response.");
   test.setTimeout(150_000);
   const fixture = architecturalFixtures.find(({ id }) => id === "conventional")!;
+  const sceneSettings = { lightingPreset: "golden-hour", preferredView: "human-eye", cameraComposition: { azimuthDeg: 28, eyeHeightMetres: 2.4 } } as const;
   const { section, viewer } = await openConstruction(page, {
-    ...fixture, plan: { ...fixture.plan, programs: {
-      definitions: [{ key: "ribbon", label: "Canopy module", forms: [{
-        key: "blade", form: { label: "Bent blade", kind: "sweep", role: "canopy", curve: "bezier",
-          points: [[0, 0], [0.9, -0.4], [1.7, -0.7], [2.8, -0.6]], width: 0.7, height: 0.3 },
-      }] }],
+    ...fixture, plan: { ...fixture.plan, sceneSettings, surfaceMaterials: { floor: "polished-concrete" }, components: [reflectingBasin], programs: {
+      definitions: [{ key: "ribbon", label: "Canopy module", forms: [
+        { key: "blade", form: { label: "Bent blade", kind: "sweep", role: "canopy", curve: "bezier",
+          points: [[0, 0], [0.9, -0.4], [1.7, -0.7], [2.8, -0.6]], width: 0.7, height: 0.3,
+          finish: { material: "frosted-glass" } } },
+        { key: "shell", form: { label: "Twisted shell", kind: "loft", role: "shell", outline: [[0, 0], [2, 0], [2, 0.8], [0, 0.8]],
+          profileStages: [{ elevation: 0 }, { elevation: 0.8, rotationDeg: 18, offset: [0.3, -0.2], scaleX: 0.75 }],
+          finish: { material: "polished-concrete" } } },
+      ] }],
       instances: [{ key: "entry", definition: "ribbon", at: [1, -1], level: 0, offset: 2.4, linear: { count: 2, step: [3.3, 0] } }],
     } },
   });
@@ -186,6 +195,14 @@ test("builds and edits a reusable construction program in the model viewer", asy
     return JSON.parse(await readFile((await (await pending).path())!, "utf8")) as Geometry;
   };
   const before = await downloadModel();
+  expect(before.sceneSettings).toEqual(sceneSettings);
+  expect(before.surfaceMaterials).toEqual({ floor: "polished-concrete" });
+  await expect(viewer.getByLabel("View", { exact: true })).toHaveValue("human-eye");
+  const initialDrawing = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download preview PNG", exact: true }).click();
+  await (await initialDrawing).saveAs(info.outputPath("first-turn-golden-hour.png"));
+  const loft = before.forms?.find(({ id }) => id === "prog.entry.shell");
+  expect(loft?.kind === "loft" && loft.profiles.map(({ elevation }) => elevation)).toEqual([0, 0.8]);
   expect(before.forms?.find(({ id }) => id === first)).toMatchObject({ width: 0.7 });
   expect(before.forms?.find(({ id }) => id === second)).toMatchObject({ width: 0.7 });
   await page.getByRole("listbox", { name: "Limit the change to" }).selectOption(first);
@@ -203,16 +220,23 @@ test("builds and edits a reusable construction program in the model viewer", asy
   expect(after.forms?.find(({ id }) => id === first)).toMatchObject({ width: 0.85 });
   expect(after.forms?.find(({ id }) => id === second)).toEqual(before.forms?.find(({ id }) => id === second));
   expect(after.walls).toEqual(before.walls);
+  expect(after.sceneSettings).toEqual(before.sceneSettings);
+  expect(after.forms?.find(({ id }) => id === "prog.entry.shell")).toEqual(loft);
   const glbEvent = page.waitForEvent("download");
   await section.getByRole("button", { name: "Export 3D model (GLB)", exact: true }).click();
   const glb = await readFile((await (await glbEvent).path())!);
   expect(glb.subarray(0, 4).toString()).toBe("glTF");
   const asset = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12))) as {
     nodes: { extras?: { id?: string } }[]; images: { bufferView?: number }[]; extensionsUsed: string[];
+    materials: { extras?: { surface?: string }; extensions?: { KHR_materials_transmission?: { transmissionFactor: number } } }[];
   };
-  expect(asset.nodes.map((node) => node.extras?.id)).toEqual(expect.arrayContaining([first, second]));
+  expect(asset.nodes.map((node) => node.extras?.id)).toEqual(expect.arrayContaining([first, second, "prog.entry.shell"]));
   expect(asset.images.some(({ bufferView }) => bufferView !== undefined)).toBe(true);
   expect(asset.extensionsUsed).toContain("KHR_texture_transform");
+  for (const [surface, transmissionFactor] of [["frosted-glass", 0.65], ["water", 0.85]] as const) {
+    expect(asset.materials.find((material) => material.extras?.surface === surface)?.extensions?.KHR_materials_transmission)
+      .toEqual({ transmissionFactor });
+  }
   await viewer.getByLabel("View", { exact: true }).selectOption("axonometric");
   const drawing = page.waitForEvent("download");
   await viewer.getByRole("button", { name: "Download preview PNG", exact: true }).click();
@@ -220,6 +244,12 @@ test("builds and edits a reusable construction program in the model viewer", asy
   await preview.saveAs(info.outputPath("construction-program.png"));
   const stats = await sharp((await preview.path())!).stats();
   expect(stats.channels.slice(0, 3).some(({ stdev }) => stdev > 8)).toBe(true);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(viewer.getByLabel("View", { exact: true })).toHaveValue("human-eye");
+  const reopened = await downloadModel();
+  expect(reopened.sceneSettings).toEqual(sceneSettings);
+  expect(reopened.forms?.find(({ id }) => id === first)).toMatchObject({ width: 0.85 });
 });
 
 test("picks a façade in the viewer and applies a scoped chat edit", async ({ page }, info) => {
@@ -280,6 +310,13 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
   const samples = process.env.E2E_RENDER_SAMPLES === "32" ? 32 : 16;
   const fixture = architecturalFixtures.find(({ id }) => id === (process.env.E2E_RENDER_FIXTURE ?? "freeform"));
   if (!fixture) throw new Error("Choose an available synthetic architecture fixture for the still.");
+  const stillFixture = fixture.id === "freeform" ? { ...fixture, plan: {
+    ...fixture.plan,
+    components: [reflectingBasin],
+    forms: fixture.plan.forms?.map((form): typeof form => form.label === "Entry ribbon"
+      ? { ...form, finish: { material: "frosted-glass" } }
+      : form),
+  } } : fixture;
   test.setTimeout(samples === 32 ? 450_000 : 240_000);
   const diagnostics: string[] = [];
   page.on("pageerror", (error) => diagnostics.push(error.message.slice(0, 1000)));
@@ -288,10 +325,22 @@ test("renders and exports a path-traced freeform building", async ({ page }, inf
       diagnostics.push(message.text().slice(0, 1000));
     }
   });
-  const { viewer } = await openConstruction(page, fixture).catch(async (error) => {
+  const { section, viewer } = await openConstruction(page, stillFixture).catch(async (error) => {
     await info.attach("Viewport startup diagnostics", { body: diagnostics.join("\n"), contentType: "text/plain" });
     throw error;
   });
+  if (stillFixture !== fixture) {
+    const pending = page.waitForEvent("download");
+    await section.getByRole("button", { name: "Download editable model data" }).click();
+    const model = JSON.parse(await readFile((await (await pending).path())!, "utf8")) as Geometry;
+    const ribbon = model.forms?.find(({ label }) => label === "Entry ribbon");
+    expect(model.elementMaterials).toEqual(expect.arrayContaining([
+      expect.objectContaining({ elementId: ribbon?.id, material: "frosted-glass" }),
+    ]));
+    expect(model.forms).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Reflecting basin", component: expect.objectContaining({ shape: "water-basin" }) }),
+    ]));
+  }
   if (hardwareChrome) {
     const hardware = await page.evaluate(async () => {
       const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { GenerateContentResponse } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { rpcWithTransientRetry } from "@/lib/supabase/rpc";
 import { AI_ERROR_CODES, AiError, classifyProviderError, sha256 } from "./policy";
 import { estimateGeminiCostUsd } from "./pricing";
 
@@ -20,15 +21,21 @@ export async function budgetChatCall(
   requestKey?: string,
 ): Promise<GenerateContentResponse> {
   const token = randomUUID();
+  const attemptId = randomUUID();
   const hash = sha256(requestKey ?? randomUUID());
-  const { data, error } = await sb.rpc("reserve_chat_request", {
+  const reserveArgs = {
     p_conversation_id: conversationId,
     p_hash: hash,
     p_model: config.model,
     p_completion_hash: sha256(token),
-  });
+    p_attempt_id: attemptId,
+  };
+  const { data, error } = await rpcWithTransientRetry(() => sb.rpc("reserve_chat_request", reserveArgs));
   const claim = reservation.safeParse(data);
-  if (error || !claim.success) throw new AiError("provider_error", "The AI request could not be recorded.");
+  if (error || !claim.success) {
+    console.error("[chat-budget] reserve_chat_request failed", { error: error?.message, code: error?.code, claimSuccess: claim.success });
+    throw new AiError("provider_error", "The AI request could not be recorded.");
+  }
   if (claim.data.action !== "call") {
     const messages: Partial<Record<(typeof AI_ERROR_CODES)[number], string>> = {
       ai_disabled: "Enable AI in Settings to use Gemini.",
@@ -44,14 +51,18 @@ export async function budgetChatCall(
     const tokensOut = response?.usageMetadata?.candidatesTokenCount ?? null;
     const thinkingTokens = response?.usageMetadata?.thoughtsTokenCount ?? null;
     const costUsd = response ? estimateGeminiCostUsd(config.model, { tokensIn, tokensOut, thinkingTokens }) : null;
-    const completed = await sb.rpc("finish_vision_request", {
+    const finishArgs = {
       p_id: requestId, p_token: token, p_response: response ? {} : null, p_error: failure,
       p_tokens_in: tokensIn,
       p_tokens_out: tokensOut,
       p_thinking_tokens: thinkingTokens,
       p_cost_usd: costUsd,
-    });
-    if (completed.error || completed.data !== true) throw new AiError("provider_error", "The AI request could not be recorded.");
+    };
+    const completed = await rpcWithTransientRetry((retrying) => sb.rpc("finish_vision_request", retrying ? { ...finishArgs, p_idempotent: true } : finishArgs));
+    if (completed.error || completed.data !== true) {
+      console.error("[chat-budget] finish_vision_request failed", { error: completed.error?.message, data: completed.data });
+      throw new AiError("provider_error", "The AI request could not be recorded.");
+    }
   };
 
   let response: GenerateContentResponse;

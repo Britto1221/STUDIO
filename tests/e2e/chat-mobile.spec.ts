@@ -45,8 +45,9 @@ test.describe("Conversational Studio UI & Full-Screen 3D Viewer", () => {
 
     await signIn(page);
 
-    // 1. Welcome state & mascot
-    await expect(page.getByPlaceholder("Ask me anything...")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What are we drafting today?" })).toBeVisible();
+    const composer = page.getByRole("textbox", { name: "Message Studio" });
+    await expect(composer).toBeVisible();
     const welcomeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(welcomeOverflow).toBe(false);
 
@@ -55,16 +56,17 @@ test.describe("Conversational Studio UI & Full-Screen 3D Viewer", () => {
     }
 
     // 2. Calculator GenUI card with inline interactive recalculation
-    await page.getByPlaceholder("Ask me anything...").fill("Calculate staircase for floor height 3200 mm and tread 280 mm");
-    await page.getByRole("button", { name: "Send message" }).click();
+    await page.getByRole("button", { name: "Size a staircase" }).click();
     await expect(page.locator("main").getByText(/Staircase/i).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/19 risers/i).first()).toBeVisible();
+    await expect(page.getByRole("article", { name: "Studio response" }).getByText(/^Staircase — 19 risers/)).toBeInViewport();
 
     const calcOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(calcOverflow).toBe(false);
+    if (shotDir) await page.screenshot({ path: path.join(shotDir, `${testInfo.project.name}-active-chat.png`) });
 
     // 3. 3D model synthesis -> static thumbnail card (zero inline WebGL canvas) -> full-screen interactive 3D viewer
-    await page.getByPlaceholder("Ask me anything...").fill("Design a single-storey courtyard gallery pavilion with perimeter colonnade");
+    await composer.fill("Design a single-storey courtyard gallery pavilion with perimeter colonnade");
     await page.getByRole("button", { name: "Send message" }).click();
     const openBtn = page.getByRole("button", { name: /Open .* in interactive 3D viewer/i });
     await expect(openBtn).toBeVisible({ timeout: 25_000 });
@@ -73,6 +75,7 @@ test.describe("Conversational Studio UI & Full-Screen 3D Viewer", () => {
     expect(inlineCanvasCount).toBe(0);
 
     if (shotDir) {
+      await openBtn.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(shotDir, `${testInfo.project.name}-chat-cards.png`) });
     }
 
@@ -91,6 +94,7 @@ test.describe("Conversational Studio UI & Full-Screen 3D Viewer", () => {
     await dialog.getByRole("button", { name: "Clay" }).click();
     await dialog.getByRole("button", { name: "Close 3D viewer" }).click();
     await expect(dialog).toBeHidden();
+    await expect(openBtn).toBeFocused();
     // Reopening must create a usable viewer after the previous scene and context are released.
     await openBtn.click();
     await expect(dialog.locator("canvas")).toBeVisible();
@@ -98,7 +102,9 @@ test.describe("Conversational Studio UI & Full-Screen 3D Viewer", () => {
     await expect(dialog).toBeHidden();
 
     // Check dark mode clean rendering & zero page errors
-    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.evaluate(() => localStorage.setItem("sk-theme", "dark"));
+    await page.goto("/app");
+    await expect(page.locator("html")).toHaveClass(/dark/);
     if (shotDir) {
       await page.screenshot({ path: path.join(shotDir, `${testInfo.project.name}-dark.png`) });
     }

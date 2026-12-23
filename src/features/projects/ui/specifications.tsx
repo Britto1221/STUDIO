@@ -8,6 +8,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Badge, EmptyState, Notice, Panel, PanelHeader } from "@/components/ui/misc";
 import type { ProjectSpec } from "@/types/db";
 import { confirmSpec, deleteSpec, saveSpec, setSpecProtected } from "../actions";
+import { ConfirmButton } from "./bits";
 import { Dialog } from "./dialog";
 import { useRun } from "./use-run";
 
@@ -38,9 +39,8 @@ export function SpecificationsPanel({ projectId, specs }: { projectId: string; s
               {spec.provenance !== "confirmed" ? <Button size="sm" disabled={pending} onClick={() => run(() => confirmSpec(spec.id, projectId), { ok: "Specification confirmed" })}>Confirm</Button> : null}
               <Button size="sm" disabled={pending} onClick={() => run(() => setSpecProtected(spec.id, projectId, !spec.protected))}>{spec.protected ? "Remove protection" : "Protect"}</Button>
               <Button size="sm" disabled={pending || spec.protected} onClick={() => setEditing(spec)}>Edit</Button>
-              <Button variant="danger" size="sm" disabled={pending || spec.protected} onClick={() => {
-                if (window.confirm(`Delete “${spec.label}” from this project?`)) run(() => deleteSpec(spec.id, projectId), { ok: "Specification deleted" });
-              }}>Delete</Button>
+              <ConfirmButton label="Delete" confirmLabel="Confirm delete" disabled={pending || spec.protected}
+                onConfirm={() => run(() => deleteSpec(spec.id, projectId), { ok: "Specification deleted" })} />
             </div>
           </li>)}
         </ul>

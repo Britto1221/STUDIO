@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { rpcWithTransientRetry } from "@/lib/supabase/rpc";
 import type { ArtifactKind, ArtifactRow, ChatMessageRow, ChatMessageRole, ConversationRow } from "@/types/db";
 
 const CONVERSATION_COLS = "id, user_id, project_id, title, summary, model_id, archived, created_at, updated_at";
@@ -181,11 +182,11 @@ export async function saveChatArtifactReply(
     artifact: ArtifactWrite & { id: string };
   },
 ): Promise<ChatMessageRow | null> {
-  const { data, error } = await supabase.rpc("save_chat_artifact_reply", {
+  const { data, error } = await rpcWithTransientRetry(() => supabase.rpc("save_chat_artifact_reply", {
     p_conversation_id: input.conversationId,
     p_reply: { content: input.content.slice(0, 40000), blocks: input.blocks, tool_calls: input.toolCalls, error_code: input.errorCode },
     p_artifact: artifactRow(input.artifact),
-  });
+  }));
   return error ? null : data as ChatMessageRow | null;
 }
 

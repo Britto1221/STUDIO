@@ -1,8 +1,8 @@
-import { Form } from "../geometry/form-schema";
+import { Form, resolveLoftProfiles } from "../geometry/form-schema";
 import { componentFromWire, scaleComponent } from "../geometry/component-schema";
 import { COMPONENT_ROLE, formTop } from "../geometry/form-stack";
 import { registerPlan, type BuildingResult } from "../geometry/building";
-import { isSelfIntersecting, pointInPolygon, polygonArea, segLength, validateGeometry } from "../geometry/validate";
+import { distanceToSegment, isSelfIntersecting, pointInPolygon, polygonArea, segLength, segmentInsideRing, validateGeometry } from "../geometry/validate";
 import { wallPath } from "../geometry/wall-path";
 import { roomBoundary, roomOverlap, siteAreaFits } from "../geometry/room-boundary";
 import { exteriorSide } from "../geometry/exterior-side";
@@ -20,9 +20,52 @@ import { compiledMassId, compileMasses, offsetPolygon, touches } from "./massing
 import { EditableMass, massFingerprint } from "../model/mass-schema";
 import { expandAssemblyPrograms } from "./assembly-program";
 import polygon from "polygon-clipping";
+import { galleryParts } from "./gallery";
 
 type Result = { geometry: Geometry; issues: string[] } | { geometry: null; issues: string[] };
 type Point = Geometry["floor"][number];
+
+function across(a: Point, b: Point, distance: number, lateral: number): Point {
+  const length = segLength(a, b), dx = (b[0] - a[0]) / length, dy = (b[1] - a[1]) / length;
+  return [b[0] + distance * dx - lateral * dy, b[1] + distance * dy + lateral * dx];
+}
+
+function fitsLanding(a: Point, b: Point, width: number, ring: Point[], holes?: Point[][]) {
+  return [0.001, 0.15].every((d) => segmentInsideRing(across(a, b, d, -width / 2), across(a, b, d, width / 2), ring, 1e-6, holes));
+}
+
+function flightOpening(a: Point, b: Point, width: number, rise: number, slab: NonNullable<Geometry["slabs"]>[number]) {
+  const steps = Math.max(3, Math.min(40, Math.round(rise / 0.17)));
+  const tread = segLength(a, b) / steps;
+  const clearSteps = Math.ceil((2.1 + slab.thickness) * steps / rise);
+  if (tread < 0.23 || rise / steps > 0.2 || clearSteps >= steps || slab.holes?.length) return;
+  const half = width / 2 + 0.05, start = -clearSteps * tread - 0.01;
+  const cut = [across(a, b, start, -half), across(a, b, 0.01, -half), across(a, b, 0.01, half), across(a, b, start, half)];
+  if (cut.every((p, i) => segmentInsideRing(p, cut[(i + 1) % 4], slab.outline, 1e-7) &&
+    slab.outline.every((v, j) => distanceToSegment(p, v, slab.outline[(j + 1) % slab.outline.length]) > 0.05 &&
+      distanceToSegment(v, p, cut[(i + 1) % 4]) > 0.05))) return cut;
+}
+
+// Only correct small rounding gaps along the final line of travel. Never translate
+// the whole flight or infer a new direction. Reject corners and multiple possible hosts.
+function landingPoint(a: Point, b: Point, width: number, ring: Point[], holes?: Point[][]): Point | undefined {
+  if (pointInPolygon(a, ring)) return;
+  const forward = across(a, b, 1, 0);
+  const dx = forward[0] - b[0], dy = forward[1] - b[1];
+  const hits: Point[] = [];
+  for (const [i, p] of ring.entries()) {
+    const q = ring[(i + 1) % ring.length];
+    const ex = q[0] - p[0], ey = q[1] - p[1], len = Math.hypot(ex, ey);
+    const cross = dx * ey - dy * ex;
+    if (!len || Math.abs(cross) < len * 0.999999) continue;
+    const gap = ((p[0] - b[0]) * ey - (p[1] - b[1]) * ex) / cross;
+    if (Math.abs(gap) > 0.12 || segLength(a, b) + gap <= 0.01) continue;
+    const end = Math.abs(gap) < 1e-8 ? b : across(a, b, gap, 0);
+    if (distanceToSegment(end, p, q) > 1e-6 || Math.min(segLength(p, end), segLength(q, end)) < width / 2 - 1e-6) continue;
+    if (fitsLanding(a, end, width, ring, holes)) hits.push(end);
+  }
+  return hits.length === 1 ? hits[0] : undefined;
+}
 
 /** Compile one proposed building in dependency order. No mutation or partial model escapes validation. */
 export function compileConstruction(input: ConstructionPlan, sourceCount: number, facts: SpecFact[] = [], program?: SpatialProgram): Result {
@@ -45,8 +88,17 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
   if (references.size !== plan.references.length || plan.references.some(({ source }) => source >= sourceCount)) {
     return fail("The construction plan contains a duplicate or unavailable reference.");
   }
-  if (sourceCount && !plan.references.some(({ role }) => role === "geometry")) {
+  if ((plan.referenceIntent === "reconstruction" || (sourceCount && !plan.referenceIntent)) && !plan.references.some(({ role }) => role === "geometry")) {
     return fail("Identify at least one reference that supports the building geometry.");
+  }
+  for (const feature of plan.referenceFeatures ?? []) {
+    const reference = references.get(feature.source);
+    if (!reference || reference.role === "appearance") {
+      return fail(`Reference feature "${feature.label}" needs an available geometry or detail reference.`);
+    }
+    if (feature.level !== undefined && feature.level >= plan.levels.length) {
+      return fail(`Reference feature "${feature.label}" refers to an unavailable storey.`);
+    }
   }
   const links: NonNullable<Geometry["sourceLinks"]> = [];
   const uncertainty: NonNullable<Geometry["uncertainty"]> = [];
@@ -75,6 +127,14 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     return fail("The proposed storey count conflicts with the confirmed count. Update the request and understand the references again.");
   }
   const confirmedHeight = confirmedStoreyHeight(facts);
+  const uniformHeights = [...new Set(facts.filter((fact) => fact.provenance === "confirmed" &&
+    fact.key === "building.uniform_storey_height" && fact.unit === "m").map(({ value }) => Number(value)))];
+  if (uniformHeights.length > 1 || (uniformHeights.length && confirmedHeight !== undefined && Math.abs(confirmedHeight - uniformHeights[0]) > 0.01)) {
+    return fail("The confirmed ground floor and uniform storey heights conflict.");
+  }
+  if (uniformHeights.length && plan.levels.some(({ height }) => Math.abs(height - uniformHeights[0]) > 1e-6)) {
+    return fail(`Every storey must use the confirmed ${uniformHeights[0]} m floor-to-floor height.`);
+  }
   if (confirmedHeight !== undefined && Math.abs(plan.levels[0].height - confirmedHeight) > 0.01) {
     return fail("The proposed ground-floor height conflicts with the confirmed height. Update the request and understand the references again.");
   }
@@ -98,19 +158,49 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     const ring: Point[] = [];
     for (const [i, edge] of [...perimeter, ...(storey.partitions ?? [])].entries()) {
       const id = `${level.id}-wall-${i + 1}`;
-      const provenance = evidence(id, edge.visibleIn);
-      finish(id, edge.finish);
+      const authored = i < perimeter.length ? perimeter[i] : undefined;
       const wall = { id, a: edge.a, b: edge.b, base: level.base, height: level.height,
-        thickness: edge.thickness, curveOffset: edge.curveOffset, glazed: edge.glazed, levelId: level.id, provenance };
-      walls.push(wall);
-      if (i < perimeter.length) {
+        thickness: edge.thickness, curveOffset: edge.curveOffset, glazed: edge.glazed, levelId: level.id };
+      if (authored) {
         const path = wallPath(wall);
         const segments = path.arc ? Math.max(2, Math.min(Math.floor(128 / perimeter.length), Math.ceil(Math.abs(path.arc.delta) / (Math.PI / 32)))) : 1;
         for (let j = 0; j < segments; j++) ring.push(j === 0 ? wall.a : path.frame(j / segments).point);
       }
+      const windowRun = authored?.windowRun;
+      if (authored?.openEdge) {
+        if (edge.openings?.length || windowRun || edge.glazed) issues.push(`${id} has an open slab edge and cannot also host a wall opening or glazing.`);
+        continue;
+      }
+      const provenance = evidence(id, edge.visibleIn);
+      finish(id, edge.finish);
+      walls.push({ ...wall, provenance });
       const treatment = developed.get(`${index}-${i}`);
-      for (const [j, cut] of (edge.openings ?? []).entries()) {
+      const authoredOpenings = (edge.openings ?? []).map((cut) => ({ ...cut }));
+      if (windowRun) {
+        const { count, spacing, offset, width, height, sill, paneGrid, visibleIn } = windowRun;
+        const length = wallPath(wall).length;
+        const excess = offset + (count - 1) * spacing + width - length;
+        // Shift the proposed run as a unit. Clamping just the last bay changes its pitch.
+        const shift = plan.referenceIntent === "reconstruction" && excess > 1e-8 && excess <= .010000001 && excess <= offset + 1e-9
+          ? Math.min(excess, offset) : 0;
+        if (spacing < width || excess - shift > 1e-8) {
+          issues.push(`The repeated windows on ${id} do not fit its ${length.toFixed(2)} m length. Adjust the pitch, width, count or starting offset.`);
+        } else {
+          if (shift) uncertainty.push({ elementId: id, level: "medium", reason: "Shifted the full window run within 10 mm to preserve bay spacing." });
+          authoredOpenings.push(...Array.from({ length: count }, (_, j) => ({
+            kind: "window" as const, assembly: "glazed" as const, offset: offset - shift + j * spacing, width, height, sill, paneGrid, visibleIn, recess: windowRun.recess,
+          })));
+        }
+      }
+      for (const [j, cut] of authoredOpenings.entries()) {
         const openingId = `${id}-opening-${j + 1}`;
+        // Preserve width, height and sill. Correct only millimetre-scale overrun in a proposed reference.
+        const remaining = wallPath(wall).length - cut.width;
+        if (plan.referenceIntent === "reconstruction" && remaining >= 0 && cut.offset > remaining &&
+            cut.offset - remaining <= 0.01 && cut.offset - remaining > 1e-8) {
+          uncertainty.push({ elementId: openingId, level: "medium", reason: "Aligned opening to the end of its wall within 10 mm." });
+          cut.offset = remaining;
+        }
         if (treatment) {
           const side = sideOf(edge.a, edge.b, outward > 0);
           const after = side !== "front" ? fromPrecedent[side] : undefined;
@@ -119,6 +209,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
         }
         openings.push({ id: openingId, wallId: id, kind: cut.kind, width: cut.width, offset: cut.offset,
           height: cut.height, sill: cut.sill, assembly: cut.assembly, recess: cut.recess, swing: cut.kind === "door" ? cut.swing : undefined,
+          paneGrid: cut.kind === "window" ? cut.paneGrid ?? undefined : undefined,
           levelId: level.id, provenance: treatment ? "proposed" : evidence(openingId, cut.visibleIn) });
         const entrySteps = "entrySteps" in cut ? (cut as { entrySteps?: { rise: number; run: number } }).entrySteps : undefined;
         if (entrySteps) {
@@ -158,6 +249,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       for (const [j, edge] of storey.perimeter.entries()) {
         const id = `${levels[i].id}-wall-${j + 1}`;
         const index = walls.findIndex((wall) => wall.id === id);
+        if (index < 0) continue;
         const wall = walls[index];
         const pieces = composed.exterior(i, wall.a, wall.b,
           wall.provenance === "observed" || Boolean(wall.curveOffset) || composed.joinsLowerWing(i, wall.a, wall.b));
@@ -184,18 +276,68 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     uncertainty.push({ elementId: `mass:${mass.label}`.slice(0, 60), level: mass.visibleIn?.length ? "medium" : "high",
       reason: `${mass.subtract ? "Void" : "Mass"} composed${mass.rationale ? `: ${mass.rationale}` : ""}`.slice(0, 200) });
   }
+  const placed = placeElements(plan, { top, levels, ground: slabs[0].outline, evidence, finish, issues, uncertainty });
+  const forms = [...placed.forms, ...(composed?.forms ?? [])];
+  const supports: NonNullable<Geometry["columns"]> = [];
+  for (const [i, gallery] of (plan.galleries ?? []).entries()) {
+    const parts = galleryParts(gallery, i, levels);
+    if (!parts.forms) return fail(gallery.name + ": " + parts.error);
+    placed.assemblies.push(parts.assembly);
+    for (const item of [...parts.forms, ...parts.columns]) item.provenance = evidence(item.id, gallery.visibleIn);
+    for (const part of parts.forms) finish(part.id, part.role === "rail" ? gallery.railFinish ?? { material: "metal" } : gallery.finish);
+    forms.push(...parts.forms);
+    supports.push(...parts.columns);
+  }
   const stairs = (plan.stairs ?? []).flatMap((stair, index) => {
     const from = levels[stair.from], to = levels[stair.from + 1];
-    if (!from || !to || !stair.path.some((point, i) => i > 0 && segLength(point, stair.path[i - 1]) > 0.01)) {
+    if (!from || !to || stair.path.some((point, i) => i > 0 && segLength(point, stair.path[i - 1]) <= 0.01)) {
       issues.push(`Stair ${stair.name} needs a usable path between two adjacent storeys.`);
       return [];
     }
     const arrival = stair.path[stair.path.length - 1];
-    if (!(slabs[stair.from + 1].holes ?? []).some((hole) => pointInPolygon(arrival, hole))) {
-      issues.push(`Stair ${stair.name} needs an opening in the upper slab at its arrival.`);
-    }
+    const approach = stair.path[stair.path.length - 2];
+    const upper = slabs[stair.from + 1];
     const id = `stair-${index + 1}`;
-    return [{ id, label: stair.name, path: stair.path, width: stair.width, base: from.base, top: to.base,
+    const candidates = forms.flatMap((form) => {
+      if (form.kind !== "extrude" || form.instances?.length || form.clip?.length || form.twist || form.bevel ||
+          (form.taper ?? 1) !== 1 || form.thickness || (form.role !== "balcony" && form.role !== "bridge") ||
+          (stair.landing && form.label !== stair.landing) || Math.abs(formTop(form) - to.base) > 0.001) return [];
+      const end = landingPoint(approach, arrival, stair.width, form.outline, form.holes);
+      return end ? [{ id: form.id, end }] : [];
+    });
+    const onPlate = pointInPolygon(arrival, upper.outline);
+    const inVoid = onPlate && upper.holes?.some((hole) => pointInPolygon(arrival, hole) &&
+      segmentInsideRing(across(approach, arrival, 0, -stair.width / 2), across(approach, arrival, 0, stair.width / 2), hole, 1e-6));
+    const edge = landingPoint(approach, arrival, stair.width, upper.outline, upper.holes);
+    const atEdge = edge && (!candidates.length || stair.landing);
+    const corrected = stair.landing ? candidates[0]?.end : inVoid ? undefined
+      : atEdge ? edge : candidates.length === 1 && !onPlate && !edge ? candidates[0].end : undefined;
+    const path = corrected && corrected !== arrival ? [...stair.path.slice(0, -1), corrected] : stair.path;
+    if (path !== stair.path) uncertainty.push({ elementId: id, level: "medium",
+      reason: `Aligned final flight by ${Math.round(segLength(arrival, corrected!) * 1000)} mm along its axis to the full-width landing.` });
+    if (stair.landing && candidates.length !== 1) {
+      issues.push(`Stair ${stair.name} must meet the edge of the named balcony or bridge "${stair.landing}" at the upper floor datum.`);
+    } else if (!stair.landing && !inVoid && !atEdge) {
+      if (candidates.length === 1 && !onPlate && !edge) {
+        uncertainty.push({ elementId: id, level: "medium", reason: "Arrival meets the unique deck edge at the upper datum: " + candidates[0].id });
+      } else {
+        // Only infer an omitted cut for a straight run on a new, unoccupied, uncomposed plate.
+        // Explicit void inventories (including []) are design constraints.
+        const storey = plan.levels[stair.from + 1];
+        const cut = !composed && !storey.voids && !storey.rooms?.length && !storey.partitions?.length &&
+          stair.path.length === 2 && !candidates.length && !plan.columns?.length && !forms.length &&
+          !plan.levels[stair.from].partitions?.length && !slabs[stair.from].holes?.length &&
+          segmentInsideRing(approach, arrival, slabs[stair.from].outline, 1e-7) &&
+          flightOpening(approach, arrival, stair.width, to.base - from.base, upper);
+        if (cut) {
+          upper.holes = [cut];
+          uncertainty.push({ elementId: id, level: "medium", reason: "Derived the upper opening from flight width, tread rise and a 2.1 m clearance allowance." });
+        } else {
+          issues.push(`Stair ${stair.name} at [${arrival.join(", ")}] needs a clear opening inside the upper slab or one matching balcony or bridge edge at ${to.base} m. End the flight on the deck edge. Do not cut an outside void in the main slab.`);
+        }
+      }
+    }
+    return [{ id, label: stair.name, path, width: stair.width, base: from.base, top: to.base,
       fromLevelId: from.id, toLevelId: to.id, provenance: evidence(id, stair.visibleIn) }];
   });
   const columns = (plan.columns ?? []).flatMap((column, index) => {
@@ -215,15 +357,20 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     return [{ id, label: pergola.name, path: pergola.path, width: pergola.width, height: pergola.height,
       base: level.base, levelId: level.id, provenance: evidence(id, pergola.visibleIn) }];
   });
-  const placed = placeElements(plan, { top, levels, ground: slabs[0].outline, evidence, finish, issues, uncertainty });
-  const forms = [...placed.forms, ...(composed?.forms ?? [])];
   if (plan.roof.kind !== "none" && forms.some((form) => form.role === "roof")) {
     issues.push("Choose one main roof system. Use the parametric roof or the standard roof.");
   }
   const roofEvidence = plan.roof.kind === "none" ? undefined : evidence("roof", plan.roof.visibleIn);
+  const roofOutline = rings.at(-1)!;
+  const roofVoids = plan.roof.voids;
+  if (roofVoids?.length && (plan.roof.kind !== "flat" || roofVoids.some((hole) =>
+    Math.abs(polygonArea(hole)) < 0.01 || isSelfIntersecting(hole) ||
+    hole.some((point) => !pointInPolygon(point, roofOutline)) || roomOverlap(hole, roofOutline) < Math.abs(polygonArea(hole)) - 1e-6))) {
+    issues.push("Roof voids need separate, simple rings wholly inside a flat roof outline.");
+  }
   if (issues.length) return fail(...[...new Set(issues.splice(0))]);
   const flatPlate = composed && plan.roof.kind === "flat" && {
-    id: "roof", spaceId: "roof", label: "Main roof", outline: rings.at(-1)!, role: "roof" as const,
+    id: "roof", spaceId: "roof", label: "Main roof", outline: roofOutline, holes: roofVoids, role: "roof" as const,
     base: top, thickness: plan.levels.at(-1)!.slabThickness, provenance: roofEvidence!,
   };
   const finalSlabs = composed ? composed.plates(slabs, flatPlate || undefined) : slabs;
@@ -264,7 +411,7 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
     side: reference.side, description: reference.note, source: reference.source, provenance: "observed" as const,
   }] : []);
   const parsed = Geometry.safeParse({
-    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs: [...finalSlabs, ...siteAreas], stairs: [...stairs, ...entryStairs], columns, pergolas, forms, facades, elementMaterials,
+    units: "m", floor: slabs[0].outline, walls, openings, furniture: [], levels, slabs: [...finalSlabs, ...siteAreas], stairs: [...stairs, ...entryStairs], columns: [...columns, ...supports], pergolas, forms, facades, elementMaterials,
     ...(rooms.length ? { rooms } : {}),
     ...(placed.assemblies.length ? { assemblies: placed.assemblies } : {}),
     ...(plan.strategy || plan.design ? { design: {
@@ -280,10 +427,16 @@ export function compileConstruction(input: ConstructionPlan, sourceCount: number
       ...plan.design?.facade, provenance: plan.design?.facade ? "inferred" as const : "proposed" as const,
     } } : {}),
     ceiling: false, materials: { ...plan.materials, roof: plan.roof.finish?.color ?? plan.materials.roof },
-    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: rings.at(-1),
+    ...(plan.surfaceMaterials ? { surfaceMaterials: { ...plan.surfaceMaterials,
+      ...(plan.roof.finish ? { roof: plan.roof.finish.material } : {}),
+    } } : {}),
+    ...(plan.sceneSettings ? { sceneSettings: plan.sceneSettings } : {}),
+    roof: { kind: plan.roof.kind, pitchDeg: plan.roof.pitchDeg, slopeAxis: plan.roof.slopeAxis, outline: roofOutline, holes: roofVoids,
       material: plan.roof.finish?.material, drainage: plan.roof.drainage, provenance: roofEvidence },
     ...(composed ? { footprints: composed.footprints } : {}),
-    basis: { kind: "proportional", note: "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
+    basis: { kind: "proportional", note: uniformHeights.length
+      ? `Floor-to-floor heights use the confirmed ${uniformHeights[0]} m datum. Other dimensions and unseen geometry are estimates.`
+      : "Concept model. Visible features are linked to references; unmeasured positions, dimensions and unseen geometry are estimates." },
     ...(plan.programs ? { programs: plan.programs } : {}),
     sourceLinks: links, uncertainty,
   });
@@ -671,14 +824,18 @@ function placeElements(plan: ConstructionPlan, context: Placement) {
         if (form.subtractOutlines?.length) {
           const diff = polygon.difference([shifted, ...holes], ...form.subtractOutlines.map((ring) => [polygonArea(ring) < 0 ? [...ring].reverse() : ring]));
           if (!diff.length) { issues.push(`${form.displayLabel}: boolean subtraction removed the entire profile.`); continue; }
+          if (diff.length !== 1) { issues.push(`${form.displayLabel}: subtraction splits the outline. Model the separate parts as individual extrusions.`); continue; }
           const [outer, ...inner] = diff[0];
           outline = outer.slice(0, -1);
           holes = inner.map((ring) => ring.slice(0, -1));
         }
         extrudeFields = { outline, ...(holes.length ? { holes } : {}) };
       }
+      const loft = form.kind === "loft" ? resolveLoftProfiles(form) : undefined;
+      if (loft?.error) { issues.push(`${form.displayLabel}: ${loft.error}`); continue; }
       const parsed = Form.safeParse({
-        ...form, ...extrudeFields, label: form.displayLabel, base: datum.base, provenance: context.evidence(id, form.visibleIn),
+        ...form, ...extrudeFields, ...(loft ? { profiles: loft.profiles } : {}),
+        label: form.displayLabel, base: datum.base, provenance: context.evidence(id, form.visibleIn),
         ...(form.level !== undefined && context.levels[form.level] && Math.abs(datum.base - context.levels[form.level].base) < 1e-6
           ? { levelId: context.levels[form.level].id } : {}),
         ...(datum.restsOn ? { restsOn: datum.restsOn } : {}),

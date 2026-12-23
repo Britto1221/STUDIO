@@ -15,6 +15,23 @@ const input = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Gemini SDK adapter", () => {
+  it("discards even parseable calls on MAX_TOKENS and never applies a repeated operation id", async () => {
+    const call = { functionCall: { id:"one", name:"stage", args:{label:"Façade"} } };
+    const response = (finishReason:string, parts:object[])=>Response.json({candidates:[{finishReason,content:{role:"model",parts}}]});
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(response("MAX_TOKENS",[call]))
+      .mockResolvedValueOnce(response("STOP",[call,call]))
+      .mockResolvedValueOnce(response("STOP",[{text:"Étage"}]));
+    vi.stubGlobal("fetch",fetch);
+    const onToolCall=vi.fn(()=>({ok:true}));
+    const result=await generateWithTools({...input,declarations:[],onToolCall,runProviderCall:(_turn,send)=>send(),
+      recoverStage:reason=>reason==="truncated"?"Resume the batch":undefined});
+    expect(onToolCall).toHaveBeenCalledTimes(1);
+    expect(onToolCall).toHaveBeenCalledWith("stage",{label:"Façade"});
+    expect(result.summary).toBe("Étage");
+    expect(String(fetch.mock.calls[1][1]?.body)).not.toContain("Façade");
+    expect(String(fetch.mock.calls[2][1]?.body)).toContain("Duplicate operation ID");
+  });
   it("returns real compile and correction inspection feedback to the next accounted provider turn", async () => {
     const plan = benchmarks[0].plan;
     const reply = (...parts: object[]) => Response.json({
@@ -234,5 +251,37 @@ describe("Gemini SDK adapter", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("retains initial and intermediate visual review parts cleanly without duplicating or dropping images", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(Response.json({
+        candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "step_one", args: {} } }] }, finishReason: "STOP" }],
+      }))
+      .mockResolvedValueOnce(Response.json({
+        candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "step_two", args: {} } }] }, finishReason: "STOP" }],
+      }))
+      .mockResolvedValueOnce(Response.json({
+        candidates: [{ content: { role: "model", parts: [{ text: "Critique finished." }] }, finishReason: "STOP" }],
+      }));
+    vi.stubGlobal("fetch", fetch);
+    const reviewQueue = [
+      [{ text: "Checkpoint 1" }, { inlineData: { mimeType: "image/png", data: "IMG1" } }],
+      [],
+    ];
+    const result = await generateWithTools({
+      ...input,
+      maxTurns: 4,
+      declarations: [],
+      initialReviewParts: [{ text: "Initial look" }, { inlineData: { mimeType: "image/png", data: "IMG0" } }],
+      reviewParts: () => reviewQueue.shift() ?? [],
+      onToolCall: () => ({ ok: true }),
+      runProviderCall: (_turn, send) => send(),
+    });
+    expect(result.summary).toBe("Critique finished.");
+    const turn2Contents = JSON.parse(String(fetch.mock.calls[2][1]?.body)).contents as { role: string; parts: { text?: string; inlineData?: { data: string } }[] }[];
+    const allImages = turn2Contents.flatMap((c) => c.parts.flatMap((p) => (p.inlineData ? [p.inlineData.data] : [])));
+    // Initial attachment AAAA + IMG0 + IMG1 — each present exactly once across history.
+    expect(allImages).toEqual(["AAAA", "IMG0", "IMG1"]);
   });
 });

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { MeshBVH } from "three-mesh-bvh";
-import { stillRenderDimensions, stillRenderFrameBudget, type StillRenderLighting, type StillRenderProgress, type StillRenderSamples } from "@/lib/geometry/still-render";
+import { stillRenderDimensions, stillRenderFrameBudget, type StillRenderLighting, type StillRenderProgress, type StillRenderSamples, type StillRenderSize } from "@/lib/geometry/still-render";
 import { decodeHdrEnvironment, ENVIRONMENT_INTENSITY, loadBundledEnvironment, MAX_HDR_BYTES } from "@/lib/geometry/hdr-environment";
 import { cloneStillPbr, pruneStillScene } from "@/lib/geometry/still-scene";
 
@@ -11,7 +11,9 @@ type StillRenderInput = {
   width: number;
   height: number;
   samples: StillRenderSamples;
+  size?: StillRenderSize;
   lighting: StillRenderLighting;
+  modelExposure?: number;
   hdri?: File;
   denoise?: boolean;
   coarsePointer: boolean;
@@ -140,10 +142,12 @@ function cloneRenderScene(source: THREE.Scene, lighting: StillRenderLighting, hd
   // viewer's strength), so the path-traced still matches the preview. The painted sky is the last fallback.
   const environment = hdri ?? bundled ?? createSky();
   scene.environment = environment;
-  scene.background = new THREE.Color("#f4f2eb");
-  scene.environmentIntensity = !hdri && bundled
-    ? ENVIRONMENT_INTENSITY.realistic * (lighting === "overcast" ? 2.4 : lighting === "interior" ? 1.2 : 1)
-    : lighting === "overcast" ? 1.35 : lighting === "interior" ? 0.55 : 0.85;
+  if (lighting !== "model" || !(scene.background instanceof THREE.Color)) scene.background = new THREE.Color("#f4f2eb");
+  scene.environmentIntensity = lighting === "model" && !hdri && source.environment
+    ? source.environmentIntensity
+    : !hdri && bundled
+      ? ENVIRONMENT_INTENSITY.realistic * (lighting === "overcast" ? 2.4 : lighting === "interior" ? 1.2 : lighting === "daylight" ? 1.28 : 1)
+      : lighting === "overcast" ? 1.35 : lighting === "interior" ? 0.55 : 0.85;
 
   pruneStillScene(scene);
   let hasInteriorLight = false;
@@ -157,11 +161,16 @@ function cloneRenderScene(source: THREE.Scene, lighting: StillRenderLighting, hd
         node.intensity *= 0.28;
         node.color.set("#f7f5ed");
       } else if (lighting === "interior") node.intensity *= 0.12;
+      else if (lighting === "daylight") {
+        // The HDR environment already contributes diffuse skylight. Avoid a second hard fill shadow.
+        node.intensity *= node.name === "sky-fill" ? 0.12 : 0.83;
+        node.color.lerp(new THREE.Color("#fffaf2"), 0.55);
+      }
     }
     if (node instanceof THREE.PointLight || node instanceof THREE.SpotLight) {
       if (node instanceof THREE.SpotLight) node.target.updateMatrixWorld(true);
       hasInteriorLight ||= node.visible && node.intensity > 0;
-      node.intensity *= lighting === "interior" ? 1.8 : lighting === "daylight" ? 0.45 : 0.65;
+      if (lighting !== "model") node.intensity *= lighting === "interior" ? 1.8 : lighting === "daylight" ? 0.45 : 0.65;
     }
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -349,6 +358,7 @@ export async function renderStillOnDevice(input: StillRenderInput) {
       width: input.width,
       height: input.height,
       samples: input.samples,
+      size: input.size,
       coarsePointer: input.coarsePointer,
       memoryGb: input.memoryGb,
       maxTextureDimension: adapter.limits?.maxTextureDimension2D,
@@ -369,7 +379,7 @@ export async function renderStillOnDevice(input: StillRenderInput) {
     renderer = new webgpu.WebGPURenderer({ canvas, device, antialias: false, trackTimestamp });
     renderer.setPixelRatio(1);
     renderer.toneMapping = webgpu.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    renderer.toneMappingExposure = input.lighting === "model" ? input.modelExposure ?? 1 : 1;
     renderer.outputColorSpace = webgpu.SRGBColorSpace;
     let reportLost: (error: Error) => void = () => {};
     const deviceLost = new Promise<never>((_, reject) => { reportLost = reject; });

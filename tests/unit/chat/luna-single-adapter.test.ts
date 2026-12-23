@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
-import { LUNA_SINGLE, openLunaSingleAdapter } from "../../eval/support/luna-single-adapter";
+import { LUNA_SINGLE, openLunaSingleAdapter, openStudioComparisonArm, STUDIO_COMPARISON } from "../../eval/support/luna-single-adapter";
+import { assertComparisonLiveApproved, comparisonPreflightSummary, scoreComparisonOutcome } from "../../eval/support/comparison-harness";
+import { lunaInput } from "../../eval/support/luna-wire";
 import { runLunaStudioTurn } from "../../eval/support/luna-single-workflow";
 
 const auth = vi.hoisted(() => ({ database: null as SupabaseClient | null, id: "" }));
@@ -12,6 +14,35 @@ const body = { contents: [{ role: "user", parts: [{ text: "Plan a weather observ
 const measured = { input_tokens: 10, output_tokens: 5, output_tokens_details: { reasoning_tokens: 2 } };
 const count = (input_tokens = 100) => Response.json({ input_tokens });
 const output = (usage: unknown, items: object[] = []) => Response.json({ status: "completed", model: LUNA_SINGLE.model, service_tier: "default", output: items, usage });
+
+it.each(["luna", "sol"] as const)("reserves the full %s comparison cost before dispatch and stops at its phase and run limits", async (arm) => {
+  const directory = mkdtempSync(join(tmpdir(), "studio-model-comparison-"));
+  const profile = STUDIO_COMPARISON[arm];
+  const attemptsCost = 16_000 * profile.inputRate + 4096 * profile.outputRate;
+  const send = vi.fn<Parameters<typeof openLunaSingleAdapter>[1]>(async (path, request) => {
+    expect(request).toMatchObject({ model: profile.model });
+    if (path) return count(16_000);
+    const journal = JSON.parse(readFileSync(join(directory, `comparison-${arm}-budget.json`), "utf8"));
+    expect(journal.attempts.at(-1)).toMatchObject({ input: 16_000 });
+    expect(journal.attempts.length * attemptsCost).toBeLessThan(profile.ceiling);
+    expect(request).toMatchObject({ max_output_tokens: 4096, service_tier: "default", store: false });
+    return Response.json({ status: "completed", model: profile.model, service_tier: "default", output: [] });
+  });
+  let adapter = openStudioComparisonArm(directory, send, arm, "planning");
+  try {
+    for (const [phase, paid] of [["planning", 3], ["envelope", 3], ["site", 2]] as const) {
+      adapter.close();
+      adapter = openStudioComparisonArm(directory, send, arm, phase);
+      for (let i = 0; i < paid; i++) expect((await adapter.generate(body)).status).toBe(200);
+      expect((await adapter.generate(body)).status).toBe(429);
+    }
+    expect(adapter.status()).toMatchObject({ checks: 8, calls: 8, reservedNanodollars: arm === "luna" ? 35_686_400 : 1_064_448_000 });
+    expect(send).toHaveBeenCalledTimes(16);
+  } finally {
+    adapter.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 it("retains an incomplete response reservation and preserves capacity for a later phase", async () => {
   const directory = mkdtempSync(join(tmpdir(), "studio-luna-continuation-"));
@@ -159,3 +190,37 @@ it("persists a staged programme after provider interruption and resumes it acros
     rmSync(directory, { recursive: true, force: true });
   }
 }, 120_000);
+
+it("prints effective comparison limits and blocks live dispatch without STUDIO_COMPARISON_LIVE=1", () => {
+  const preflight = comparisonPreflightSummary(["luna", "sol"], {});
+  expect(preflight.liveEnabled).toBe(false);
+  expect(preflight.combinedCeilingUsd).toBe(1.12);
+  expect(preflight.summary).toContain("gpt-6-luna");
+  expect(preflight.summary).toContain("gpt-6.2-sol");
+  expect(() => assertComparisonLiveApproved({})).toThrow(/STUDIO_COMPARISON_LIVE=1/);
+
+  const wired = lunaInput({
+    systemInstruction: { parts: [{ text: "Studio" }] },
+    contents: [{
+      role: "user",
+      parts: [
+        { text: "Studio model visual checkpoint 1: perspective" },
+        { inlineData: { mimeType: "image/png", data: "AAAA" } },
+      ],
+    }],
+  }, STUDIO_COMPARISON.luna.model);
+  expect(wired.input).toEqual([{
+    role: "user",
+    content: [
+      { type: "input_text", text: "Studio model visual checkpoint 1: perspective" },
+      { type: "input_image", image_url: "data:image/png;base64,AAAA", detail: "auto" },
+    ],
+  }]);
+
+  const score = scoreComparisonOutcome({
+    arm: "sol",
+    geometry: null,
+    toolCalls: [{ name: "compose_architectural_assembly", ok: true }, { name: "apply_architectural_operation", ok: false }],
+  });
+  expect(score).toMatchObject({ arm: "sol", toolCalls: 2, rejectedToolCalls: 1, toolSuccessRate: 0.5 });
+});

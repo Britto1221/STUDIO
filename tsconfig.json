@@ -30,5 +30,16 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", ".next-synthetic", "test-results"]
+  "exclude": [
+    "node_modules",
+    ".next-synthetic",
+    "test-results",
+    "studio-pascal",
+    ".worktrees",
+    ".tools",
+    "studio-autonomy-benchmark",
+    "studio-quality-benchmark",
+    "studio-repair-experiments",
+    "studio-production-benchmark"
+  ]
 }

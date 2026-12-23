@@ -1,3 +1,5 @@
+import { signedUrl } from "@/lib/storage";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { boardCss } from "./board";
 import html2canvas from "html2canvas";
 import { sheetDimensions, type SheetOrientation, type SheetSize } from "./model";
@@ -25,7 +27,14 @@ export async function sheetImage(board: HTMLElement, size: SheetSize, orientatio
         image.src = canvas.toDataURL("image/png");
         return;
       }
-      const response = await fetch(image.src);
+      let response = await fetch(image.src);
+      if (!response.ok) {
+        const match = image.src.match(/\/storage\/v1\/object\/sign\/studio\/([^?]+)/);
+        if (match) {
+          const fresh = await signedUrl(supabaseBrowser(), decodeURIComponent(match[1]));
+          if (fresh) response = await fetch(fresh);
+        }
+      }
       if (!response.ok) throw new Error("Image unavailable");
       const blob = await response.blob();
       image.src = await new Promise<string>((resolve, reject) => {

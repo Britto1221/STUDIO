@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowUp, Box, Calculator, Camera, FileText, Image as ImageIcon, Layers, Palette, Plus, ShieldCheck, Square, X } from "lucide-react";
 import type { ChatAttachment } from "@/lib/chat/schema";
 import { checkFile } from "@/lib/security/file-signature";
@@ -40,6 +40,7 @@ export function ChatComposer({
   toolPreference,
   onToolPreferenceChange,
   activeModelTitle,
+  openingSavedChat = false,
   sending,
   onSend,
   onStop,
@@ -47,10 +48,11 @@ export function ChatComposer({
   value: string;
   onChange: (value: string) => void;
   attachments: ChatAttachment[];
-  onAttachmentsChange: (next: ChatAttachment[]) => void;
+  onAttachmentsChange: Dispatch<SetStateAction<ChatAttachment[]>>;
   toolPreference?: string;
   onToolPreferenceChange: (tool?: string) => void;
   activeModelTitle?: string;
+  openingSavedChat?: boolean;
   sending: boolean;
   onSend: () => void;
   onStop: () => void;
@@ -59,6 +61,9 @@ export function ChatComposer({
   const [dragging, setDragging] = useState(false);
   const [attachmentError, setAttachmentError] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const sheetRef = useRef<HTMLDialogElement>(null);
+  const readingFiles = useRef(false);
+  const [reading, setReading] = useState(false);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -71,7 +76,10 @@ export function ChatComposer({
   }, [value]);
 
   async function handleFiles(fileList: FileList | null) {
-    if (!fileList?.length) return;
+    if (!fileList?.length || readingFiles.current || openingSavedChat) return;
+    readingFiles.current = true;
+    setReading(true);
+    sheetRef.current?.close();
     const added: ChatAttachment[] = [];
     const errors: string[] = [];
     const files = Array.from(fileList);
@@ -90,14 +98,20 @@ export function ChatComposer({
         added.push(attachment);
       } catch { errors.push(`${file.name}: could not read the image.`); }
     }
-    if (added.length) onAttachmentsChange([...attachments, ...added]);
+    if (added.length) onAttachmentsChange((current) => [...current, ...added].slice(0, 4));
     setAttachmentError(errors.join(" "));
-    setSheetOpen(false);
+    setReading(false);
+    readingFiles.current = false;
+  }
+
+  function handleFileInput(input: HTMLInputElement) {
+    void handleFiles(input.files);
+    input.value = "";
   }
 
   return (
     <div
-      className="sticky bottom-0 z-20 mx-auto w-full max-w-3xl bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5"
+      className="mx-auto w-full max-w-3xl shrink-0 bg-canvas px-3 pt-2 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:pb-5"
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -109,24 +123,19 @@ export function ChatComposer({
         void handleFiles(e.dataTransfer.files);
       }}
     >
-      {/* Mobile Bottom Sheet / Desktop Popover for + attachments & tools */}
-      {sheetOpen ? (
-        <>
-          <div
-            className="fixed inset-0 z-30 bg-black/25 backdrop-blur-[1px]"
-            onClick={() => setSheetOpen(false)}
-            aria-hidden="true"
-          />
-          <div
-            role="dialog"
+          <dialog
+            ref={sheetRef}
+            id="studio-composer-tools"
             aria-label="Attachments and architectural tools"
-            className="fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border border-line bg-raised p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:absolute sm:inset-x-4 sm:bottom-full sm:mb-2 sm:rounded-2xl"
+            onClose={() => setSheetOpen(false)}
+            onClick={(event) => { if (event.target === event.currentTarget) sheetRef.current?.close(); }}
+            className="fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-2rem)] w-full max-w-none overflow-auto rounded-t-xl border border-line bg-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink backdrop:bg-black/30 sm:inset-0 sm:m-auto sm:max-w-lg sm:rounded-xl"
           >
             <div className="mb-3 flex items-center justify-between">
               <span className="font-display text-[16px] font-medium text-ink">Attach or pick a tool</span>
               <button
                 type="button"
-                onClick={() => setSheetOpen(false)}
+                onClick={() => sheetRef.current?.close()}
                 className="flex size-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface"
                 aria-label="Close attachment menu"
               >
@@ -172,7 +181,7 @@ export function ChatComposer({
                     type="button"
                     onClick={() => {
                       onToolPreferenceChange(active ? undefined : t.id);
-                      setSheetOpen(false);
+                      sheetRef.current?.close();
                     }}
                     className={cn(
                       "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-[12px] transition-colors",
@@ -185,9 +194,7 @@ export function ChatComposer({
                 );
               })}
             </div>
-          </div>
-        </>
-      ) : null}
+          </dialog>
 
       <input
         ref={cameraInputRef}
@@ -195,34 +202,35 @@ export function ChatComposer({
         accept="image/*"
         capture="environment"
         className="hidden"
-        onChange={(e) => void handleFiles(e.target.files)}
+        onChange={(e) => handleFileInput(e.currentTarget)}
       />
       <input
         ref={photoInputRef}
+        aria-label="Reference photos"
         type="file"
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp"
         multiple
         className="hidden"
-        onChange={(e) => void handleFiles(e.target.files)}
+        onChange={(e) => handleFileInput(e.currentTarget)}
       />
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.txt,.md,.json,image/*"
+        accept="image/png,image/jpeg,image/webp"
         multiple
         className="hidden"
-        onChange={(e) => void handleFiles(e.target.files)}
+        onChange={(e) => handleFileInput(e.currentTarget)}
       />
 
       <div
         className={cn(
-          "rounded-[24px] border bg-raised px-3 py-2 shadow-[0_4px_18px_rgba(53,50,46,0.06)] transition-colors",
-          dragging ? "border-accent bg-matcha/30" : "border-line focus-within:border-line-strong",
+          "rounded-xl border bg-raised p-2 transition-colors",
+          dragging ? "border-accent bg-matcha/30" : "border-line-strong focus-within:border-accent",
         )}
       >
         {attachmentError ? <p role="alert" className="mb-2 px-1 text-sm text-danger">{attachmentError}</p> : null}
         {(attachments.length > 0 || toolPreference || activeModelTitle) ? (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5 px-1">
+          <div className="mb-2 flex max-h-[min(8rem,24dvh)] flex-wrap items-center gap-1.5 overflow-y-auto px-1">
             {activeModelTitle ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-matcha/70 px-2.5 py-0.5 text-[11px] font-medium text-ink">
                 <Box className="size-3" />
@@ -246,14 +254,14 @@ export function ChatComposer({
               >
                 {att.dataUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={att.dataUrl} alt="" className="size-8 rounded object-cover" />
+                  <img src={att.dataUrl} alt="" className="size-8 rounded object-contain" />
                 ) : null}
                 <span className="max-w-[140px] truncate">{att.name}</span>
                 <button
                   type="button"
-                  onClick={() => onAttachmentsChange(attachments.filter((a) => a.id !== att.id))}
+                  onClick={() => onAttachmentsChange((current) => current.filter((a) => a.id !== att.id))}
                   aria-label={`Remove ${att.name}`}
-                  className="text-ink-muted hover:text-ink"
+                  className="flex size-8 items-center justify-center text-ink-muted hover:text-ink"
                 >
                   <X className="size-3" />
                 </button>
@@ -265,9 +273,12 @@ export function ChatComposer({
         <div className="flex items-end gap-2">
           <button
             type="button"
-            onClick={() => setSheetOpen((v) => !v)}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink hover:bg-surface/80"
+            onClick={() => { sheetRef.current?.showModal(); setSheetOpen(true); }}
+            disabled={reading || openingSavedChat}
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-surface disabled:opacity-50"
             aria-label="Open attachments and tools"
+            aria-controls="studio-composer-tools"
+            aria-haspopup="dialog"
             aria-expanded={sheetOpen}
           >
             <Plus className="size-5" />
@@ -276,6 +287,7 @@ export function ChatComposer({
           <textarea
             ref={textareaRef}
             rows={1}
+            maxLength={8000}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onPaste={(e) => {
@@ -286,14 +298,15 @@ export function ChatComposer({
               }
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229
+                && !window.matchMedia?.("(pointer: coarse)").matches) {
                 e.preventDefault();
-                if (!sending && value.trim()) onSend();
+                if (!sending && !openingSavedChat && !readingFiles.current && value.trim()) onSend();
               }
             }}
-            placeholder="Ask me anything..."
+            placeholder="Message Studio"
             aria-label="Message Studio"
-            className="max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2 text-[15px] leading-snug text-ink placeholder:text-ink-faint focus:outline-none"
+            className="max-h-[min(10rem,28dvh)] min-h-11 min-w-0 flex-1 resize-none rounded-md bg-transparent px-1 py-2.5 text-base leading-snug text-ink placeholder:text-ink-faint"
           />
 
           {sending ? (
@@ -301,7 +314,7 @@ export function ChatComposer({
               type="button"
               onClick={onStop}
               aria-label="Stop response"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-clay-soft text-ink hover:opacity-90"
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-strawberry text-ink hover:opacity-90"
             >
               <Square className="size-4 fill-current" />
             </button>
@@ -309,9 +322,9 @@ export function ChatComposer({
             <button
               type="button"
               onClick={onSend}
-              disabled={!value.trim()}
+              disabled={!value.trim() || reading || openingSavedChat}
               aria-label="Send message"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition-opacity disabled:opacity-35"
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-ink transition-opacity disabled:opacity-40"
             >
               <ArrowUp className="size-5" />
             </button>

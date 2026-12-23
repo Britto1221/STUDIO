@@ -37,11 +37,30 @@ export type InspectionFinding = {
   fix?: ModelOperation[];
 };
 
+export type DesignQualityReport = {
+  intentionalSimplicity: boolean;
+  massingHierarchy: "articulated" | "single-volume";
+  facadeDepth: "developed" | "restrained" | "flat";
+  entranceComposition: "articulated" | "basic" | "missing";
+  roofArticulation: "articulated" | "flat-slab" | "missing";
+  siteAndLandscape: "integrated" | "minimal";
+  materialTransitions: "layered" | "uniform";
+  vectorReadiness: "clear" | "sparse";
+  critique: {
+    category: InspectionCategory;
+    severity: "error" | "issue" | "note";
+    message: string;
+    elementIds: string[];
+  }[];
+};
+
 export type InspectionReport = {
   ok: boolean;
   spatial?: ReturnType<typeof evaluateSpatialFulfillment>;
   findings: InspectionFinding[];
   counts: { error: number; issue: number; note: number };
+  technicalDefectCount: number;
+  designQuality: DesignQualityReport;
   dimensions: {
     width: number;
     depth: number;
@@ -438,6 +457,10 @@ export function inspectModel(
   const allPts = [
     ...model.floor,
     ...model.walls.flatMap((w) => [w.a, w.b]),
+    ...(model.slabs ?? []).flatMap((s) => s.outline),
+    ...(model.columns ?? []).map((c) => c.at),
+    ...(model.stairs ?? []).flatMap((s) => s.path),
+    ...(model.pergolas ?? []).flatMap((p) => p.path),
     ...formBoxes.flatMap(({ box }) => [[box.minX, box.minY] as [number, number], [box.maxX, box.maxY] as [number, number]]),
   ];
   const minX = allPts.length ? Math.min(...allPts.map((p) => p[0])) : 0;
@@ -457,11 +480,50 @@ export function inspectModel(
     note: findings.filter((f) => f.severity === "note").length,
   };
 
+  // Architectural design-quality evaluation kept cleanly distinct from technical geometry defects.
+  const intentionalSimplicity = /\b(?:minimal|monolithic|austere|restrained|pure|simple)\b/i.test(model.design?.intent ?? "");
+  const storeyCount = model.levels?.length ?? 1;
+  const occupiedSlabs = (model.slabs ?? []).filter((s) => !s.role);
+  const hasCourtyardOrVoids = occupiedSlabs.some((s) => (s.holes?.length ?? 0) > 0) || (model.editableMasses?.length ?? 0) > 1;
+  const hasFacadeArticulation = Boolean(
+    model.facade?.reveal || model.facade?.fins || (model.facade?.cornice && model.facade.cornice !== "none") ||
+    model.walls.some((w) => w.facade && (w.facade.reveal || w.facade.fins || (w.facade.cornice && w.facade.cornice !== "none"))) ||
+    forms.some((f) => f.role === "screen" || f.role === "truss" || f.role === "arcade" || f.role === "colonnade"),
+  );
+  const hasEntranceSequence = model.openings.some((o) => o.kind !== "window" && o.sill < 0.1)
+    && (forms.some((f) => f.role === "canopy" || f.role === "colonnade") || (model.assemblies ?? []).some((a) => a.role === "circulation"));
+  const hasArticulatedRoof = model.roof.kind !== "flat" || forms.some((f) => isRoofReplacement(f) || f.role === "dome" || f.role === "shell" || f.role === "vault" || f.role === "roof");
+  const distinctMaterials = new Set([
+    model.materials.walls,
+    model.materials.roof,
+    ...(model.elementMaterials ?? []).map((m) => m.material),
+  ]).size;
+  const hasSiteContext = (model.slabs ?? []).some((s) => s.role === "site") || forms.some((f) => f.role === "landscape") || (model.pergolas?.length ?? 0) > 0;
+  const technicalDefectCount = findings.filter((f) =>
+    f.severity === "error" || (f.severity === "issue" && ["unintended-intersection", "unintended-repetition", "opening-host", "blocked-circulation", "inconsistent-levels", "roof-relationship"].includes(f.category)),
+  ).length;
+  const designCritique = findings
+    .filter((f) => !["unintended-intersection", "unintended-repetition", "opening-host", "blocked-circulation", "inconsistent-levels"].includes(f.category))
+    .slice(0, 6)
+    .map(({ category, severity, message, elementIds }) => ({ category, severity, message, elementIds }));
+
   return {
     ok: counts.error === 0,
     ...(spatial ? { spatial } : {}),
     findings,
     counts,
+    technicalDefectCount,
+    designQuality: {
+      intentionalSimplicity,
+      massingHierarchy: hasCourtyardOrVoids || storeyCount > 1 || forms.length >= 4 ? "articulated" : "single-volume",
+      facadeDepth: hasFacadeArticulation ? "developed" : intentionalSimplicity ? "restrained" : "flat",
+      entranceComposition: hasEntranceSequence ? "articulated" : model.openings.some((o) => o.kind !== "window") ? "basic" : "missing",
+      roofArticulation: hasArticulatedRoof ? "articulated" : hasRoofSlab || model.roof.kind === "flat" ? "flat-slab" : "missing",
+      siteAndLandscape: hasSiteContext ? "integrated" : "minimal",
+      materialTransitions: distinctMaterials >= 3 ? "layered" : "uniform",
+      vectorReadiness: model.walls.length >= 4 && model.openings.length >= 2 ? "clear" : "sparse",
+      critique: designCritique,
+    },
     dimensions: {
       width: Number((maxX - minX).toFixed(2)),
       depth: Number((maxY - minY).toFixed(2)),

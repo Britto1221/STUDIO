@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { EmptyState, Notice, PageHeader, Panel, PanelHeader } from "@/components/ui/misc";
 import { fmt, type CalcResult, type Value } from "@/lib/calc/types";
-import { DIMS, UNIT_LABEL } from "@/lib/calc/units";
+import { DIMS, formatImperialOutput, UNIT_LABEL } from "@/lib/calc/units";
 import { saveCalculation, setCalculatorFavourite } from "./actions";
 import { currentFields, fieldInitial, fieldUnit, FORMS, runCalculator, type Field as Spec, type Fields, type UnitSystem } from "./forms";
 import type { CalculatorMeta } from "./registry";
@@ -55,12 +55,23 @@ function CalculatorField({ field, stored, system, onChange, error }: {
   );
 }
 
-function resultText(item: Value, precision: string) {
+const METRIC_REFERENCE_ONLY_SLUGS = new Set(["length", "area-units", "volume-units", "sheet-size", "print-resolution", "cad-units"]);
+
+function formatNum(value: number, precision: string, fallbackDp = 3) {
+  return precision === "auto"
+    ? fmt(value, Number.isInteger(value) ? 0 : fallbackDp)
+    : value.toLocaleString("en-GB", { maximumFractionDigits: Number(precision) });
+}
+
+function resultText(item: Value, precision: string, showImperial = false) {
   if (typeof item.value === "string") return item.value;
-  const display = precision === "auto"
-    ? fmt(item.value, item.precision ?? (Number.isInteger(item.value) ? 0 : 3))
-    : item.value.toLocaleString("en-GB", { maximumFractionDigits: Number(precision) });
-  return `${display}${item.unit ? ` ${item.unit}` : ""}`;
+  const display = formatNum(item.value, precision, item.precision ?? 3);
+  const metricText = `${display}${item.unit ? ` ${item.unit}` : ""}`;
+  if (showImperial && !/\((?:ft³|in)\)$/i.test(item.label)) {
+    const converted = formatImperialOutput(item.value, item.unit, (n) => formatNum(n, precision, 2), metricText);
+    if (converted) return converted;
+  }
+  return metricText;
 }
 
 export function Workbench({ calculator, system: preferredSystem, favourite, projects, initial, projectId }: {
@@ -93,6 +104,7 @@ export function Workbench({ calculator, system: preferredSystem, favourite, proj
   const fields = currentFields(config, stored, system);
   const result = outcome?.ok ? outcome.result : undefined;
   const invalid = outcome && !outcome.ok ? outcome : undefined;
+  const showImperialOutputs = system === "imperial" && !METRIC_REFERENCE_ONLY_SLUGS.has(calculator.slug);
 
   function change(key: string, value: string) {
     setStored((previous) => ({ ...previous, [key]: value }));
@@ -135,7 +147,7 @@ export function Workbench({ calculator, system: preferredSystem, favourite, proj
           return data;
         }));
         const response = await saveCalculation({ calculator: calculator.slug, label, inputs: { ...inputs, unitSystem: system },
-          projectId: selected, entryId: saved && !saved.projectId ? saved.id : undefined });
+          projectId: selected, entryId: saved?.id });
         if (!response.ok) return setSaveError(response.error);
         setSaved({ id: response.id, projectId: selected });
         setMessage(attach ? "Calculation attached to project and saved in history." : "Calculation saved to history.");
@@ -157,7 +169,7 @@ export function Workbench({ calculator, system: preferredSystem, favourite, proj
 
   async function copy() {
     if (!result) return;
-    const values = result.values.map((item) => `${item.label}: ${resultText(item, precision)}`);
+    const values = result.values.map((item) => `${item.label}: ${resultText(item, precision, showImperialOutputs)}`);
     try {
       await navigator.clipboard.writeText([calculator.name, ...values].join("\n"));
       toast.success("Results copied to clipboard.");
@@ -219,13 +231,18 @@ export function Workbench({ calculator, system: preferredSystem, favourite, proj
               <dl className="divide-y divide-line">
                 {result.values.map((item, index) => <div key={`${item.label}-${index}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-2.5 first:bg-accent-soft">
                   <dt className="min-w-0 break-words text-sm text-ink-muted">{item.label}</dt>
-                  <dd className={`num max-w-full break-words font-semibold ${index === 0 ? "text-xl text-accent" : "text-sm text-ink"}`}>{resultText(item, precision)}</dd>
+                  <dd className={`num max-w-full break-words font-semibold ${index === 0 ? "text-xl text-accent" : "text-sm text-ink"}`}>{resultText(item, precision, showImperialOutputs)}</dd>
                 </div>)}
               </dl>
               {/* Only fresh markup from the calculator SVG builder is rendered. */}
-              {result.diagram ? <div className="drafting-grid flex justify-center overflow-hidden border-y border-line bg-canvas px-2 text-ink" dangerouslySetInnerHTML={{ __html: result.diagram }} /> : null}
+              {result.diagram ? (
+                <div className="border-y border-line bg-canvas">
+                  <div className="drafting-grid flex justify-center overflow-hidden px-2 text-ink" dangerouslySetInnerHTML={{ __html: result.diagram }} />
+                  {showImperialOutputs ? <p className="border-t border-line/70 px-4 py-1.5 text-center text-xs text-ink-muted">Diagram dimensions shown in Metric SI base units; converted imperial outputs appear above.</p> : null}
+                </div>
+              ) : null}
               <div className="space-y-3 px-4 py-4">
-                <h3 className="text-sm font-semibold">Calculation steps</h3>
+                <h3 className="text-sm font-semibold">{showImperialOutputs ? "Calculation steps (Metric SI base)" : "Calculation steps"}</h3>
                 <ol className="ml-5 list-decimal space-y-2 text-sm leading-relaxed text-ink-muted">
                   {result.steps.map((step) => <li key={step} className="break-words pl-1">{step}</li>)}
                 </ol>

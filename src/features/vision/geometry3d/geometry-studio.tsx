@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import * as THREE from "three";
 import Image from "next/image";
 import { Download, Save } from "lucide-react";
@@ -11,14 +11,14 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { Button } from "@/components/ui/button";
 import {
-  createReferenceCamera, createSectionPlane, defaultOrientation, interiorStation, referenceViews, sizeReferenceCamera,
+  createReferenceCamera, createSectionPlane, interiorStation, isReferenceView, referenceViews, sceneViewOptions, sizeReferenceCamera, viewAspect, fitProjectedModel,
   type Orientation, type ReferenceView, type SectionPlane,
 } from "@/lib/geometry/camera-views";
 import { renderQuality, type QualityTier, type RenderQuality } from "@/lib/geometry/lighting";
 import { buildReferenceScene, buildSectionFaces, SCENE_DETAILS, type SceneDetail } from "@/lib/geometry/reference-scene";
 import { applyPresentation, MODEL_PRESENTATIONS, type ModelPresentation } from "@/lib/geometry/presentation";
 import { detectSoftwareGpu, scheduleDeferredEnvironment, stageArchitectureScene } from "@/lib/geometry/stage-scene";
-import type { StillRenderLighting, StillRenderProgress, StillRenderSamples } from "@/lib/geometry/still-render";
+import type { StillRenderLighting, StillRenderProgress, StillRenderSamples, StillRenderSize } from "@/lib/geometry/still-render";
 import { convertGeometry, METRES_PER } from "@/lib/geometry/units";
 import { validateGeometry } from "@/lib/geometry/validate";
 import { applyOperations } from "@/lib/model/operations";
@@ -236,10 +236,11 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const [activeTier, setActiveTier] = useState<QualityTier | null>(null);
   const [captureMessage, setCaptureMessage] = useState("");
   const [editMessage, setEditMessage] = useState("");
-  const [stillLighting, setStillLighting] = useState<StillRenderLighting>("daylight");
+  const [stillLighting, setStillLighting] = useState<StillRenderLighting>("model");
   const [stillEnvironment, setStillEnvironment] = useState<{ file?: File; revision: number }>({ revision: 0 });
   const [denoiseStill, setDenoiseStill] = useState(false);
   const [stillSamples, setStillSamples] = useState<StillRenderSamples>(32);
+  const [stillSize, setStillSize] = useState<StillRenderSize>("auto");
   const [stillProgress, setStillProgress] = useState<{ key: string; value: StillRenderProgress }>();
   const [stillResult, setStillResult] = useState<{ key: string; blob: Blob; url: string; width: number; height: number; samples: number; denoised: boolean }>();
   const [stillError, setStillError] = useState<{ key: string; message: string }>();
@@ -247,7 +248,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const [stillRunning, setStillRunning] = useState(false);
   const [stillSaving, setStillSaving] = useState(false);
   const [stillSaved, setStillSaved] = useState(false);
-  const stillOptions = useRef<{ lighting: StillRenderLighting; samples: StillRenderSamples; hdri?: File; denoise?: boolean }>({ lighting: stillLighting, samples: stillSamples });
+  const stillOptions = useRef<{ lighting: StillRenderLighting; samples: StillRenderSamples; size: StillRenderSize; hdri?: File; denoise?: boolean }>({
+    lighting: stillLighting, samples: stillSamples, size: stillSize,
+  });
   const stillRunKey = useRef("");
   const holder = useRef<HTMLDivElement>(null);
   const stillHolder = useRef<HTMLDivElement>(null);
@@ -258,30 +261,42 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
   const [stillRun, setStillRun] = useState(0);
   const capture = useRef<(callback: (blob: Blob | null) => void, highResolution?: boolean) => void>(null);
   const geometryEditor = useRef<HTMLTextAreaElement>(null);
-  const validation = validateGeometry(geometry);
-  const document = JSON.stringify(geometry, null, 2);
-  const context = JSON.stringify([recommendedView, recommendationKey]);
+  const validation = useMemo(() => validateGeometry(geometry), [geometry]);
+  const document = useMemo(() => JSON.stringify(geometry, null, 2), [geometry]);
+  const [cameraPose, setCameraPose] = useState("");
+  const [frameRatio, setFrameRatio] = useState(16 / 9);
+  const stillCache = useRef(new Map<string, Omit<NonNullable<typeof stillResult>, "url">>());
+  const savedView = geometry.sceneSettings?.preferredView;
+  const context = JSON.stringify([recommendedView, recommendationKey, savedView]);
   const preferences = settings?.context === context ? settings : undefined;
-  const view = preferences?.view ?? recommendedView;
+  const view = preferences?.view ?? (isReferenceView(savedView) ? savedView : recommendedView);
   const cutView = view === "section" || view === "sectional-perspective";
   const sectionEnabled = preferences?.sectionEnabled ?? cutView;
-  const { azimuth, elevation } = preferences?.orientation ?? defaultOrientation(view, section);
+  const composition = sceneViewOptions(geometry.sceneSettings, view, section);
+  const { azimuth, elevation } = preferences?.orientation ?? composition.orientation;
   const orbit = referenceViews[view].orbit || Boolean(preferences?.orientation);
   const roofModeled = geometry.roof.kind !== "none" || geometry.forms?.some(isRoofReplacement)
     || geometry.slabs?.some((slab) => slab.role === "roof");
   const showCover = showCoverOverride ?? (cutView || ["front", "rear", "left", "right", "aerial", "isometric"].includes(view)
-    || Boolean(roofModeled && (view === "perspective" || view === "human-eye")));
+    || Boolean(roofModeled && (view === "perspective" || view === "human-eye" ||
+      (view === savedView && (view === "orthographic" || view === "axonometric")))));
   const perspective = referenceViews[view].projection === "perspective";
   const eyeHeight = preferences?.eyeHeight ?? "";
   const heightInMetres = Number(eyeHeight) * METRES_PER[geometry.units];
-  const preferredHeight = perspective && Math.abs(elevation) < 90 && Number.isFinite(heightInMetres) && heightInMetres > 0 ? heightInMetres : null;
+  const preferredHeight = perspective && Math.abs(elevation) < 90 && Number.isFinite(heightInMetres) && heightInMetres > 0
+    ? heightInMetres : composition.eyeHeight;
+  const preferredFov = composition.fov;
   const { axis, position, flipped } = section;
   const levels = [...(geometry.levels ?? [])].sort((a, b) => a.base - b.base);
   const [shownLevels, setShownLevels] = useState(levels.length);
   const upTo = Math.min(shownLevels, levels.length);
   const proportional = geometry.basis?.kind === "proportional";
-  const stillKey = JSON.stringify([document, qualityChoice, presentation, sceneDetail, view, azimuth, elevation, cameraRevision,
-    showCover, sectionEnabled, axis, position, flipped, upTo, stillLighting, stillSamples, stillEnvironment.revision, denoiseStill]);
+  const stillKey = useMemo(() => JSON.stringify([document, qualityChoice, presentation, sceneDetail, view, azimuth, elevation,
+    preferredHeight, preferredFov, cameraRevision, cameraPose, frameRatio, showCover, sectionEnabled, axis, position, flipped,
+    upTo, stillLighting, stillSamples, stillSize, stillEnvironment.revision, denoiseStill]),
+    [document, qualityChoice, presentation, sceneDetail, view, azimuth, elevation, preferredHeight, preferredFov, cameraRevision,
+      cameraPose, frameRatio, showCover, sectionEnabled, axis, position, flipped, upTo, stillLighting, stillSamples, stillSize,
+      stillEnvironment.revision, denoiseStill]);
   const currentStillProgress = stillProgress?.key === stillKey ? stillProgress.value : undefined;
   const currentStillResult = stillResult?.key === stillKey ? stillResult : undefined;
   const currentStillError = stillError?.key === stillKey ? stillError.message : "";
@@ -380,7 +395,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     if (!active || !container) return;
     const { renderer, scene, bounds, quality } = active;
     const { camera, target, halfFrame, extent } = createReferenceCamera(bounds, view, { azimuth, elevation }, preferredHeight,
-      view === "interior" ? interiorStation(geometry) : null);
+      view === "interior" ? interiorStation(geometry) : null, preferredFov);
+    const ratio = viewAspect(bounds, view, extent);
+    container.style.aspectRatio = String(ratio);
     renderContext.current = { scene, camera };
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(target);
@@ -406,14 +423,23 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     }
     const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
     active.draw = draw;
+    const recordCamera = () => {
+      setCameraPose(JSON.stringify([camera.position.toArray(), camera.quaternion.toArray(), camera.zoom, camera.projectionMatrix.elements]));
+      setFrameRatio(ratio);
+    };
+    let initialFrame = true;
     function resize() {
       if (!container) return;
       const width = Math.max(container.clientWidth, 1);
       const height = Math.max(container.clientHeight, 1);
       sizeReferenceCamera(camera, width / height, halfFrame, extent);
+      if (initialFrame && camera instanceof THREE.PerspectiveCamera && (view === "aerial" || view === "sectional-perspective"))
+        fitProjectedModel(camera, active!.object);
+      initialFrame = false;
       renderer.setSize(width, height, false);
       composer?.setPixelRatio(quality.pixelRatio);
       composer?.setSize(width, height);
+      recordCamera();
       draw();
     }
     // Adaptive display: while the camera moves, fine detail and ambient occlusion are dropped so the model
@@ -422,7 +448,7 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     active.object.traverse((node) => { if (node.userData.lod === 4 && node.visible) fine.push(node); });
     let moving = false;
     const start = () => { moving = true; fine.forEach((node) => { node.visible = false; }); };
-    const end = () => { moving = false; fine.forEach((node) => { node.visible = true; }); draw(); };
+    const end = () => { recordCamera(); moving = false; fine.forEach((node) => { node.visible = true; }); draw(); };
     controls.addEventListener("start", start);
     controls.addEventListener("end", end);
     controls.addEventListener("change", () => (moving ? renderer.render(scene, camera) : draw()));
@@ -450,9 +476,10 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
       observer.disconnect();
       fine.forEach((node) => { node.visible = true; });
       controls.dispose();
+      for (const pass of composer?.passes ?? []) pass.dispose();
       composer?.dispose();
     };
-  }, [geometry, qualityChoice, presentation, sceneDetail, view, azimuth, elevation, orbit, preferredHeight, cameraRevision]);
+  }, [geometry, qualityChoice, presentation, sceneDetail, view, azimuth, elevation, orbit, preferredHeight, preferredFov, cameraRevision]);
 
   const clearStillResult = useCallback(() => {
     if (stillUrl.current) URL.revokeObjectURL(stillUrl.current);
@@ -492,7 +519,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
           width: container.clientWidth,
           height: container.clientHeight,
           samples: options.samples,
+          size: options.size,
           lighting: options.lighting,
+          modelExposure: viewport.current?.renderer.toneMappingExposure,
           hdri: options.hdri,
           denoise: options.denoise,
           coarsePointer,
@@ -505,6 +534,9 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(result.blob);
         stillUrl.current = url;
+        const cache = stillCache.current;
+        cache.set(renderKey, { ...result, key: renderKey });
+        if (cache.size > 2) cache.delete(cache.keys().next().value!);
         setStillResult({ ...result, url, key: renderKey });
       } catch (error) {
         if (effectLive && !controller.signal.aborted) setStillError({
@@ -542,7 +574,14 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
     setStillError(undefined);
     setStillCancelled(undefined);
     setStillSaved(false);
-    stillOptions.current = { lighting: stillLighting, samples: stillSamples, hdri: stillEnvironment.file, denoise: denoiseStill };
+    const saved = stillCache.current.get(stillKey);
+    if (saved) {
+      const url = URL.createObjectURL(saved.blob);
+      stillUrl.current = url;
+      setStillResult({ ...saved, url });
+      return;
+    }
+    stillOptions.current = { lighting: stillLighting, samples: stillSamples, size: stillSize, hdri: stillEnvironment.file, denoise: denoiseStill };
     stillRunKey.current = stillKey;
     setStillRunning(true);
     setStillProgress({ key: stillKey, value: { stage: "preparing", progress: null } });
@@ -662,13 +701,13 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
           <input type="checkbox" checked={showCover} onChange={(event) => setShowCoverOverride(event.target.checked)} />
           Show roof or ceiling
         </label>
-        <label className="text-sm">Quality{" "}
-          <select aria-label="Render quality" className={field} value={qualityChoice}
+        <label className="grid min-w-0 max-w-full gap-1 text-sm">Quality
+          <select aria-label="Render quality" className={`${field} min-w-0 max-w-full`} value={qualityChoice}
             onChange={(event) => setQualityChoice(event.target.value as QualityTier | "auto")}>
             <option value="auto">{activeTier && qualityChoice === "auto" ? `Auto (${activeTier})` : "Auto"}</option>
-            <option value="low">Low: no shadows or textures</option>
-            <option value="medium">Medium: shadows and textures</option>
-            <option value="high">High: adds ambient occlusion</option>
+            <option value="low">Draft</option>
+            <option value="medium">Preview</option>
+            <option value="high">Detailed preview</option>
           </select>
         </label>
         <Button size="sm" disabled={!validation.ok || Boolean(rendererMessage)}
@@ -735,11 +774,12 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
         <div className="flex flex-wrap items-end gap-2">
           <div className="mr-auto min-w-40">
             <h3 className="text-sm font-medium text-ink">Still render</h3>
-            <p className="text-xs text-ink-muted">Progressive path tracing on this device</p>
+            <p className="text-xs text-ink-muted">Presentation quality · progressive WebGPU path tracing</p>
           </div>
           <label className="grid gap-1 text-sm">Lighting
             <select aria-label="Still render lighting" className={field} value={stillLighting}
               onChange={(event) => setStillLighting(event.target.value as StillRenderLighting)}>
+              <option value="model">Match the model</option>
               <option value="daylight">Daylight</option>
               <option value="overcast">Overcast</option>
               <option value="interior">Warm interior</option>
@@ -760,9 +800,16 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
               if (blob) downloadFile(blob, "architectural-preview.png");
             }, true)}>Download preview PNG</Button>
         </div>
-        {sectionEnabled ? <p className="text-xs text-ink-muted">Turn off the section cut to render the full model.</p> : null}
+        {sectionEnabled ? <p className="text-xs text-ink-muted">Visual cutaway of modelled elements. Use Download preview PNG for this cut. Turn off the section cut to render the full model.</p> : null}
         <details className="grid gap-2 text-sm">
           <summary className="cursor-pointer py-2">Advanced render settings</summary>
+          <label className="grid gap-1">Still image size
+            <select className={field} value={stillSize} disabled={stillRunning}
+              onChange={(event) => setStillSize(event.target.value as StillRenderSize)}>
+              <option value="auto">Automatic</option>
+              <option value="compact">Compact · 1280 px longest edge</option>
+            </select>
+          </label>
           <label className="grid gap-1">
             HDR environment (.hdr)
             <input className={field} type="file" accept=".hdr,image/vnd.radiance" disabled={stillRunning}
@@ -792,10 +839,10 @@ export function GeometryStudio({ geometry, recommendedView = "perspective", reco
             <Button size="sm" variant="ghost" disabled={currentStillCancelled} onClick={cancelStillRender}>{currentStillCancelled ? "Cancelling…" : "Cancel"}</Button>
           </div>
           {currentStillProgress.progress != null ? <progress className="h-2 w-full accent-accent" max={1} value={currentStillProgress.progress} aria-label="Still render progress" /> : null}
-          <div ref={stillHolder} className="aspect-video w-full overflow-hidden rounded-md border border-line bg-canvas" />
+          <div ref={stillHolder} style={{ aspectRatio: frameRatio }} className="aspect-video w-full overflow-hidden rounded-md border border-line bg-canvas" />
         </div> : null}
         {currentStillCancelled && !currentStillProgress ? <p className="text-sm text-ink-muted" role="status">Still render cancelled.</p> : null}
-        {currentStillError ? <p className="text-sm text-danger" role="alert">{currentStillError}</p> : null}
+        {currentStillError ? <p className="text-sm text-danger" role="alert">{currentStillError} Use Download preview PNG for a raster image from the current viewport.</p> : null}
         {currentStillResult ? <figure className="grid gap-2">
           <div className="overflow-hidden rounded-md border border-line bg-canvas">
             <Image src={currentStillResult.url} alt="Path-traced architectural still render" width={currentStillResult.width} height={currentStillResult.height}

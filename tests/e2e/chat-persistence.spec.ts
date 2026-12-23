@@ -34,7 +34,7 @@ test("keeps a chat after reload and confirms deletion", async ({ page }, testInf
   await expect(page).toHaveURL(/\/app\/?$/);
 
   const prompt = "Calculate staircase for floor height 3200 mm and tread 280 mm";
-  await page.getByPlaceholder("Ask me anything...").fill(prompt);
+  await page.getByRole("textbox", { name: "Message Studio" }).fill(prompt);
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText(/19 risers/i).first()).toBeVisible();
   await expect(page).toHaveURL(/\/app\?c=[0-9a-f-]+/);
@@ -47,7 +47,7 @@ test("keeps a chat after reload and confirms deletion", async ({ page }, testInf
   await page.reload();
   await expect(page.getByLabel("Message Studio")).toHaveValue("An unfinished design brief");
   await page.getByLabel("Message Studio").clear();
-  await page.locator('input[type="file"][accept="image/*"][multiple]').setInputFiles({
+  await page.getByLabel("Reference photos").setInputFiles({
     name: "plan.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5l0AAAAASUVORK5CYII=", "base64"),
   });

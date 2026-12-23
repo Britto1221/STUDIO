@@ -36,8 +36,9 @@ export function parseFeetInches(input: string): number | null {
   if (!s) return null;
   let sign = 1;
   if (s.startsWith("-")) { sign = -1; s = s.slice(1).trim(); }
-  const m = s.match(/^(?:(\d+(?:\.\d+)?) ?')?[\s-]*(?:(?:(\d+(?:\.\d+)?)(?:[\s-]+(\d+) ?\/ ?(\d+))?|(\d+) ?\/ ?(\d+)) ?")?$/);
+  const m = s.match(/^(?:(\d+(?:\.\d+)?) ?')?[\s-]*(?:(?:(\d+(?:\.\d+)?)(?:[\s-]+(\d+) ?\/ ?(\d+))?|(\d+) ?\/ ?(\d+)) ?("?))?$/);
   if (!m || (m[1] === undefined && m[2] === undefined && m[5] === undefined)) return null;
+  if (m[1] === undefined && m[7] !== '"') return null;
   const [, ft, inWhole, n1, d1, n2, d2] = m;
   const den = Number(d1 ?? d2 ?? 1);
   if (den === 0) return null;
@@ -123,4 +124,30 @@ function unitCalc(dim: Dim, input: unknown, outUnits: string[]): Outcome {
 }
 
 export const areaConvert = (input: unknown) => unitCalc("area", input, ["mm2", "cm2", "m2", "ft2", "acre", "ha"]);
+
+const KG_PER_LB = 0.45359237;
+const L_PER_GAL = 3.785411784;
+const MM2_PER_IN2 = 25.4 * 25.4;
+
+/** Convert a numeric metric calculator output to its labelled imperial equivalent alongside SI. */
+export function formatImperialOutput(
+  value: number,
+  unit: string | undefined,
+  formatNum: (n: number) => string,
+  metricText: string,
+): string | null {
+  if (!unit) return null;
+  if (unit === "mm") {
+    const primary = value >= 304.8 ? formatFeetInches(value) : `${formatNum(value / 25.4)} in`;
+    return `${primary} (${metricText})`;
+  }
+  if (unit === "cm") return `${formatNum(value / 2.54)} in (${metricText})`;
+  if (unit === "m") return `${formatNum(value / 0.3048)} ft · ${formatFeetInches(value * 1000)} (${metricText})`;
+  if (unit === "mm²") return `${formatNum(value / MM2_PER_IN2)} in² (${metricText})`;
+  if (unit === "m²") return `${formatNum(value / areaUnits.ft2)} ft² (${metricText})`;
+  if (unit === "m³") return `${formatNum(value / volumeUnits.ft3)} ft³ (${metricText})`;
+  if (unit === "L") return `${formatNum(value / L_PER_GAL)} gal (${metricText})`;
+  if (unit === "kg") return `${formatNum(value / KG_PER_LB)} lb (${metricText})`;
+  return null;
+}
 export const volumeConvert = (input: unknown) => unitCalc("volume", input, ["m3", "ft3", "l"]);

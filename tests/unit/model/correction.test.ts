@@ -55,6 +55,11 @@ describe("targeted corrections", () => {
     expectOnlyChanged(before, result.model, "w2");
   });
 
+  it.each(["frosted glass", "frosted-glass"])("recognises %s as a single finish", (finish) => {
+    const result = applyCorrection(rectangle(), `finish wall 3 in ${finish}`);
+    expect(result).toMatchObject({ ok: true, model: { elementMaterials: [{ elementId: "w3", material: "frosted-glass" }] } });
+  });
+
   it("removes the named wall and nothing else", () => {
     const before = rectangle();
     const result = applyCorrection(before, "remove wall 4");
@@ -65,6 +70,14 @@ describe("targeted corrections", () => {
 });
 
 describe("refusals change nothing", () => {
+  it("requires acknowledgement to replace an assigned finish on a confirmed wall", () => {
+    const model = { ...rectangle(), elementMaterials: [{ elementId: "w1", material: "brick", color: "#b5654a" }] };
+    expect(applyCorrection(model, "make wall 1 frosted glass")).toMatchObject({ ok: false, needsConfirmation: true });
+    expect(applyCorrection(model, "make wall 1 frosted glass anyway")).toMatchObject({
+      ok: true, model: { elementMaterials: [{ elementId: "w1", material: "frosted-glass" }] },
+    });
+  });
+
   it("asks for the word anyway before changing a confirmed wall", () => {
     const before = rectangle();
     const refused = applyCorrection(before, "make wall 1 0.5 m higher");

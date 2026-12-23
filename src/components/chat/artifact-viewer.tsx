@@ -6,8 +6,10 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Camera, Download, Maximize2, RotateCcw, Sun, X } from "lucide-react";
 import {
   createReferenceCamera,
-  defaultOrientation,
+  interiorStation,
+  isReferenceView,
   referenceViews,
+  sceneViewOptions,
   sizeReferenceCamera,
   type ReferenceView,
 } from "@/lib/geometry/camera-views";
@@ -61,8 +63,10 @@ export function FullScreenArtifactViewer({
   onAttachSnapshot?: (dataUrl: string) => boolean | void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const initialPref = geometry.sceneSettings?.preferredView;
-  const initialView: ReferenceView = initialPref && initialPref in referenceViews ? (initialPref as ReferenceView) : "perspective";
+  const initialView: ReferenceView = isReferenceView(initialPref) && initialPref !== "section" && initialPref !== "sectional-perspective"
+    ? initialPref : "perspective";
   const [view, setView] = useState<ReferenceView>(initialView);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("realistic");
   const [lightingPreset, setLightingPreset] = useState<LightingPreset>(geometry.sceneSettings?.lightingPreset ?? "daylight");
@@ -72,6 +76,12 @@ export function FullScreenArtifactViewer({
   const cameraViewRef = useRef<ReferenceView>(initialView);
   const setCameraRef = useRef<((view: ReferenceView) => void) | null>(null);
   const validGeometry = validateGeometry(geometry).ok;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => { dialog?.close(); };
+  }, []);
 
   useEffect(() => {
     const container = hostRef.current;
@@ -153,9 +163,11 @@ export function FullScreenArtifactViewer({
       groundMode: "apron",
     }));
 
-    const initialView = cameraViewRef.current;
-    const orientation = defaultOrientation(initialView, { axis: "x", position: 50, flipped: false });
-    let camSetup = createReferenceCamera(bounds, initialView, orientation, null);
+    const framedView = (view: ReferenceView) => {
+      const { orientation, eyeHeight, fov } = sceneViewOptions(geometry.sceneSettings, view, { axis: "x", position: 50, flipped: false });
+      return createReferenceCamera(bounds, view, orientation, eyeHeight, view === "interior" ? interiorStation(geometry) : null, fov);
+    };
+    let camSetup = framedView(cameraViewRef.current);
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
     sizeReferenceCamera(camSetup.camera, width / height, camSetup.halfFrame, camSetup.extent);
@@ -172,8 +184,7 @@ export function FullScreenArtifactViewer({
     };
     controls.update();
     setCameraRef.current = (nextView) => {
-      const nextOrientation = defaultOrientation(nextView, { axis: "x", position: 50, flipped: false });
-      camSetup = createReferenceCamera(bounds, nextView, nextOrientation, null);
+      camSetup = framedView(nextView);
       sizeReferenceCamera(camSetup.camera, Math.max(container.clientWidth, 300) / Math.max(container.clientHeight, 300), camSetup.halfFrame, camSetup.extent);
       controls.object = camSetup.camera;
       controls.target.copy(camSetup.target);
@@ -267,11 +278,16 @@ export function FullScreenArtifactViewer({
     setCameraRef.current?.(view);
   }, [view]);
 
+  function closeViewer() {
+    dialogRef.current?.close();
+    onClose();
+  }
+
   function handleSnapshot(attach: boolean) {
     const dataUrl = captureFnRef.current?.();
     if (!dataUrl) return;
     if (attach && onAttachSnapshot) {
-      if (onAttachSnapshot(dataUrl) !== false) onClose();
+      if (onAttachSnapshot(dataUrl) !== false) closeViewer();
       return;
     }
     const a = document.createElement("a");
@@ -291,14 +307,14 @@ export function FullScreenArtifactViewer({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      onCancel={(event) => { event.preventDefault(); closeViewer(); }}
       aria-label={`${title} 3D model viewer`}
-      className="fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-canvas text-ink"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-canvas text-ink open:flex open:flex-col"
     >
       {/* Top Floating Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas/92 px-3 py-2.5 backdrop-blur-md sm:px-5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-5">
         <div className="min-w-0">
           <h2 className="truncate font-display text-[17px] font-medium text-ink">{title}</h2>
           <p className="text-[11px] text-ink-muted">
@@ -336,7 +352,7 @@ export function FullScreenArtifactViewer({
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeViewer}
             aria-label="Close 3D viewer"
             className="flex size-9 items-center justify-center rounded-full border border-line bg-raised text-ink hover:bg-surface"
           >
@@ -440,6 +456,6 @@ export function FullScreenArtifactViewer({
           ) : null}
         </div>
       </footer>
-    </div>
+    </dialog>
   );
 }

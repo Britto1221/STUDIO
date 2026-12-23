@@ -4,6 +4,11 @@ import { ArchitecturalToolContext, ARCHITECTURAL_TOOL_DECLARATIONS, chatToolDecl
 import { materialColour } from "@/lib/model/materials";
 import { compileAndInspectConstruction, deriveKnowledgeContext, runArchitecturalPipeline } from "@/lib/vision/pipeline";
 import { ConstructionPlan } from "@/lib/vision/construction-schema";
+import { compileConstruction } from "@/lib/vision/construction";
+import { uniformStoreyHeightFact } from "@/lib/vision/answers";
+import { buildReferenceScene } from "@/lib/geometry/reference-scene";
+import { Box3, InstancedMesh } from "three";
+import { inspectReferenceCoverage } from "@/lib/vision/reference-coverage";
 import { SketchModel } from "@/lib/vision/schemas";
 import { SpatialProgram } from "@/lib/vision/spatial-program";
 import { modelSketchSvg } from "@/features/vision/sheets/vector-sketch";
@@ -47,6 +52,189 @@ const basePlan = (): ConstructionPlan => ConstructionPlan.parse({
 });
 
 describe("architectural tool registry and bounded reasoning pipeline", () => {
+  it("compiles an attached reference in one call without a spatial program", () => {
+    const plan = basePlan();
+    const ctx: ArchitecturalToolContext = {
+      sourceCount: 1, referenceBuild: true, facts: [uniformStoreyHeightFact("Each floor is 10 feet high.")!],
+    };
+    expect(chatToolDeclarations(ctx, true).map(({ name }) => name)).toEqual(["build_reference_model"]);
+    const ground = plan.levels[0];
+    for (const edge of ground.perimeter) delete edge.openings;
+    ground.perimeter[0].windowRun = { count: 3, offset: 1, spacing: 3, width: 1.6, height: 1.2, sill: 0.9,
+      paneGrid: { columns: 3, rows: 1 }, visibleIn: [0] };
+    ground.perimeter[2].openEdge = true;
+    const upper = { ...structuredClone(ground), name: "Upper", visibleIn: [0] };
+    const result = executeArchitecturalTool("build_reference_model", { plan: {
+      ...plan, references: [{ source: 0, role: "geometry", side: null, note: "Elevated oblique view" }],
+      levels: [ground, upper], stairs: [{ name: "Exterior stair", from: 0, width: 1.4, path: [[3, 14], [3, 8]], visibleIn: [0] }],
+      roof: { kind: "flat", pitchDeg: 0, visibleIn: [0], voids: [[[4, 3], [8, 3], [8, 6], [4, 6]]] },
+      referenceFeatures: [{ source: 0, label: "Upper divided windows", kind: "window", level: 1, minimum: 3 }],
+    } }, ctx);
+    expect(result.ok, result.ok ? undefined : result.error).toBe(true);
+    expect(ctx.model?.levels?.map(({ height, base }) => [height, base])).toEqual([[3.048, 0], [3.048, 3.048]]);
+    expect(ctx.model?.walls.map(({ id }) => id)).not.toContain("level-2-wall-3");
+    expect(ctx.model?.openings).toHaveLength(6);
+    expect(ctx.model?.openings[0]?.paneGrid).toEqual({ columns: 3, rows: 1 });
+    expect(ctx.model?.stairs).toHaveLength(1);
+    const coverage = inspectReferenceCoverage({ ...ctx.compiledPlan!, referenceFeatures: [
+      { source: 0, label: "Front glazing", kind: "window", minimum: 3, level: 1, elevation: "front" },
+      { source: 0, label: "Rear glazing", kind: "window", minimum: 3, level: 1, elevation: "rear" },
+    ] }, ctx.model!);
+    expect(coverage?.missing).toEqual([{ label: "Rear glazing", source: 0, required: 3, present: 0 }]);
+    expect(ctx.model?.roof.holes).toHaveLength(1);
+    expect(ctx.compiledPlan?.referenceIntent).toBe("reconstruction");
+    expect(ctx.spatialProgram).toBeUndefined();
+    expect(chatToolDeclarations(ctx, true).map(({ name }) => name)).not.toContain("build_reference_model");
+  });
+
+  it("recovers a rounded landing and opening in the first reference tool call", () => {
+    const plan = basePlan();
+    const lower = plan.levels[0];
+    lower.perimeter[0].openings![0].offset = 9.605;
+    lower.perimeter[0].openings![0].height = 2.2;
+    delete lower.perimeter[1].openings;
+    lower.perimeter[2].openEdge = true;
+    plan.levels.push({ ...structuredClone(lower), name: "Upper" });
+    plan.stairs = [{ name: "Entry", from: 0, width: 1.5, path: [[4, 15], [4, 8.07]] }];
+    plan.references = [{ source: 0, role: "geometry", side: null, note: "Exterior" }];
+    plan.referenceFeatures = [{ source: 0, label: "Entry", kind: "stair" }];
+    const ctx: ArchitecturalToolContext = { sourceCount: 1, referenceBuild: true,
+      facts: [uniformStoreyHeightFact("Each floor is 10 feet high.")!] };
+    const response = executeArchitecturalTool("build_reference_model", { plan }, ctx);
+    expect(response.ok, response.ok ? "" : response.error).toBe(true);
+    expect(ctx.model?.stairs?.[0].path.at(-1)).toEqual([4,8]);
+    expect(ctx.model?.openings[0].offset).toBeCloseTo(9.6);
+    expect(ctx.model?.levels?.[1].base).toBe(3.048);
+    expect(plan.stairs[0].path[1][1]).toBe(8.07);
+  });
+
+  it("retains a rejected proposal for a scoped flight repair and closes the tool after success", () => {
+    const plan = basePlan();
+    plan.levels[0].perimeter[2].openEdge = true;
+    plan.levels.push({ ...structuredClone(plan.levels[0]), name: "Upper",
+      voids: [[[3,9],[5,9],[5,12],[3,12]]] });
+    plan.stairs = [{ name: "Entry", from: 0, width: 1.5, path: [[4, 16], [4, 11]] }];
+    plan.references = [{ source: 0, role: "geometry", side: null, note: "Exterior" }];
+    plan.referenceFeatures = [{ source: 0, label: "Entry", kind: "stair" }];
+    const ctx: ArchitecturalToolContext = { sourceCount: 1, referenceBuild: true };
+    const response = executeArchitecturalTool("build_reference_model", { plan }, ctx);
+    expect(response.ok ? "" : response.error).toContain("level-2-slab");
+    expect(ctx.model).toBeUndefined();
+    expect(chatToolDeclarations(ctx, true).map(t => t.name)).toContain("repair_reference_flight");
+    const patch = { stair: "stair-1", path: [[4, 16], [4, 8]], voidIndex: 0 };
+    expect(executeArchitecturalTool("repair_reference_flight", patch, ctx).ok).toBe(true);
+    expect(ctx.model?.stairs?.[0].top).toBe(4.5);
+    expect(ctx.compiledPlan?.levels[0].perimeter).toEqual(plan.levels[0].perimeter);
+    expect(executeArchitecturalTool("repair_reference_flight", patch, ctx).ok).toBe(false);
+  });
+
+  it("derives a clear internal flight cut only when the void inventory is omitted", () => {
+    const plan = basePlan();
+    plan.levels.push({ ...structuredClone(plan.levels[0]), name: "Upper" });
+    plan.stairs = [{ name: "Internal", from: 0, path: [[1,4],[10,4]], width: 1.5 }];
+    const compiled = compileConstruction(plan, 0);
+    expect(compiled.geometry, compiled.issues.join()).toBeTruthy();
+    const hole = compiled.geometry!.slabs![1].holes![0];
+    expect(hole[0][1]).toBeCloseTo(3.2);
+    expect(hole[2][1]).toBeCloseTo(4.8);
+    expect(hole[0][0]).toBeLessThan(5.2);
+    expect(plan.levels[1].voids).toBeUndefined();
+    plan.levels[1].voids = [];
+    expect(compileConstruction(plan, 0).geometry).toBeNull();
+    delete plan.levels[1].voids;
+    plan.levels[1].voids = [[[4,10],[7,10],[7,14],[4,14]]];
+    plan.stairs[0].path = [[5, 18], [5, 11]];
+    expect(compileConstruction(plan, 0).issues.join()).toContain("inside the upper slab");
+    delete plan.levels[1].voids;
+    plan.stairs[0].path = [[1,0.5],[10,0.5]];
+    expect(compileConstruction(plan, 0).geometry).toBeNull();
+  });
+
+  it("builds a gallery and lands on its sole full-width edge, rejecting an ambiguous second deck", () => {
+    const plan = basePlan();
+    plan.levels.push({ ...structuredClone(plan.levels[0]), name: "Upper" });
+    plan.galleries = [{ name: "Walk", center: [12, 0], radius: 5, width: 2, level: 1, thickness: 0.25,
+      startDeg: 0, sweepDeg: 90, guard: "both", columnSpacing: 3, railFinish: { material: "metal" } }];
+    plan.stairs = [{ name: "Entry", from: 0, path: [[17,-8],[17,0]], width: 1.5 }];
+    const built = compileConstruction(ConstructionPlan.parse(plan), 0);
+    expect(built.geometry, built.issues.join()).toBeTruthy();
+    const model = built.geometry!;
+    expect(model.forms?.[0]).toMatchObject({ base: 4.25, height: 0.25, assemblyId: "gallery-1" });
+    expect(model.forms?.[1].instances?.length).toBeGreaterThan(40);
+    const scene = buildReferenceScene(model, { textures: false, detail: 3 });
+    const guards = scene.object.getObjectByProperty("isInstancedMesh", true);
+    expect(guards).toBeInstanceOf(InstancedMesh);
+    const bounds = new Box3().setFromObject(guards!);
+    expect(bounds.min.y).toBeCloseTo(4.5);
+    expect(bounds.max.y).toBeCloseTo(5.52);
+    expect(model.columns).toHaveLength(4);
+    expect(model.columns?.[0]).toMatchObject({ height: 4.25, at: [17,0] });
+    expect(model.stairs?.[0].top).toBe(4.5);
+    expect(model.slabs?.[1].holes).toBeUndefined();
+    plan.galleries.push({ ...plan.galleries[0], name: "Other" });
+    expect(compileConstruction(plan, 0).geometry).toBeNull();
+    plan.galleries.pop();
+    plan.stairs[0].width = 3;
+    expect(compileConstruction(plan, 0).geometry).toBeNull();
+    delete plan.stairs;
+    plan.galleries[0].sweepDeg = 360;
+    expect(compileConstruction(plan, 0).geometry?.forms?.[0]).toMatchObject({ holes: [expect.any(Array)] });
+  });
+
+  it("checks a stair landing against the named balcony edge and upper datum", () => {
+    const plan = basePlan();
+    plan.levels.push({ ...structuredClone(plan.levels[0]), name: "Upper" });
+    plan.forms = [{ label: "Landing", kind: "extrude", role: "balcony", level: 1, offset: -0.2, height: 0.2,
+      outline: [[12, 1], [15, 1], [15, 4], [12, 4]] }];
+    plan.stairs = [{ name: "Exterior stair", from: 0, path: [[21, 2.5], [15, 2.5]], width: 1.5, landing: "Landing" }];
+    expect(compileConstruction(plan, 0).geometry?.stairs?.[0]).toMatchObject({ top: 4.5, toLevelId: "level-2" });
+    plan.forms[0].offset = 0.2;
+    expect(compileConstruction(plan, 0).issues).toContain('Stair Exterior stair must meet the edge of the named balcony or bridge "Landing" at the upper floor datum.');
+  });
+  it("records omitted and unattributed visible details separately on a non-school reconstruction", () => {
+    const plan = basePlan();
+    plan.referenceIntent = "reconstruction";
+    plan.references = [{ source: 0, side: null, role: "geometry", note: "Concourse view" }];
+    const ctx: ArchitecturalToolContext = { sourceCount: 1 };
+    expect(executeArchitecturalTool("create_architectural_program", { plan }, ctx)).toMatchObject({ ok: false, error: expect.stringContaining("referenceFeatures") });
+    expect(ctx.plan).toBeUndefined();
+    plan.levels[0].perimeter[0].openings![0].visibleIn = [0];
+    plan.referenceFeatures = [
+      { source: 0, label: "Glazed entrance", kind: "door", level: 0 },
+      { source: 0, label: "Concourse window", kind: "window", level: 0 },
+      { source: 0, label: "Canopy over approach", kind: "canopy", elementLabel: "Approach canopy" },
+    ];
+    const staged = executeArchitecturalTool("create_architectural_program", { plan }, ctx);
+    expect(staged.ok, staged.ok ? undefined : staged.error).toBe(true);
+    const first = compileConstruction(plan, 1);
+    expect(first.geometry).toBeTruthy();
+    expect(inspectReferenceCoverage(plan, first.geometry!)).toEqual({
+      recorded: true, checked: 3,
+      missing: [{ label: "Canopy over approach", source: 0, required: 1, present: 0 }],
+      unlinked: [{ label: "Concourse window", source: 0 }],
+    });
+    plan.forms = [{ kind: "extrude", role: "canopy", label: "Approach canopy", level: 0,
+      offset: 3.1, height: 0.2, outline: [[2, -2], [10, -2], [10, 0], [2, 0]], visibleIn: [0] }];
+    plan.levels[0].perimeter[1].openings![0].visibleIn = [0];
+    const detailed = compileConstruction(plan, 1);
+    expect(detailed.geometry, detailed.issues.join(", ")).toBeTruthy();
+    expect(inspectReferenceCoverage(plan, detailed.geometry!)).toEqual({ recorded: true, checked: 3, missing: [], unlinked: [] });
+    expect(compileConstruction({ ...plan, referenceFeatures: [{ ...plan.referenceFeatures[0], source: 1 }] }, 1).geometry).toBeNull();
+  });
+
+  it("checks an explicit uniform height on the upper floor as well as the ground floor", () => {
+    const height = uniformStoreyHeightFact("Make sure that each floor is 10 feet high.");
+    expect(height).toMatchObject({ value: "3.048", unit: "m", provenance: "confirmed" });
+    expect(uniformStoreyHeightFact("The entrance is 10 feet high.")).toBeUndefined();
+    const plan = basePlan();
+    plan.levels[0].height = 3.048;
+    plan.levels[0].perimeter[1].openings![0].height = 1.8;
+    plan.levels.push({ ...structuredClone(plan.levels[0]), name: "Upper", height: 3.2 });
+    expect(compileConstruction(plan, 0, [height!]).issues).toContain("Every storey must use the confirmed 3.048 m floor-to-floor height.");
+    plan.levels[1].height = 3.048;
+    const complete = compileConstruction(plan, 0, [height!]);
+    expect(complete.geometry?.levels?.map(({ height }) => height), complete.issues.join(", ")).toEqual([3.048, 3.048]);
+  });
   it("exposes valid Gemini function declarations for all architectural tools", () => {
     expect(ARCHITECTURAL_TOOL_DECLARATIONS.length).toBeGreaterThanOrEqual(14);
     for (const decl of ARCHITECTURAL_TOOL_DECLARATIONS) {
@@ -98,6 +286,8 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     const [ground] = basePlan().levels;
     expect(executeArchitecturalTool("create_architectural_program", { plan: basePlan() }, ctx).ok).toBe(true);
     expect(toolNames()).toContain("stage_construction_storey");
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx)).toMatchObject({ ok: false, error: expect.stringContaining("Stage storeys 2") });
+    expect(ctx.model).toBeUndefined();
     expect(toolNames()).toContain("explore_architectural_concepts");
     const upper = { ...ground, name: "Upper studio", rooms: [{ spaceId: "studio-1", label: "Upper studio", outline: ground.perimeter.map(({ at }) => at) }] };
     expect(executeArchitecturalTool("stage_construction_storey", { index: 2, storey: upper }, ctx).ok).toBe(false);
@@ -200,7 +390,9 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     const plant = { kind: "plant_site_area", id: "garden-row", siteAreaId, along: "x", count: 3, canopyDiameter: 2, height: 4 };
     const planted = executeArchitecturalTool("apply_architectural_operation", { operation: plant }, ctx);
     expect(planted, JSON.stringify(planted)).toMatchObject({ ok: true });
-    expect(ctx.model?.forms?.filter(({ id }) => id.startsWith("garden-row-")).map(({ center }) => center)).toEqual([[1, 13], [6, 13], [11, 13]]);
+    const treeCenters = (ctx.model?.forms ?? []).flatMap((form) =>
+      "center" in form && form.id.startsWith("garden-row-") ? [form.center] : []);
+    expect(treeCenters).toEqual([[1, 13], [6, 13], [11, 13]]);
     const saved = ctx.model;
     expect(executeArchitecturalTool("apply_architectural_operation", { operation: { ...plant, id: "duplicate-row" } }, ctx).ok).toBe(false);
     expect(ctx.model).toBe(saved);
@@ -298,6 +490,40 @@ describe("architectural tool registry and bounded reasoning pipeline", () => {
     if (!out.ok) return;
     expect(out.inspection.ok).toBe(true);
     expect(out.geometry.facade?.cornice).toBe("band");
+  });
+
+  it("compiles an appearance-only inspiration brief with its named finishes and initial presentation", () => {
+    const plan = ConstructionPlan.parse({ ...basePlan(), referenceIntent: "inspiration",
+      references: [{ source: 0, role: "appearance", side: null, note: "Material palette only" }],
+      sceneSettings: { lightingPreset: "golden-hour", preferredView: "human-eye", cameraComposition: { eyeHeightMetres: 1.65 } },
+      surfaceMaterials: { floor: "polished-concrete", walls: "frosted-glass", roof: "aluminium" },
+      roof: { kind: "gable", pitchDeg: 24, finish: { material: "copper" } },
+    });
+    const ctx: ArchitecturalToolContext = { sourceCount: 1 };
+    expect(executeArchitecturalTool("create_architectural_program", { plan }, ctx).ok).toBe(true);
+    expect(executeArchitecturalTool("execute_construction_program", {}, ctx).ok).toBe(true);
+    expect(ctx.model).toMatchObject({ sceneSettings: plan.sceneSettings, surfaceMaterials: { ...plan.surfaceMaterials, roof: "copper" }, sourceLinks: [] });
+    expect(ctx.compiledPlan?.referenceIntent).toBe("inspiration");
+    const reconstruction = compileAndInspectConstruction({ ...plan, referenceIntent: "reconstruction" }, 1);
+    expect(reconstruction).toMatchObject({ ok: false, issues: [expect.stringContaining("supports the building geometry")] });
+    expect(ConstructionPlan.safeParse({ ...plan, sceneSettings: { preferredView: "unknown-camera" } }).success).toBe(false);
+  });
+
+  it("leaves a wall flagged by sketch comparison available for user review", () => {
+    const baseline = compileAndInspectConstruction(basePlan(), 0, [], { maxIterations: 0 });
+    if (!baseline.ok) throw new Error(baseline.issues.join(" | "));
+    const wallId = baseline.geometry.walls[0].id;
+    const report = { ...baseline.inspection, findings: [{ category: "reference-deviation", severity: "issue",
+      message: "This wall is not along any outline in the reference.", elementIds: [wallId], basis: "proposed",
+      fix: [{ kind: "remove_wall", wallId }],
+    }] } satisfies inspection.InspectionReport;
+    const inspect = vi.spyOn(inspection, "inspectModel").mockReturnValue(report);
+    try {
+      const result = compileAndInspectConstruction(basePlan(), 0, []);
+      expect(result).toMatchObject({ ok: true, appliedFixes: [], geometry: { walls: baseline.geometry.walls } });
+    } finally {
+      inspect.mockRestore();
+    }
   });
 
   it("refuses unknown tools cleanly", () => {

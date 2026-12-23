@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { formClipPlane, formCurveKinds, formPoint3, formProfile, formRoles } from "../geometry/form-schema";
+import { formClipPlane, formCurveKinds, formPoint3, formProfile, formRoles, loftProfileStages } from "../geometry/form-schema";
 import { COMPONENT_TYPES, ComponentWire } from "../geometry/component-schema";
 import { FacadeSpec } from "../geometry/facade-schema";
 import { MATERIAL_NAMES, type MaterialName } from "../model/materials";
+import { SceneSettingsInput } from "../geometry/scene-settings";
 
 const coordinate = z.number().min(-500).max(500);
 const point = z.tuple([coordinate, coordinate]);
@@ -10,7 +11,8 @@ const distance = z.number().positive().max(100);
 const label = z.string().trim().min(1).max(60);
 const source = z.number().int().min(0).max(3);
 const spaceId = z.string().regex(/^[a-z0-9_-]{1,40}$/).describe("Stable id from the staged spatial program.");
-const levelIndex = z.number().int().min(0).max(7);
+export const MAX_CONSTRUCTION_LEVELS = 8;
+const levelIndex = z.number().int().min(0).max(MAX_CONSTRUCTION_LEVELS - 1);
 const side = z.enum(["front", "rear", "left", "right"]);
 const visibleIn = z.array(source).max(4).optional();
 const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -30,11 +32,14 @@ const ASSEMBLY = ["primary-mass", "secondary-mass", "envelope", "roof-system", "
   "openings", "repetitive-detail", "ornament", "landscape"] as const;
 /** Which assembly an element belongs to, and what it stands on: another element's label. */
 const placement = { assembly: label.optional(), on: label.optional() };
-const finish = z.object({ material: z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]), color: colour.optional() });
+const materialName = z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]);
+const finish = z.object({ material: materialName, color: colour.optional() });
 const looseFinish = z.object({ material: z.string().trim().min(1).max(30), color: colour.optional() });
 
 /** Jamb and opening side relative to the authored wall path from a to b. */
 export const DoorSwing = z.object({ hinge: z.enum(["start", "end"]), side: z.enum(["left", "right"]) });
+export const PaneGrid = z.object({ columns: z.number().int().min(1).max(12), rows: z.number().int().min(1).max(6) });
+export type PaneGrid = z.infer<typeof PaneGrid>;
 export const RoofDrainage = z.array(z.object({
   label, path: z.array(z.tuple([coordinate, coordinate])).min(2).max(16),
 })).max(16);
@@ -44,6 +49,7 @@ const openingBase = z.object({
   offset: z.number().min(0).max(500), width: distance, height: distance, sill: z.number().min(0).max(30),
   assembly: z.enum(["open", "glazed", "solid"]).optional(),
   recess: z.number().min(-0.6).max(0.6).optional(),
+  paneGrid: PaneGrid.nullable().optional().describe("Pane divisions."),
   swing: DoorSwing.optional(),
   visibleIn,
 });
@@ -57,7 +63,14 @@ const wallBase = z.object({
   finish: finish.optional(),
   visibleIn,
 });
-const wall = wallBase.extend({ openings: z.array(opening).max(16).optional() });
+const wall = wallBase.extend({
+  openings: z.array(opening).max(16).optional(),
+  openEdge: z.boolean().optional().describe("Slab edge without wall."),
+  windowRun: z.object({
+    count: z.number().int().min(2).max(16), offset: z.number().min(0).max(500),
+    spacing: distance, width: distance, height: distance, recess: openingBase.shape.recess, sill: z.number().min(0).max(30), paneGrid: PaneGrid.nullable().optional(), visibleIn,
+  }).optional().describe("Repeated glazing. First offset and pitch along wall."),
+});
 const partitionWall = z.object({
   thickness: z.number().min(0.08).max(2),
   curveOffset: coordinate.optional(),
@@ -79,6 +92,7 @@ const formInstruction = z.object({
   thickness: distance.optional(),
   bevel: z.number().min(0).max(2).optional(),
   profiles: z.array(formProfile).min(2).max(16).optional(), smooth: z.boolean().optional(), openEnds: z.boolean().optional(),
+  profileStages: loftProfileStages.optional(), profilePivot: point.optional(),
   center: point.optional(),
   profile: z.array(point).min(2).max(32).optional(), angle: z.number().min(5).max(360).optional(),
   startAngle: z.number().min(-360).max(360).optional(),
@@ -161,10 +175,21 @@ export const Programs = z.strictObject({
 /** Metre-based construction instructions, separate from image coordinates and measured evidence. */
 export const ConstructionPlan = z.object({
   title: label,
+  referenceIntent: z.enum(["reconstruction", "inspiration", "reinterpretation", "concept", "presentation"]).optional()
+    .describe("Reconstruction preserves geometry."),
   references: z.array(z.object({
     source, role: z.enum(["geometry", "appearance", "detail"]), side: side.nullable(),
     note: z.string().trim().min(1).max(200),
   })).max(4),
+  referenceFeatures: z.array(z.object({
+    source,
+    label,
+    kind: z.enum(["wall", "curved-wall", "door", "window", "passage", "slab", "void", "stair", "column", ...formRoles]),
+    minimum: z.number().int().min(1).max(160).optional(),
+    elevation: side.optional().describe("Wall or opening side."),
+    level: levelIndex.optional(),
+    elementLabel: label.optional().describe("Exact element name."),
+  })).min(1).max(24).optional().describe("Visible features per geometry/detail source. Count bays per side and level."),
   /**
    * The construction strategy, decided before any geometry: what kind of structure this is, how it is composed,
    * and its hierarchy of assemblies with the method that builds each. Elements name their assembly.
@@ -172,7 +197,7 @@ export const ConstructionPlan = z.object({
   strategy: z.object({
     typology: z.string().trim().min(1).max(80),
     composition: z.enum(COMPOSITIONS),
-    primary: label.describe("The exact name of one entry in assemblies. Use a short label such as Main block."),
+    primary: label.describe("Primary assembly name."),
     assemblies: z.array(z.object({
       name: label, parent: label.optional(), role: z.enum(ASSEMBLY), method: z.enum(CONSTRUCTION_METHODS),
       rationale: z.string().trim().max(160).optional(),
@@ -211,19 +236,31 @@ export const ConstructionPlan = z.object({
     voids: z.array(z.array(point).min(3).max(24)).max(8).optional(),
     slabThickness: z.number().min(0.08).max(1.5),
     visibleIn,
-  })).min(1).max(8),
+  })).min(1).max(MAX_CONSTRUCTION_LEVELS),
   siteAreas: z.array(z.object({ spaceId, label, outline: z.array(point).min(3).max(32), level: levelIndex.optional(), finish: finish.optional() }))
     .max(16).optional().describe("Outdoor areas. At grade, use an outline outside the occupied floor plate. Above grade, use an exposed portion of the storey's slab outside its enclosed perimeter."),
   roof: z.object({
     kind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
     slopeAxis: z.enum(["x", "y"]).optional(),
     finish: finish.optional(),
+    voids: z.array(z.array(point).min(3).max(64)).max(8).optional().describe("Inside flat roof."),
     drainage: RoofDrainage.optional().describe("Explicit roof drainage paths in plan coordinates, ending at the modelled outlet. Omit when unspecified."),
     visibleIn,
   }),
   materials: z.object({ floor: colour, walls: colour, ceiling: colour, roof: colour }),
+  surfaceMaterials: z.object({ floor: materialName, walls: materialName, ceiling: materialName, roof: materialName })
+    .partial().optional().describe("Default finishes."),
+  sceneSettings: SceneSettingsInput.optional().describe("Presentation only."),
+  galleries: z.array(z.object({
+    name: label, level: levelIndex, center: point, radius: distance, width: distance,
+    startDeg: z.number().min(-360).max(360), sweepDeg: z.number().min(5).max(360),
+    thickness: z.number().min(0.08).max(1), guard: z.enum(["inner", "outer", "both", "none"]),
+    postSpacing: z.number().min(0.08).max(2).optional(), columnSpacing: z.number().min(1).max(12).optional(),
+    finish: finish.optional(), railFinish: finish.optional(), visibleIn,
+  })).max(8).optional().describe("Centreline radius, CCW from +x. Deck top at level."),
   stairs: z.array(z.object({
     name: label, from: levelIndex, path: z.array(point).min(2).max(24), width: distance, visibleIn,
+    landing: label.optional().describe("Deck or bridge name at arrival."),
   })).max(24).optional(),
   columns: z.array(z.object({
     level: levelIndex, at: point, radius: z.number().min(0.06).max(3), visibleIn,
@@ -254,7 +291,7 @@ export const ConstructionPlan = z.object({
       pivot: point,
     }).optional().describe("Cumulative change per storey above from. Setback is applied first, then rotation about pivot, then translation by shift in metres."),
     roof: z.enum(MASS_ROOFS).optional(), rise: z.number().min(0.5).max(40).optional(),
-    topWallHeight: z.number().min(2.4).max(30).optional().describe("Wall height above the highest occupied storey datum. Lower it to give a secondary mass its own eave and roof datum."),
+    topWallHeight: z.number().min(2.4).max(30).optional().describe("Height above top floor."),
     roofFinish: finish.optional(),
     entryEdge: z.number().int().min(0).max(23).optional(),
     glazed: z.boolean().optional(), bay: z.number().min(1.5).max(12).optional(),
@@ -304,6 +341,18 @@ export const ConstructionPlan = z.object({
     changes: z.array(z.object({ label, arch: z.string().max(24).nullable().optional(), shape: z.string().max(24).nullable().optional(),
       scale: z.number().min(0.5).max(2).optional(), omit: z.boolean().optional() })).max(12),
   })).max(3).optional(),
-  assumptions: z.array(z.string().trim().min(1).max(200)).max(12).default([]).describe("Record assumptions that the proposed model depends on."),
+  assumptions: z.array(z.string().trim().min(1).max(200)).max(12).default([]).describe("Design assumptions."),
 });
 export type ConstructionPlan = z.infer<typeof ConstructionPlan>;
+
+/** The visible building can be staged and compiled in one tool call. */
+export const ReferenceConstructionPlan = ConstructionPlan.omit({
+  referenceIntent: true, alternatives: true, planRegistration: true, design: true, strategy: true, concepts: true, programs: true,
+}).required({ referenceFeatures: true }).extend({
+  levels: z.array(ConstructionPlan.shape.levels.element.extend({
+    height: ConstructionPlan.shape.levels.element.shape.height.optional()
+      .describe("Floor-to-floor metres. Omit only when Studio supplies a confirmed height for every floor."),
+  })).min(1).max(MAX_CONSTRUCTION_LEVELS),
+  forms: z.array(formInstruction.omit({ vertices: true, indices: true, clip: true, subtractOutlines: true })
+    .extend({ kind: z.enum(["sweep", "loft", "revolve", "extrude"]) })).max(24).optional(),
+});

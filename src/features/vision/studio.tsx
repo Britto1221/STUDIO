@@ -15,7 +15,7 @@ import { DesignCheck } from "./design-check";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import type { StructuralEvidence } from "@/lib/image-processing/structural-plan";
 import { compilePrompt, manualDesignSpec } from "@/lib/vision/compiler";
-import { answerTexts, askedQuestionsFor, factsFromPlanAnswers, sketchWithAnswers } from "@/lib/vision/answers";
+import { answerTexts, askedQuestionsFor, externalWallThicknessFact, factsFromPlanAnswers, sketchWithAnswers, uniformStoreyHeightFact } from "@/lib/vision/answers";
 import { DELIVERABLES, DELIVERY_PROFILES, automaticPlanStyle, intendedDeliverables, isSheetDeliverable, sheetPaperFromInstruction, unseenGeometryNote, type Deliverable } from "@/lib/vision/deliverables";
 import { buildVisionPlan } from "@/lib/vision/plan";
 import { planRendering, RENDER_METHODS } from "@/lib/vision/render-method";
@@ -28,6 +28,8 @@ import { deleteVisionSession, removeVisionAsset, saveReviewedProjectModel, saveV
 import { downloadFile, encodeVisionImage, inspectVisionImage, loadVisionImage, REQUEST_IMAGE_BUDGET, saveVisionImage, visionRequest } from "./browser";
 import { BuildingPanel } from "./building-panel";
 import { SketchModelPanel } from "./sketch-model-panel";
+import { ArchitecturalAgent } from "./architectural-agent";
+import type { AgentSummary } from "@/lib/agent/summary";
 import { ChangeAssistant, type PickedPoint } from "./change-assistant";
 import { ModelCheck } from "./model-check";
 import { RevisionHistory } from "./revision-history";
@@ -92,7 +94,7 @@ function RoomSetup({ onCreate }: { onCreate(geometry: Geometry): void }) {
   );
 }
 
-export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, aiBlocked, versions, initialReport, reportHistory, sharedModel }: {
+export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, analysisAvailable, analysisProvider, aiBlocked, agentSummary, agentReady, agentBlockedReason, versions, initialReport, reportHistory, sharedModel }: {
   id: string;
   ownerId: string;
   initial: VisionInput;
@@ -101,6 +103,11 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   projects: { id: string; name: string }[];
   projectFacts: SpecFact[];
   aiAvailable: boolean;
+  agentSummary: AgentSummary;
+  agentReady: boolean;
+  agentBlockedReason: string | null;
+  analysisAvailable: boolean;
+  analysisProvider: "openai" | "gemini";
   /** Why drawing analysis is unavailable, when it is. */
   aiBlocked?: "server" | "off" | "consent" | null;
   versions: VisionVersion[];
@@ -117,6 +124,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const [projectModel, setProjectModel] = useState(sharedModel);
   const [evidence, setEvidence] = useState<StructuralEvidence>();
   const [shareEvidence, setShareEvidence] = useState(false);
+  const [openAiConsent, setOpenAiConsent] = useState(false);
   const [manualKind, setManualKind] = useState<Analysis["imageKind"]>();
   const [taste, setTaste] = useState<NonNullable<DesignSpec["tasteProfile"]> | "">(initial.state.spec?.tasteProfile ?? "");
   const [pending, setPending] = useState("");
@@ -181,9 +189,12 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   // Plan outlines read from the drawings become a building model; aspect ratios place them in plan.
   const aspectKey = sources.map((asset) => asset.width && asset.height ? asset.width / asset.height : 4 / 3).join(",");
   // Confirmed answers and project facts shape the reconstruction (the storey height), so it reacts to them.
-  const confirmedFacts = useMemo(() => analysis
-    ? [...projectFacts, ...factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts)]
-    : projectFacts, [analysis, projectFacts, answers, draft.instruction]);
+  const confirmedFacts = useMemo(() => {
+    const thickness = externalWallThicknessFact(draft.instruction);
+    const height = uniformStoreyHeightFact(draft.instruction);
+    const facts = [...projectFacts, ...(thickness ? [thickness] : []), ...(height ? [height] : [])];
+    return analysis ? [...facts, ...factsFromPlanAnswers(askedQuestionsFor(analysis, projectFacts, answers, draft.instruction), answers, projectFacts)] : facts;
+  }, [analysis, projectFacts, answers, draft.instruction]);
   const explicitlyNonPlan = analysis && ["exterior_photo", "interior_photo", "render", "model_screenshot", "section", "elevation"].includes(analysis.imageKind)
     && !analysis.sources?.some((source) => source.view === "plan") && !state.sketchModel?.layouts?.length;
   const building = useMemo(() => state.sketchModel && !explicitlyNonPlan
@@ -232,6 +243,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }
 
   function changeInstruction(instruction: string) {
+    setOpenAiConsent(false);
     // Answers describe the building, not the wording, so they stay; only the reading and the brief are redone.
     update((current) => ({
       ...current, instruction, stage: "input", state: {
@@ -260,6 +272,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }
 
   function resetImageResults() {
+    setOpenAiConsent(false);
     setPrepared([]);
     setEvidence(undefined);
     setGeometryCapture(undefined);
@@ -294,6 +307,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   function analyze() {
     void run("Understanding your references…", async (signal) => {
       if (!draft.instruction.trim()) throw new Error("Describe the architectural idea or change you want.");
+      if (analysisProvider === "openai" && !openAiConsent) throw new Error("Confirm that the request and drawings may be sent to OpenAI.");
       if (!await flush()) throw new Error("Save this session before analysing it.");
       const images: AnalyzeRequest["images"] = [];
       const adapted = prepared.find((asset) => asset.role === "sketch_clean") ?? prepared.find((asset) => asset.role === "cleaned" || asset.role === "line_art");
@@ -312,6 +326,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         : undefined;
       const request: AnalyzeRequest = {
         sessionId: id, images, instruction: draft.instruction, taskMode: mode, depth: draft.depth, localEvidence,
+        ...(analysisProvider === "openai" && openAiConsent ? { openAiConsent: true } : {}),
         deliverableOverride: state.deliverableOverride,
       };
       const result = await visionRequest<Analysis>("analyze", request, signal).catch((reason: unknown) => {
@@ -437,7 +452,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   // The steps the page offers, in order. Used by the phone's next-step bar.
   const nextStep = !sources.length && !draft.instruction.trim() ? "upload"
     : !draft.instruction.trim() ? "describe"
-    : !analysis && aiAvailable ? "analyse"
+    : !analysis && analysisAvailable ? "analyse"
     : analysis && !canonical && modelCandidate ? "build"
     : compiled ? "prompt"
     : "brief";
@@ -500,17 +515,20 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               {deliverables.map((type) => DELIVERY_PROFILES[type].label).join(" · ")}
             </p> : null}
             {geometryNote && !analysis?.limitations.includes(geometryNote) ? <Notice>{geometryNote}</Notice> : null}
-            {aiAvailable ? (
+            {analysisAvailable ? (
               <>
-                <p className="text-xs text-ink-muted">Understanding sends your request and any references to Google Gemini under your AI privacy settings.</p>
-                <Button variant="primary" disabled={Boolean(pending) || !draft.instruction.trim()} className="justify-self-start" onClick={() => analysis ? buildPrompt(false) : analyze()}>
+                {!analysis && (analysisProvider === "openai" ? <label className="flex items-start gap-2 text-sm text-ink-muted">
+                  <input type="checkbox" checked={openAiConsent} onChange={(event) => setOpenAiConsent(event.target.checked)} />
+                  I agree to send this request, project facts and reference drawings to OpenAI for analysis.
+                </label> : <p className="text-xs text-ink-muted">Understanding sends your request and any references to Google Gemini under your AI privacy settings.</p>)}
+                <Button variant="primary" disabled={Boolean(pending) || !draft.instruction.trim() || (!analysis && analysisProvider === "openai" && !openAiConsent)} className="justify-self-start" onClick={() => analysis ? buildPrompt(false) : analyze()}>
                   <ScanLine aria-hidden />{analysis ? "Update the brief" : sources.length ? "Understand the references" : "Understand the brief"}
                 </Button>
               </>
             ) : (
               <Notice tone="warn" title="The references will not be read">
-                {aiBlocked === "server" ? "Reading drawings is not set up on this server (no Gemini key). "
-                  : aiBlocked === "consent" ? "Reading drawings needs your consent to send references to Google Gemini. "
+                {aiBlocked === "server" ? "Reading drawings is not configured on this server. "
+                  : aiBlocked === "consent" ? "Reading drawings needs your consent in AI settings. "
                   : "Reading drawings is turned off in your AI settings. "}
                 A brief built now contains only your request and what you mark yourself.{" "}
                 {aiBlocked !== "server" ? <Link href="/app/settings" className="font-medium text-accent underline">Open AI settings</Link> : null}
@@ -548,7 +566,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               if (spec) updateState({ spec: { ...spec, tasteProfile: next || undefined } });
             }}><option value="">Follow the request</option><option value="faithful">Reference-faithful</option><option value="editorial">Editorial photography</option><option value="conceptual">Concept illustration</option></Select>}</Field>
             <Field label="Session name">{(fieldId) => <Input id={fieldId} value={draft.title} maxLength={160} onChange={(e) => update((current) => ({ ...current, title: e.target.value }))} />}</Field>
-            {aiAvailable ? <label className="flex items-start gap-2 text-sm text-ink-muted">
+            {analysisAvailable ? <label className="flex items-start gap-2 text-sm text-ink-muted">
               <input type="checkbox" className="mt-1 size-4" checked={shareEvidence} onChange={(e) => setShareEvidence(e.target.checked)} />
               Include prepared reference details when understanding the references.
             </label> : null}
@@ -571,6 +589,15 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
 
       {/* The conversation: each step appears when it becomes relevant. */}
       <div className="mt-6 grid gap-6">
+        <ArchitecturalAgent
+          key={id}
+          sessionId={id}
+          initialSummary={agentSummary}
+          aiReady={agentReady}
+          aiBlockedReason={agentBlockedReason}
+          defaultBrief={draft.instruction}
+          onGeometry={changeModel}
+        />
         {analysis && plan ? (
           <section aria-labelledby="step-understand" className="grid gap-4">
             <h2 id="step-understand" className="font-display text-xl text-ink">Understanding</h2>
@@ -646,7 +673,7 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
               <Notice>No outline could be placed in plan yet, so there is no model. Correct the sketch model below, or describe the building’s size.</Notice>
             ) : null}
 
-            {canonical ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} pickedPoint={pickedPoint}
+            {canonical && aiAvailable ? <ChangeAssistant sessionId={id} model={canonical} selection={changeSelection} pickedPoint={pickedPoint}
               onSelectionChange={(ids) => { setPickedPoint(undefined); setChangeSelection(ids); }}
               onApply={(next, summary) => { changeModel(next); setHint(summary); }} /> : null}
             {canonical ? <DesignCheck model={canonical} onSelect={setChangeSelection}

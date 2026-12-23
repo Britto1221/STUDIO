@@ -36,13 +36,21 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
     vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof request === "string" ? request : request instanceof URL ? request.href : request.url);
       if (url.origin === server.url) {
-        const response = await fetchLocal(request, init);
-        if (!response.ok) databaseFailure = `${url.pathname} ${response.status} ${await response.clone().text()}`;
-        return response;
+        try {
+          const response = await fetchLocal(request, init);
+          if (!response.ok) databaseFailure = `${url.pathname} ${response.status} ${await response.clone().text()}`;
+          return response;
+        } catch (err) {
+          databaseFailure = `${url.pathname} FETCH_ERROR ${err instanceof Error ? err.message : String(err)}`;
+          throw err;
+        }
       }
       if (url.origin !== "https://generativelanguage.googleapis.com") throw new Error(`Unexpected offline host: ${url.origin}`);
       const body = JSON.parse(String(init?.body));
-      if (body.contents?.some((item: { parts?: Part[] }) => item.parts?.some((part) => part.inlineData?.mimeType === "image/png"))) sawExteriorImage = true;
+      const images = (body.contents as { parts?: Part[] }[]).flatMap(({ parts }) =>
+        (parts ?? []).flatMap(({ inlineData }) => inlineData?.mimeType === "image/png" ? [inlineData.data] : []));
+      if (images.length) sawExteriorImage = true;
+      expect(new Set(images).size).toBe(images.length);
       const parts = pending.shift();
       if (!parts) throw new Error("Unexpected provider call during a local history or selection action.");
       for (const part of parts) if (part.functionCall?.name) {
@@ -61,7 +69,7 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
       const reply = await response.json() as ChatTurnResponse;
       expect(response.status, JSON.stringify({ reply, databaseFailure })).toBe(200);
       expect(omittedTool).toBeUndefined();
-      expect(pending, JSON.stringify({ error: reply.assistantMessage.errorCode, tools: reply.assistantMessage.toolCalls, text: reply.assistantMessage.content })).toHaveLength(0);
+      expect(pending, JSON.stringify({ error: reply.assistantMessage.errorCode, tools: reply.assistantMessage.toolCalls, text: reply.assistantMessage.content, databaseFailure })).toHaveLength(0);
       expect(reply.assistantMessage.toolCalls.filter(({ status }) => status === "error")).toEqual([]);
       conversationId = reply.conversationId;
       return reply;
@@ -73,7 +81,9 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
       return row.data!;
     };
     const front = fixture.levels[0];
-    const plan = { ...fixture, levels: [{ ...front, rooms: front.rooms ?? [{ label: front.name, spaceId: "hall", outline: front.perimeter.map(({ at }) => at) }] }] };
+    const presentation = { lightingPreset: "golden-hour", preferredView: "human-eye", cameraComposition: { azimuthDeg: 18, eyeHeightMetres: 1.65 } };
+    const plan = { ...fixture, sceneSettings: presentation, surfaceMaterials: { floor: "polished-concrete" },
+      levels: [{ ...front, rooms: front.rooms ?? [{ label: front.name, spaceId: "hall", outline: front.perimeter.map(({ at }) => at) }] }] };
     const space = { id: "hall", name: front.name, category: "program", zone: "public", level: 0, targetAreaM2: 90, daylight: "filtered", acoustics: "buffered" };
     const program = { typology: fixture.title, intent: fixture.design.intent, siteContext: "Concept site without survey",
       spaces: programme?.map((room) => ({ ...room, level: 0, acoustics: "buffered" })) ?? [space],
@@ -90,6 +100,8 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
     const selected = await run("Select concept 1");
     const initial = await load(selected.savedArtifactId);
     expect(initial.payload.geometry.rooms).toContainEqual(expect.objectContaining({ programSpaceId: "hall" }));
+    expect(initial.payload.geometry.sceneSettings).toEqual(presentation);
+    expect(initial.payload.geometry.surfaceMaterials).toMatchObject({ floor: "polished-concrete" });
 
     for (let i = 0; i < operations.length; i += 2) {
       await run("Develop the selected exterior with the next construction refinements.", [...operations.slice(i, i + 2).flatMap((operation) => [
@@ -117,7 +129,8 @@ it.each(exteriorFinalGate)("replays the controlled Chat workflow for $name", asy
       expect(fulfillment.ok).toBe(true);
     }
     const drawn = await run("Capture the exterior and export a vector perspective and technical drawing set.", [
-      call("capture_model_viewpoints", { views: ["perspective", "aerial"] }), call("discover_architectural_capabilities", { family: "drawing" }),
+      call("capture_model_viewpoints", { views: ["perspective", "aerial"] }), call("capture_model_viewpoints", { views: ["aerial"] }),
+      call("discover_architectural_capabilities", { family: "drawing" }),
       call("generate_architectural_sketch", { view: "human-eye" }), call("export_architectural_presentation", { title: name }), stop]);
     expect(sawExteriorImage).toBe(true);
     expect(drawn.assistantMessage.blocks).toContainEqual(expect.objectContaining({ type: "artifact_3d", sketchUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/) }));

@@ -27,7 +27,7 @@ export default async function MeasurePage({ searchParams }: { searchParams: Prom
         <Button asChild size="sm" variant="ghost"><Link href="#history"><History aria-hidden /> History</Link></Button>
       } />
       {favourites.error ? <Notice tone="danger" className="mb-4">Favourites could not be loaded. Calculators are available.</Notice> : null}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_315px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_315px]">
         <Catalogue favourites={(favourites.data ?? []).map(({ calculator }) => calculator)} />
         <Panel id="history">
           <PanelHeader title={<span className="flex items-center gap-2"><History aria-hidden className="size-4 text-ink-faint" /> Calculation history</span>} />

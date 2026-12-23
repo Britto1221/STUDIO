@@ -14,7 +14,7 @@ export async function exportSceneGlb(object: Object3D): Promise<Blob> {
 /** Export the same world-scale meshes as the interactive view, including walls with cutouts and pierced slabs. */
 export async function exportModelGlb(model: Geometry, { materialLibrary }: { materialLibrary?: string } = {}) {
   const { object, materials, textures, ready, releaseAssets } = buildReferenceScene(model, {
-    textures: Boolean(materialLibrary), library: materialLibrary, assets: typeof window !== "undefined",
+    textures: Boolean(materialLibrary), library: materialLibrary, assets: typeof window !== "undefined", exportTransmission: true,
   });
   object.name = "Studio building";
   try {

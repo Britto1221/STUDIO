@@ -65,14 +65,15 @@ export function ProjectForm({ userId, project, defaultStarter, onDone }: Props) 
         if (!r.ok) return r;
         const pid = r.id;
         setBusy(true);
+        let warning: string | undefined;
         try {
           await uploadCover(pid);
         } catch (err) {
-          toast.error(`Saved, but the cover was not uploaded: ${err instanceof Error ? err.message : "upload failed"}`);
+          warning = `Saved, but the cover was not uploaded: ${err instanceof Error ? err.message : "upload failed"}`;
         } finally {
           setBusy(false);
         }
-        return r;
+        return warning ? { ...r, warning } : r;
       },
       {
         ok: project ? "Project saved" : "Project created",

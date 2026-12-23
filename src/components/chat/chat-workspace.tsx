@@ -2,11 +2,13 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { Artifact3dBlock, ArtifactMonumentBlock, ChatAttachment, ChatMessageView, ChatTurnResponse } from "@/lib/chat/schema";
 import type { Geometry } from "@/lib/vision/schemas";
 import { ChatComposer } from "./composer";
 import { MessageList } from "./message-list";
+import { describeChatActivity, type ChatRequestPhase } from "./progress-indicator";
 import { WelcomeScreen } from "./welcome-screen";
 
 const FullScreenArtifactViewer = dynamic(
@@ -22,7 +24,6 @@ export function ChatWorkspace({
   initialActiveTitle,
   initialActiveArtifactId,
   project,
-  userName,
   userId,
 }: {
   initialConversationId?: string;
@@ -31,7 +32,6 @@ export function ChatWorkspace({
   initialActiveTitle?: string;
   initialActiveArtifactId?: string;
   project?: { id: string; name: string };
-  userName?: string | null;
   userId: string;
 }) {
   const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
@@ -42,12 +42,19 @@ export function ChatWorkspace({
   const [activeGeometry, setActiveGeometry] = useState<Geometry | null>(initialActiveGeometry);
   const [activeTitle, setActiveTitle] = useState<string | undefined>(initialActiveTitle);
   const [activeArtifactId, setActiveArtifactId] = useState<string | undefined>(initialActiveArtifactId);
-  const [sending, setSending] = useState(false);
+  const [chatPhase, setChatPhase] = useState<ChatRequestPhase>("idle");
+  const [progressLabel, setProgressLabel] = useState("Processing your request…");
+  const [progressStartedAtMs, setProgressStartedAtMs] = useState<number | null>(null);
+  const [openingSavedChat, setOpeningSavedChat] = useState(false);
+  const sending = chatPhase === "submitting" || chatPhase === "processing" || chatPhase === "opening";
   const [viewerModel, setViewerModel] = useState<{ title: string; geometry: Geometry } | null>(null);
   const [viewerMonument, setViewerMonument] = useState<ArtifactMonumentBlock | null>(null);
+  const projectId = project?.id;
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const followResponse = useRef(true);
   const draftKeyRef = useRef(`studio:chat-draft:${userId}:${initialConversationId ?? (project ? `project:${project.id}` : "new")}`);
   const inputRef = useRef("");
 
@@ -60,22 +67,40 @@ export function ChatWorkspace({
     } catch { /* Storage can be unavailable in private or restricted browsing. */ }
   }, []);
 
-  function changeInput(value: string) {
+  const changeInput = useCallback((value: string) => {
     inputRef.current = value;
     setInput(value);
     try {
       if (value) localStorage.setItem(draftKeyRef.current, value);
       else localStorage.removeItem(draftKeyRef.current);
     } catch { /* The composer remains usable without browser storage. */ }
-  }
+  }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (!messages.length || !followResponse.current) return;
+    const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const region = scrollRef.current;
+    const lastTurn = region?.querySelector("[data-chat-transcript]")?.lastElementChild;
+    if (!sending && region && lastTurn?.getAttribute("data-chat-turn") === "assistant"
+      && lastTurn.clientHeight > region.clientHeight * 0.65) {
+      const previous = lastTurn.previousElementSibling;
+      const context = previous?.getAttribute("data-chat-turn") === "user" && previous.clientHeight < region.clientHeight / 3
+        ? previous : lastTurn;
+      context.scrollIntoView({ behavior: "instant", block: "start" });
+    } else {
+      bottomRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "end" });
+    }
   }, [messages.length, sending]);
 
-  async function submitPrompt(promptText: string, overrideAttachments?: ChatAttachment[], baseHistory?: ChatMessageView[]) {
+  useEffect(() => () => {
+    const pending = abortRef.current;
+    abortRef.current = null;
+    pending?.abort();
+  }, []);
+
+  const submitPrompt = useCallback(async (promptText: string, overrideAttachments?: ChatAttachment[], baseHistory?: ChatMessageView[]) => {
     const trimmed = promptText.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || openingSavedChat || abortRef.current) return;
 
     const historyMessages = baseHistory ?? messages;
     const outgoingAttachments = overrideAttachments ?? attachments;
@@ -89,30 +114,49 @@ export function ChatWorkspace({
       createdAt: new Date().toISOString(),
     };
 
-    const nextMessages = [...historyMessages, userMsg];
+    const nextMessages = [...messages, userMsg];
+    followResponse.current = true;
     setMessages(nextMessages);
-    setInput("");
-    inputRef.current = "";
+    if (!overrideAttachments && inputRef.current.trim() === trimmed) {
+      setInput("");
+      inputRef.current = "";
+    }
     if (!overrideAttachments) setAttachments([]);
-    setSending(true);
+    const startedAt = Date.now();
+    setProgressStartedAtMs(startedAt);
+    setChatPhase("submitting");
+    setProgressLabel(describeChatActivity({
+      phase: "submitting",
+      attachmentCount: outgoingAttachments.length,
+      toolPreference,
+      hasActiveModel: Boolean(activeGeometry),
+    }));
 
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
+      setChatPhase("processing");
+      setProgressLabel(describeChatActivity({
+        phase: "processing",
+        attachmentCount: outgoingAttachments.length,
+        toolPreference,
+        hasActiveModel: Boolean(activeGeometry),
+      }));
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
           conversationId,
-          projectId: project?.id,
+          projectId,
           message: trimmed,
           attachments: outgoingAttachments,
-          activeGeometry: activeGeometry ?? undefined,
+          activeGeometry: activeArtifactId ? undefined : activeGeometry ?? undefined,
           activeArtifactId,
           toolPreference,
-          history: historyMessages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+          history: historyMessages.filter((item) => item.role !== "system").slice(-6)
+            .map((item) => ({ role: item.role, content: item.content.slice(0, 1000) })),
         }),
       });
 
@@ -122,20 +166,29 @@ export function ChatWorkspace({
       }
 
       const data = (await response.json()) as ChatTurnResponse;
+      if (controller.signal.aborted) return;
       setConversationId(data.conversationId);
+      const previousKey = draftKeyRef.current;
+      const nextKey = data.conversationId.startsWith("local-") ? previousKey : `studio:chat-draft:${userId}:${data.conversationId}`;
+      draftKeyRef.current = nextKey;
       try {
-        const nextKey = data.conversationId.startsWith("local-") ? draftKeyRef.current : `studio:chat-draft:${userId}:${data.conversationId}`;
-        if (nextKey !== draftKeyRef.current) localStorage.removeItem(draftKeyRef.current);
-        draftKeyRef.current = nextKey;
+        if (nextKey !== previousKey) localStorage.removeItem(previousKey);
         if (inputRef.current) localStorage.setItem(nextKey, inputRef.current);
         else localStorage.removeItem(nextKey);
       } catch { /* The sent message is already handled by the server. */ }
-      if (!data.conversationId.startsWith("local-") && window.location.pathname === "/app"
-        && new URL(window.location.href).searchParams.get("c") === (conversationId ?? null)) {
-        const url = new URL(window.location.href);
-        url.searchParams.set("c", data.conversationId);
-        url.searchParams.delete("project");
-        window.history.replaceState(null, "", url);
+      const currentUrl = new URL(window.location.href);
+      if (!conversationId && !data.conversationId.startsWith("local-") && currentUrl.pathname === "/app"
+        && !currentUrl.searchParams.has("c") && (currentUrl.searchParams.get("project") ?? undefined) === projectId) {
+        const handledByShell = !window.dispatchEvent(new CustomEvent("studio:conversation-created", {
+          cancelable: true,
+          detail: { id: data.conversationId, title: data.conversationTitle },
+        }));
+        if (handledByShell) {
+          setChatPhase("opening");
+          setProgressLabel(describeChatActivity({ phase: "opening" }));
+          setOpeningSavedChat(true);
+          return;
+        }
       }
       setMessages((cur) => [...cur, data.assistantMessage]);
 
@@ -143,20 +196,26 @@ export function ChatWorkspace({
         (b): b is Artifact3dBlock => b.type === "artifact_3d" && !b.previewOnly,
       );
       if (modelBlock) {
-        if (data.savedArtifactId) setActiveArtifactId(data.savedArtifactId);
+        setActiveArtifactId(data.savedArtifactId ?? undefined);
         setActiveGeometry(modelBlock.geometry);
         setActiveTitle(modelBlock.title);
       }
-      setToolPreference(undefined);
+      setToolPreference((current) => current === toolPreference ? undefined : current);
     } catch (err) {
-      if (!inputRef.current && !overrideAttachments) changeInput(promptText);
+      if (abortRef.current !== controller) return;
+      if (!overrideAttachments) {
+        if (!inputRef.current) changeInput(promptText);
+        setAttachments((current) => [...current, ...outgoingAttachments.filter((attachment) =>
+          !current.some((item) => item.id === attachment.id),
+        )].slice(0, 4));
+      }
       if ((err as { name?: string })?.name === "AbortError") {
         setMessages((cur) => [
           ...cur,
           {
             id: `abort-${Date.now().toString(36)}`,
             role: "assistant",
-            content: "Generation stopped cleanly.",
+            content: "Response stopped.",
             attachments: [],
             blocks: [],
             toolCalls: [],
@@ -190,50 +249,62 @@ export function ChatWorkspace({
         ]);
       }
     } finally {
-      abortRef.current = null;
-      setSending(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setChatPhase("idle");
+        setProgressStartedAtMs(null);
+      }
     }
-  }
+  }, [activeArtifactId, activeGeometry, attachments, changeInput, conversationId, messages, openingSavedChat, projectId, toolPreference, userId]);
 
-  function handleRetry(assistantIndex: number) {
+  const handleRetry = useCallback((assistantIndex: number) => {
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (messages[i]?.role === "user") {
         void submitPrompt(messages[i].content, messages[i].attachments, messages.slice(0, i));
         return;
       }
     }
-  }
+  }, [messages, submitPrompt]);
 
-  function handleEditUserMessage(userIndex: number, nextContent: string) {
+  const handleEditUserMessage = useCallback((userIndex: number, nextContent: string) => {
     const target = messages[userIndex];
     if (!target || target.role !== "user") return;
     void submitPrompt(nextContent, target.attachments, messages.slice(0, userIndex));
-  }
+  }, [messages, submitPrompt]);
+
+  const openModel = useCallback((block: Artifact3dBlock) => {
+    setViewerModel({ title: block.title, geometry: block.geometry });
+  }, []);
+  const pickPrompt = useCallback((prompt: string) => void submitPrompt(prompt), [submitPrompt]);
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-[100dvh]">
+    <div className="flex min-h-0 flex-1 flex-col">
       {project ? (
         <div className="mx-auto w-full max-w-3xl px-4 pt-3 text-sm text-ink-muted">
           Project <Link href={`/app/projects/${project.id}`} className="inline-flex min-h-10 items-center text-accent hover:underline">{project.name}</Link>
         </div>
       ) : null}
-      <div className="flex-1">
+      <div ref={scrollRef} role="region" aria-label="Conversation" tabIndex={messages.length ? 0 : undefined}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain focus-visible:outline-offset-[-3px]"
+        onScroll={() => {
+          const viewport = scrollRef.current;
+          if (viewport) followResponse.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 96;
+        }}
+      >
         {messages.length === 0 ? (
-          <WelcomeScreen
-            userName={userName}
-            onPickPrompt={(prompt) => {
-              void submitPrompt(prompt);
-            }}
-          />
+          <div className="my-auto">
+            <WelcomeScreen onPickPrompt={pickPrompt} />
+          </div>
         ) : (
           <MessageList
             messages={messages}
             sending={sending}
-            onOpen3d={(block) => setViewerModel({ title: block.title, geometry: block.geometry })}
+            chatPhase={chatPhase}
+            progressLabel={progressLabel}
+            progressStartedAtMs={progressStartedAtMs}
+            onOpen3d={openModel}
             onOpenMonument={setViewerMonument}
-            onPickPrompt={(prompt) => {
-              void submitPrompt(prompt);
-            }}
+            onPickPrompt={pickPrompt}
             onRetry={handleRetry}
             onEditUserMessage={handleEditUserMessage}
           />
@@ -241,6 +312,7 @@ export function ChatWorkspace({
         <div ref={bottomRef} className="h-2" />
       </div>
 
+      {openingSavedChat ? <p role="status" className="mx-auto w-full max-w-3xl px-4 text-sm text-ink-muted sm:px-7">Opening conversation…</p> : null}
       <ChatComposer
         value={input}
         onChange={changeInput}
@@ -249,6 +321,7 @@ export function ChatWorkspace({
         toolPreference={toolPreference}
         onToolPreferenceChange={setToolPreference}
         activeModelTitle={activeTitle}
+        openingSavedChat={openingSavedChat}
         sending={sending}
         onSend={() => void submitPrompt(input)}
         onStop={() => abortRef.current?.abort()}
@@ -261,7 +334,7 @@ export function ChatWorkspace({
           onClose={() => setViewerModel(null)}
           onAttachSnapshot={(dataUrl) => {
             if (attachments.length >= 4 || dataUrl.length > 333_358) {
-              window.alert(attachments.length >= 4 ? "Remove an image before attaching another." : "This snapshot is too large for chat. Capture it as a file and use Vision.");
+              toast.error(attachments.length >= 4 ? "Remove an image before attaching another." : "This snapshot is too large for chat. Capture it as a file and use Vision.");
               return false;
             }
             setAttachments((cur) => [

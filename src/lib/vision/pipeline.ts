@@ -52,7 +52,8 @@ export function compileAndInspectConstruction(
   for (let pass = 0; pass < maxPasses; pass++) {
     const safeOps: ModelOperation[] = [];
     for (const finding of inspection.findings) {
-      if (finding.basis === "confirmed" || finding.basis === "observed" || !finding.fix?.length) continue;
+      // Sketch alignment can flag walls missing from a drawing. The verifier's removal proposals require consent.
+      if (finding.category === "reference-deviation" || finding.basis === "confirmed" || finding.basis === "observed" || !finding.fix?.length) continue;
       for (const op of finding.fix) {
         if (op.kind === "set_facade" && (op.wallId ? false : explicitFacade.has(op.facadeField))) continue;
         if (op.kind === "set_facade" && geometry.facade?.provenance === "confirmed" && !op.wallId) continue;

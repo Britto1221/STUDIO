@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { createReferenceCamera, defaultOrientation, interiorStation, referenceViews, type ReferenceView } from "@/lib/geometry/camera-views";
+import { createReferenceCamera, defaultOrientation, interiorStation, referenceViews, sceneViewOptions, sizeReferenceCamera, type ReferenceView } from "@/lib/geometry/camera-views";
 import { roomFromDimensions } from "@/lib/geometry/room";
 import { roomBoundary } from "@/lib/geometry/room-boundary";
 
@@ -29,6 +29,47 @@ describe("the required architectural views", () => {
 });
 
 describe("camera consistency", () => {
+  it("fits a wide and a tall model with room to spare on the first sizing and preserves orbit on resize", () => {
+    for (const [box, aspect] of [
+      [new THREE.Box3(new THREE.Vector3(-20, 0, -8), new THREE.Vector3(20, 6, 8)), 16 / 9],
+      [new THREE.Box3(new THREE.Vector3(-3, 0, -4), new THREE.Vector3(3, 48, 4)), 0.7],
+    ] as const) {
+      const { camera, target, halfFrame } = createReferenceCamera(box, "perspective", { azimuth: 40, elevation: 27 });
+      sizeReferenceCamera(camera, aspect, halfFrame);
+      let outermost = 0;
+      for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+        const corner = new THREE.Vector3(x, y, z).project(camera);
+        outermost = Math.max(outermost, Math.abs(corner.x), Math.abs(corner.y));
+        expect(Math.abs(corner.z)).toBeLessThan(1);
+      }
+      expect(outermost).toBeCloseTo(0.88, 6);
+      camera.position.lerp(target, 0.1);
+      const changed = camera.position.clone();
+      sizeReferenceCamera(camera, 1.2, halfFrame);
+      expect(camera.position.equals(changed)).toBe(true);
+    }
+  });
+
+  it("uses authored orthographic angles only for the preferred presentation view", () => {
+    const cameraComposition = { azimuthDeg: 52, elevationDeg: 31, eyeHeightMetres: 2 };
+    const settings = { preferredView: "orthographic", cameraComposition };
+    expect(sceneViewOptions(settings, "orthographic", section)).toEqual({ orientation: { azimuth: 52, elevation: 31 }, eyeHeight: null, fov: undefined });
+    expect(sceneViewOptions({ ...settings, preferredView: "front" }, "front", section).orientation).toEqual({ azimuth: 0, elevation: 0 });
+  });
+  it("retains a saved composition across resizes without altering technical projections", () => {
+    const settings = { preferredView: "human-eye", cameraComposition: { azimuthDeg: 90, eyeHeightMetres: 1.8, verticalFovDeg: 32 } };
+    const { orientation, eyeHeight, fov } = sceneViewOptions(settings, "human-eye", section);
+    const { camera, target, halfFrame } = createReferenceCamera(bounds, "human-eye", orientation, eyeHeight, null, fov);
+    expect(camera).toBeInstanceOf(THREE.PerspectiveCamera);
+    if (!(camera instanceof THREE.PerspectiveCamera)) throw new Error("Expected a perspective camera.");
+    expect(camera.position.y - bounds.min.y).toBeCloseTo(1.8);
+    expect(camera.position.x).toBeGreaterThan(target.x);
+    sizeReferenceCamera(camera, 0.6, halfFrame);
+    expect(camera.fov).toBeGreaterThan(32);
+    sizeReferenceCamera(camera, 1.5, halfFrame);
+    expect(camera.fov).toBeCloseTo(32);
+    expect(sceneViewOptions(settings, "front", section)).toEqual({ orientation: { azimuth: 0, elevation: 0 }, eyeHeight: null, fov: undefined });
+  });
   it("views other than the interior look at the same building centre", () => {
     for (const view of REQUIRED.filter((name) => name !== "interior" && name !== "section" && name !== "human-eye")) {
       const { target } = cameraFor(view);

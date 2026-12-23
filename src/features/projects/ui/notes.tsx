@@ -175,7 +175,7 @@ function NoteEditor({ note, onSaved, lockSelection, pendingDelete, onDelete }: {
             {saving ? "Saving note…" : dirty ? "Unsaved changes" : "All changes saved"}
           </p>
           <div className="flex flex-wrap items-center gap-1">
-            {error && dirty && <Button type="button" variant="ghost" size="sm" onClick={() => {
+            {dirty && <Button type="button" variant="ghost" size="sm" onClick={() => {
               setDraft({ title: saved.title, body: saved.body }); setError("");
             }}>Discard unsaved edits</Button>}
             <ConfirmButton label="Delete note" confirmLabel="Delete note and history" disabled={dirty || saving || pendingDelete}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import trace from "../../fixtures/sketches/school-plan-a.trace.json";
 import { buildingFromSketch } from "@/lib/geometry/building";
 import { SketchModel, type Geometry } from "@/lib/vision/schemas";
-import { applyOperations, changedTargets, interpretRequest, normaliseOperation, WireOperation, type ModelOperation } from "@/lib/model/operations";
+import { applyOperations, changedTargets, interpretRequest, normaliseOperation, normaliseWireInput, WireOperation, type ModelOperation } from "@/lib/model/operations";
 import { materialColour } from "@/lib/model/materials";
 import { exteriorSide } from "@/lib/geometry/exterior-side";
 
@@ -10,6 +10,63 @@ import { exteriorSide } from "@/lib/geometry/exterior-side";
 const base = (): Geometry => buildingFromSketch(SketchModel.parse(trace.model), [trace.aspect]).geometry!;
 
 describe("a plan changes only its own targets", () => {
+  it("expands loft stages and stores custom face triples as editable indexed geometry", () => {
+    const before = base();
+    const args = [
+      { kind: "add_form", id: "blade-loft", name: "Offset tapered loft", role: "shell", formKind: "loft", base: 1,
+        outline: [[0, 0], [4, 0], [4, 2], [0, 2]], profilePivot: [0, 0],
+        profileStages: [{ elevation: 0 }, { elevation: 3, offset: [2, 1], scaleX: 0.5, rotationDeg: 90 }] },
+      { kind: "add_form", id: "mesh-fin", name: "Triangular fin", role: "custom", formKind: "mesh", base: 2,
+        vertices: [[0, 0, 0], [1, 0, 0], [0, 0, 1]], faces: [[0, 1, 2]] },
+    ];
+    const operations = args.map((input) => {
+      const result = normaliseOperation(WireOperation.parse(input));
+      if (!result.ok) throw new Error(result.message);
+      return result.operation;
+    });
+    const output = applyOperations(before, operations, { provenance: "proposed" });
+    if (!output.ok) throw new Error(JSON.stringify(output.refusals));
+    const loft = output.model.forms?.find(({ id }) => id === "blade-loft");
+    expect(loft?.kind === "loft" && loft.profiles[1]).toMatchObject({
+      elevation: 3, outline: [[2, 1], [expect.closeTo(2), 3], [expect.closeTo(0), 3], [0, expect.closeTo(1)]],
+    });
+    expect(output.model.forms?.find(({ id }) => id === "mesh-fin")).toMatchObject({ indices: [0, 1, 2] });
+    expect(changedTargets(before, output.model)).toEqual(["blade-loft", "mesh-fin"]);
+    expect(normaliseOperation(WireOperation.parse({ ...args[1], faces: [[0, 1, 3]] }))).toMatchObject({ ok: false });
+  });
+
+  it("refuses disconnected planar results and mismatched solid extents without discarding geometry", () => {
+    const before = base();
+    before.forms = [
+      { id: "solid", label: "Solid", kind: "extrude", role: "custom", base: 0, height: 6, provenance: "proposed",
+        outline: [[0, 0], [8, 0], [8, 5], [0, 5]] },
+      { id: "cutter", label: "Partial-height cutter", kind: "extrude", role: "custom", base: 1, height: 2, provenance: "proposed",
+        outline: [[3, -1], [4, -1], [4, 6], [3, 6]] },
+    ];
+    const original = structuredClone(before);
+    expect(applyOperations(before, [{ kind: "boolean_form", formId: "solid", operation: "difference", toolFormId: "cutter" }]))
+      .toMatchObject({ ok: false, refusals: [{ message: expect.stringContaining("full subject height") }] });
+    expect(applyOperations(before, [{ kind: "boolean_form", formId: "solid", operation: "difference", cutterOutline: [[3, -1], [4, -1], [4, 6], [3, 6]] }]))
+      .toMatchObject({ ok: false, refusals: [{ message: expect.stringContaining("separate islands") }] });
+    expect(before).toEqual(original);
+  });
+  it("intersects straight solids in height and joins matching stacked prisms", () => {
+    const model = base();
+    const prism = (id: string, base: number, x: number): NonNullable<Geometry["forms"]>[number] => ({
+      id, label: id, kind: "extrude", role: "custom", base, height: 3, provenance: "proposed",
+      outline: [[x,0],[x+4,0],[x+4,2],[x,2]],
+    });
+    model.forms = [prism("block",0,0), prism("tool",2,1)];
+    const op = { kind: "boolean_form", formId: "block", toolFormId: "tool", removeToolForm: true } as const;
+    const result = applyOperations(model, [{ ...op, operation: "intersection" }]);
+    expect(result.ok && result.model.forms).toMatchObject([{ id: "block", base: 2, height: 1, outline: [[1,0],[4,0],[4,2],[1,2]] }]);
+    model.forms[1] = prism("tool",3,0);
+    const joined = applyOperations(model, [{ ...op, operation: "union" }]);
+    expect(joined.ok && joined.model.forms).toMatchObject([{ id: "block", base: 0, height: 6 }]);
+    model.forms[1] = prism("tool",4,0);
+    expect(applyOperations(model, [{ ...op, operation: "union" }]).ok).toBe(false);
+  });
+
   it("closes a stepped cover without changing its hosts and rejects a non-overlapping cover", () => {
     const before = base();
     const cover = (id: string, x: number, base: number): NonNullable<Geometry["forms"]>[number] => ({
@@ -394,5 +451,290 @@ describe("massing additions, parametric programs, and custom forms", () => {
     const meshMove = applyOperations(withForms.model, [{ kind: "move_form_point", formId: "sculpt-mesh", pointIndex: 0, to: [1, 1], acknowledge: true }]);
     expect(meshMove.ok).toBe(false);
     if (!meshMove.ok) expect(meshMove.refusals[0].message).toMatch(/custom indexed mesh geometry/i);
+  });
+
+  it("composes high-level architectural systems, entrances, double-height voids, bridges, and side facade zones", () => {
+    const start = base();
+    const firstLevel = start.levels![0].id;
+    const withUpper = applyOperations(start, [
+      {
+        kind: "add_level",
+        name: "Upper",
+        height: 3.4,
+        copyFromLevelId: firstLevel,
+      },
+    ], { provenance: "proposed" });
+    expect(withUpper.ok, JSON.stringify(withUpper)).toBe(true);
+    if (!withUpper.ok) return;
+    const upperLevel = withUpper.model.levels!.find((l) => l.name === "Upper")!.id;
+    const ground = applyOperations(withUpper.model, [
+      {
+        kind: "add_mass",
+        id: "atelier-wing",
+        bounds: { x: 24, y: 0, width: 12, depth: 10 },
+        courtyardInset: 2.5,
+        detached: true,
+        fromLevelId: firstLevel,
+        toLevelId: upperLevel,
+        material: "sandstone",
+      },
+    ], { provenance: "proposed" });
+    expect(ground.ok, JSON.stringify(ground)).toBe(true);
+    if (!ground.ok) return;
+
+    const multi = applyOperations(ground.model, [
+      {
+        kind: "develop_facade_zone",
+        side: "front",
+        levelId: firstLevel,
+        treatment: { reveal: 0.25, fins: 0.35, cornice: "band" },
+        material: "terracotta",
+      },
+      {
+        kind: "develop_entrance",
+        id: "civic-entry",
+        side: "front",
+        canopyDepth: 2.5,
+        ramp: true,
+        material: "timber",
+      },
+      {
+        kind: "compose_architectural_assembly",
+        id: "front-jaali",
+        system: "continuous-jaali",
+        side: "front",
+        levelId: upperLevel,
+        pattern: "star-cross",
+        material: "terracotta",
+        saveRecipe: true,
+      },
+      {
+        kind: "compose_architectural_assembly",
+        id: "forecourt",
+        system: "civic-forecourt",
+        outline: [[-6, -16], [6, -16], [6, -10], [-6, -10]],
+      },
+      {
+        kind: "add_connecting_bridge",
+        id: "studio-skybridge",
+        from: [12, 0],
+        to: [18, 0],
+        levelId: upperLevel,
+        width: 2.4,
+        glazed: true,
+      },
+    ], { provenance: "proposed" });
+    expect(multi.ok, JSON.stringify(multi)).toBe(true);
+    if (!multi.ok) return;
+    expect(multi.model.assemblies?.map((a) => a.id)).toEqual(
+      expect.arrayContaining(["civic-entry", "front-jaali", "forecourt", "studio-skybridge"]),
+    );
+    expect(multi.model.programs?.definitions.some((d) => d.key === "frontjaal")).toBe(true);
+    expect(multi.model.forms?.some((f) => f.kind === "component" && f.component.type === "ramp")).toBe(true);
+
+    // compose_double_height_space carves upper slabs and adds balustrade + skylight.
+    const atrium = applyOperations(multi.model, [
+      {
+        kind: "compose_double_height_space",
+        id: "wing-atrium",
+        fromLevelId: firstLevel,
+        toLevelId: upperLevel,
+        outline: [[18.3, -3.5], [20.2, -3.5], [20.2, 3.5], [18.3, 3.5]],
+        skylight: true,
+      },
+    ], { provenance: "proposed" });
+    expect(atrium.ok, JSON.stringify(atrium)).toBe(true);
+    if (!atrium.ok) return;
+    expect(atrium.model.forms?.some((f) => f.id === "wing-atrium-rail-2")).toBe(true);
+  });
+
+  it("cuts multi-slab stair voids transactionally across overlapping upper floor plates", () => {
+    const rect = [[0, 0], [16, 0], [16, 12], [0, 12]] as [number, number][];
+    const start: Geometry = {
+      ...base(),
+      floor: rect,
+      walls: [
+        { id: "w1", a: [0, 0], b: [16, 0], height: 3.4, thickness: 0.3, levelId: "level-1", provenance: "proposed" },
+        { id: "w2", a: [16, 0], b: [16, 12], height: 3.4, thickness: 0.3, levelId: "level-1", provenance: "proposed" },
+        { id: "w3", a: [16, 12], b: [0, 12], height: 3.4, thickness: 0.3, levelId: "level-1", provenance: "proposed" },
+        { id: "w4", a: [0, 12], b: [0, 0], height: 3.4, thickness: 0.3, levelId: "level-1", provenance: "proposed" },
+        { id: "w5", a: [0, 0], b: [16, 0], base: 3.4, height: 3.2, thickness: 0.3, levelId: "level-2", provenance: "proposed" },
+        { id: "w6", a: [16, 0], b: [16, 12], base: 3.4, height: 3.2, thickness: 0.3, levelId: "level-2", provenance: "proposed" },
+        { id: "w7", a: [16, 12], b: [0, 12], base: 3.4, height: 3.2, thickness: 0.3, levelId: "level-2", provenance: "proposed" },
+        { id: "w8", a: [0, 12], b: [0, 0], base: 3.4, height: 3.2, thickness: 0.3, levelId: "level-2", provenance: "proposed" },
+      ],
+      openings: [],
+      rooms: [],
+      stairs: [],
+      levels: [
+        { id: "level-1", name: "Ground", base: 0, height: 3.4 },
+        { id: "level-2", name: "Upper", base: 3.4, height: 3.2 },
+      ],
+      slabs: [
+        { id: "level-1-slab", label: "Ground slab", spaceId: "ground", levelId: "level-1", base: 0, thickness: 0.25, outline: rect, provenance: "proposed" },
+        { id: "level-2-slab", label: "Upper primary", spaceId: "upper", levelId: "level-2", base: 3.4, thickness: 0.25, outline: rect, provenance: "proposed" },
+        { id: "mass-1-overlap-slab", label: "Upper overlap", spaceId: "mass-1-overlap", levelId: "level-2", base: 3.4, thickness: 0.25, outline: [[4, 2], [14, 2], [14, 10], [4, 10]], provenance: "proposed" },
+      ],
+    };
+
+    const stairRes = applyOperations(start, [
+      {
+        kind: "add_stair",
+        id: "atrium-stair",
+        name: "Atrium stair",
+        fromLevelId: "level-1",
+        upperSlabId: "level-2-slab",
+        path: [[2.5, 6], [8.5, 6]],
+        width: 1.2,
+        opening: [[4.1, 5.2], [8.8, 5.2], [8.8, 6.8], [4.1, 6.8]],
+      },
+    ]);
+    expect(stairRes.ok, JSON.stringify(stairRes)).toBe(true);
+    if (!stairRes.ok) return;
+    const updatedPrimary = stairRes.model.slabs!.find((s) => s.id === "level-2-slab")!;
+    const updatedOverlap = stairRes.model.slabs!.find((s) => s.id === "mass-1-overlap-slab")!;
+    expect(updatedPrimary.holes?.length).toBe(1);
+    expect(updatedOverlap.holes?.length).toBe(1);
+    expect(stairRes.applied[0].summary).toMatch(/risers @.*tread.*min headroom/i);
+  });
+
+  it("supports general-purpose transform_form, array_form, boolean_form, and full WireOperation parity", () => {
+    const start = base();
+    // Create extrude base + dependent cap + cutter + array rib through WireOperation normalisation.
+    const wired = [
+      {
+        kind: "add_form",
+        id: "pavilion-core",
+        name: "Sculptural Core",
+        formKind: "extrude",
+        role: "shell",
+        base: 0,
+        outline: [[-4, -4], [4, -4], [4, 4], [-4, 4]],
+        height: 4,
+        taper: 0.85,
+        twist: 15,
+      },
+      {
+        kind: "add_form",
+        id: "core-lantern",
+        name: "Core Lantern",
+        formKind: "extrude",
+        role: "roof",
+        restsOn: "pavilion-core",
+        outline: [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]],
+        height: 1.2,
+      },
+      {
+        kind: "add_form",
+        id: "fin-rib",
+        name: "Vertical Fin",
+        formKind: "extrude",
+        role: "screen",
+        base: 0,
+        outline: [[-6, -0.15], [-5.6, -0.15], [-5.6, 0.15], [-6, 0.15]],
+        height: 3.2,
+      },
+    ].map((w) => {
+      const parsed = normaliseOperation(WireOperation.parse(w));
+      expect(parsed.ok, JSON.stringify(parsed)).toBe(true);
+      if (!parsed.ok) throw new Error(parsed.message);
+      return parsed.operation;
+    });
+
+    const created = applyOperations(start, wired, { provenance: "proposed" });
+    expect(created.ok, JSON.stringify(created)).toBe(true);
+    if (!created.ok) return;
+
+    // 1. Boolean difference cuts an atrium notch inside pavilion-core.
+    const carved = applyOperations(created.model, [
+      {
+        kind: "boolean_form",
+        formId: "pavilion-core",
+        operation: "difference",
+        cutterOutline: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      },
+    ], { provenance: "proposed" });
+    expect(carved.ok, JSON.stringify(carved)).toBe(true);
+    if (!carved.ok) return;
+    const coreAfterCut = carved.model.forms!.find((f) => f.id === "pavilion-core")!;
+    expect(coreAfterCut.kind === "extrude" && (coreAfterCut.holes?.length ?? 0) === 1).toBe(true);
+
+    // 2. Transform rotates + lifts pavilion-core and keeps core-lantern seated on top.
+    const moved = applyOperations(carved.model, [
+      {
+        kind: "transform_form",
+        formId: "pavilion-core",
+        translate: [1.5, 0, 0.5],
+        rotationDeg: 25,
+        scale: 1.2,
+      },
+    ], { provenance: "proposed" });
+    expect(moved.ok, JSON.stringify(moved)).toBe(true);
+    if (!moved.ok) return;
+    const coreMoved = moved.model.forms!.find((f) => f.id === "pavilion-core")!;
+    const lanternMoved = moved.model.forms!.find((f) => f.id === "core-lantern")!;
+    expect(coreMoved.base).toBeCloseTo(0.5);
+    expect(coreMoved.kind === "extrude" && coreMoved.height).toBeCloseTo(4.8);
+    expect(lanternMoved.base).toBeCloseTo(5.3);
+
+    // 3. Linear instanced array + radial standalone copies via WireOperation.
+    const arrayedOps = [
+      {
+        kind: "array_form",
+        formId: "fin-rib",
+        mode: "linear",
+        count: 5,
+        step: [0, 1.5, 0],
+        asInstances: true,
+      },
+    ].map((w) => {
+      const parsed = normaliseOperation(WireOperation.parse(w));
+      expect(parsed.ok, JSON.stringify(parsed)).toBe(true);
+      if (!parsed.ok) throw new Error(parsed.message);
+      return parsed.operation;
+    });
+    const arrayed = applyOperations(moved.model, arrayedOps, { provenance: "proposed" });
+    expect(arrayed.ok, JSON.stringify(arrayed)).toBe(true);
+    if (!arrayed.ok) return;
+    const fin = arrayed.model.forms!.find((f) => f.id === "fin-rib")!;
+    expect(fin.instances).toHaveLength(4);
+  });
+
+  it("preserves numeric-string identifiers and syncs add_stair / add_program / set_roof WireOperation fields", () => {
+    const normalised = normaliseWireInput({
+      kind: "add_stair",
+      id: "101",
+      name: "202",
+      fromLevelId: "1",
+      upperSlabId: "2",
+      assemblyId: "3",
+      width: "1.4",
+    });
+    expect(normalised.id).toBe("101");
+    expect(normalised.name).toBe("202");
+    expect(normalised.fromLevelId).toBe("1");
+    expect(normalised.upperSlabId).toBe("2");
+    expect(normalised.assemblyId).toBe("3");
+    expect(normalised.width).toBe(1.4);
+
+    const stairWire = WireOperation.parse({
+      kind: "add_stair",
+      id: "wire-stair",
+      name: "Wire stair",
+      fromLevelId: "level-1",
+      upperSlabId: "level-2-slab",
+      path: [[1, 1], [6, 1]],
+      width: 1.2,
+      opening: [[2, 0.3], [6.5, 0.3], [6.5, 1.7], [2, 1.7]],
+    });
+    const stairOp = normaliseOperation(stairWire);
+    expect(stairOp.ok, JSON.stringify(stairOp)).toBe(true);
+
+    const roofWire = WireOperation.parse({ kind: "set_roof", roofKind: "gable", pitchDeg: 18, slopeAxis: "y" });
+    const roofOp = normaliseOperation(roofWire);
+    expect(roofOp.ok, JSON.stringify(roofOp)).toBe(true);
+    if (roofOp.ok && roofOp.operation.kind === "set_roof") {
+      expect(roofOp.operation.slopeAxis).toBe("y");
+    }
   });
 });

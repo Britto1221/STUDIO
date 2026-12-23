@@ -4,7 +4,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Part } from "@google/genai";
 import { z } from "zod";
 import { aiConfig, isSupabaseConfigured, type AiConfig } from "@/lib/env";
+import { isAllowedSameOrigin } from "@/lib/security/origin";
 import { sniffMime } from "@/lib/security/file-signature";
+import { rpcWithTransientRetry } from "@/lib/supabase/rpc";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { checkPromptConstraints, compileCorrection, compilePrompt } from "@/lib/vision/compiler";
 import { DELIVERABLES, PROJECT_GEOMETRY_KEY, deliveryDirections, intendedDeliverables, unseenGeometryNote } from "@/lib/vision/deliverables";
@@ -22,7 +24,7 @@ import { buildVisionPlan } from "@/lib/vision/plan";
 import { Analysis, AnalysisProviderSchema, CompiledPrompt, Depth, DesignSpec, Element, Geometry, SpecFact, VerificationReport } from "@/lib/vision/schemas";
 import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
-import { ANALYZE_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
+import { ANALYZE_SYSTEM, FLOOR_PLAN_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
 import { generateJson, ProviderAttemptError, ProviderOutputError } from "./provider";
 import { estimateGeminiCostUsd } from "./pricing";
 import { readJointly } from "./joint";
@@ -32,13 +34,19 @@ import { readLayout } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 import { inspectModel } from "@/lib/architecture/inspect";
 import { deriveKnowledgeContext } from "@/lib/vision/pipeline";
+import { estimateVisionCost, visionAnalysisConfig, type VisionAnalysisConfig } from "@/lib/vision/analysis-provider";
+import { generateOpenAiAnalysis } from "@/lib/vision/openai-analysis";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
-type Config = Extract<AiConfig, { enabled: true }>;
+type Config = Extract<AiConfig, { enabled: true }> & {
+  provider?: "openai" | "gemini";
+  pricing?: VisionAnalysisConfig["pricing"];
+};
 type LabeledImage = { name: string; image: AnalysisImage };
 type ModelInput<TModel, TResult> = {
   text: unknown;
   images?: LabeledImage[];
+  profile?: "floor-plan";
   /** Recognition model calls with budget, cache and seal; null when recognition is off. */
   finish: (data: TModel, passes: Passes | null) => TResult | Promise<TResult>;
 };
@@ -57,10 +65,8 @@ const invalidResult = () => new AiError("invalid_output", "The AI result failed 
 
 async function readBoundedJson(request: Request): Promise<unknown> {
   const declaredSize = Number(request.headers.get("content-length") ?? 0);
-  const origin = request.headers.get("origin");
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")
-    || declaredSize > MAX_VISION_REQUEST_BYTES || request.headers.get("sec-fetch-site") === "cross-site"
-    || (origin && origin !== new URL(request.url).origin) || !request.body) throw badRequest();
+    || declaredSize > MAX_VISION_REQUEST_BYTES || !isAllowedSameOrigin(request) || !request.body) throw badRequest();
   const reader = request.body.getReader();
   const pieces: Uint8Array[] = [];
   let size = 0;
@@ -97,8 +103,8 @@ async function loadContext(sb: DbClient, userId: string, sessionId: string) {
     sb.from("vision_sessions").select("project_id,instruction,depth").eq("id", sessionId).eq("user_id", userId).maybeSingle(),
   ]);
   if (profile.error || session.error) throw dbError();
-  if (!profile.data?.ai_enabled) throw new AiError("ai_disabled", "Enable AI in Settings to use Gemini.");
-  if (!profile.data.ai_consent_at) throw new AiError("consent_required", "Review and accept Gemini data use before sending images.");
+  if (!profile.data?.ai_enabled) throw new AiError("ai_disabled", "Enable AI in Settings to use Vision.");
+  if (!profile.data.ai_consent_at) throw new AiError("consent_required", "Review and accept AI data use before sending images.");
   if (!session.data) throw badRequest();
   const context = { instruction: String(session.data.instruction ?? ""), depth: Depth.catch("guided").parse(session.data.depth) };
   if (!session.data.project_id) return { ...context, facts: [] as SpecFact[], hasModel: false };
@@ -117,9 +123,9 @@ function seal(apiKey: string, namespace: string, input: string) {
 
 async function finishRequest(
   sb: DbClient, id: string, token: string, model: string,
-  options: { data?: { data: unknown; seal: string }; error?: string; tokensIn?: number | null; tokensOut?: number | null; thinkingTokens?: number | null },
+  options: { data?: { data: unknown; seal: string }; error?: string; tokensIn?: number | null; tokensOut?: number | null; thinkingTokens?: number | null; pricing?: VisionAnalysisConfig["pricing"] },
 ) {
-  const completed = await sb.rpc("finish_vision_request", {
+  const finishArgs = {
     p_id: id,
     p_token: token,
     p_response: options.data ?? null,
@@ -127,27 +133,37 @@ async function finishRequest(
     p_tokens_in: options.tokensIn ?? null,
     p_tokens_out: options.tokensOut ?? null,
     p_thinking_tokens: options.thinkingTokens ?? null,
-    p_cost_usd: estimateGeminiCostUsd(model, { tokensIn: options.tokensIn ?? null, tokensOut: options.tokensOut ?? null, thinkingTokens: options.thinkingTokens ?? null }),
-  });
+    p_cost_usd: options.pricing
+      ? estimateVisionCost(options.pricing, options)
+      : estimateGeminiCostUsd(model, { tokensIn: options.tokensIn ?? null, tokensOut: options.tokensOut ?? null, thinkingTokens: options.thinkingTokens ?? null }),
+  };
+  const completed = await rpcWithTransientRetry((retrying) => sb.rpc("finish_vision_request", retrying ? { ...finishArgs, p_idempotent: true } : finishArgs));
   if (completed.error || completed.data !== true) throw dbError();
 }
 
 type Claim = Extract<z.infer<typeof reservation>, { action: "call" | "cached" }>;
 type AnalysisData = z.infer<typeof Analysis>;
 const PASS_MAX_OUTPUT_TOKENS = 8_000;
+// A single plan needs traced elements and evidence, not a separate conceptual construction plan.
+const FloorPlanPromptSchema = AnalysisProviderSchema.omit({
+  construction: true, intent: true, planRegistrations: true, nonArchitecturalMarks: true,
+});
 /** A dense plan's walls, labels and stairs, plus the thinking a stronger model spends before answering. */
 const LAYOUT_MAX_OUTPUT_TOKENS = 32_000;
 
 /** Reserves one model call for metering and duplicate suppression. */
 async function reserve(sb: DbClient, config: Config, sessionId: string, kind: AiKind, hash: string, token: string, timeoutMs: number): Promise<Claim> {
-  const { data, error } = await sb.rpc("reserve_vision_request", {
+  const attemptId = randomUUID();
+  const reserveArgs = {
     p_session_id: sessionId,
     p_kind: kind,
     p_hash: hash,
     p_model: config.model,
-    p_pending_seconds: Math.max(60, Math.ceil(timeoutMs / 1000) + 5),
+    p_pending_seconds: Math.min(600, Math.max(60, Math.ceil(timeoutMs / 1000) + 5)),
     p_completion_hash: sha256(token),
-  });
+    p_attempt_id: attemptId,
+  };
+  const { data, error } = await rpcWithTransientRetry(() => sb.rpc("reserve_vision_request", reserveArgs));
   const parsed = reservation.safeParse(data);
   if (error || !parsed.success) throw dbError();
   const claim = parsed.data;
@@ -306,11 +322,13 @@ async function execute<TModel, TResult>(args: {
 }): Promise<VisionResponse<TResult>> {
   const { sb, userId, config, sessionId, kind, input, schema, result } = args;
   const images = input.images ?? [];
-  const timeoutMs = Math.min(config.timeoutMs, 50_000);
+  const focusedFloorPlan = config.provider === "openai" && input.profile === "floor-plan";
+  const system = focusedFloorPlan ? FLOOR_PLAN_SYSTEM : args.system;
+  const timeoutMs = config.provider === "openai" ? config.timeoutMs : Math.min(config.timeoutMs, 50_000);
   const signal = AbortSignal.any([args.requestSignal, AbortSignal.timeout(timeoutMs)]);
   const signatureInput = requestHash(kind, config.model, {
-    system: args.system,
-    schemaVersion: 1,
+    system,
+    schemaVersion: focusedFloorPlan ? 2 : 1,
     text: input.text,
     images: images.map(({ name, image }) => [name, image.mime]),
   }, images.map(({ image }) => checkedImage(image)));
@@ -329,10 +347,11 @@ async function execute<TModel, TResult>(args: {
     }) : null,
   };
 
+  const reserveWindowMs = kind === "analyze" && passes?.layout ? Math.min(590_000, timeoutMs + config.layoutTimeoutMs + 15_000) : timeoutMs;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal.aborted) throw new ProviderAttemptError({ code: "timeout", retryable: false });
     const token = randomUUID();
-    const claim = await reserve(sb, config, sessionId, kind, hash, token, timeoutMs);
+    const claim = await reserve(sb, config, sessionId, kind, hash, token, reserveWindowMs);
     const usage = { today: claim.today, session: claim.session };
     if (claim.action === "cached") {
       const saved = sealedResponse.safeParse(claim.response);
@@ -345,15 +364,21 @@ async function execute<TModel, TResult>(args: {
     let generated: Awaited<ReturnType<typeof generateJson<TModel>>> | undefined;
     let valid: z.ZodSafeParseSuccess<TResult>;
     try {
-      generated = await generateJson({
-        apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
-      });
+      generated = config.provider === "openai"
+        ? await generateOpenAiAnalysis({
+          apiKey: config.apiKey, model: config.model, system, text: input.text,
+          images, schema, promptSchema: focusedFloorPlan ? FloorPlanPromptSchema : undefined,
+          maxOutputTokens: args.maxOutputTokens, signal,
+        })
+        : await generateJson({
+          apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
+        });
       const checked = result.safeParse(await input.finish(generated.data, passes));
       if (!checked.success) throw invalidResult();
       valid = checked;
     } catch (failure) {
       const code = failure instanceof AiError ? failure.code : "invalid_output";
-      await finishRequest(sb, claim.requestId, token, config.model, { error: code,
+      await finishRequest(sb, claim.requestId, token, config.model, { error: code, pricing: config.pricing,
         ...(generated ? { tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens }
           : failure instanceof ProviderOutputError ? failure.usage : {}) });
       if (attempt === 0 && failure instanceof ProviderAttemptError && failure.retryable && !signal.aborted) {
@@ -364,6 +389,7 @@ async function execute<TModel, TResult>(args: {
     }
     await finishRequest(sb, claim.requestId, token, config.model, {
       data: { data: valid.data, seal: responseSeal(valid.data) },
+      pricing: config.pricing,
       tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens,
     });
     return { ok: true, data: valid.data, cached: false, usage };
@@ -382,8 +408,11 @@ function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(co
       if (!user) throw new AiError("unauthenticated", "Sign in to use Studio Vision.");
       const parsed = config.request.safeParse(await readBoundedJson(request));
       if (!parsed.success) throw badRequest();
-      const ai = aiConfig();
-      if (!ai.enabled) throw new AiError("ai_disabled", "Gemini is unavailable. You can keep preparing your prompt manually.");
+      const ai = config.kind === "analyze" ? visionAnalysisConfig() : aiConfig();
+      if (!ai.enabled) throw new AiError("ai_disabled", "Drawing analysis is unavailable. You can continue manually.");
+      if ("provider" in ai && ai.provider === "openai" && !(parsed.data as { openAiConsent?: boolean }).openAiConsent) {
+        throw new AiError("consent_required", "Confirm that this request and its drawings may be sent to OpenAI.");
+      }
       const sb = await supabaseServer();
       const context = await loadContext(sb, user.id, parsed.data.sessionId);
       const response = await execute({
@@ -406,6 +435,7 @@ export const analyzeVision = visionRoute({
     const hasModel = Boolean(context.hasModel);
     const requestedDeliverables = intendedDeliverables(instruction, [], deliverableOverride);
     const floorPlan = taskMode === "render_floor_plan";
+    const singlePlan = images.length === 1 && (floorPlan || /\bfloor[-\s]?plan\b/i.test(instruction));
     const evidence = localEvidence?.consent ? {
       objects: localEvidence.objects,
       lines: localEvidence.lines,
@@ -422,6 +452,7 @@ export const analyzeVision = visionRoute({
       precedentChars: 1200,
     });
     return {
+      ...(singlePlan ? { profile: "floor-plan" as const } : {}),
       text: {
         instruction, taskMode, depth, projectFacts, preferences, localEvidence: evidence, referenceCount: images.length,
         // Only the library entries the request names, within a fixed budget: never the whole library.

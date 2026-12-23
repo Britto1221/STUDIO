@@ -1,7 +1,7 @@
 import type { ConstructionPlan } from "./construction-schema";
 import { evaluateExpression, ExpressionError } from "./expr";
 import { measurePath, sampleSpine } from "../geometry/parametric-form";
-import type { FormInstance } from "../geometry/form-schema";
+import { resolveLoftProfiles, type FormInstance } from "../geometry/form-schema";
 
 type Point = [number, number];
 type Point3 = [number, number, number];
@@ -170,6 +170,8 @@ export function expandAssemblyPrograms(plan: ConstructionPlan) {
       const mapped = ring.map(frame.point);
       return frame.sign < 0 ? mapped.reverse() : mapped;
     };
+    const loft = form.kind === "loft" ? resolveLoftProfiles(form) : undefined;
+    if (loft?.error) throw new ProgramError(`${displayLabel}: ${loft.error}`);
     return {
       ...form,
       role: form.role as PlacedForm["role"],
@@ -191,7 +193,9 @@ export function expandAssemblyPrograms(plan: ConstructionPlan) {
       thickness: dimension(form.thickness),
       bevel: dimension(form.bevel),
       elevations: form.elevations?.map((z) => z * frame.scale),
-      profiles: form.profiles?.map((profile) => ({
+      profileStages: undefined,
+      profilePivot: undefined,
+      profiles: (loft?.profiles ?? form.profiles)?.map((profile) => ({
         ...profile,
         elevation: profile.elevation * frame.scale,
         outline: transformOutline(profile.outline),

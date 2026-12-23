@@ -1,8 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { stillRenderDimensions, stillRenderFrameBudget } from "@/lib/geometry/still-render";
+
+it("sets compact output size independently of the sample count and respects device limits", () => {
+  const settings = { width: 1920, height: 1080, samples: 64, coarsePointer: false, size: "compact" } as const;
+  expect(stillRenderDimensions(settings)).toEqual({ width: 1280, height: 720 });
+  expect(stillRenderDimensions({ ...settings, samples: 16 })).toEqual({ width: 1280, height: 720 });
+  expect(stillRenderDimensions({ ...settings, maxTextureDimension: 512 })).toEqual({ width: 512, height: 288 });
+});
 import { reduceStillGrain } from "@/lib/geometry/still-grain";
 import { cloneStillPbr, pruneStillScene } from "@/lib/geometry/still-scene";
-import { BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, PointLight, Scene } from "three";
+import { BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PointLight, Scene } from "three";
+
+import { surfaceFactory, surfaceKind } from "@/lib/geometry/pbr";
+
+it("distinguishes bare steel, aluminium and oxidised corten in physical response", () => {
+  const surfaces = surfaceFactory({ textures: false });
+  const [steel, aluminium, patina] = ["steel", "aluminium", "corten"].map(name => {
+    const material = surfaces.get(surfaceKind(name), "#909090");
+    if (!(material instanceof MeshStandardMaterial)) throw new Error(name);
+    return material;
+  });
+  expect(steel.roughness).toBeLessThan(aluminium.roughness);
+  expect(patina.metalness).toBeLessThan(aluminium.metalness);
+  expect(patina.roughness).toBeGreaterThan(aluminium.roughness);
+});
 
 describe("still render frame budget", () => {
   it("uses the path tracer default on an unconstrained device", () => {
@@ -39,6 +60,21 @@ describe("still render dimensions", () => {
 });
 
 describe("still grain reduction", () => {
+  it("removes isolated bright and dark samples while preserving a one-pixel mullion", () => {
+    const width = 9, height = 9;
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    const at = (x: number, y: number) => (y * width + x) * 4;
+    const write = (x: number, y: number, value: number) => pixels.set([value, value, value, 255], at(x, y));
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) write(x, y, x === 4 ? 65 : 160);
+    write(2, 2, 255);
+    write(6, 6, 32);
+    const result = reduceStillGrain(pixels, width, height);
+    expect(result[at(2, 2)]).toBe(160);
+    expect(result[at(6, 6)]).toBe(160);
+    expect(result[at(4, 4)]).toBe(65);
+    expect(result[at(3, 4)]).toBe(160);
+  });
+
   it("reduces local grain while retaining a strong neighbouring edge", () => {
     const colours = [80, 100, 80, 230, 230];
     const pixels = new Uint8ClampedArray(colours.flatMap((value) => [value, value, value, 255]));

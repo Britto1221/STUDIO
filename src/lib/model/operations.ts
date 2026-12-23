@@ -4,16 +4,17 @@ import { validateGeometry, polygonArea, pointInPolygon, segmentInsideRing, dista
 import { wallPath } from "@/lib/geometry/wall-path";
 import { onSolidSlab, roomBoundary, roomEnclosure, roomOverlap, siteAreaFits } from "@/lib/geometry/room-boundary";
 import { METRES_PER } from "@/lib/geometry/units";
-import { ASSEMBLY_ROLES, LightingPreset, type Geometry } from "@/lib/vision/schemas";
-import { DoorSwing, Programs, RoofDrainage } from "@/lib/vision/construction-schema";
+import { ASSEMBLY_ROLES, CameraComposition, Geometry, LightingPreset } from "@/lib/vision/schemas";
+import { DoorSwing, PaneGrid, Programs, RoofDrainage } from "@/lib/vision/construction-schema";
 import { compileProgramsToForms } from "@/lib/vision/construction";
 import { compileMasses } from "@/lib/vision/massing";
-import { Form as FormSchema, formCurveKinds, formPoint, formProfile, formRoles, isRoofReplacement } from "@/lib/geometry/form-schema";
+import { Form as FormSchema, formClipPlane, formCurveKinds, formInstance, formPoint, formProfile, formRoles, isRoofReplacement, loftProfileStages, resolveLoftProfiles } from "@/lib/geometry/form-schema";
 import type { Form as ParametricForm } from "@/lib/geometry/form-schema";
 import { COMPONENT_CHOICES, ARCH_SHAPES, SCREEN_PATTERNS, ComponentWire, componentFromWire } from "@/lib/geometry/component-schema";
 import { FACADE_FIELDS, FacadeSpec, facadeFor } from "@/lib/geometry/facade-schema";
 import { exteriorSide } from "@/lib/geometry/exterior-side";
 import { COMPONENT_ROLE, dependents, formTop, restack } from "@/lib/geometry/form-stack";
+import { buildArchitecturalAssembly, buildConnectingBridge, buildDoubleHeightSpace, buildEntranceAssembly, selectExteriorWalls } from "@/lib/architecture/assemblies";
 import { concept, expandConcept } from "@/lib/architecture/knowledge";
 import { applyEdit, isConfirmed } from "./canonical";
 import { MATERIAL_NAMES, materialColour, type MaterialName } from "./materials";
@@ -30,6 +31,24 @@ const Length = z.number().positive().max(200);
 const Material = z.enum(MATERIAL_NAMES as [MaterialName, ...MaterialName[]]);
 const Surface = z.enum(["floor", "walls", "ceiling", "roof"]);
 const OpeningAssembly = z.enum(["open", "glazed", "solid"]);
+const FacadeSide = z.enum(["front", "rear", "left", "right"]);
+const AssemblySystem = z.enum([
+  "continuous-jaali",
+  "double-skin-envelope",
+  "courtyard-arcade",
+  "diagrid-exoskeleton",
+  "folded-plate-roof",
+  "sculptural-canopy",
+  "recessed-colonnade",
+  "civic-forecourt",
+]);
+const MassBounds = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  width: Length,
+  depth: Length,
+  rotationDeg: z.number().min(-360).max(360).optional(),
+}).describe("Center-based rectangle { x, y, width, depth, rotationDeg? } used when outline is omitted.");
 /** Component parameters an edit may set: the spec's own field names, plus the placement rotation. */
 const COMPONENT_FIELDS = ["rotation", "radius", "topRadius", "height", "rise", "width", "length", "depth", "span", "thickness",
   "springing", "pierWidth", "stepHeight", "inset", "size", "cell", "entablature", "ring", "openingWidth", "openingHeight",
@@ -44,11 +63,35 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("compose_room"), levelId: Id, name: z.string().trim().min(1).max(80),
     programSpaceId: z.string().regex(/^[a-z0-9_-]{1,40}$/), outline: z.array(Point).min(3).max(16),
     access: z.union([z.object({ openingId: Id }), z.object({ edge: z.number().int().min(0).max(15), width: Length.optional() })]),
-    partitionThickness: Length.optional() })
-    .describe("Build missing partitions, add or reuse a door, and map a programmed room in one validated transaction. Choose the room outline and its access edge or an existing opening."),
-  z.object({ kind: z.literal("develop_facade_zone"), wallIds: z.array(Id).min(1).max(12),
+    partitionThickness: Length.optional(),
+    boundaryKind: z.enum(["solid", "glazed", "open"]).optional(),
+    accessKind: z.enum(["door", "passage"]).optional() })
+    .describe("Build missing partitions (solid, glazed, or open-passage zones), add or reuse a door/passage, and map a programmed room in one validated transaction. Choose the room outline and its access edge or an existing opening."),
+  z.object({ kind: z.literal("develop_facade_zone"), wallIds: z.array(Id).min(1).max(12).optional(),
+    side: FacadeSide.optional(), levelId: Id.optional(),
     treatment: FacadeSpec, material: Material.optional(), acknowledge: z.boolean().optional() })
-    .describe("Apply one coordinated façade strategy to named exterior walls. Select reveal, infill, fins, bays or other façade fields and optional finish. Studio repeats the treatment at the existing bays."),
+    .describe("Apply one coordinated façade strategy to named exterior walls or a building side (front/rear/left/right) and optional levelId. Select reveal, infill, fins, bays or other façade fields and optional finish. Studio repeats the treatment at the existing bays."),
+  z.object({ kind: z.literal("develop_entrance"), id: Id, wallId: Id.optional(), side: FacadeSide.optional(),
+    openingId: Id.optional(), width: Length.optional(), height: Length.optional(),
+    offsetFraction: z.number().min(0.15).max(0.85).optional(),
+    canopyDepth: Length.optional(), canopyThickness: Length.optional(), postSize: z.number().min(0).max(2).optional(),
+    ramp: z.boolean().optional(), material: Material.optional(), acknowledge: z.boolean().optional() })
+    .describe("Develop a complete exterior entrance sequence (door, recessed surround, shelter canopy, columns, threshold pad, and optional ramp) on a named wall or exterior side."),
+  z.object({ kind: z.literal("compose_double_height_space"), id: Id, fromLevelId: Id, toLevelId: Id.optional(),
+    outline: z.array(Point).min(3).max(16), skylight: z.boolean().optional(), guardrail: z.boolean().optional(),
+    label: z.string().trim().min(1).max(60).optional(), acknowledge: z.boolean().optional() })
+    .describe("Carve a multi-storey atrium or double-height void through upper floor slabs with gallery balustrade and optional daylight skylight."),
+  z.object({ kind: z.literal("add_connecting_bridge"), id: Id, label: z.string().trim().min(1).max(60).optional(),
+    from: Point, to: Point, levelId: Id, width: Length, clearHeight: Length.optional(), thickness: Length.optional(),
+    glazed: z.boolean().optional(), material: Material.optional() })
+    .describe("Build an elevated walkway or glazed skybridge connecting two masses at a storey level."),
+  z.object({ kind: z.literal("compose_architectural_assembly"), id: Id, system: AssemblySystem,
+    wallIds: z.array(Id).min(1).max(16).optional(), side: FacadeSide.optional(), levelId: Id.optional(),
+    outline: z.array(Point).min(3).max(24).optional(), standOff: Length.optional(), depth: Length.optional(),
+    height: Length.optional(), bays: z.number().int().min(1).max(24).optional(), pattern: z.enum(SCREEN_PATTERNS).optional(),
+    cellSize: Length.optional(), arch: z.enum(ARCH_SHAPES).optional(), material: Material.optional(),
+    secondaryMaterial: Material.optional(), saveRecipe: z.boolean().optional(), acknowledge: z.boolean().optional() })
+    .describe("Compose a complete multi-part architectural system (continuous-jaali, double-skin-envelope, courtyard-arcade, diagrid-exoskeleton, folded-plate-roof, sculptural-canopy, recessed-colonnade, or civic-forecourt) from walls, building side, or plan outline."),
   z.object({ kind: z.literal("add_screen_bays"), id: z.string().min(1).max(45), wallId: Id, pattern: z.enum(SCREEN_PATTERNS),
     standOff: Length, cellSize: Length, material: Material, thickness: Length.optional() })
     .describe("Fit a repeated external screen over the windows of one straight façade. Derive each panel from the window host. Leave doors and passages clear. Stand-off, cell size and thickness use model units."),
@@ -66,7 +109,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move_wall_end"), wallId: Id, end: z.enum(["a", "b"]), to: Point, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_wall"), wallId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_opening"), id: Id.optional(), wallId: Id, openingKind: z.enum(["door", "window", "passage"]), offset: z.number().min(0), width: Length, height: Length, sill: z.number().min(0),
-    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.optional(), acknowledge: z.boolean().optional() }),
+    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.optional(), paneGrid: PaneGrid.optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("remove_opening"), openingId: Id }),
   z.object({ kind: z.literal("add_entry_canopy"), id: z.string().min(1).max(50), openingId: Id,
     width: z.number().positive().optional(), depth: z.number().positive(), thickness: z.number().positive(),
@@ -77,7 +120,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set_roof"), roofKind: z.enum(["none", "flat", "shed", "gable"]), pitchDeg: z.number().min(0).max(60),
     slopeAxis: z.enum(["x", "y"]).optional(), material: Material.optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_roof_drainage"), routes: RoofDrainage.element.extend({ path: z.array(Point).min(2).max(16) }).array().max(16), acknowledge: z.boolean().optional() }),
-  z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
+  z.object({ kind: z.literal("set_element_material"), elementId: Id, material: Material, color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_surface_material"), surface: Surface, material: Material }),
   // Storeys
   z.object({ kind: z.literal("set_level_height"), levelId: Id, height: Length, acknowledge: z.boolean().optional() }),
@@ -87,7 +130,7 @@ export const ModelOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move_room_vertex"), roomId: Id, index: z.number().int().min(0).max(399), to: Point, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_glazing"), wallId: Id.optional(), curveId: Id.optional(), glazed: z.boolean(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("set_opening"), openingId: Id, openingKind: z.enum(["door", "window", "passage"]).optional(), offset: z.number().min(0).optional(), width: Length.optional(), height: Length.optional(), sill: z.number().min(0).optional(),
-    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.nullable().optional(), acknowledge: z.boolean().optional() }),
+    assembly: OpeningAssembly.optional(), recess: z.number().finite().optional(), swing: DoorSwing.nullable().optional(), paneGrid: PaneGrid.nullable().optional(), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("extend_pergola"), pergolaId: Id, end: z.enum(["a", "b"]), by: z.number().min(-200).max(200), acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("connect_stair"), stairId: Id, fromLevelId: Id, toLevelId: Id, acknowledge: z.boolean().optional() }),
   z.object({ kind: z.literal("add_stair"), id: Id, name: z.string().trim().min(1).max(80), fromLevelId: Id,
@@ -123,7 +166,13 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     base: z.number().min(0).max(400).optional(), levelId: Id.optional(), restsOn: Id.optional(),
     option: z.enum([...COMPONENT_CHOICES, ...ARCH_SHAPES] as [string, ...string[]]).optional(),
   }),
-  MassRecipe.extend({ kind: z.literal("add_mass"), id: Id.optional() }),
+  MassRecipe.extend({
+    kind: z.literal("add_mass"),
+    id: Id.optional(),
+    outline: MassRecipe.shape.outline.optional(),
+    bounds: MassBounds.optional(),
+    courtyardInset: z.number().positive().max(20).optional(),
+  }),
   z.object({ kind: z.literal("edit_mass"), massId: Id,
     changes: MassRecipe.partial().optional(),
     transform: z.object({ translate: Point.optional(), pivot: Point.optional(), rotationDeg: z.number().min(-360).max(360).optional(),
@@ -151,7 +200,40 @@ export const ModelOperation = z.discriminatedUnion("kind", [
     sunElevationDeg: z.number().min(2).max(88).optional(),
     exposure: z.number().min(0.4).max(1.8).optional(),
     preferredView: z.string().trim().min(1).max(40).optional(),
+    cameraComposition: CameraComposition.optional(),
   }),
+  z.object({
+    kind: z.literal("transform_form"),
+    formId: Id,
+    translate: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]).optional(),
+    pivot: Point.optional(),
+    rotationDeg: z.number().min(-360).max(360).optional(),
+    scale: z.number().positive().max(10).optional(),
+    mirror: z.enum(["x", "y"]).optional(),
+    acknowledge: z.boolean().optional(),
+  }).describe("Translate [dx, dy, dz], rotate about pivot, mirror across x/y, or uniformly scale an existing canonical form while keeping dependent stacked elements seated."),
+  z.object({
+    kind: z.literal("array_form"),
+    formId: Id,
+    mode: z.enum(["linear", "radial"]),
+    count: z.number().int().min(2).max(120),
+    step: z.tuple([z.number().finite(), z.number().finite(), z.number().finite().optional()]).optional(),
+    center: Point.optional(),
+    radius: z.number().min(0).max(200).optional(),
+    stepDeg: z.number().finite().optional(),
+    scaleStep: z.number().positive().max(2).optional(),
+    asInstances: z.boolean().optional(),
+    acknowledge: z.boolean().optional(),
+  }).describe("Repeat any form in a deterministic linear or radial geometric array, either as lightweight instanced copies (default) or independent editable forms."),
+  z.object({
+    kind: z.literal("boolean_form"),
+    formId: Id,
+    operation: z.enum(["union", "difference", "intersection"]),
+    cutterOutline: z.array(Point).min(3).max(64).optional(),
+    toolFormId: Id.optional(),
+    removeToolForm: z.boolean().optional(),
+    acknowledge: z.boolean().optional(),
+  }).describe("Clip one extrusion profile in plan. A cutterOutline edits the base profile before any taper or twist. A toolFormId uses straight extrusions. Intersection clips height, union requires equal vertical spans or identical profiles with contiguous spans, and difference needs a full-height cutter. Produces one connected profile."),
 ]);
 export type ModelOperation = z.infer<typeof ModelOperation>;
 
@@ -178,12 +260,14 @@ export const WireOperation = z.object({
   openingKind: z.enum(["door", "window", "passage"]).nullable().optional(),
   assembly: OpeningAssembly.nullable().optional(),
   swing: DoorSwing.nullable().optional(),
+  paneGrid: PaneGrid.nullable().optional(),
   recess: z.number().nullable().optional(),
   offset: z.number().nullable().optional(),
   width: z.number().nullable().optional(),
   sill: z.number().nullable().optional(),
   roofKind: z.enum(["none", "flat", "shed", "gable"]).nullable().optional(),
   pitchDeg: z.number().nullable().optional(),
+  slopeAxis: z.enum(["x", "y"]).nullable().optional(),
   material: z.enum(MATERIAL_NAMES as [string, ...string[]]).nullable().optional(),
   surface: Surface.nullable().optional(),
   levelId: z.string().nullable().optional(),
@@ -199,17 +283,36 @@ export const WireOperation = z.object({
   stairId: z.string().nullable().optional(),
   fromLevelId: z.string().nullable().optional(),
   toLevelId: z.string().nullable().optional(),
-  formKind: z.enum(["sweep", "loft", "revolve", "extrude", "component"]).nullable().optional(),
+  upperSlabId: z.string().nullable().optional(),
+  path: z.array(Point).min(2).max(24).nullable().optional(),
+  opening: z.array(Point).min(3).max(16).nullable().optional(),
+  routes: RoofDrainage.nullable().optional(),
+  siteAreaId: z.string().nullable().optional(),
+  along: z.enum(["perimeter", "edge", "path", "axis"]).nullable().optional(),
+  canopyDiameter: z.number().nullable().optional(),
+  massId: z.string().nullable().optional(),
+  changes: z.object({
+    plateStep: z.object({ scale: z.number().min(0.6).max(1.2), fromLevel: z.number().int().min(0).max(7).optional() }).optional(),
+    facadeEdges: z.array(z.number().int().min(0).max(23)).min(1).max(24).optional(),
+    entryEdge: z.number().int().min(0).max(23).optional(),
+    roof: z.enum(["flat", "shed", "gable", "none"]).optional(),
+    pitchDeg: z.number().min(0).max(45).optional(),
+    height: z.number().positive().max(200).optional(),
+  }).nullable().optional(),
+  planScale: z.number().min(0.5).max(2).nullable().optional(),
+  formKind: z.enum(["sweep", "loft", "revolve", "extrude", "mesh", "component"]).nullable().optional(),
   component: ComponentWire.nullable().optional(),
   rotation: z.number().nullable().optional(),
   field: z.enum(COMPONENT_FIELDS).nullable().optional(),
   facadeField: z.enum(FACADE_FIELDS).nullable().optional(),
   option: z.string().nullable().optional(),
   flag: z.boolean().nullable().optional(),
-  role: z.enum(formRoles).nullable().optional(),
+  role: z.enum([...new Set([...formRoles, ...ASSEMBLY_ROLES])] as [string, ...string[]]).nullable().optional(),
   spineCurve: z.enum(formCurveKinds).nullable().optional(),
   points: z.array(formPoint).max(24).nullable().optional(),
-  profiles: z.array(formProfile).max(6).nullable().optional(),
+  profiles: z.array(formProfile).max(16).nullable().optional(),
+  profileStages: loftProfileStages.nullable().optional(),
+  profilePivot: Point.nullable().optional(),
   smooth: z.boolean().nullable().optional(),
   profile: z.array(z.tuple([z.number(), z.number()])).min(2).max(32).nullable().optional(),
   center: formPoint.nullable().optional(),
@@ -227,8 +330,8 @@ export const WireOperation = z.object({
   length: z.number().nullable().optional(),
   depth: z.number().nullable().optional(),
   restsOn: z.string().nullable().optional(),
-  outline: z.array(Point).min(3).max(24).nullable().optional(),
-  holes: z.array(z.array(Point).min(3).max(24)).max(8).nullable().optional(),
+  outline: z.array(Point).min(3).max(64).nullable().optional(),
+  holes: z.array(z.array(Point).min(3).max(64)).max(16).nullable().optional(),
   programSpaceId: z.string().nullable().optional(),
   setback: z.number().nullable().optional(),
   roof: z.enum(["flat", "barrel", "shell", "none"]).nullable().optional(),
@@ -237,7 +340,24 @@ export const WireOperation = z.object({
   bay: z.number().nullable().optional(),
   programKey: z.string().nullable().optional(),
   definitionKey: z.string().nullable().optional(),
+  instanceKey: z.string().nullable().optional(),
   variable: z.string().nullable().optional(),
+  at: Point.nullable().optional(),
+  definition: Programs.shape.definitions.element.nullable().optional(),
+  arguments: z.array(z.object({ name: Id, value: z.number().finite() })).max(16).nullable().optional(),
+  parentId: z.string().nullable().optional(),
+  plateStep: z.object({ scale: z.number().min(0.6).max(1.2), fromLevel: z.number().int().min(0).max(7).optional() }).nullable().optional(),
+  facadeEdges: z.array(z.number().int().min(0).max(23)).min(1).max(24).nullable().optional(),
+  entryEdge: z.number().int().min(0).max(23).nullable().optional(),
+  window: z.enum(["none", "band", "punched", "curtain"]).nullable().optional(),
+  roofFinish: z.enum(["flat", "shed", "gable", "none"]).nullable().optional(),
+  topWallHeight: Length.nullable().optional(),
+  slabThicknesses: z.array(Length).min(1).max(8).nullable().optional(),
+  courtyard: z.object({ outline: z.array(Point).min(3).max(24) }).nullable().optional(),
+  materialColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  vertices: z.array(z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])).min(3).max(4000).nullable().optional(),
+  faces: z.array(z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative(), z.number().int().nonnegative()])).min(1).max(8000).nullable().optional(),
+  roofJunction: z.enum(["replace", "complement"]).nullable().optional(),
   scale: z.number().nullable().optional(),
   instanced: z.boolean().nullable().optional(),
   linearCount: z.number().int().nullable().optional(),
@@ -250,6 +370,59 @@ export const WireOperation = z.object({
   sunElevationDeg: z.number().min(2).max(88).nullable().optional(),
   exposure: z.number().min(0.4).max(1.8).nullable().optional(),
   preferredView: z.string().max(40).nullable().optional(),
+  cameraComposition: CameraComposition.nullable().optional(),
+  side: FacadeSide.nullable().optional(),
+  system: AssemblySystem.nullable().optional(),
+  wallIds: z.array(Id).max(16).nullable().optional(),
+  treatment: FacadeSpec.nullable().optional(),
+  standOff: z.number().nullable().optional(),
+  bays: z.number().int().nullable().optional(),
+  pattern: z.enum(SCREEN_PATTERNS).nullable().optional(),
+  cellSize: z.number().nullable().optional(),
+  arch: z.enum(ARCH_SHAPES).nullable().optional(),
+  secondaryMaterial: Material.nullable().optional(),
+  saveRecipe: z.boolean().nullable().optional(),
+  canopyDepth: z.number().nullable().optional(),
+  canopyThickness: z.number().nullable().optional(),
+  offsetFraction: z.number().nullable().optional(),
+  ramp: z.boolean().nullable().optional(),
+  skylight: z.boolean().nullable().optional(),
+  guardrail: z.boolean().nullable().optional(),
+  label: z.string().nullable().optional(),
+  from: Point.nullable().optional(),
+  clearHeight: z.number().nullable().optional(),
+  bounds: MassBounds.nullable().optional(),
+  courtyardInset: z.number().nullable().optional(),
+  boundaryKind: z.enum(["solid", "glazed", "open"]).nullable().optional(),
+  accessKind: z.enum(["door", "passage"]).nullable().optional(),
+  partitionThickness: z.number().nullable().optional(),
+  access: z.union([z.object({ openingId: Id }), z.object({ edge: z.number().int().min(0).max(15), width: Length.optional() })]).nullable().optional(),
+  taper: z.number().nullable().optional(),
+  twist: z.number().nullable().optional(),
+  bevel: z.number().nullable().optional(),
+  steps: z.number().int().nullable().optional(),
+  section: z.array(formPoint).max(24).nullable().optional(),
+  elevations: z.array(z.number()).max(24).nullable().optional(),
+  startAngle: z.number().nullable().optional(),
+  openEnds: z.boolean().nullable().optional(),
+  clip: z.array(formClipPlane).max(6).nullable().optional(),
+  instances: z.array(formInstance).max(1000).nullable().optional(),
+  assemblyId: z.string().nullable().optional(),
+  translate: z.tuple([z.number(), z.number(), z.number()]).nullable().optional(),
+  pivot: Point.nullable().optional(),
+  rotationDeg: z.number().nullable().optional(),
+  mirror: z.enum(["x", "y"]).nullable().optional(),
+  mode: z.enum(["linear", "radial"]).nullable().optional(),
+  count: z.number().int().nullable().optional(),
+  step: z.tuple([z.number(), z.number(), z.number().optional()]).nullable().optional(),
+  radius: z.number().nullable().optional(),
+  stepDeg: z.number().nullable().optional(),
+  scaleStep: z.number().nullable().optional(),
+  asInstances: z.boolean().nullable().optional(),
+  operation: z.enum(["union", "difference", "intersection"]).nullable().optional(),
+  cutterOutline: z.array(Point).max(64).nullable().optional(),
+  toolFormId: z.string().nullable().optional(),
+  removeToolForm: z.boolean().nullable().optional(),
   acknowledge: z.boolean().nullable().optional(),
 });
 export type WireOperation = z.infer<typeof WireOperation>;
@@ -261,30 +434,116 @@ export const OperationPlan = z.object({
 });
 export type OperationPlan = z.infer<typeof OperationPlan>;
 
+const NUMERIC_STRING_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+
+/** Coerce unambiguous formatting mistakes (numeric strings, 3-digit hex, 3-tuple center with omitted base). */
+const NON_NUMERIC_STRING_KEYS = new Set([
+  "id", "wallId", "openingId", "elementId", "formId", "levelId", "roomId", "stairId",
+  "siteAreaId", "programSpaceId", "copyFromLevelId", "fromLevelId", "toLevelId",
+  "pergolaId", "curveId", "restsOn", "assemblyId", "parentId", "roofId", "adjoiningId",
+  "massId", "programKey", "definitionKey", "instanceKey", "variable", "toolFormId",
+  "upperSlabId", "preferredView", "name", "label", "title", "concept", "option", "key",
+  "wallIds", "focusElementIds", "reading",
+]);
+
+export function normaliseWireInput(raw: Record<string, unknown>, keepNullKeys: ReadonlySet<string> = new Set()): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined) continue;
+    if (value === null) {
+      if (keepNullKeys.has(key)) out[key] = null;
+      continue;
+    }
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if ((key === "color" || key === "materialColor") && /^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+        out[key] = `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`.toLowerCase();
+        continue;
+      }
+      if (!NON_NUMERIC_STRING_KEYS.has(key) && NUMERIC_STRING_RE.test(trimmed)) {
+        const num = Number(trimmed);
+        if (Number.isFinite(num)) { out[key] = num; continue; }
+      }
+      out[key] = trimmed;
+      continue;
+    }
+    if (Array.isArray(value)) {
+      out[key] = value.map((item) => item && typeof item === "object" && !Array.isArray(item)
+        ? normaliseWireInput(item as Record<string, unknown>, keepNullKeys) : item);
+      continue;
+    }
+    if (typeof value === "object") {
+      out[key] = normaliseWireInput(value as Record<string, unknown>, keepNullKeys);
+      continue;
+    }
+    out[key] = value;
+  }
+  if (Array.isArray(out.center) && out.center.length === 3 && out.center.every((n) => typeof n === "number" && Number.isFinite(n))) {
+    const [x, y, z] = out.center as [number, number, number];
+    if (out.base === undefined) {
+      out.center = [x, y];
+      out.base = z;
+    } else if (typeof out.base === "number" && Math.abs(out.base - z) < 1e-6) {
+      out.center = [x, y];
+    }
+  }
+  return out;
+}
+
 /** Drops null fields and checks the result against the discriminated union. Returns the reason on failure. */
 export function normaliseOperation(wire: WireOperation): { ok: true; operation: ModelOperation } | { ok: false; message: string } {
+  wire = normaliseWireInput(wire as Record<string, unknown>, new Set(wire.kind === "set_opening" ? ["swing", "paneGrid"] : ["swing"])) as WireOperation;
   if (wire.kind === "add_form") {
     const common = {
       id: wire.id, label: wire.name, role: wire.role, base: wire.base ?? (wire.restsOn ? 0 : undefined),
       ...(wire.levelId ? { levelId: wire.levelId } : {}), provenance: "inferred",
       ...(wire.restsOn ? { restsOn: wire.restsOn } : {}),
+      ...(wire.assemblyId ? { assemblyId: wire.assemblyId } : {}),
+      ...(wire.roofJunction ? { roofJunction: wire.roofJunction } : {}),
+      ...(wire.clip?.length ? { clip: wire.clip } : {}),
+      ...(wire.instances?.length ? { instances: wire.instances } : {}),
     };
     let candidate: unknown;
     if (wire.formKind === "sweep") candidate = {
       ...common, kind: "sweep", spine: { curve: wire.spineCurve, points: wire.points },
       width: wire.width, ...(wire.endWidth != null ? { endWidth: wire.endWidth } : {}), height: wire.height,
       ...(wire.endHeight != null ? { endHeight: wire.endHeight } : {}), ...(wire.repeat != null ? { repeat: wire.repeat } : {}),
+      ...(wire.section?.length ? { section: wire.section } : {}),
+      ...(wire.elevations?.length ? { elevations: wire.elevations } : {}),
+      ...(wire.twist != null ? { twist: wire.twist } : {}),
     };
-    else if (wire.formKind === "loft") candidate = { ...common, kind: "loft", profiles: wire.profiles, smooth: wire.smooth ?? undefined };
-    else if (wire.formKind === "revolve") candidate = { ...common, kind: "revolve", center: wire.center, profile: wire.profile, angle: wire.angle };
-    else if (wire.formKind === "extrude") candidate = { ...common, kind: "extrude", outline: wire.outline, holes: wire.holes ?? undefined, height: wire.height };
+    else if (wire.formKind === "loft") {
+      const resolved = resolveLoftProfiles(wire);
+      if (resolved.error) return { ok: false, message: `add_form: ${resolved.error}` };
+      candidate = {
+        ...common, kind: "loft", profiles: resolved.profiles, smooth: wire.smooth ?? undefined,
+        ...(wire.thickness != null ? { thickness: wire.thickness } : {}),
+        ...(wire.openEnds != null ? { openEnds: wire.openEnds } : {}),
+      };
+    }
+    else if (wire.formKind === "revolve") candidate = {
+      ...common, kind: "revolve", center: wire.center, profile: wire.profile, angle: wire.angle,
+      ...(wire.startAngle != null ? { startAngle: wire.startAngle } : {}),
+      ...(wire.thickness != null ? { thickness: wire.thickness } : {}),
+    };
+    else if (wire.formKind === "extrude") candidate = {
+      ...common, kind: "extrude", outline: wire.outline, holes: wire.holes ?? undefined, height: wire.height,
+      ...(wire.taper != null ? { taper: wire.taper } : {}),
+      ...(wire.twist != null ? { twist: wire.twist } : {}),
+      ...(wire.thickness != null ? { thickness: wire.thickness } : {}),
+      ...(wire.bevel != null ? { bevel: wire.bevel } : {}),
+      ...(wire.steps != null ? { steps: wire.steps } : {}),
+    };
+    else if (wire.formKind === "mesh") {
+      candidate = { ...common, kind: "mesh", vertices: wire.vertices, indices: wire.faces?.flat() };
+    }
     else if (wire.formKind === "component") {
       if (!wire.component) return { ok: false, message: "add_form: a component needs its parameters" };
       const component = componentFromWire(wire.component);
       if (!component.ok) return { ok: false, message: `add_form: ${component.message}` };
       candidate = { ...common, kind: "component", center: wire.center, rotation: wire.rotation ?? 0, component: component.spec, provenance: "proposed" };
     }
-    else return { ok: false, message: "add_form: formKind must be sweep, loft, revolve, extrude or component" };
+    else return { ok: false, message: "add_form: formKind must be sweep, loft, revolve, extrude, mesh or component" };
     const form = FormSchema.safeParse(candidate);
     if (!form.success) return { ok: false, message: `add_form: ${form.error.issues[0]?.message ?? "malformed form"}` };
     const parsed = ModelOperation.safeParse({ kind: "add_form", form: form.data });
@@ -296,8 +555,9 @@ export function normaliseOperation(wire: WireOperation): { ok: true; operation: 
       kind: "add_program",
       key: wire.programKey ?? wire.id,
       ...(wire.definitionKey ? { definitionKey: wire.definitionKey } : {}),
+      ...(wire.definition ? { definition: wire.definition } : {}),
       ...(wire.name ? { label: wire.name } : {}),
-      at: wire.center ?? wire.a,
+      at: wire.at ?? wire.center ?? wire.a,
       ...(wire.base != null ? { offset: wire.base } : wire.offset != null ? { offset: wire.offset } : {}),
       ...(wire.rotation != null ? { rotation: wire.rotation } : {}),
       ...(wire.scale != null ? { scale: wire.scale } : {}),
@@ -306,13 +566,14 @@ export function normaliseOperation(wire: WireOperation): { ok: true; operation: 
       ...(wire.linearCount != null && wire.linearStep ? { linear: { count: wire.linearCount, step: wire.linearStep } } : {}),
       ...(wire.radialCount != null && wire.radialStep != null && wire.radialRadius != null
         ? { radial: { count: wire.radialCount, step: wire.radialStep, radius: wire.radialRadius } } : {}),
-      ...(wire.variable && wire.value != null ? { arguments: [{ name: wire.variable, value: wire.value }] } : {}),
+      ...(wire.arguments?.length ? { arguments: wire.arguments } : wire.variable && wire.value != null ? { arguments: [{ name: wire.variable, value: wire.value }] } : {}),
     };
     const parsed = ModelOperation.safeParse(candidate);
     if (!parsed.success) return { ok: false, message: `add_program: ${parsed.error.issues[0]?.message ?? "malformed"}` };
     return { ok: true, operation: parsed.data };
   }
-  const present = Object.fromEntries(Object.entries(wire).filter(([, value]) => value !== null && value !== undefined));
+  const present = Object.fromEntries(Object.entries(wire).filter(([key, value]) =>
+    value != null || (value === null && wire.kind === "set_opening" && key === "paneGrid")));
   const parsed = ModelOperation.safeParse(present);
   if (!parsed.success) return { ok: false, message: `${wire.kind}: ${parsed.error.issues[0]?.message ?? "malformed"}` };
   return { ok: true, operation: parsed.data };
@@ -488,15 +749,44 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const ids = elementIds(model);
       for (const gap of enclosure.gaps) {
         const id = nextId(ids, "room-partition"); ids.push(id);
-        operations.push({ kind: "add_wall", id, a: gap.a, b: gap.b, levelId: level.id, thickness, height: level.height });
+        operations.push({
+          kind: "add_wall",
+          id,
+          a: gap.a,
+          b: gap.b,
+          levelId: level.id,
+          thickness,
+          height: level.height,
+          ...(op.boundaryKind === "glazed" ? { glazed: true } : {}),
+        });
+        const length = Math.hypot(gap.b[0] - gap.a[0], gap.b[1] - gap.a[1]);
         if (gap === accessGap && "edge" in access) {
           const width = access.width ?? 0.95 * metre;
-          const length = Math.hypot(gap.b[0] - gap.a[0], gap.b[1] - gap.a[1]);
           if (length < width + 0.3 * metre || level.height < 2.2 * metre) {
             return { ok: false, message: "The new access edge needs room for a centred door and at least 0.15 m of wall on either side." };
           }
-          operations.push({ kind: "add_opening", wallId: id, openingKind: "door", offset: (length - width) / 2,
-            width, height: 2.1 * metre, sill: 0, assembly: "solid" });
+          const openingKind = op.accessKind ?? "door";
+          operations.push({
+            kind: "add_opening",
+            wallId: id,
+            openingKind,
+            offset: (length - width) / 2,
+            width,
+            height: 2.1 * metre,
+            sill: 0,
+            assembly: openingKind === "passage" ? "open" : "solid",
+          });
+        } else if (op.boundaryKind === "open" && length >= 1.2 * metre && level.height >= 2.2 * metre) {
+          operations.push({
+            kind: "add_opening",
+            wallId: id,
+            openingKind: "passage",
+            offset: 0.15 * metre,
+            width: length - 0.3 * metre,
+            height: Math.max(2.1 * metre, level.height - 0.25 * metre),
+            sill: 0,
+            assembly: "open",
+          });
         }
       }
       operations.push({ kind: "add_room", levelId: op.levelId, name: op.name, programSpaceId: op.programSpaceId, outline: op.outline });
@@ -550,6 +840,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (model.openings.some((item) => item.id === id)) return { ok: false, message: `${id} is already used.` };
       const next = structuredClone(model);
       next.openings.push({ id, wallId: op.wallId, kind: op.openingKind, offset: op.offset, width: op.width, height: op.height, sill: op.sill, levelId: wall.levelId,
+        paneGrid: op.openingKind === "window" ? op.paneGrid : undefined,
         assembly: op.assembly, recess: op.recess, swing: op.openingKind === "door" ? op.swing : undefined });
       return { ok: true, model: next, targets: [wall.id, id], summary: `Added a ${op.openingKind} to wall ${op.wallId}.` };
     }
@@ -701,6 +992,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         ...(op.slopeAxis ? { slopeAxis: op.slopeAxis } : {}), ...(op.material ? { material: op.material } : {}) };
       if (op.material) {
         next.materials.roof = materialColour(op.material);
+        if (next.surfaceMaterials) delete next.surfaceMaterials.roof;
         if (op.roofKind === "flat" && ids.length) {
           next.elementMaterials = [...(next.elementMaterials ?? []).filter(({ elementId }) => !ids.includes(elementId)),
             ...ids.map((elementId) => ({ elementId, material: op.material!, color: materialColour(op.material!) }))];
@@ -710,11 +1002,16 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
     }
     case "set_element_material": {
       if (!elementIds(model).includes(op.elementId)) return { ok: false, message: `No element ${op.elementId}.` };
+      if (origin.elementMaterials?.some(({ elementId }) => elementId === op.elementId)) {
+        const blocked = refuseConfirmed(origin, op.elementId, op.acknowledge);
+        if (blocked) return blocked;
+      }
       return viaEdit(model, { kind: "set_material", elementId: op.elementId, material: op.material, color: op.color ?? materialColour(op.material) }, [op.elementId], `Set ${op.elementId} to ${op.material}.`);
     }
     case "set_surface_material": {
       const next = structuredClone(model);
       next.materials = { ...next.materials, [op.surface]: materialColour(op.material) };
+      next.surfaceMaterials = { ...next.surfaceMaterials, [op.surface]: op.material };
       return { ok: true, model: next, targets: [`surface:${op.surface}`], summary: `Set the ${op.surface} to ${op.material}.` };
     }
     case "set_level_height": {
@@ -758,14 +1055,35 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (op.copyFromLevelId) {
         const from = levels.find((level) => level.id === op.copyFromLevelId);
         if (!from) return { ok: false, message: `No storey ${op.copyFromLevelId}.` };
-        const copyId = (old: string, max = 60) => `${id}.${old}`.slice(0, max);
+        const usedIds = new Set([...elementIds(model), ...model.openings.map((o) => o.id)]);
+        const copiedIdMap = new Map<string, string>();
+        const copyId = (old: string, max = 60) => {
+          const existing = copiedIdMap.get(old);
+          if (existing) return existing;
+          const prefix = `${id}.${old}`;
+          let candidate = prefix.slice(0, max);
+          if (usedIds.has(candidate)) {
+            for (let n = 2; usedIds.has(candidate); n++) {
+              const suffix = `-${n}`;
+              candidate = `${prefix.slice(0, max - suffix.length)}${suffix}`;
+            }
+          }
+          usedIds.add(candidate);
+          copiedIdMap.set(old, candidate);
+          return candidate;
+        };
         const walls = model.walls.filter((wall) => wallOn(wall, from));
         const forms = (model.forms ?? []).filter((form) => form.levelId ? form.levelId === from.id : same(form.base, from.base));
         if (model.walls.length + walls.length > 1200) return { ok: false, message: "Copying that storey would exceed the model's wall limit." };
-        if ((model.forms?.length ?? 0) + forms.length > 40) return { ok: false, message: "Copying that storey would exceed the model's form limit." };
+        if ((model.forms?.length ?? 0) + forms.length > 160) return { ok: false, message: "Copying that storey would exceed the model's form limit." };
+        const wallIdSet = new Set(walls.map((w) => w.id));
+        const openings = model.openings.filter((o) => wallIdSet.has(o.wallId));
         next.walls.push(...walls.map((wall) => ({
           ...wall, id: copyId(wall.id), base, height: same(wall.height, from.height) ? height : wall.height, levelId: id,
           spaceId: wall.spaceId ? copyId(wall.spaceId, 40) : undefined, curveId: wall.curveId ? copyId(wall.curveId) : undefined, provenance: "assumed" as const,
+        })));
+        next.openings.push(...openings.map((o) => ({
+          ...o, id: copyId(o.id), wallId: copyId(o.wallId), provenance: "assumed" as const,
         })));
         const slabs = (model.slabs ?? []).filter((slab) => slab.role !== "site" && (slab.levelId ? slab.levelId === from.id : same(slab.base, from.base)));
         next.slabs = [...(next.slabs ?? []), ...slabs.map((slab) => ({ ...slab, id: copyId(slab.id), spaceId: copyId(slab.spaceId, 40), base, levelId: id, provenance: "assumed" as const }))];
@@ -775,6 +1093,10 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
           ...room, id: copyId(room.id), levelId: id, slabId: room.slabId ? copyId(room.slabId) : undefined, wallIds: room.wallIds.map((wallId) => copyId(wallId)),
           programSpaceId: undefined, provenance: "assumed" as const,
         }))];
+        const copiedMaterials = (model.elementMaterials ?? []).filter((m) => copiedIdMap.has(m.elementId));
+        if (copiedMaterials.length) {
+          next.elementMaterials = [...(next.elementMaterials ?? []), ...copiedMaterials.map((m) => ({ ...m, elementId: copiedIdMap.get(m.elementId)! }))];
+        }
         const reason = `Copied from ${from.name}; the references do not show this storey.`.slice(0, 200);
         next.uncertainty = [...(next.uncertainty ?? []), ...[...walls.map((wall) => copyId(wall.id)), ...slabs.map((slab) => copyId(slab.id)), ...forms.map((form) => copyId(form.id))].map((elementId) => ({ elementId, level: "high" as const, reason }))].slice(0, 2400);
         summary = `Added ${op.name} above ${top.name}, laid out as a copy of ${from.name} (assumed).`;
@@ -836,6 +1158,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         ...item, kind, offset: op.offset ?? item.offset, width: op.width ?? item.width, height: op.height ?? item.height,
         sill: kind === "door" ? 0 : op.sill ?? item.sill,
         assembly: op.assembly ?? item.assembly, recess: op.recess ?? item.recess,
+        paneGrid: kind === "window" ? op.paneGrid === undefined ? item.paneGrid : op.paneGrid ?? undefined : undefined,
         swing: kind === "door" ? op.swing === undefined ? item.swing : op.swing ?? undefined : undefined,
       } : item));
       const clash = next.openings.some((item) => {
@@ -881,23 +1204,49 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         return { ok: false, message: "The stair run, rise or clear width is too small for the rendered tread and riser layout. Choose a longer run or an appropriate geometry assembly." };
       }
       let host = upper;
+      const cutSlabHoles = new Map<string, P[]>();
       if (op.opening) {
-        const blocked = refuseConfirmed(origin, upper.id, op.acknowledge);
-        if (blocked) return blocked;
         const opening = op.opening;
-        if (opening.some((a, i) => !segmentInsideRing(a, opening[(i + 1) % opening.length], upper.outline, 0.001 * metre, upper.holes)) ||
-            (upper.holes ?? []).some((hole) => roomOverlap(opening, hole) > 0.001 * metre ** 2) ||
-            model.rooms?.some((room) => room.levelId === to.id && room.outline && roomOverlap(opening, room.outline) > 0.001 * metre ** 2)) {
-          return { ok: false, message: "The proposed opening crosses a slab edge, another void or an existing mapped room. Preserve those boundaries." };
+        if (model.rooms?.some((room) => room.levelId === to.id && room.outline && roomOverlap(opening, room.outline) > 0.001 * metre ** 2)) {
+          return { ok: false, message: "The proposed opening overlaps an existing mapped room. Preserve those room boundaries." };
         }
+        const blockedUpper = refuseConfirmed(origin, upper.id, op.acknowledge);
+        if (blockedUpper) return blockedUpper;
+        if (opening.some((a, i) => !segmentInsideRing(a, opening[(i + 1) % opening.length], upper.outline, 0.001 * metre, upper.holes)) ||
+            (upper.holes ?? []).some((hole) => roomOverlap(opening, hole) > 0.001 * metre ** 2)) {
+          return { ok: false, message: "The proposed opening crosses a slab edge or another void on the target slab." };
+        }
+        cutSlabHoles.set(upper.id, opening);
         host = { ...upper, holes: [...(upper.holes ?? []), opening] };
+        for (const slab of (model.slabs ?? [])) {
+          if (slab === upper || slab.role || Math.abs(slab.base - to.base) >= 0.05 * metre) continue;
+          if (roomOverlap(opening, slab.outline, slab.holes) <= 0.001 * metre ** 2) continue;
+          const blockedOther = refuseConfirmed(origin, slab.id, op.acknowledge);
+          if (blockedOther) return blockedOther;
+          if ((slab.holes ?? []).some((hole) => roomOverlap(opening, hole) > 0.001 * metre ** 2)) {
+            return { ok: false, message: `The proposed stair void overlaps an existing void on ${slab.id}.` };
+          }
+          const insideAll = !opening.some((a, i) => !segmentInsideRing(a, opening[(i + 1) % opening.length], slab.outline, 0.001 * metre, slab.holes));
+          if (insideAll) {
+            cutSlabHoles.set(slab.id, opening);
+          } else {
+            const clipped = polygon.intersection([opening], [slab.outline])?.[0]?.[0];
+            if (clipped && clipped.length >= 3) {
+              cutSlabHoles.set(slab.id, clipped.map(([x, y]) => [x, y] as P));
+            }
+          }
+        }
       }
       if (!host.holes?.some((hole) => pointInPolygon(end, hole))) {
         return { ok: false, message: `The upper endpoint needs to reach a void in ${upper.id}.` };
       }
-      const slabs = (model.slabs ?? []).map((slab) => slab === upper ? host : slab);
+      const slabs = (model.slabs ?? []).map((slab) => {
+        const extraHole = cutSlabHoles.get(slab.id);
+        return extraHole ? { ...slab, holes: [...(slab.holes ?? []), extraHole] } : slab;
+      });
       const overhead = slabs.filter((slab) => !slab.role && Math.abs(slab.base - to.base) < 0.05 * metre);
       let distance = 0;
+      let minHeadroom = Infinity;
       for (const [i, length] of runs.entries()) {
         const a = op.path[i], b = op.path[i + 1];
         const nx = (a[1] - b[1]) / length, ny = (b[0] - a[0]) / length;
@@ -906,8 +1255,14 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
           const f = j / intervals, height = from.base + (distance + f * length) / run * rise;
           for (const side of [-op.width / 2, 0, op.width / 2]) {
             const sample: P = [a[0] + f * (b[0] - a[0]) + side * nx, a[1] + f * (b[1] - a[1]) + side * ny];
-            const blocking = overhead.find((slab) => slab.base - slab.thickness - height < 2 * metre && onSolidSlab(slab, sample));
-            if (blocking) return { ok: false, message: `Upper slab ${blocking.id} obstructs the flight or its arrival. Coordinate the void across every overlapping slab.` };
+            for (const slab of overhead) {
+              if (!onSolidSlab(slab, sample)) continue;
+              const clearance = slab.base - slab.thickness - height;
+              if (clearance < 2 * metre) {
+                return { ok: false, message: `Upper slab ${slab.id} obstructs the flight or its arrival (${(clearance * METRES_PER[model.units]).toFixed(2)} m headroom < 2.00 m). Coordinate the void across every overlapping slab.` };
+              }
+              minHeadroom = Math.min(minHeadroom, clearance);
+            }
           }
         }
         distance += length;
@@ -919,7 +1274,12 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (!overhead.some((slab) => onSolidSlab(slab, upperLanding))) {
         return { ok: false, message: "The upper arrival has no landing within 0.65 m beyond the end of the flight. Align the flight with the edge of the void." };
       }
-      return { ok: true, targets: [op.id, upper.id], summary: `Added ${op.name} from ${from.name} to ${to.name} with a coordinated upper arrival.`, model: {
+      const riserMm = Math.round(((rise * METRES_PER[model.units]) / steps) * 1000);
+      const treadMm = Math.round(((run * METRES_PER[model.units]) / steps) * 1000);
+      const headroomLabel = Number.isFinite(minHeadroom) ? `${(minHeadroom * METRES_PER[model.units]).toFixed(2)} m` : "clear";
+      const touchedSlabs = op.opening ? [...cutSlabHoles.keys()] : [upper.id];
+      return { ok: true, targets: [op.id, ...touchedSlabs],
+        summary: `Added ${op.name} from ${from.name} to ${to.name} (${steps} risers @ ${riserMm} mm, tread ${treadMm} mm, min headroom ${headroomLabel}, landing (${upperLanding[0].toFixed(2)}, ${upperLanding[1].toFixed(2)})).`, model: {
         ...model, ...(op.opening ? { slabs } : {}), stairs: [...(model.stairs ?? []), { id: op.id, label: op.name, path: op.path, width: op.width,
           base: from.base, top: to.base, fromLevelId: from.id, toLevelId: to.id, provenance }],
       } };
@@ -1069,25 +1429,37 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         } };
     }
     case "develop_facade_zone": {
-      const walls = [...new Set(op.wallIds)].map((id) => model.walls.find((wall) => wall.id === id));
-      if (!walls.every((wall) => wall && !wall.curveOffset && exteriorSide(wall, model)) || !Object.keys(op.treatment).length) {
-        return { ok: false, message: "Choose named straight exterior walls and at least one façade treatment parameter." };
+      const selected = selectExteriorWalls(model, { wallIds: op.wallIds, side: op.side, levelId: op.levelId });
+      const walls = op.wallIds?.length
+        ? [...new Set(op.wallIds)].map((id) => model.walls.find((wall) => wall.id === id))
+        : selected;
+      if (!walls.length || !walls.every((wall) => wall && !wall.curveOffset && exteriorSide(wall, model)) || !Object.keys(op.treatment).length) {
+        return { ok: false, message: "Choose named straight exterior walls (or a building side) and at least one façade treatment parameter." };
       }
-      for (const id of op.wallIds) {
+      const wallIds = walls.map((wall) => wall!.id);
+      for (const id of wallIds) {
         const blocked = refuseConfirmed(origin, id, op.acknowledge);
         if (blocked) return blocked;
         if (origin.walls.find((wall) => wall.id === id)?.facade?.provenance === "confirmed" && !op.acknowledge) {
           return { ok: false, message: `The façade of ${id} is confirmed. Confirm the zone change first.`, needsConfirmation: true, elementIds: [id] };
         }
       }
-      const ids = new Set(op.wallIds);
+      const ids = new Set(wallIds);
       const material = op.material;
-      return { ok: true, targets: [...ids], summary: `Developed a coordinated façade zone across ${ids.size} exterior walls.`, model: {
+      return { ok: true, targets: [...ids], summary: `Developed a coordinated façade zone across ${ids.size} exterior wall${ids.size === 1 ? "" : "s"}.`, model: {
         ...model, walls: model.walls.map((wall) => ids.has(wall.id) ? { ...wall, facade: { ...wall.facade, ...op.treatment, provenance }, provenance } : wall),
         ...(material ? { elementMaterials: [...(model.elementMaterials ?? []).filter(({ elementId }) => !ids.has(elementId)),
           ...[...ids].map((elementId) => ({ elementId, material, color: materialColour(material) }))] } : {}),
       } };
     }
+    case "develop_entrance":
+      return buildEntranceAssembly(model, op, origin, provenance, isConfirmed);
+    case "compose_double_height_space":
+      return buildDoubleHeightSpace(model, op, origin, provenance, isConfirmed);
+    case "add_connecting_bridge":
+      return buildConnectingBridge(model, op, provenance);
+    case "compose_architectural_assembly":
+      return buildArchitecturalAssembly(model, op, provenance);
     case "set_facade": {
       const target = op.wallId ?? "facade";
       const wall = op.wallId ? model.walls.find(({ id }) => id === op.wallId) : undefined;
@@ -1111,15 +1483,37 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       return { ok: true, model: next, targets: [target], summary: `Set the façade ${op.facadeField}${wall ? ` on wall ${wall.id}` : ""} to ${value}.` };
     }
     case "add_concept": {
-      const item = concept(op.concept);
+      const conceptAliases: Record<string, string> = {
+        "paved-plaza": "landscaped-plaza",
+        plaza: "landscaped-plaza",
+        "forecourt": "landscaped-plaza",
+        tree: "courtyard-tree",
+        "shade-tree": "courtyard-tree",
+        pool: "water-basin",
+        "reflecting-pool": "water-basin",
+        skylight: "skylight",
+        ramp: "accessible-ramp",
+      };
+      const directComponents: Record<string, ComponentWire> = {
+        bench: { type: "furniture", shape: "bench", width: op.width ?? op.size ?? 1.8, depth: op.depth ?? 0.55, height: 0.45, count: 1 },
+        planter: { type: "landscape", shape: "planter", width: op.width ?? op.size ?? 1.6, depth: op.depth ?? 1.6, height: 0.55, count: 1 },
+        shrub: { type: "landscape", shape: "shrub", width: op.width ?? op.size ?? 1.2, depth: op.depth ?? 1.2, height: 1.0, count: 1 },
+        "bollard-row": { type: "landscape", shape: "bollard-row", width: op.width ?? op.length ?? 6, depth: 0.25, height: 0.9, count: 4 },
+        "stepped-terrace": { type: "landscape", shape: "stepped-terrace", width: op.width ?? op.size ?? 6, depth: op.depth ?? 4, height: 0.6, count: 3 },
+      };
+      const resolvedConcept = conceptAliases[op.concept] ?? op.concept;
+      const item = concept(resolvedConcept);
       const support = op.restsOn ? model.forms?.find((form) => form.id === op.restsOn) : undefined;
       if (op.restsOn && !support) return { ok: false, message: `No form ${op.restsOn} to stand on.` };
       const level = op.levelId ? model.levels?.find((entry) => entry.id === op.levelId) : undefined;
       if (op.levelId && !level) return { ok: false, message: `No storey ${op.levelId}.` };
       const arch = op.option && (ARCH_SHAPES as readonly string[]).includes(op.option) ? op.option as ComponentWire["arch"] : undefined;
       const label = op.name ?? item?.term ?? op.concept;
-      const expanded = expandConcept({ concept: op.concept, label, at: op.center, size: op.size, rotation: op.rotation,
-        arch, shape: arch ? undefined : op.option as ComponentWire["shape"] });
+      const direct = directComponents[resolvedConcept];
+      const expanded = direct
+        ? { ok: true as const, components: [{ ...direct, label, at: op.center, rotation: op.rotation ?? 0 }] as (ComponentWire & { label: string; at: P; rotation?: number; on?: string })[] }
+        : expandConcept({ concept: resolvedConcept, label, at: op.center, size: op.size, rotation: op.rotation,
+            arch, shape: arch ? undefined : op.option as ComponentWire["shape"] });
       if (!expanded.ok) return { ok: false, message: expanded.message };
       const prefix = op.id ?? `${op.concept}-${(model.forms?.length ?? 0) + 1}`;
       const parts = expanded.components;
@@ -1159,6 +1553,46 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (op.topWallHeight !== undefined && op.topWallHeight * METRES_PER[model.units] < 2.4) {
         return { ok: false, message: "The highest occupied storey needs at least 2.4 m in this mass operation." };
       }
+      const roundCoord = (n: number) => Math.round(n * 1e4) / 1e4;
+      const rectOutline = (x: number, y: number, width: number, depth: number, rotDeg = 0): P[] => {
+        const hw = width / 2, hd = depth / 2, rad = (rotDeg * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
+        return ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as const).map(([lx, ly]): P => [
+          roundCoord(x + lx * c - ly * s),
+          roundCoord(y + lx * s + ly * c),
+        ]);
+      };
+      const resolvedOutline = op.outline ?? (op.bounds
+        ? rectOutline(op.bounds.x, op.bounds.y, op.bounds.width, op.bounds.depth, op.bounds.rotationDeg ?? 0)
+        : undefined);
+      if (!resolvedOutline) {
+        return { ok: false, message: "Provide an outline polygon or bounds { x, y, width, depth } for add_mass." };
+      }
+      let resolvedCourtyard = op.courtyard;
+      if (resolvedCourtyard === undefined && op.courtyardInset !== undefined) {
+        const metre = 1 / METRES_PER[model.units];
+        if (op.bounds) {
+          const innerW = op.bounds.width - 2 * op.courtyardInset;
+          const innerD = op.bounds.depth - 2 * op.courtyardInset;
+          if (innerW < 2 * metre || innerD < 2 * metre) {
+            return { ok: false, message: "The courtyardInset leaves too little interior courtyard span." };
+          }
+          resolvedCourtyard = {
+            outline: rectOutline(op.bounds.x, op.bounds.y, innerW, innerD, op.bounds.rotationDeg ?? 0),
+          };
+        } else {
+          const cx = resolvedOutline.reduce((sum, p) => sum + p[0], 0) / resolvedOutline.length;
+          const cy = resolvedOutline.reduce((sum, p) => sum + p[1], 0) / resolvedOutline.length;
+          const insetOutline = resolvedOutline.map(([px, py]): P => {
+            const d = Math.hypot(px - cx, py - cy);
+            const scale = d > op.courtyardInset! ? (d - op.courtyardInset!) / d : 0.25;
+            return [roundCoord(cx + (px - cx) * scale), roundCoord(cy + (py - cy) * scale)];
+          });
+          if (Math.abs(polygonArea(insetOutline)) < 4 * metre ** 2 || polygon.difference([insetOutline], [resolvedOutline]).length) {
+            return { ok: false, message: "The courtyardInset did not produce a valid inner courtyard inside the mass outline." };
+          }
+          resolvedCourtyard = { outline: insetOutline };
+        }
+      }
       const taken = new Set([...elementIds(model), ...model.openings.map((o) => o.id), ...(model.footprints ?? []).map((f) => f.id),
         ...(model.editableMasses ?? []).map((mass) => mass.id)]);
       const prefix = op.id ?? nextId([...taken], "mass");
@@ -1177,7 +1611,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const addedMaterials: NonNullable<Geometry["elementMaterials"]> = [];
       const composed = compileMasses([{
         label: op.label ?? prefix,
-        outline: op.outline,
+        outline: resolvedOutline,
         from,
         to,
         setback: op.setback,
@@ -1195,7 +1629,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         thickness: op.thickness,
         ...(op.material ? { finish: { material: op.material, color: op.materialColor } } : {}),
         visibleIn: [],
-      }, ...(op.courtyard ? [{ label: "courtyard", outline: op.courtyard.outline, from, to, subtract: true, glazed: op.courtyard.glazed }] : [])], {
+      }, ...(resolvedCourtyard ? [{ label: "courtyard", outline: resolvedCourtyard.outline, from, to, subtract: true, glazed: resolvedCourtyard.glazed }] : [])], {
         levels,
         primary,
         slabThickness: levels.map((_, i) => op.slabThicknesses?.[i] ?? 0.25),
@@ -1208,10 +1642,10 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
         },
       });
       if (composed.issues.length) return { ok: false, message: composed.issues[0] };
-      if (op.courtyard && (op.roof === "shell" || op.roof === "barrel")) return { ok: false, message: "Use a flat or open roof for an exposed courtyard." };
-      if (op.courtyard && composed.footprints.filter(({ id }) => id.startsWith("mass-1-")).some(({ outline, base }) =>
-        polygon.difference([op.courtyard!.outline], [outline]).length ||
-        primary[levels.findIndex((level) => same(level.base, base))].some((solid) => polygon.intersection(solid, [op.courtyard!.outline]).length))) {
+      if (resolvedCourtyard && (op.roof === "shell" || op.roof === "barrel")) return { ok: false, message: "Use a flat or open roof for an exposed courtyard." };
+      if (resolvedCourtyard && composed.footprints.filter(({ id }) => id.startsWith("mass-1-")).some(({ outline, base }) =>
+        polygon.difference([resolvedCourtyard.outline], [outline]).length ||
+        primary[levels.findIndex((level) => same(level.base, base))].some((solid) => polygon.intersection(solid, [resolvedCourtyard.outline]).length))) {
         return { ok: false, message: "The courtyard must stay inside this mass and clear of the surrounding occupied floor plates on every storey." };
       }
       composed.buildWalls();
@@ -1240,7 +1674,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       if (newMats.length) next.elementMaterials = [...(next.elementMaterials ?? []), ...newMats];
       const targets = [...newWalls, ...newOpenings, ...newSlabs, ...newForms, ...newFootprints].map((item) => item.id);
       if (targets.some((id) => taken.has(id))) return { ok: false, message: `${prefix} collides with an existing element.` };
-      const recipe = MassRecipe.parse(op);
+      const recipe = MassRecipe.parse({ ...op, outline: resolvedOutline, courtyard: resolvedCourtyard });
       const record = EditableMass.safeParse({ id: prefix, units: model.units, recipe, memberIds: targets, fingerprint: massFingerprint(next, new Set(targets)) });
       if (!record.success || (model.editableMasses?.length ?? 0) >= 32) return { ok: false, message: "The editable mass exceeds the canonical model limits." };
       next.editableMasses = [...(model.editableMasses ?? []), record.data];
@@ -1379,7 +1813,7 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       const top = Math.max(...levels.map((l) => l.base + l.height));
       const compiled = compileProgramsToForms(
         { definitions: updated.data.definitions, instances: updated.data.instances.filter((i) => matchedKeys.includes(i.key)) },
-        levels, top, "confirmed",
+        levels, top, provenance,
       );
       if (compiled.issues.length) return { ok: false, message: compiled.issues[0] };
       const oldFormSet = new Set(oldFormIds);
@@ -1395,28 +1829,294 @@ function applyOne(model: Geometry, op: ModelOperation, origin: Geometry, provena
       return { ok: true, model: next, targets, summary: `Set program variable ${op.variable} to ${op.value} on ${matchedKeys.join(", ")}.` };
     }
     case "set_render_settings": {
-      const nextSettings = {
-        ...(model.sceneSettings ?? {}),
-        ...(op.lightingPreset !== undefined ? { lightingPreset: op.lightingPreset } : {}),
-        ...(op.sunAzimuthDeg !== undefined ? { sunAzimuthDeg: op.sunAzimuthDeg } : {}),
-        ...(op.sunElevationDeg !== undefined ? { sunElevationDeg: op.sunElevationDeg } : {}),
-        ...(op.exposure !== undefined ? { exposure: op.exposure } : {}),
-        ...(op.preferredView !== undefined ? { preferredView: op.preferredView } : {}),
-      };
-      if (!Object.keys(nextSettings).length) {
-        return { ok: false, message: "Specify at least one render setting (lightingPreset, sunAzimuthDeg, sunElevationDeg, exposure, preferredView)." };
+      const settings = Object.fromEntries(Object.entries(op).filter(([key, value]) => key !== "kind" && value !== undefined));
+      if (!Object.keys(settings).length) {
+        return { ok: false, message: "Specify at least one render setting, such as lightingPreset, preferredView or cameraComposition." };
       }
-      const next = structuredClone(model);
-      next.sceneSettings = nextSettings;
+      const next = { ...model, sceneSettings: { ...model.sceneSettings, ...settings } };
       const summaryParts = [
         op.lightingPreset ? `preset ${op.lightingPreset}` : null,
         op.sunAzimuthDeg !== undefined ? `azimuth ${op.sunAzimuthDeg}°` : null,
         op.sunElevationDeg !== undefined ? `elevation ${op.sunElevationDeg}°` : null,
         op.exposure !== undefined ? `exposure ${op.exposure}` : null,
         op.preferredView ? `view ${op.preferredView}` : null,
+        op.cameraComposition ? "camera composition" : null,
       ].filter(Boolean);
       return { ok: true, model: next, targets: ["sceneSettings"], summary: `Configured render settings (${summaryParts.join(", ")}).` };
     }
+    case "transform_form": {
+      const form = model.forms?.find((item) => item.id === op.formId);
+      if (!form) return { ok: false, message: `No form ${op.formId}.` };
+      const blocked = refuseConfirmed(origin, form.id, op.acknowledge);
+      if (blocked) return blocked;
+      const pivot = op.pivot ?? formCenter(form);
+      const [dx, dy, dz] = op.translate ?? [0, 0, 0];
+      const angle = ((op.rotationDeg ?? 0) * Math.PI) / 180;
+      const scale = op.scale ?? 1;
+      const cos = Math.cos(angle) * scale;
+      const sin = Math.sin(angle) * scale;
+      const tp = ([x, y]: P): P => {
+        const lx = (op.mirror === "x" ? -(x - pivot[0]) : x - pivot[0]);
+        const ly = (op.mirror === "y" ? -(y - pivot[1]) : y - pivot[1]);
+        return [
+          Number((pivot[0] + lx * cos - ly * sin + dx).toFixed(4)),
+          Number((pivot[1] + lx * sin + ly * cos + dy).toFixed(4)),
+        ];
+      };
+      const rotDelta = op.rotationDeg ?? 0;
+      const transformed = transformFormGeometry(form, tp, { dz, rotDelta, scale, mirror: op.mirror });
+      return replaceForm(model, form.id, transformed, `Transformed ${form.label}.`, { origin, acknowledge: op.acknowledge, provenance });
+    }
+    case "array_form": {
+      const form = model.forms?.find((item) => item.id === op.formId);
+      if (!form) return { ok: false, message: `No form ${op.formId}.` };
+      const blocked = refuseConfirmed(origin, form.id, op.acknowledge);
+      if (blocked) return blocked;
+      if (op.mode === "linear" && !op.step) return { ok: false, message: "Linear array requires step: [dx, dy, dz?]." };
+      if (op.mode === "radial" && op.stepDeg === undefined) return { ok: false, message: "Radial array requires stepDeg." };
+      const baseCenter = formCenter(form);
+      const radialPivot = op.center ?? baseCenter;
+      const asInstances = op.asInstances !== false;
+      if (asInstances) {
+        const instances: NonNullable<ParametricForm["instances"]> = [];
+        const existingIds = new Set((form.instances ?? []).map((inst) => inst.id));
+        for (let i = 1; i < op.count; i++) {
+          const id = `${form.id}-arr-${i}`;
+          if (existingIds.has(id)) return { ok: false, message: `Instance id ${id} already exists.` };
+          const s = op.scaleStep ? Math.pow(op.scaleStep, i) : undefined;
+          if (op.mode === "linear") {
+            const [sx, sy, sz = 0] = op.step!;
+            instances.push({ id, at: [sx * i, sy * i, sz * i], ...(s ? { scale: s } : {}) });
+          } else {
+            const rad = ((op.stepDeg ?? 0) * i * Math.PI) / 180;
+            const r = op.radius ?? Math.hypot(baseCenter[0] - radialPivot[0], baseCenter[1] - radialPivot[1]);
+            const startAng = Math.atan2(baseCenter[1] - radialPivot[1], baseCenter[0] - radialPivot[0]);
+            const targetX = radialPivot[0] + r * Math.cos(startAng + rad);
+            const targetY = radialPivot[1] + r * Math.sin(startAng + rad);
+            instances.push({
+              id,
+              at: [Number((targetX - baseCenter[0]).toFixed(4)), Number((targetY - baseCenter[1]).toFixed(4)), 0],
+              rotation: ((op.stepDeg ?? 0) * i),
+              ...(s ? { scale: s } : {}),
+            });
+          }
+        }
+        const original: NonNullable<ParametricForm["instances"]> =
+          form.kind === "component" && form.component.type === "landscape"
+            ? [{ id: nextId(elementIds(model), `${form.id.slice(0, 48)}-base`), at: [0, 0, 0] }] : [];
+        const merged = [...(form.instances?.length ? form.instances : original), ...instances].slice(0, 1000);
+        return replaceForm(model, form.id, { ...form, instances: merged }, `Arrayed ${form.label} into ${op.count} instanced copies.`, { origin, acknowledge: op.acknowledge, provenance });
+      }
+      // Standalone semantic copies when independent editability per member is needed.
+      if ((model.forms?.length ?? 0) + (op.count - 1) > 160) {
+        return { ok: false, message: "Standalone array exceeds the 160-form model limit; omit asInstances or set asInstances: true for instanced repetition." };
+      }
+      const next = structuredClone(model);
+      const taken = new Set(elementIds(model));
+      const newIds: string[] = [];
+      const baseMat = model.elementMaterials?.find((m) => m.elementId === form.id);
+      for (let i = 1; i < op.count; i++) {
+        const cid = `${form.id}-copy-${i}`;
+        if (taken.has(cid)) return { ok: false, message: `Copy id ${cid} already exists.` };
+        taken.add(cid);
+        const s = op.scaleStep ? Math.pow(op.scaleStep, i) : 1;
+        let dx = 0, dy = 0, dz = 0, rotDeg = 0;
+        if (op.mode === "linear") {
+          dx = op.step![0] * i;
+          dy = op.step![1] * i;
+          dz = (op.step![2] ?? 0) * i;
+        } else {
+          rotDeg = (op.stepDeg ?? 0) * i;
+          const rad = (rotDeg * Math.PI) / 180;
+          const r = op.radius ?? Math.hypot(baseCenter[0] - radialPivot[0], baseCenter[1] - radialPivot[1]);
+          const startAng = Math.atan2(baseCenter[1] - radialPivot[1], baseCenter[0] - radialPivot[0]);
+          dx = radialPivot[0] + r * Math.cos(startAng + rad) - baseCenter[0];
+          dy = radialPivot[1] + r * Math.sin(startAng + rad) - baseCenter[1];
+        }
+        const angle = (rotDeg * Math.PI) / 180;
+        const c = Math.cos(angle) * s, sn = Math.sin(angle) * s;
+        const tp = ([x, y]: P): P => [
+          Number((baseCenter[0] + (x - baseCenter[0]) * c - (y - baseCenter[1]) * sn + dx).toFixed(4)),
+          Number((baseCenter[1] + (x - baseCenter[0]) * sn + (y - baseCenter[1]) * c + dy).toFixed(4)),
+        ];
+        const clone = transformFormGeometry({ ...structuredClone(form), id: cid, label: `${form.label} ${i + 1}`, instances: undefined, levelId: dz !== 0 ? undefined : form.levelId }, tp, { dz, rotDelta: rotDeg, scale: s });
+        const checked = FormSchema.safeParse({ ...clone, provenance });
+        if (!checked.success) return { ok: false, message: `Array copy ${i}: ${checked.error.issues[0]?.message ?? "invalid"}.` };
+        next.forms = [...(next.forms ?? []), checked.data];
+        if (baseMat) next.elementMaterials = [...(next.elementMaterials ?? []), { elementId: cid, material: baseMat.material, color: baseMat.color }];
+        newIds.push(cid);
+      }
+      return { ok: true, model: next, targets: newIds, summary: `Created ${newIds.length} standalone arrayed copies of ${form.label}.` };
+    }
+    case "boolean_form": {
+      const form = model.forms?.find((item) => item.id === op.formId);
+      if (!form || form.kind !== "extrude") {
+        return { ok: false, message: "boolean_form operates on an existing extrude formId." };
+      }
+      const blocked = refuseConfirmed(origin, form.id, op.acknowledge);
+      if (blocked) return blocked;
+      if (Boolean(op.toolFormId) === Boolean(op.cutterOutline) || op.toolFormId === op.formId || (op.removeToolForm && !op.toolFormId)) {
+        return { ok: false, message: "Supply exactly one independent toolFormId or cutterOutline. Only a toolFormId can be removed." };
+      }
+      const toolForm = op.toolFormId ? model.forms?.find((item) => item.id === op.toolFormId) : undefined;
+      if (op.toolFormId && (!toolForm || toolForm.kind !== "extrude")) {
+        return { ok: false, message: `toolFormId "${op.toolFormId}" must reference an existing extrude form.` };
+      }
+      const straight = (solid: Extract<ParametricForm, { kind: "extrude" }>) =>
+        same(solid.taper ?? 1, 1) && same(solid.twist ?? 0, 0) && !solid.bevel && !solid.thickness && !solid.clip?.length;
+      let base = form.base, top = form.base + form.height;
+      if (toolForm?.kind === "extrude") {
+        if (!straight(form) || !straight(toolForm) || toolForm.instances?.length) {
+          return { ok: false, message: "Two-form planar Boolean needs straight extrusions and a single cutter. Use cutterOutline to edit a tapered or twisted base profile." };
+        }
+        const bottom = toolForm.base, end = bottom + toolForm.height;
+        if (form.instances?.length) return { ok: false, message: "Select an individual extrusion before a two-solid operation." };
+        if (op.operation === "intersection") {
+          base = Math.max(base, bottom);
+          top = Math.min(top, end);
+          if (top - base <= 1e-6) return { ok: false, message: "These solids have no vertical overlap." };
+        } else if (op.operation === "union" && (!same(base, bottom) || !same(top, end))) {
+          if (bottom > top || end < base || polygon.xor([form.outline, ...(form.holes ?? [])], [toolForm.outline, ...(toolForm.holes ?? [])]).length)
+            return { ok: false, message: "A single extruded union requires matching spans or the same profile without a vertical gap." };
+          base = Math.min(base, bottom);
+          top = Math.max(top, end);
+        } else if (op.operation === "difference" && (bottom > base + 1e-6 || end < top - 1e-6)) {
+          return { ok: false, message: "A difference cutter must span the full subject height." };
+        }
+        if (!same(base, form.base) && (form.levelId || form.restsOn))
+          return { ok: false, message: "This operation would detach the subject from its level or support." };
+        if (op.removeToolForm && model.forms?.some((item) => item.restsOn === toolForm.id)) {
+          return { ok: false, message: "The cutter supports other forms. Preserve it or move its dependents before removal." };
+        }
+      }
+      const toolPoly: MultiPolygon | null = toolForm && toolForm.kind === "extrude"
+        ? [[toolForm.outline, ...(toolForm.holes ?? [])]]
+        : op.cutterOutline
+          ? [[op.cutterOutline]]
+          : null;
+      if (!toolPoly) return { ok: false, message: "Provide cutterOutline or toolFormId for boolean_form." };
+      const subjectPoly: MultiPolygon = [[form.outline, ...(form.holes ?? [])]];
+      const resultPoly = op.operation === "union"
+        ? polygon.union(subjectPoly, toolPoly)
+        : op.operation === "difference"
+          ? polygon.difference(subjectPoly, toolPoly)
+          : polygon.intersection(subjectPoly, toolPoly);
+      if (!resultPoly.length) {
+        return { ok: false, message: `Boolean ${op.operation} produced an empty shape on ${form.id}.` };
+      }
+      if (resultPoly.length !== 1) {
+        return { ok: false, message: "Planar Boolean produced separate islands. Create individual extrusions to keep every part." };
+      }
+      const [outline, ...holes] = resultPoly[0].map((ring) => ring.slice(0, -1));
+      const nextFormCandidate = {
+        ...form, base, height: top - base,
+        outline,
+        holes,
+      };
+      const updated = replaceForm(model, form.id, nextFormCandidate, `Applied Boolean ${op.operation} to ${form.label}.`, { origin, acknowledge: op.acknowledge, provenance });
+      if (!updated.ok) return updated;
+      let nextModel = updated.model;
+      const targets = new Set(updated.targets);
+      if (op.removeToolForm && toolForm) {
+        const blockedTool = refuseConfirmed(origin, toolForm.id, op.acknowledge);
+        if (blockedTool) return blockedTool;
+        nextModel = {
+          ...nextModel,
+          forms: nextModel.forms?.filter((f) => f.id !== toolForm.id).map((f) => f.restsOn === toolForm.id ? { ...f, restsOn: undefined } : f),
+          elementMaterials: nextModel.elementMaterials?.filter((m) => m.elementId !== toolForm.id),
+        };
+        targets.add(toolForm.id);
+      }
+      return { ok: true, model: nextModel, targets: [...targets], summary: updated.summary };
+    }
+  }
+}
+
+function formCenter(form: ParametricForm): P {
+  const avg = (pts: readonly P[]): P => pts.length
+    ? [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length]
+    : [0, 0];
+  if (form.kind === "extrude") return avg(form.outline);
+  if (form.kind === "sweep") return avg(form.spine.points);
+  if (form.kind === "loft") return avg(form.profiles[0].outline);
+  if (form.kind === "mesh") return avg(form.vertices.map(([x, y]) => [x, y] as P));
+  return form.center;
+}
+
+function transformFormGeometry(
+  form: ParametricForm,
+  tp: (pt: P) => P,
+  opts: { dz: number; rotDelta: number; scale: number; mirror?: "x" | "y" },
+): ParametricForm {
+  const flip = opts.mirror !== undefined;
+  const base = form.base + opts.dz;
+  const levelId = Math.abs(opts.dz) > 1e-6 ? undefined : form.levelId;
+  const [sx, sy] = tp([0, 0]);
+  const [ex, ey] = tp([1, 0]);
+  const movedXyOrRot = Math.abs(sx) > 1e-5 || Math.abs(sy) > 1e-5 || Math.abs(ex - 1) > 1e-5 || Math.abs(ey) > 1e-5 || Math.abs(opts.rotDelta) > 1e-5 || flip || Math.abs(opts.scale - 1) > 1e-5;
+  const restsOn = Math.abs(opts.dz) > 1e-6 || movedXyOrRot ? undefined : form.restsOn;
+  switch (form.kind) {
+    case "extrude": {
+      const outline = flip ? [...form.outline.map(tp)].reverse() : form.outline.map(tp);
+      const holes = form.holes?.map((h) => (flip ? [...h.map(tp)].reverse() : h.map(tp)));
+      return { ...form, base, levelId, restsOn, outline, ...(holes ? { holes } : {}), height: form.height * opts.scale };
+    }
+    case "sweep":
+      return {
+        ...form,
+        base,
+        levelId,
+        restsOn,
+        spine: { ...form.spine, points: form.spine.points.map(tp) } as Extract<ParametricForm, { kind: "sweep" }>["spine"],
+        width: form.width * opts.scale,
+        height: form.height * opts.scale,
+        ...(form.endWidth ? { endWidth: form.endWidth * opts.scale } : {}),
+        ...(form.endHeight ? { endHeight: form.endHeight * opts.scale } : {}),
+        ...(form.repeat ? { repeat: form.repeat * opts.scale } : {}),
+      };
+    case "loft":
+      return {
+        ...form,
+        base,
+        levelId,
+        restsOn,
+        profiles: form.profiles.map((p) => ({
+          ...p,
+          elevation: p.elevation * opts.scale,
+          outline: flip ? [...p.outline.map(tp)].reverse() : p.outline.map(tp),
+        })),
+        ...(form.thickness ? { thickness: form.thickness * opts.scale } : {}),
+      };
+    case "revolve":
+      return {
+        ...form,
+        base,
+        levelId,
+        restsOn,
+        center: tp(form.center),
+        profile: form.profile.map(([r, z]) => [r * opts.scale, z * opts.scale]),
+        ...(form.thickness ? { thickness: form.thickness * opts.scale } : {}),
+      };
+    case "mesh":
+      return {
+        ...form,
+        base,
+        levelId,
+        restsOn,
+        vertices: form.vertices.map(([x, y, z]) => {
+          const [nx, ny] = tp([x, y]);
+          return [nx, ny, Number((z * opts.scale).toFixed(4))] as [number, number, number];
+        }),
+      };
+    case "component":
+      return {
+        ...form,
+        base,
+        levelId,
+        restsOn,
+        center: tp(form.center),
+        rotation: ((((form.rotation + opts.rotDelta) % 360) + 360) % 360),
+      };
   }
 }
 
@@ -1469,9 +2169,9 @@ export function changedTargets(before: Geometry, after: Geometry): string[] {
   for (const key of keys) {
     const a = (before as Record<string, unknown>)[key];
     const b = (after as Record<string, unknown>)[key];
-    if (key === "materials") {
+    if (key === "materials" || key === "surfaceMaterials") {
       for (const surface of ["floor", "walls", "ceiling", "roof"] as const) {
-        if ((before.materials as Record<string, string>)[surface] !== (after.materials as Record<string, string>)[surface]) changed.add(`surface:${surface}`);
+        if (before[key]?.[surface] !== after[key]?.[surface]) changed.add(`surface:${surface}`);
       }
       continue;
     }
@@ -1497,11 +2197,11 @@ export function applyOperations(model: Geometry, operations: ModelOperation[], o
   const applied: AppliedOperation[] = [];
   const refusals: OperationRefusal[] = [];
 
-  operations.forEach((op, index) => {
+  for (const [index, op] of operations.entries()) {
     const step = applyOne(current, op, model, options.provenance ?? "confirmed");
     if (!step.ok) {
       refusals.push({ index, message: step.message, needsConfirmation: step.needsConfirmation ?? false, elementIds: step.elementIds ?? [] });
-      return;
+      break;
     }
     if (scope) {
       // Selected-element editing: a change may only touch what the selection covers (and new elements it creates).
@@ -1511,23 +2211,27 @@ export function applyOperations(model: Geometry, operations: ModelOperation[], o
       const outside = step.targets.filter((id) => existing.has(id) && !scope.has(id));
       if (outside.length) {
         refusals.push({ index, message: `Outside the selection: ${outside.slice(0, 4).join(", ")}${outside.length > 4 ? "…" : ""}.`, needsConfirmation: false, elementIds: outside });
-        return;
+        break;
       }
     }
     const allowed = new Set(step.targets);
     const stray = changedTargets(current, step.model).filter((id) => !allowed.has(id));
     if (stray.length > 0) {
       refusals.push({ index, message: `Refused: this change would also alter ${stray.join(", ")}.`, needsConfirmation: false, elementIds: stray });
-      return;
+      break;
     }
     current = step.model;
     applied.push({ index, kind: op.kind, summary: step.summary, targets: step.targets });
-  });
+  }
 
   if (refusals.length > 0) return { ok: false, refusals };
   const validation = validateGeometry(current);
   if (!validation.ok) {
     return { ok: false, refusals: [{ index: -1, message: validation.errors[0]?.message ?? "The change would make the model invalid.", needsConfirmation: false, elementIds: [] }] };
+  }
+  const schemaCheck = Geometry.safeParse(current);
+  if (!schemaCheck.success) {
+    return { ok: false, refusals: [{ index: -1, message: schemaCheck.error.issues[0]?.message ?? "The resulting model exceeds canonical schema limits.", needsConfirmation: false, elementIds: [] }] };
   }
   return { ok: true, model: { ...current, revision: (model.revision ?? 0) + 1 }, applied };
 }

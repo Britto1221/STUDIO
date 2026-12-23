@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { LayoutList, Columns3, ListPlus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,11 @@ const COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: "done", label: "Done" },
 ];
 
+const noop = () => () => {};
 function Due({ task }: { task: ProjectTask }) {
+  const todayReady = useSyncExternalStore(noop, () => true, () => false);
   if (!task.due_date) return null;
-  const overdue = task.status !== "done" && daysUntil(task.due_date) < 0;
+  const overdue = todayReady && task.status !== "done" && daysUntil(task.due_date) < 0;
   return <span className={cn("num text-xs", overdue ? "font-medium text-clay" : "text-ink-muted")}>{overdue ? "Overdue " : ""}{formatDate(task.due_date)}</span>;
 }
 
@@ -151,7 +153,23 @@ export function TasksSection({ projectId, tasks }: { projectId: string; tasks: P
                           {t.stage ? <span className="text-xs text-ink-muted">{t.stage}</span> : null}
                           <PriorityBadge priority={t.priority} />
                           <Due task={t} />
-                          {children.length ? <span className="num text-xs text-ink-muted">{children.filter((x) => x.status === "done").length}/{children.length} subtasks</span> : null}
+                          {children.length ? (
+                            <ul className="mt-2 space-y-1 border-t border-line/70 pt-2">
+                              {children.map((sub) => (
+                                <li key={sub.id} className="flex items-center gap-2 text-xs">
+                                  <input
+                                    type="checkbox"
+                                    checked={sub.status === "done"}
+                                    disabled={pending}
+                                    aria-label={`Mark "${sub.title}" ${sub.status === "done" ? "not done" : "done"}`}
+                                    onChange={() => toggle(sub)}
+                                    className="size-3.5 shrink-0 accent-accent"
+                                  />
+                                  <span className={cn("min-w-0 truncate", sub.status === "done" ? "line-through text-ink-faint" : "text-ink-muted")}>{sub.title}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                         </div>
                         <Select aria-label={`Move "${t.title}"`} className="mt-2 h-10" value={t.status} disabled={pending} onChange={(e) => run(() => setTaskStatus(t.id, projectId, e.target.value))}>
                           {COLUMNS.map((x) => <option key={x.status} value={x.status}>{x.label}</option>)}

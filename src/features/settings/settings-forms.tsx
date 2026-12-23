@@ -98,7 +98,7 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
         <div className="min-w-0">
           <p id="ai-label" className="text-sm font-medium text-ink">AI processing</p>
           <p className="text-sm text-ink-muted">
-            {enabled ? `On${consentAt ? `, consent given ${formatDate(consentAt)}` : ""}.` : "Off. Nothing is sent to Google."}
+            {enabled ? `On${consentAt ? `, consent given ${formatDate(consentAt)}` : ""}.` : "Off. AI requests are disabled."}
           </p>
         </div>
         <button
@@ -126,12 +126,12 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
           <h3 id="ai-dialog-title" className="font-display text-xl">Before you turn AI on</h3>
           <div className="flex flex-col gap-2 text-sm leading-relaxed text-ink-muted">
             <p>
-              Studio uses the Gemini Developer API on its free tier. On that tier Google may use what you submit, including images and prompts,
-              to improve its products, and human reviewers may read it.
+              Drawing analysis can send your request and reference images to OpenAI. You will confirm this separately before each OpenAI analysis.
+              Other configured AI features may send content to Google Gemini under its applicable API terms.
             </p>
             <p className="font-medium text-ink">Use only non-confidential material without sensitive or personal data. Prepare private drawings with the manual tools.</p>
             <p>
-              Read Google&apos;s terms:{" "}
+              Read the <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-4">OpenAI API data controls</a> and Google&apos;s terms:{" "}
               <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-4">
                 ai.google.dev/gemini-api/terms
               </a>

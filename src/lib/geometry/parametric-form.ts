@@ -195,6 +195,30 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
     const group = buildComponentMeshes(form.component, { center: form.center, base: form.base, rotation: form.rotation },
       (slot) => slots?.(slot) ?? material, textureTile, form.id, form.role, detail, chairs);
     group.name = form.label;
+    if (form.component.type === "landscape" && form.instances?.length) {
+      const instances = form.instances;
+      const ids = instances.map(({ id }) => id);
+      group.rotation.y = 0;
+      const matrix = new T.Matrix4(), rotation = new T.Quaternion();
+      const position = new T.Vector3(), scale = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+      for (const child of [...group.children]) {
+        if (!(child instanceof T.Mesh)) continue;
+        const batch = new T.InstancedMesh(child.geometry, child.material, instances.length);
+        for (const [index, entry] of instances.entries()) {
+          position.set(entry.at[0], entry.at[2], -entry.at[1]);
+          rotation.setFromAxisAngle(up, T.MathUtils.degToRad(form.rotation + (entry.rotation ?? 0)));
+          scale.setScalar(entry.scale ?? 1);
+          batch.setMatrixAt(index, matrix.compose(position, rotation, scale));
+        }
+        batch.computeBoundingBox();
+        batch.computeBoundingSphere();
+        batch.castShadow = child.castShadow;
+        batch.receiveShadow = child.receiveShadow;
+        batch.userData = { ...child.userData, instanceIds: ids };
+        group.remove(child);
+        group.add(batch);
+      }
+    }
     return group;
   }
   const object = new T.Group();
@@ -261,7 +285,8 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
   function addStruts(lines: Vertex[][], width: number, lod = 3) {
     const pieces: T.BufferGeometry[] = [];
     const up = new T.Vector3(0, 1, 0);
-    for (const line of lines) for (let i = 0; i + 1 < line.length; i++) {
+    members: for (const line of lines) for (let i = 0; i + 1 < line.length; i++) {
+      if (pieces.length >= 6000) break members;
       const a = new T.Vector3(...line[i]), b = new T.Vector3(...line[i + 1]);
       const length = a.distanceTo(b);
       if (length < 1e-4) continue;
@@ -271,7 +296,7 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
       pieces.push(strut);
     }
     if (!pieces.length) return;
-    const merged = mergeGeometries(pieces.slice(0, 6000), false);
+    const merged = mergeGeometries(pieces, false);
     for (const p of pieces) p.dispose();
     if (!merged) return;
     add(merged, undefined, 0, slots?.("accent") ?? material, { section: false, lod });
@@ -361,8 +386,9 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
       add(surface(sections.map(({ elevation, outline }) =>
         outline.map(([x, y]): Vertex => [x, form.base + elevation, -y])), false, textureTile, !form.openEnds, smooth?.creases));
     }
-    const expressedFrame = form.role === "shell" || material.userData.surface === "glass";
-    if (articulate && expressedFrame && form.profiles.every(({ outline }) => outline.length === form.profiles[0].outline.length)) {
+    const curtainWall = material.userData.surface === "curtain-wall";
+    const expressedFrame = articulate && (form.role === "shell" || material.userData.surface === "glass");
+    if ((expressedFrame || (curtainWall && detail >= 2)) && form.profiles.every(({ outline }) => outline.length === form.profiles[0].outline.length)) {
       const profiles = form.profiles, n = profiles[0].outline.length;
       const centre = (outline: Point[]): Point => [outline.reduce((s, p) => s + p[0], 0) / outline.length, outline.reduce((s, p) => s + p[1], 0) / outline.length];
       const proud = (outline: Point[], d: number) => {
@@ -379,17 +405,17 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
       const low = profiles[0].elevation, high = profiles.at(-1)!.elevation;
       const inset = Math.min(0.1, (high - low) / 4);
       const innerElevation = (elevation: number) => Math.min(Math.max(elevation, low + inset), high - inset);
-      const storey = high - low > 20 ? 3.6 : 3;
+      const storey = Math.max(high - low > 20 ? 3.6 : 3, (high - low) / 80);
       for (let e = low; e <= high + 1e-6; e += storey) {
         const at = innerElevation(e);
-        const ring = proud(ringAt(at), 0.06);
+        const ring = proud(ringAt(at), curtainWall ? 0.12 : 0.06);
         lines.push([...ring, ring[0]].map(([x, y]): Vertex => [x, form.base + at, -y]));
       }
       const perimeter = profiles[0].outline.reduce((s, p, i, all) => s + lengthBetween(p, all[(i + 1) % n]), 0);
-      const baySpacing = Math.max(3, perimeter / 64);
+      const baySpacing = curtainWall ? Math.max(2.3, perimeter / 112) : Math.max(3, perimeter / 64);
       const fine: Vertex[][] = [];
       const mullionSections = [...new Set(sections.map(({ elevation }) => innerElevation(elevation)))]
-        .map((elevation) => ({ elevation, outline: proud(ringAt(elevation), 0.06) }));
+        .map((elevation) => ({ elevation, outline: proud(ringAt(elevation), curtainWall ? 0.12 : 0.06) }));
       for (let i = 0; i < n; i++) {
         const edge = lengthBetween(profiles[0].outline[i], profiles[0].outline[(i + 1) % n]);
         const parts = Math.max(1, Math.round(edge / baySpacing));
@@ -402,7 +428,7 @@ export function buildFormMesh(form: Form, material: T.Material, textureTile = 1,
           if (edge / parts >= 2.4) fine.push(mullion((s + 0.5) / parts));
         }
       }
-      addStruts(lines, 0.12);
+      addStruts(lines, curtainWall ? 0.23 : 0.12, curtainWall ? 2 : 3);
       if (detail >= 4) addStruts(fine, 0.07, 4);
     }
     flushInstances();

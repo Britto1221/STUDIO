@@ -10,6 +10,7 @@ export type ModelPricing = {
 };
 
 const MODEL_PRICING: { match: RegExp; inputPerMillion: number; outputPerMillion: number }[] = [
+  { match: /^(?:models\/)?gemini-4-hydrogen$/i, inputPerMillion: 1.5, outputPerMillion: 7.5 },
   { match: /^(?:models\/)?gemini-4-neon$/i, inputPerMillion: 3.0, outputPerMillion: 15.0 },
   { match: /2\.5-flash-lite/i, inputPerMillion: 0.1, outputPerMillion: 0.4 },
   { match: /2\.5-flash/i, inputPerMillion: 0.3, outputPerMillion: 2.5 },

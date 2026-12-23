@@ -38,7 +38,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/app/pro
   };
 
   return (
-    <div>
+    <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Projects"
         description="Each project keeps its tasks, files, specifications, feedback and notes together."
@@ -67,7 +67,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/app/pro
           {projects.length === 0 ? (
             <Panel><EmptyState title="No projects match" body="Change the filters to see more projects." /></Panel>
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {projects.map((p) => {
                 const pr = progress.get(p.id)!;
                 const days = p.submission_date ? daysUntil(p.submission_date) : null;

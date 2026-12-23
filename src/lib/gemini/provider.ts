@@ -2,6 +2,7 @@ import "server-only";
 import { GoogleGenAI, type Content, type FunctionDeclaration, type GenerateContentResponse, type Part } from "@google/genai";
 import type { z } from "zod";
 import { AiError, classifyProviderError, parseModelOutput, toGeminiSchema } from "./policy";
+import { damagedText } from "@/lib/chat/utf8";
 
 export class ProviderAttemptError extends AiError {
   constructor(failure: ReturnType<typeof classifyProviderError>) {
@@ -104,6 +105,7 @@ export async function generateJson<T>(input: {
   }
   let data: T;
   try {
+    if (response.candidates?.[0]?.finishReason === "MAX_TOKENS") throw new AiError("invalid_output", "Truncated structured response.");
     data = parseModelOutput(response.text, input.schema);
   } catch (error) {
     // Why an answer could not be read (cut off at the token limit, or a refusal), without its content.
@@ -146,8 +148,9 @@ export async function generateWithTools(input: {
   runProviderCall: (turn: number, send: () => Promise<GenerateContentResponse>) => Promise<GenerateContentResponse>;
   maxTurns?: number;
   checkpoint?: () => "complete" | "stalled" | undefined;
+  recoverStage?: (reason: "truncated" | "missing_call") => string | undefined;
   initialReviewParts?: Part[];
-  reviewParts?: () => Part[];
+  reviewParts?: () => Part[] | Promise<Part[]>;
   maxOutputTokens: number;
   signal: AbortSignal;
 }) {
@@ -168,24 +171,26 @@ export async function generateWithTools(input: {
   const maxTurns = Math.max(1, Math.min(input.maxTurns ?? 6, 10));
   const contents: Content[] = [{ role: "user", parts: input.parts }];
   let review = input.initialReviewParts ?? [];
-  let previousReview: Part[] = [];
   let totalIn = 0;
   let totalOut = 0;
   let totalThinking = 0;
   let lastText = "";
   let toolCallCount = 0;
+  let recoveries = 0;
+  const executed = new Set<string>();
   let stop: "response" | "turn_limit" | "output_limit" | "no_progress" = "turn_limit";
 
   try {
     for (let turn = 0; turn < maxTurns; turn++) {
       input.signal.throwIfAborted();
-      const last = contents.at(-1)!;
-      const requestContents = review.length
-        ? [...contents.slice(0, -1), { ...last, parts: [...(last.parts ?? []), ...previousReview, ...review] }]
-        : contents;
+      if (review.length) {
+        const last = contents.at(-1)!;
+        last.parts = [...(last.parts ?? []), ...review];
+        review = [];
+      }
       const send = () => client.models.generateContent({
         model: input.model,
-        contents: requestContents,
+        contents,
         config: {
           systemInstruction: input.system,
           abortSignal: input.signal,
@@ -194,15 +199,28 @@ export async function generateWithTools(input: {
         },
       });
       const response = await sendWithOverloadRetry(() => input.runProviderCall(turn, send), input.signal);
-      if (review.length) previousReview = review;
       input.signal.throwIfAborted();
       totalIn += response.usageMetadata?.promptTokenCount ?? 0;
       totalOut += response.usageMetadata?.candidatesTokenCount ?? 0;
       totalThinking += response.usageMetadata?.thoughtsTokenCount ?? 0;
-      const calls = response.functionCalls ?? [];
+      // A response can contain syntactically complete calls before its truncated tail.
+      // Discard the entire candidate before reading or dispatching any of them.
+      const reason = response.candidates?.[0]?.finishReason;
+      const truncated = reason === "MAX_TOKENS";
+      if (reason && reason !== "STOP" && !truncated) throw new AiError("invalid_output", "The provider stopped before completing the operation.");
+      const calls = truncated ? [] : response.functionCalls ?? [];
       if (!calls.length) {
-        lastText = response.text ?? "";
-        stop = response.candidates?.[0]?.finishReason === "MAX_TOKENS" ? "output_limit" : "response";
+        const hint = turn + 1 < maxTurns && recoveries < 2
+          ? input.recoverStage?.(truncated ? "truncated" : "missing_call") : undefined;
+        if (hint) {
+          recoveries++;
+          const previous = contents.at(-1)!;
+          previous.parts = [...(previous.parts ?? []), { text: hint }];
+          continue;
+        }
+        lastText = truncated ? "" : response.text ?? "";
+        if (damagedText(lastText)) throw new AiError("invalid_output", "The response contains damaged text.");
+        stop = truncated ? "output_limit" : "response";
         break;
       }
       toolCallCount += calls.length;
@@ -220,7 +238,11 @@ export async function generateWithTools(input: {
         input.signal.throwIfAborted();
         const name = call.name ?? "unknown";
         const args = (call.args && typeof call.args === "object" ? call.args : {}) as Record<string, unknown>;
-        const rawOutput = await input.onToolCall(name, args);
+        const duplicate = call.id && executed.has(call.id);
+        if (call.id) executed.add(call.id);
+        const rawOutput = damagedText(JSON.stringify(args)) ? { ok: false, error: "Resend this operation with original UTF-8 labels." }
+          : duplicate ? { ok: false, error: "Duplicate operation ID. Use the last accepted checkpoint." }
+          : await input.onToolCall(name, args);
         const { _images, ...cleanOutput } = rawOutput as Record<string, unknown> & { _images?: ToolImageAttachment[] };
         responseParts.push({
           functionResponse: {
@@ -245,7 +267,7 @@ export async function generateWithTools(input: {
         stop = checkpoint === "complete" ? "response" : "no_progress";
         break;
       }
-      review = turn + 1 < maxTurns && !extraImageParts.length ? input.reviewParts?.() ?? [] : [];
+      review = turn + 1 < maxTurns && !extraImageParts.length ? (await input.reviewParts?.()) ?? [] : [];
       contents.push({ role: "user", parts: [...responseParts, ...extraImageParts] });
     }
     input.signal.throwIfAborted();
