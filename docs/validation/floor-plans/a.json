@@ -1,0 +1,222 @@
+{
+  "id": "a",
+  "sourceSha256": "e3f9868ae8d5c2cc2fcedc996b258c31c94fb8d626784b0ab68fe4e73b359d65",
+  "mode": "manual trace via mocked OpenAI response",
+  "calibrated": true,
+  "basis": {
+    "kind": "calibrated",
+    "note": "Scaled from 4 m along the long side of West bedroom. Every other size follows the sketch's proportions, so it is not measured."
+  },
+  "centerlineBoundsM": {
+    "width": 9.9245,
+    "depth": 7.1321
+  },
+  "roomCount": 6,
+  "wallCount": 17,
+  "openingCount": 12,
+  "stairCount": 0,
+  "wallThicknessesM": [
+    0.3,
+    0.23
+  ],
+  "wallVertexMaxDeviationM": 0,
+  "openingChecks": [
+    {
+      "label": "Bedroom door west",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Bedroom door east",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Living door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Kitchen door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Bathroom door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Entrance door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "West bedroom window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "East bedroom window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Living window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Kitchen window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "West side window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "East side window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    }
+  ],
+  "roomMeasures": [
+    {
+      "label": "West bedroom",
+      "centerlineWidthM": 4,
+      "centerlineDepthM": 3.4906,
+      "centerlineAreaM2": 13.9623,
+      "nominalSideM": 4,
+      "nominalSideDeltasM": [
+        0,
+        -0.5094
+      ]
+    },
+    {
+      "label": "East bedroom",
+      "centerlineWidthM": 3.8679,
+      "centerlineDepthM": 3.4906,
+      "centerlineAreaM2": 13.5012,
+      "nominalSideM": 4,
+      "nominalSideDeltasM": [
+        -0.1321,
+        -0.5094
+      ]
+    },
+    {
+      "label": "Living room",
+      "centerlineWidthM": 4,
+      "centerlineDepthM": 3.6415,
+      "centerlineAreaM2": 14.566,
+      "nominalSideM": 4,
+      "nominalSideDeltasM": [
+        0,
+        -0.3585
+      ]
+    },
+    {
+      "label": "Kitchen",
+      "centerlineWidthM": 3.8679,
+      "centerlineDepthM": 3.6415,
+      "centerlineAreaM2": 14.0851,
+      "nominalSideM": 4,
+      "nominalSideDeltasM": [
+        -0.1321,
+        -0.3585
+      ]
+    },
+    {
+      "label": "Bathroom",
+      "centerlineWidthM": 2.0566,
+      "centerlineDepthM": 2.3962,
+      "centerlineAreaM2": 4.9281,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Entrance",
+      "centerlineWidthM": 2.0566,
+      "centerlineDepthM": 4.7358,
+      "centerlineAreaM2": 9.7398,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    }
+  ],
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "independentFindings": {
+    "duplicateWallRuns": [],
+    "unconnectedWallEnds": [],
+    "overlappingSlabs": [],
+    "stairs": []
+  },
+  "reference": {
+    "metrics": {
+      "footprintIou": 1,
+      "proportionRatio": 1,
+      "wallCoverage": 1,
+      "unsupportedWallShare": 0,
+      "openingsMatched": 12,
+      "stairsMatched": null
+    },
+    "findings": [],
+    "notes": [
+      "These checks use the extracted geometry. Compare the redraw with the original drawing to confirm its fidelity."
+    ]
+  },
+  "buildReport": {
+    "unplaced": [],
+    "assumptions": [
+      "Interior wall thickness 0.23 m is assumed; identified exterior walls use 0.3 m.",
+      "Door and window heights and sills are assumed."
+    ],
+    "placement": [
+      "Plan drawn from reference 1."
+    ]
+  },
+  "persistenceRoundTrip": true,
+  "editableWall": true,
+  "mockProviderCalls": 1,
+  "paidCalls": 0
+}

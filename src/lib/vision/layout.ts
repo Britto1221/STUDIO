@@ -326,6 +326,9 @@ export function planLayout(reading: LayoutReading, imageIndex: number, aspect: n
     imageIndex, aspect,
     walls: walls.map((w) => ({ id: w.id, a: toImage(w.a), b: toImage(w.b), bulge: w.bulge / f.unit, outer: w.outer })),
     rooms: outRooms, openings, stairs, labels: reading.labels, issues: issues.slice(0, 120),
+    ...(reading.columns?.length ? { columns: reading.columns } : {}),
+    ...(reading.excludedZones?.length ? { excludedZones: reading.excludedZones } : {}),
+    ...(reading.subPlans?.length ? { subPlans: reading.subPlans } : {}),
   });
 }
 
@@ -339,12 +342,24 @@ export function readingOf(layout: PlanLayout): LayoutReading {
   return {
     walls: layout.walls.map((w) => {
       const mid = w.bulge ? arcPoints(toPlan(w.a), toPlan(w.b), w.bulge, 2)[1] : null;
-      return { a: w.a, b: w.b, through: mid ? [mid[0] / layout.aspect, mid[1]] : null, outer: w.outer };
+      return {
+        a: w.a,
+        b: w.b,
+        through: mid ? [mid[0] / layout.aspect, mid[1]] : null,
+        outer: w.outer,
+        ...(w.role ? { role: w.role } : {}),
+        ...(w.thicknessPx !== undefined ? { thicknessPx: w.thicknessPx } : {}),
+        ...(w.confidence ? { confidence: w.confidence } : {}),
+        ...(w.provenance ? { provenance: w.provenance } : {}),
+      };
     }),
     ovals: [],
     labels: layout.labels,
     openings: layout.openings.map(({ kind, at, ends }) => ({ kind, at, ...(ends ? { ends } : {}) })),
     stairs: layout.stairs.map(({ curved, points, entranceSteps }) => ({ curved, points, entranceSteps })),
+    ...(layout.columns?.length ? { columns: layout.columns } : {}),
+    ...(layout.excludedZones?.length ? { excludedZones: layout.excludedZones } : {}),
+    ...(layout.subPlans?.length ? { subPlans: layout.subPlans } : {}),
   };
 }
 

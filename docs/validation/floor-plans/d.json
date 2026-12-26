@@ -1,0 +1,164 @@
+{
+  "id": "d",
+  "sourceSha256": "88a37f9e325edd5e7ab18f3674106d241ce34f2ef70bf07eba3febd7b361e7c9",
+  "mode": "manual trace via mocked OpenAI response",
+  "calibrated": true,
+  "basis": {
+    "kind": "calibrated",
+    "note": "Scaled from 4.5284571428571425 m along the short side of Living room. Every other size follows the sketch's proportions, so it is not measured."
+  },
+  "centerlineBoundsM": {
+    "width": 16.7205,
+    "depth": 12.1339
+  },
+  "roomCount": 4,
+  "wallCount": 14,
+  "openingCount": 7,
+  "stairCount": 1,
+  "wallThicknessesM": [
+    0.23
+  ],
+  "wallVertexMaxDeviationM": 0,
+  "openingChecks": [
+    {
+      "label": "Living door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Dining door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Hall entrance",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Kitchen door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Living window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Dining window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Kitchen window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    }
+  ],
+  "roomMeasures": [
+    {
+      "label": "Living room",
+      "centerlineWidthM": 4.5285,
+      "centerlineDepthM": 6.7346,
+      "centerlineAreaM2": 30.4975,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Hall",
+      "centerlineWidthM": 3.077,
+      "centerlineDepthM": 6.7346,
+      "centerlineAreaM2": 20.7226,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Dining room",
+      "centerlineWidthM": 4.3543,
+      "centerlineDepthM": 6.7346,
+      "centerlineAreaM2": 29.3245,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Kitchen",
+      "centerlineWidthM": 6.5605,
+      "centerlineDepthM": 5.3993,
+      "centerlineAreaM2": 35.422,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    }
+  ],
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "independentFindings": {
+    "duplicateWallRuns": [],
+    "unconnectedWallEnds": [],
+    "overlappingSlabs": [],
+    "stairs": [
+      {
+        "id": "trace-11",
+        "pathPointsOnBaseSlab": [
+          true,
+          true
+        ],
+        "hasDestinationLevel": false
+      }
+    ]
+  },
+  "reference": {
+    "metrics": {
+      "footprintIou": 1,
+      "proportionRatio": 1,
+      "wallCoverage": 1,
+      "unsupportedWallShare": 0,
+      "openingsMatched": 7,
+      "stairsMatched": null
+    },
+    "findings": [],
+    "notes": [
+      "These checks use the extracted geometry. Compare the redraw with the original drawing to confirm its fidelity."
+    ]
+  },
+  "buildReport": {
+    "unplaced": [],
+    "assumptions": [
+      "Storey height 3.3 m is assumed.",
+      "Wall thickness 0.23 m is assumed throughout.",
+      "Stairs rise one assumed storey: no upper floor plan was supplied, so the upper floor is not modelled.",
+      "Door and window heights and sills are assumed."
+    ],
+    "placement": [
+      "Plan drawn from reference 1."
+    ]
+  },
+  "persistenceRoundTrip": true,
+  "editableWall": true,
+  "mockProviderCalls": 1,
+  "paidCalls": 0
+}

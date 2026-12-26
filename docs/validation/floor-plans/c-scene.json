@@ -1,0 +1,998 @@
+{
+  "geometry": {
+    "units": "m",
+    "floor": [
+      [
+        1.6757402597402598,
+        3.866077922077922
+      ],
+      [
+        7.362701298701299,
+        3.866077922077922
+      ],
+      [
+        12.205194805194807,
+        6.927272727272727
+      ],
+      [
+        15.240000000000002,
+        12.16561038961039
+      ],
+      [
+        15.240000000000002,
+        18.525506493506494
+      ],
+      [
+        1.6757402597402598,
+        18.525506493506494
+      ]
+    ],
+    "walls": [
+      {
+        "id": "trace-0.w0",
+        "a": [
+          1.6757402597402598,
+          18.525506493506494
+        ],
+        "b": [
+          7.362701298701299,
+          18.525506493506494
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-0",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-0.w1",
+        "a": [
+          7.362701298701299,
+          18.525506493506494
+        ],
+        "b": [
+          7.362701298701299,
+          10.067636363636364
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-0",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-0.w2",
+        "a": [
+          7.362701298701299,
+          10.067636363636364
+        ],
+        "b": [
+          1.6757402597402598,
+          10.067636363636364
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-0",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-0.w3",
+        "a": [
+          1.6757402597402598,
+          10.067636363636364
+        ],
+        "b": [
+          1.6757402597402598,
+          18.525506493506494
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-0",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-1.w1",
+        "a": [
+          7.362701298701299,
+          10.067636363636364
+        ],
+        "b": [
+          7.362701298701299,
+          3.8660779220779222
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-1",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-1.w2",
+        "a": [
+          7.362701298701299,
+          3.866077922077922
+        ],
+        "b": [
+          1.6757402597402598,
+          3.866077922077922
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-1",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-1.w3",
+        "a": [
+          1.6757402597402598,
+          3.866077922077922
+        ],
+        "b": [
+          1.6757402597402598,
+          10.067636363636364
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-1",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-2.w0",
+        "a": [
+          7.362701298701299,
+          18.525506493506494
+        ],
+        "b": [
+          15.240000000000002,
+          18.525506493506494
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-2",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-2.w1",
+        "a": [
+          15.240000000000002,
+          18.525506493506494
+        ],
+        "b": [
+          15.240000000000002,
+          12.16561038961039
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-2",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-2.w2",
+        "a": [
+          15.240000000000002,
+          12.16561038961039
+        ],
+        "b": [
+          7.362701298701299,
+          12.16561038961039
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-2",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-3.w1",
+        "a": [
+          12.205194805194807,
+          12.16561038961039
+        ],
+        "b": [
+          12.205194805194807,
+          6.927272727272727
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-3",
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-3.w2",
+        "a": [
+          12.205194805194807,
+          6.927272727272727
+        ],
+        "b": [
+          7.362701298701299,
+          6.927272727272727
+        ],
+        "thickness": 0.23,
+        "height": 3.3,
+        "base": 0,
+        "spaceId": "trace-3",
+        "provenance": "observed",
+        "levelId": "level-0"
+      }
+    ],
+    "openings": [
+      {
+        "id": "trace-5",
+        "wallId": "trace-0.w0",
+        "kind": "window",
+        "offset": 0.725714285714286,
+        "width": 1.8208831168831168,
+        "height": 1.5,
+        "sill": 0.9,
+        "levelId": "level-0",
+        "provenance": "observed"
+      },
+      {
+        "id": "trace-6",
+        "wallId": "trace-1.w2",
+        "kind": "window",
+        "offset": 1.1611428571428566,
+        "width": 3.3778701298701295,
+        "height": 1.5,
+        "sill": 0.9,
+        "levelId": "level-0",
+        "provenance": "observed"
+      },
+      {
+        "id": "trace-7",
+        "wallId": "trace-2.w0",
+        "kind": "window",
+        "offset": 2.9424415584415593,
+        "width": 2.0847792207792217,
+        "height": 1.5,
+        "sill": 0.9,
+        "levelId": "level-0",
+        "provenance": "observed"
+      },
+      {
+        "id": "trace-8",
+        "wallId": "trace-1.w1",
+        "kind": "door",
+        "offset": 8.881784197001252e-16,
+        "width": 1.134753246753247,
+        "height": 2.1,
+        "sill": 0,
+        "levelId": "level-0",
+        "provenance": "observed"
+      }
+    ],
+    "furniture": [],
+    "ceiling": false,
+    "roof": {
+      "kind": "none",
+      "pitchDeg": 0
+    },
+    "materials": {
+      "floor": "#b9a68a",
+      "walls": "#ece8df",
+      "ceiling": "#f7f6f0",
+      "roof": "#6b6358"
+    },
+    "basis": {
+      "kind": "calibrated",
+      "note": "Scaled from 5.686961038961039 m along the short side of Library. Every other size follows the sketch's proportions, so it is not measured."
+    },
+    "levels": [
+      {
+        "id": "level-0",
+        "name": "Ground floor",
+        "base": 0,
+        "height": 3.3
+      }
+    ],
+    "slabs": [
+      {
+        "id": "trace-0.slab",
+        "spaceId": "trace-0",
+        "label": "Library",
+        "outline": [
+          [
+            1.6757402597402598,
+            18.525506493506494
+          ],
+          [
+            7.362701298701299,
+            18.525506493506494
+          ],
+          [
+            7.362701298701299,
+            10.067636363636364
+          ],
+          [
+            1.6757402597402598,
+            10.067636363636364
+          ]
+        ],
+        "base": 0,
+        "thickness": 0.15,
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-1.slab",
+        "spaceId": "trace-1",
+        "label": "Dining room",
+        "outline": [
+          [
+            1.6757402597402598,
+            10.067636363636364
+          ],
+          [
+            7.362701298701299,
+            10.067636363636364
+          ],
+          [
+            7.362701298701299,
+            3.866077922077922
+          ],
+          [
+            1.6757402597402598,
+            3.866077922077922
+          ]
+        ],
+        "base": 0,
+        "thickness": 0.15,
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-2.slab",
+        "spaceId": "trace-2",
+        "label": "Drawing room",
+        "outline": [
+          [
+            7.362701298701299,
+            18.525506493506494
+          ],
+          [
+            15.240000000000002,
+            18.525506493506494
+          ],
+          [
+            15.240000000000002,
+            12.16561038961039
+          ],
+          [
+            7.362701298701299,
+            12.16561038961039
+          ]
+        ],
+        "base": 0,
+        "thickness": 0.15,
+        "provenance": "observed",
+        "levelId": "level-0"
+      },
+      {
+        "id": "trace-3.slab",
+        "spaceId": "trace-3",
+        "label": "Hall",
+        "outline": [
+          [
+            7.362701298701299,
+            12.16561038961039
+          ],
+          [
+            12.205194805194807,
+            12.16561038961039
+          ],
+          [
+            12.205194805194807,
+            6.927272727272727
+          ],
+          [
+            7.362701298701299,
+            6.927272727272727
+          ]
+        ],
+        "base": 0,
+        "thickness": 0.15,
+        "provenance": "observed",
+        "levelId": "level-0"
+      }
+    ],
+    "rooms": [
+      {
+        "id": "trace-0",
+        "label": "Library",
+        "levelId": "level-0",
+        "slabId": "trace-0.slab",
+        "wallIds": [
+          "trace-0.w0",
+          "trace-0.w1",
+          "trace-0.w2",
+          "trace-0.w3"
+        ],
+        "provenance": "observed"
+      },
+      {
+        "id": "trace-1",
+        "label": "Dining room",
+        "levelId": "level-0",
+        "slabId": "trace-1.slab",
+        "wallIds": [
+          "trace-0.w2",
+          "trace-1.w1",
+          "trace-1.w2",
+          "trace-1.w3"
+        ],
+        "provenance": "observed"
+      },
+      {
+        "id": "trace-2",
+        "label": "Drawing room",
+        "levelId": "level-0",
+        "slabId": "trace-2.slab",
+        "wallIds": [
+          "trace-2.w0",
+          "trace-2.w1",
+          "trace-2.w2",
+          "trace-0.w1"
+        ],
+        "provenance": "observed"
+      },
+      {
+        "id": "trace-3",
+        "label": "Hall",
+        "levelId": "level-0",
+        "slabId": "trace-3.slab",
+        "wallIds": [
+          "trace-2.w2",
+          "trace-3.w1",
+          "trace-3.w2",
+          "trace-0.w1",
+          "trace-1.w1"
+        ],
+        "provenance": "observed"
+      }
+    ],
+    "stairs": [
+      {
+        "id": "trace-4",
+        "label": "Staircase",
+        "path": [
+          [
+            9.104415584415586,
+            5.38348051948052
+          ],
+          [
+            10.423896103896105,
+            3.6021818181818186
+          ]
+        ],
+        "width": 0.9,
+        "base": 0,
+        "top": 3.3,
+        "provenance": "observed",
+        "fromLevelId": "level-0"
+      }
+    ],
+    "pergolas": [],
+    "columns": [],
+    "sourceLinks": [
+      {
+        "elementId": "trace-0.w0",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-0.w1",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-0.w2",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-0.w3",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-0.slab",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-1.w1",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-1.w2",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-1.w3",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-1.slab",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-2.w0",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-2.w1",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-2.w2",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-2.slab",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-3.w1",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-3.w2",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-3.slab",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-4",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-5",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-6",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-7",
+        "source": 0,
+        "note": "Outline from reference 1."
+      },
+      {
+        "elementId": "trace-8",
+        "source": 0,
+        "note": "Outline from reference 1."
+      }
+    ],
+    "uncertainty": [
+      {
+        "elementId": "trace-0.slab",
+        "level": "medium",
+        "reason": "Library is traced from the drawing; its size follows the sketch's proportions."
+      },
+      {
+        "elementId": "trace-1.slab",
+        "level": "medium",
+        "reason": "Dining room is traced from the drawing; its size follows the sketch's proportions."
+      },
+      {
+        "elementId": "trace-2.slab",
+        "level": "medium",
+        "reason": "Drawing room is traced from the drawing; its size follows the sketch's proportions."
+      },
+      {
+        "elementId": "trace-3.slab",
+        "level": "medium",
+        "reason": "Hall is traced from the drawing; its size follows the sketch's proportions."
+      },
+      {
+        "elementId": "trace-4",
+        "level": "medium",
+        "reason": "Staircase is traced from the drawing; its size follows the sketch's proportions."
+      },
+      {
+        "elementId": "trace-0.w0",
+        "level": "medium",
+        "reason": "Follows the traced outline of Library; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-0.w1",
+        "level": "medium",
+        "reason": "Follows the traced outline of Library; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-0.w2",
+        "level": "medium",
+        "reason": "Follows the traced outline of Library; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-0.w3",
+        "level": "medium",
+        "reason": "Follows the traced outline of Library; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-1.w1",
+        "level": "medium",
+        "reason": "Follows the traced outline of Dining room; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-1.w2",
+        "level": "medium",
+        "reason": "Follows the traced outline of Dining room; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-1.w3",
+        "level": "medium",
+        "reason": "Follows the traced outline of Dining room; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-2.w0",
+        "level": "medium",
+        "reason": "Follows the traced outline of Drawing room; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-2.w1",
+        "level": "medium",
+        "reason": "Follows the traced outline of Drawing room; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-2.w2",
+        "level": "medium",
+        "reason": "Follows the traced outline of Drawing room; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-3.w1",
+        "level": "medium",
+        "reason": "Follows the traced outline of Hall; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-3.w2",
+        "level": "medium",
+        "reason": "Follows the traced outline of Hall; thickness and height are assumed."
+      },
+      {
+        "elementId": "trace-5",
+        "level": "medium",
+        "reason": "Position traced from the drawing; its height and sill are assumed."
+      },
+      {
+        "elementId": "trace-6",
+        "level": "medium",
+        "reason": "Position traced from the drawing; its height and sill are assumed."
+      },
+      {
+        "elementId": "trace-7",
+        "level": "medium",
+        "reason": "Position traced from the drawing; its height and sill are assumed."
+      },
+      {
+        "elementId": "trace-8",
+        "level": "medium",
+        "reason": "Position traced from the drawing; its height and sill are assumed."
+      }
+    ]
+  },
+  "sketchModel": {
+    "spaces": [
+      {
+        "id": "trace-0",
+        "label": "Library",
+        "type": "room",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            [
+              0.08975265017667844,
+              0.05961152042866711
+            ],
+            [
+              0.3943462897526502,
+              0.05961152042866711
+            ],
+            [
+              0.3943462897526502,
+              0.48894842598794375
+            ],
+            [
+              0.08975265017667844,
+              0.48894842598794375
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-1",
+        "label": "Dining room",
+        "type": "room",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            [
+              0.08975265017667844,
+              0.48894842598794375
+            ],
+            [
+              0.3943462897526502,
+              0.48894842598794375
+            ],
+            [
+              0.3943462897526502,
+              0.8037508372404555
+            ],
+            [
+              0.08975265017667844,
+              0.8037508372404555
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-2",
+        "label": "Drawing room",
+        "type": "room",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            [
+              0.3943462897526502,
+              0.05961152042866711
+            ],
+            [
+              0.8162544169611308,
+              0.05961152042866711
+            ],
+            [
+              0.8162544169611308,
+              0.3824514400535834
+            ],
+            [
+              0.3943462897526502,
+              0.3824514400535834
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-3",
+        "label": "Hall",
+        "type": "room",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            [
+              0.3943462897526502,
+              0.3824514400535834
+            ],
+            [
+              0.6537102473498233,
+              0.3824514400535834
+            ],
+            [
+              0.6537102473498233,
+              0.6483590087073008
+            ],
+            [
+              0.3943462897526502,
+              0.6483590087073008
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-4",
+        "label": "Staircase",
+        "type": "stair",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polyline",
+          "points": [
+            [
+              0.4876325088339223,
+              0.7267247153382451
+            ],
+            [
+              0.558303886925795,
+              0.8171466845277964
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-5",
+        "label": "Library window",
+        "type": "window",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polyline",
+          "points": [
+            [
+              0.12862190812720847,
+              0.05961152042866711
+            ],
+            [
+              0.22614840989399293,
+              0.05961152042866711
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-6",
+        "label": "Dining window",
+        "type": "window",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polyline",
+          "points": [
+            [
+              0.15123674911660778,
+              0.8037508372404555
+            ],
+            [
+              0.3321554770318021,
+              0.8037508372404555
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-7",
+        "label": "Drawing room window",
+        "type": "window",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polyline",
+          "points": [
+            [
+              0.5519434628975265,
+              0.05961152042866711
+            ],
+            [
+              0.6636042402826855,
+              0.05961152042866711
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      },
+      {
+        "id": "trace-8",
+        "label": "Hall door",
+        "type": "door",
+        "level": "Ground floor",
+        "shape": {
+          "kind": "polyline",
+          "points": [
+            [
+              0.3943462897526502,
+              0.4882786336235767
+            ],
+            [
+              0.3943462897526502,
+              0.5465505693235098
+            ]
+          ],
+          "center": null,
+          "radiusX": null,
+          "radiusY": null
+        },
+        "source": 0,
+        "alsoIn": [],
+        "provenance": "observed",
+        "note": "Manually traced evaluation input"
+      }
+    ],
+    "sources": [
+      {
+        "index": 0,
+        "view": "plan",
+        "level": "Ground floor",
+        "sameDrawingAs": null
+      }
+    ],
+    "levels": [
+      "Ground floor"
+    ],
+    "hasScale": true,
+    "unresolved": [],
+    "reviewed": false,
+    "calibration": {
+      "spaceId": "trace-0",
+      "axis": "short",
+      "metres": 5.686961038961039
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "id": "b",
+  "sourceSha256": "917a5753feceb65f8401381894bfb0809bd43194879002d2aa2acb74ee80df08",
+  "mode": "manual trace via mocked OpenAI response",
+  "calibrated": false,
+  "basis": {
+    "kind": "proportional",
+    "note": "Plan proportions follow the drawing. Give one known length to scale it."
+  },
+  "centerlineBoundsM": {
+    "width": 28.7,
+    "depth": 20.1833
+  },
+  "roomCount": 7,
+  "wallCount": 31,
+  "openingCount": 7,
+  "stairCount": 1,
+  "wallThicknessesM": [
+    0.23
+  ],
+  "wallVertexMaxDeviationM": 0,
+  "openingChecks": [
+    {
+      "label": "Pantry door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Bath door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Family door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Entrance door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Kitchen window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Formal window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Family window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    }
+  ],
+  "roomMeasures": [
+    {
+      "label": "Eat-in kitchen",
+      "centerlineWidthM": 10.0722,
+      "centerlineDepthM": 10.9278,
+      "centerlineAreaM2": 93.9545,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Formal living and dining",
+      "centerlineWidthM": 18.6278,
+      "centerlineDepthM": 9.2944,
+      "centerlineAreaM2": 160.8969,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Family",
+      "centerlineWidthM": 9.3722,
+      "centerlineDepthM": 7,
+      "centerlineAreaM2": 65.6056,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Pantry",
+      "centerlineWidthM": 5.4444,
+      "centerlineDepthM": 1.4389,
+      "centerlineAreaM2": 7.834,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Laundry storage",
+      "centerlineWidthM": 5.4444,
+      "centerlineDepthM": 7.8167,
+      "centerlineAreaM2": 39.318,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Half bath",
+      "centerlineWidthM": 5.4444,
+      "centerlineDepthM": 3.9667,
+      "centerlineAreaM2": 21.5963,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Entrance",
+      "centerlineWidthM": 13.8833,
+      "centerlineDepthM": 9.2556,
+      "centerlineAreaM2": 89.2647,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    }
+  ],
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "independentFindings": {
+    "duplicateWallRuns": [],
+    "unconnectedWallEnds": [],
+    "overlappingSlabs": [],
+    "stairs": [
+      {
+        "id": "trace-14",
+        "pathPointsOnBaseSlab": [
+          true,
+          true
+        ],
+        "hasDestinationLevel": false
+      }
+    ]
+  },
+  "reference": {
+    "metrics": {
+      "footprintIou": 1,
+      "proportionRatio": 1,
+      "wallCoverage": 1,
+      "unsupportedWallShare": 0,
+      "openingsMatched": 7,
+      "stairsMatched": null
+    },
+    "findings": [],
+    "notes": [
+      "These checks use the extracted geometry. Compare the redraw with the original drawing to confirm its fidelity."
+    ]
+  },
+  "buildReport": {
+    "unplaced": [],
+    "assumptions": [
+      "No scale or dimension: plan proportions follow the drawing; sizes are not measurements.",
+      "Storey height 3.3 m is assumed relative to the proportional plan.",
+      "Wall thickness 0.23 m is assumed throughout.",
+      "Stairs rise one assumed storey: no upper floor plan was supplied, so the upper floor is not modelled.",
+      "Door and window heights and sills are assumed."
+    ],
+    "placement": [
+      "Plan drawn from reference 1."
+    ]
+  },
+  "persistenceRoundTrip": true,
+  "editableWall": true,
+  "mockProviderCalls": 1,
+  "paidCalls": 0
+}

@@ -1,0 +1,145 @@
+{
+  "id": "c",
+  "sourceSha256": "c00bc9288f4bd510a81adf831f6b0ad7d5527d66cdcf1d54209f7c1afdbeae4e",
+  "mode": "manual trace via mocked OpenAI response",
+  "calibrated": true,
+  "basis": {
+    "kind": "calibrated",
+    "note": "Scaled from 5.686961038961039 m along the short side of Library. Every other size follows the sketch's proportions, so it is not measured."
+  },
+  "centerlineBoundsM": {
+    "width": 13.5643,
+    "depth": 14.6594
+  },
+  "roomCount": 4,
+  "wallCount": 12,
+  "openingCount": 4,
+  "stairCount": 1,
+  "wallThicknessesM": [
+    0.23
+  ],
+  "wallVertexMaxDeviationM": 0,
+  "openingChecks": [
+    {
+      "label": "Library window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Dining window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Drawing room window",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    },
+    {
+      "label": "Hall door",
+      "matched": true,
+      "widthDeltaM": 0,
+      "centreDeltaM": 0.0066,
+      "angleDeltaDeg": 0,
+      "swingRecorded": false
+    }
+  ],
+  "roomMeasures": [
+    {
+      "label": "Library",
+      "centerlineWidthM": 5.687,
+      "centerlineDepthM": 8.4579,
+      "centerlineAreaM2": 48.0996,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Dining room",
+      "centerlineWidthM": 5.687,
+      "centerlineDepthM": 6.2016,
+      "centerlineAreaM2": 35.268,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Drawing room",
+      "centerlineWidthM": 7.8773,
+      "centerlineDepthM": 6.3599,
+      "centerlineAreaM2": 50.0988,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    },
+    {
+      "label": "Hall",
+      "centerlineWidthM": 4.8425,
+      "centerlineDepthM": 5.2383,
+      "centerlineAreaM2": 25.3666,
+      "nominalSideM": null,
+      "nominalSideDeltasM": null
+    }
+  ],
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      {
+        "path": "stairs[0].path",
+        "message": "Stair start does not meet a base-level slab. Confirm its support or external access."
+      }
+    ]
+  },
+  "independentFindings": {
+    "duplicateWallRuns": [],
+    "unconnectedWallEnds": [],
+    "overlappingSlabs": [],
+    "stairs": [
+      {
+        "id": "trace-4",
+        "pathPointsOnBaseSlab": [
+          false,
+          false
+        ],
+        "hasDestinationLevel": false
+      }
+    ]
+  },
+  "reference": {
+    "metrics": {
+      "footprintIou": 1,
+      "proportionRatio": 1,
+      "wallCoverage": 1,
+      "unsupportedWallShare": 0,
+      "openingsMatched": 4,
+      "stairsMatched": null
+    },
+    "findings": [],
+    "notes": [
+      "These checks use the extracted geometry. Compare the redraw with the original drawing to confirm its fidelity."
+    ]
+  },
+  "buildReport": {
+    "unplaced": [],
+    "assumptions": [
+      "Storey height 3.3 m is assumed.",
+      "Wall thickness 0.23 m is assumed throughout.",
+      "Stairs rise one assumed storey: no upper floor plan was supplied, so the upper floor is not modelled.",
+      "Door and window heights and sills are assumed."
+    ],
+    "placement": [
+      "Plan drawn from reference 1."
+    ]
+  },
+  "persistenceRoundTrip": true,
+  "editableWall": true,
+  "mockProviderCalls": 1,
+  "paidCalls": 0
+}

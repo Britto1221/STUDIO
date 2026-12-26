@@ -1,10 +1,9 @@
-import { House, Ruler, FolderKanban, ScanEye, Settings } from "lucide-react";
+import { MessageCircle, Folder, Layers, Settings } from "lucide-react";
 
 export const NAV = [
-  { href: "/app", label: "Home", icon: House, exact: true },
-  { href: "/app/measure", label: "Measure", icon: Ruler },
-  { href: "/app/projects", label: "Workspace", icon: FolderKanban },
-  { href: "/app/vision", label: "Vision", icon: ScanEye },
+  { href: "/app", label: "Chat", icon: MessageCircle, exact: true },
+  { href: "/app/projects", label: "Projects", icon: Folder },
+  { href: "/app/artifacts", label: "Artifacts", icon: Layers },
 ] as const;
 
 export const SETTINGS_NAV = { href: "/app/settings", label: "Settings", icon: Settings } as const;

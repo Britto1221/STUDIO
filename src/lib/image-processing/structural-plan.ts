@@ -1,5 +1,6 @@
 import type { Analysis, TaskMode } from "@/lib/vision/schemas";
 import type { Pt } from "./ops";
+import type { StageAResult, WallGraphResult } from "./wall-extraction";
 
 /** sketch_clean: a phone photo of paper with the surroundings and ruled lines removed. */
 export type StructuralRole = "sketch_clean" | "cleaned" | "line_art" | "edge_map" | "straight_lines";
@@ -9,6 +10,8 @@ export type StructuralEvidence = {
   references: StructuralRole[];
   straightLineCount?: number;
   lines?: StructuralLine[];
+  wallGraph?: WallGraphResult;
+  wallFilterMetrics?: StageAResult["metrics"];
   majorContourCount?: number;
   relativeDepthAvailable?: boolean;
   /** What the sketch clean-up found on a photographed sheet. */

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rpcWithTransientRetry } from "@/lib/supabase/rpc";
 import type { ArtifactKind, ArtifactRow, ChatMessageRow, ChatMessageRole, ConversationRow } from "@/types/db";
+import { extractLogicalArtifactId } from "./revisions";
 
 const CONVERSATION_COLS = "id, user_id, project_id, title, summary, model_id, archived, created_at, updated_at";
 const MESSAGE_COLS = "id, user_id, conversation_id, role, content, attachments, blocks, tool_calls, error_code, created_at";
@@ -180,12 +181,41 @@ export async function saveChatArtifactReply(
     toolCalls: unknown[];
     errorCode: string | null;
     artifact: ArtifactWrite & { id: string };
+    targetArtifactId?: string;
   },
 ): Promise<ChatMessageRow | null> {
+  let artifactToSave = input.artifact;
+  if (
+    artifactToSave.payload &&
+    typeof artifactToSave.payload === "object" &&
+    !("revisionMeta" in artifactToSave.payload)
+  ) {
+    const prev = input.targetArtifactId ? await getArtifact(supabase, input.targetArtifactId) : null;
+    const prevMeta =
+      prev?.payload && typeof prev.payload === "object" && "revisionMeta" in prev.payload
+        ? (prev.payload as { revisionMeta?: { revisionNumber?: number } }).revisionMeta
+        : undefined;
+    const revisionMeta = prev
+      ? {
+          logicalArtifactId: extractLogicalArtifactId(prev.id, prev.payload),
+          revisionNumber: (typeof prevMeta?.revisionNumber === "number" ? prevMeta.revisionNumber : 1) + 1,
+          parentRevisionId: prev.id,
+        }
+      : {
+          logicalArtifactId: artifactToSave.id,
+          revisionNumber: 1,
+          parentRevisionId: null,
+        };
+    artifactToSave = {
+      ...artifactToSave,
+      payload: { ...(artifactToSave.payload as Record<string, unknown>), revisionMeta },
+    };
+  }
+
   const { data, error } = await rpcWithTransientRetry(() => supabase.rpc("save_chat_artifact_reply", {
     p_conversation_id: input.conversationId,
     p_reply: { content: input.content.slice(0, 40000), blocks: input.blocks, tool_calls: input.toolCalls, error_code: input.errorCode },
-    p_artifact: artifactRow(input.artifact),
+    p_artifact: artifactRow(artifactToSave),
   }));
   return error ? null : data as ChatMessageRow | null;
 }

@@ -19,7 +19,7 @@ export const IMAGE_TOKEN_ESTIMATE = {
   high: 1290,
 } as const;
 
-export type AgentProvider = "gemini" | "openai" | "mock";
+export type AgentProvider = "gemini" | "openai" | "anthropic" | "mock";
 
 export type PricingRates = {
   provider: AgentProvider;
@@ -229,7 +229,7 @@ export function reserveBudget(
   const reservation: BudgetReservation = {
     reservationId,
     stage: request.stage,
-    provider: request.provider,
+    provider: request.provider as StageUsageEntry["provider"],
     model: request.model,
     estimatedMaxCostUsd: requiredUsd,
     estimatedInputTokens: Math.max(0, Math.floor(request.estimatedInputTokens)),
@@ -243,7 +243,7 @@ export function reserveBudget(
   const entry: StageUsageEntry = {
     id: reservationId,
     stage: request.stage,
-    provider: request.provider,
+    provider: request.provider as StageUsageEntry["provider"],
     model: request.model,
     tokensIn: 0,
     tokensOut: 0,

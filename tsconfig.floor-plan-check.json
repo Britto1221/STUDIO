@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false, "plugins": [] },
+  "include": [
+    "next-env.d.ts",
+    "src/lib/vision/analysis-provider.ts",
+    "src/lib/vision/openai-analysis.ts",
+    "src/lib/vision/requests.ts",
+    "src/lib/gemini/vision.ts",
+    "src/features/vision/studio.tsx",
+    "src/features/settings/settings-forms.tsx",
+    "src/app/app/vision/[sessionId]/page.tsx",
+    "tests/unit/vision/openai-floor-plan.test.ts",
+    "tests/unit/vision/real-floor-plans.test.ts",
+    "tests/unit/vision/answer-geometry.test.ts"
+  ],
+  "exclude": ["node_modules", ".next", ".next-synthetic", "studio-pascal"]
+}

@@ -1,0 +1,13 @@
+version: 1.2.1
+cache: true
+endpoints:
+  custom:
+    - name: "Studio"
+      apiKey: "${STUDIO_LIBRECHAT_BRIDGE_TOKEN}"
+      baseURL: "http://host.docker.internal:3000/api/librechat/v1"
+      models:
+        default: ["Luna 6", "Sol 6.2", "Sonnet 5.6", "Opus 5.6", "Haiku 5.6"]
+        fetch: false
+      titleConvo: true
+      titleModel: "Haiku 5.6"
+      modelDisplayLabel: "Studio"

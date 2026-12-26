@@ -25,12 +25,14 @@ import { Analysis, AnalysisProviderSchema, CompiledPrompt, Depth, DesignSpec, El
 import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, FLOOR_PLAN_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
-import { generateJson, ProviderAttemptError, ProviderOutputError } from "./provider";
+import { ProviderAttemptError, ProviderOutputError } from "./provider";
+import { analyzeDrawingWithClaude } from "@/lib/claude/vision-analysis";
 import { estimateGeminiCostUsd } from "./pricing";
 import { readJointly } from "./joint";
 import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
-import { readLayout } from "./layout";
+import { snapLayoutToEvidence, type SupportingWallCandidate } from "@/lib/vision/pixel-snap";
+import { applyReview, readLayout, reviewCall } from "./layout";
 import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFromBase64, type ModelCall } from "./recognition";
 import { inspectModel } from "@/lib/architecture/inspect";
 import { deriveKnowledgeContext } from "@/lib/vision/pipeline";
@@ -210,14 +212,20 @@ function passModelCall(args: {
       { text: image.label }, { inlineData: { mimeType: "image/jpeg", data: image.bytes.toString("base64") } },
     ])];
     try {
-      const generated = await generateJson({
-        apiKey: config.apiKey, model: config.model, system, parts, schema, maxOutputTokens: limits?.maxOutputTokens ?? PASS_MAX_OUTPUT_TOKENS, signal,
+      const claudeRes = await analyzeDrawingWithClaude({
+        system,
+        promptText: prompt,
+        images: images.map((image) => ({ mimeType: "image/jpeg" as const, data: image.bytes.toString("base64") })),
+        schema,
+        signal,
       });
-      await finishRequest(sb, claim.requestId, token, config.model, {
-        data: { data: generated.data, seal: responseSeal(generated.data) },
-        tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens,
+      await finishRequest(sb, claim.requestId, token, claudeRes.config.modelId, {
+        data: { data: claudeRes.data, seal: responseSeal(claudeRes.data) },
+        tokensIn: claudeRes.usage.inputTokens,
+        tokensOut: claudeRes.usage.outputTokens,
+        thinkingTokens: 0,
       });
-      return generated.data;
+      return claudeRes.data;
     } catch (failure) {
       await finishRequest(sb, claim.requestId, token, config.model, { error: failure instanceof AiError ? failure.code : "invalid_output",
         ...(failure instanceof ProviderOutputError ? failure.usage : {}) });
@@ -231,9 +239,20 @@ function passModelCall(args: {
  * together, within the per-analysis maximum. Duplicate photographs reuse their drawing's recognition. A failed reference keeps the
  * single call's elements and says so.
  */
-async function withRecognition(
+const REVIEW_TRIGGER_ISSUES = new Set<PlanLayout["issues"][number]["kind"]>([
+  "no_rooms",
+  "open_end",
+  "several_names",
+  "label_outside",
+]);
+
+function needsLayoutReview(layout: PlanLayout): boolean {
+  return layout.rooms.length === 0 || layout.issues.some((issue) => REVIEW_TRIGGER_ISSUES.has(issue.kind));
+}
+
+export async function withRecognition(
   analysis: AnalysisData, images: AnalysisImage[], passes: Passes | null,
-  options: { duplicates: { a: number; b: number }[] },
+  options: { duplicates: { a: number; b: number }[]; supportingEvidence?: SupportingWallCandidate[] },
 ): Promise<AnalysisData> {
   if (!passes || images.length === 0) return analysis;
   const { pass } = passes;
@@ -243,30 +262,101 @@ async function withRecognition(
   const limitations: string[] = [...plan.notes];
   const replaced = new Set<number>();
   const recognised: Element[] = [];
+  const confirmedLabels = analysis.elements
+    .filter((element) => element.provenance === "confirmed")
+    .map((element) => element.label);
   let remaining = allowance;
+  // Maximum ONE automatic review call per complete recognition operation across all references.
+  let reviewBudgetRemaining = 1;
   for (const [position, index] of plan.jobs.entries()) {
     const calls = callsFor({ remaining, laterJobs: plan.jobs.length - position - 1, jointCalls: plan.jointCalls, perReference: RECOGNITION_BUDGET.maxCalls - 1 });
     if (calls < 2) {
       limitations.push(`Reference ${index + 1} kept the single analysis elements: no calls were left for it.`);
       continue;
     }
-    // Walls first: one call reads the drawing's walls, curved walls, labels, openings and stairs; the rooms are the
-    // spaces Pascal's room extraction finds between the joined walls, and labels are given to them afterwards.
+    // Walls first: one call reads the drawing's walls, curved walls, labels, openings and stairs; if incomplete,
+    // at most one bounded review pass per operation inspects the red-line overlay before room extraction runs again.
     if (passes.layout) {
       remaining -= 1;
       try {
-        const { planLayout } = await import("@/lib/vision/layout");
+        const { planLayout, readingOf } = await import("@/lib/vision/layout");
         const source = await sourceFromBase64(images[index].data);
-        const layout = planLayout(await readLayout(source, passes.layout), index, source.size.width / source.size.height);
-        if (layout.rooms.length) {
-          layouts.push(layout);
+        const aspect = source.size.width / source.size.height;
+        const initialLayout = planLayout(await readLayout(source, passes.layout), index, aspect);
+        let activeLayout = initialLayout;
+        let reviewNote = "";
+
+        if (needsLayoutReview(initialLayout)) {
+          if (reviewBudgetRemaining > 0 && remaining >= 1 && calls - 1 >= 1) {
+            reviewBudgetRemaining -= 1;
+            remaining -= 1;
+            try {
+              const rawReview = await passes.layout(await reviewCall(source, initialLayout, {
+                issues: initialLayout.issues.map((issue) => `${issue.kind}: ${issue.detail}`),
+                excludedZoneCount: initialLayout.excludedZones?.length ?? 0,
+                confirmedLabels,
+              }));
+              const applied = applyReview(initialLayout, rawReview);
+              if (applied.added === 0 && applied.removed === 0) {
+                reviewNote = " (reviewed: no wall changes applied)";
+              } else {
+                const revisedLayout = planLayout(applied.reading, index, aspect);
+                if (initialLayout.rooms.length > 0 && revisedLayout.rooms.length === 0) {
+                  reviewNote = " (review rejected: revised walls enclosed no spaces; initial reading kept)";
+                } else {
+                  activeLayout = revisedLayout;
+                  reviewNote = ` (reviewed: +${applied.added}/-${applied.removed} walls)`;
+                }
+              }
+            } catch {
+              reviewNote = " (review failed; initial reading kept)";
+            }
+          } else if (reviewBudgetRemaining === 0) {
+            reviewNote = " (review skipped: operation review budget exhausted)";
+          }
+        }
+
+        const detectedSubPlans = activeLayout.subPlans ?? [];
+        const floorSubPlans = detectedSubPlans.filter((sp) => (sp.drawingKind ?? "floor_plan") === "floor_plan");
+        const nonPlanSubPlans = detectedSubPlans.filter((sp) => sp.drawingKind && sp.drawingKind !== "floor_plan");
+
+        // Phase 3: Conservative pixel alignment for single-plan primary references only.
+        // Never apply full-sheet OpenCV evidence across multi-plan sheets (Phase 4A safety).
+        if (index === 0 && floorSubPlans.length <= 1 && options.supportingEvidence?.length && activeLayout.walls.length > 0) {
+          const snapResult = snapLayoutToEvidence(readingOf(activeLayout), options.supportingEvidence);
+          if (snapResult.snappedCount > 0) {
+            try {
+              const snappedLayout = planLayout(snapResult.reading, index, aspect);
+              const openCount = (l: PlanLayout) => l.issues.filter((issue) => issue.kind === "open_end").length;
+              const preservedRooms = snappedLayout.rooms.length >= activeLayout.rooms.length;
+              const preservedConnectivity = openCount(snappedLayout) <= openCount(activeLayout);
+              if (preservedRooms && preservedConnectivity) {
+                activeLayout = snappedLayout;
+                reviewNote += ` (pixel-aligned ${snapResult.snappedCount} walls)`;
+              } else {
+                reviewNote += " (pixel-snap rejected: preserved initial layout)";
+              }
+            } catch {
+              reviewNote += " (pixel-snap failed: preserved initial layout)";
+            }
+          }
+        }
+
+        if (floorSubPlans.length > 1) {
+          limitations.push(`Multi-plan sheet detected (${floorSubPlans.length} floor plans: ${floorSubPlans.map((p) => p.level || p.id).join(", ")}); independent sub-plan extraction is deferred to Phase 4B.`);
+        } else if (detectedSubPlans.length > 0 && floorSubPlans.length === 0) {
+          limitations.push(`No floor_plan regions detected on sheet (found: ${nonPlanSubPlans.map((p) => p.drawingKind).join(", ")}); geometry not constructed from non-plan drawings.`);
+        }
+
+        if (activeLayout.rooms.length) {
+          layouts.push(activeLayout);
           replaced.add(index);
-          recognised.push(...elementsFromLayout(layout));
-          const open = layout.issues.filter((issue) => issue.kind !== "open_end").length;
-          limitations.push(`Reference ${index + 1} was read walls first: ${layout.rooms.length} spaces between ${layout.walls.length} walls${open ? `, ${open} to review in the 2D plan` : ""}.`);
+          recognised.push(...elementsFromLayout(activeLayout));
+          const open = activeLayout.issues.filter((issue) => issue.kind !== "open_end").length;
+          limitations.push(`Reference ${index + 1} was read walls first: ${activeLayout.rooms.length} spaces between ${activeLayout.walls.length} walls${reviewNote}${open ? `, ${open} to review in the 2D plan` : ""}.`);
           continue;
         }
-        limitations.push(`The walls read from reference ${index + 1} enclose no spaces, so it was read label by label.`);
+        limitations.push(`The walls read from reference ${index + 1} enclose no spaces${reviewNote}, so it was read label by label.`);
       } catch {
         limitations.push(`The walls of reference ${index + 1} could not be read, so it was read label by label.`);
       }
@@ -307,12 +397,15 @@ async function withRecognition(
 }
 
 function mergeRecognised(analysis: AnalysisData, recognised: Element[], replaced: Set<number>): AnalysisData {
-  // Ids from the single call that now collide with a recognised id get their reference appended, so they stay distinct.
-  const taken = new Set(recognised.map((element) => element.id));
+  // User-confirmed elements are protected and never overwritten by recognised output.
+  const confirmed = analysis.elements.filter((element) => element.provenance === "confirmed");
+  const confirmedIds = new Set(confirmed.map((element) => element.id));
+  const filteredRecognised = recognised.filter((element) => !confirmedIds.has(element.id));
+  const taken = new Set([...confirmedIds, ...filteredRecognised.map((element) => element.id)]);
   const kept = analysis.elements
-    .filter((element) => !replaced.has(element.imageIndex ?? 0))
+    .filter((element) => element.provenance !== "confirmed" && !replaced.has(element.imageIndex ?? 0))
     .map((element) => (taken.has(element.id) ? { ...element, id: `${element.id}-s${(element.imageIndex ?? 0) + 1}`.slice(0, 40) } : element));
-  return attachRecognisedElements(analysis, [...recognised, ...kept]);
+  return attachRecognisedElements(analysis, [...confirmed, ...filteredRecognised, ...kept]);
 }
 
 async function execute<TModel, TResult>(args: {
@@ -361,18 +454,23 @@ async function execute<TModel, TResult>(args: {
       return { ok: true, data: valid.data, cached: true, usage };
     }
 
-    let generated: Awaited<ReturnType<typeof generateJson<TModel>>> | undefined;
+    let generated: { data: TModel; tokensIn: number | null; tokensOut: number | null; thinkingTokens: number | null; model: string } | undefined;
     let valid: z.ZodSafeParseSuccess<TResult>;
     try {
-      generated = config.provider === "openai"
-        ? await generateOpenAiAnalysis({
-          apiKey: config.apiKey, model: config.model, system, text: input.text,
-          images, schema, promptSchema: focusedFloorPlan ? FloorPlanPromptSchema : undefined,
-          maxOutputTokens: args.maxOutputTokens, signal,
-        })
-        : await generateJson({
-          apiKey: config.apiKey, model: config.model, system: args.system, parts, schema, maxOutputTokens: args.maxOutputTokens, signal,
-        });
+      const claudeRes = await analyzeDrawingWithClaude({
+        system: config.provider === "openai" ? system : args.system,
+        promptText: JSON.stringify(input.text),
+        images: images.map(({ image }) => ({ mimeType: image.mime, data: image.data })),
+        schema,
+        signal,
+      });
+      generated = {
+        data: claudeRes.data,
+        tokensIn: claudeRes.usage.inputTokens,
+        tokensOut: claudeRes.usage.outputTokens,
+        thinkingTokens: 0,
+        model: claudeRes.config.modelId,
+      };
       const checked = result.safeParse(await input.finish(generated.data, passes));
       if (!checked.success) throw invalidResult();
       valid = checked;
@@ -473,7 +571,12 @@ export const analyzeVision = visionRoute({
         const duplicates = (localEvidence?.duplicates ?? [])
           .filter((item) => item.verdict === "same_drawing" || headerSame(item.index, item.of))
           .map((item) => ({ a: item.index, b: item.of }));
-        const read = await withRecognition(data, images, passes, { duplicates });
+        const supportingEvidence: SupportingWallCandidate[] | undefined = localEvidence?.consent
+          ? (localEvidence.wallGraphSummary?.length
+            ? localEvidence.wallGraphSummary
+            : localEvidence.lines?.map((line, i) => ({ id: `cv-line-${i}`, from: line.from, to: line.to, confidence: "medium" as const })))
+          : undefined;
+        const read = await withRecognition(data, images, passes, { duplicates, supportingEvidence });
         // Cross-reference reconciliation: agreed sources, consistent ids, conflicts, missing evidence and uncertainty.
         const recognised = reconcileAnalysis(images.length ? read : { ...read, sources: [], imageKind: "other", drawingType: "Written design brief" }, { duplicates });
         const deliverables = intendedDeliverables(instruction, recognised.deliverables, deliverableOverride);

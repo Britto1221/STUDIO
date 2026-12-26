@@ -199,7 +199,7 @@ The previous Gemini 2.5 Pro and 2.5 Flash proposal used model IDs that Google re
 
 - Proposed primary model is `gemini-4-neon` for image input, tool calls and reasoning, with `gemini-3.5-flash-lite` as an economical baseline. The standard rates per million input and output tokens are $3/$15 and $0.30/$2.50 respectively. Output pricing includes thinking tokens. Availability for Studio's actual API project and compatibility with its full function schema remain untested. [Neon capabilities](https://aistudio.google.com/docs/models/gemini-4-neon) · [Google standard pricing](https://aistudio.google.com/docs/pricing)
 - Planning estimate for one six-response cycle is 25,000–45,000 input, 4,000–8,000 output and 6,000–12,000 thinking tokens. Neon estimates are `(25,000 × 3 + 10,000 × 15) ÷ 1,000,000 = $0.225` and `(45,000 × 3 + 20,000 × 15) ÷ 1,000,000 = $0.435`. The same assumptions yield $0.0325–$0.0635 for Flash-Lite. Multi-message workflows can require more than one cycle.
-- A chat message is bounded to six model turns and 32 tool calls. A 503 can add one separately reserved attempt per turn. For the bounded pilot, allow up to two generation messages in one workflow conversation, with `AI_SESSION_REQUEST_LIMIT=12`. That permits up to 12 provider attempts including retries and 64 tool calls across those two messages. Longer workflows need a separately scoped stage.
+- This historical pilot proposal used `AI_SESSION_REQUEST_LIMIT=12`, which was a product-level session allowance. The 2026-12-07 follow-up removes that allowance. The separate Luna/Sol comparison proposal and reservations are documented in `docs/acceptance/2026-12-07/studio-execution-follow-up.md`.
 - Proposed initial ceilings are $0.60 per workflow and $4.20 across seven runs (five pilot workflows plus one retrieval-on/off pair). These are planning amounts awaiting authorization. Today's post-response ledger can exceed the remaining USD allowance on an admitted response, and failures can have unavailable usage. A reliable pre-dispatch spending bound and account-specific authorization are prerequisites to using this paid profile.
 
 ### Independent quality scoring
@@ -238,4 +238,36 @@ The [twelve-scene evidence set](acceptance/exterior-first/README.md) now contain
 The exterior geometry inspector reported zero error-severity and zero issue-severity findings, with three notes. That automated result did not pass visual acceptance: several scene interiors remain sparse or lack named room boundaries, the stadium exterior hides its bowl, tower bracing remains irregular, and the museum fins dominate its massing. A separate [library entry refinement](acceptance/exterior-studio/README.md#library-entrance-refinement) adds a dimensioned canopy to the canonical benchmark plan and retains before/after renders; its long brick bays remain repetitive. The new interior camera reaches the pitch through the stadium's modeled slab opening and shows both seating tiers. The fixture models are authored variants of stored benchmarks, not independent generation results. The renderer uses software SwiftShader, and physical mobile performance remains unverified. Only one licensed GLB chair is bundled; DXF round-trip, broader detailed asset coverage, fully validated four-level detail editing, and an unfamiliar end-to-end offline generation run remain open.
 
 **Decision:** the offline gate is still incomplete. The deferred live Luna library evaluation remains unstarted. This checkpoint made no API calls, enabled no paid infrastructure, and did not deploy anything.
+
+## Final Production Integration & Release Closure Status (2026-12-08)
+
+### Playwright Synthetic E2E Classification (`66 passed`, `45 skipped`, `0 failed`)
+Run against `.next-synthetic` + local PGlite (`npx playwright test --workers=1`, `E2E_GEMINI=0`, `E2E_LIVE=0`, `E2E_LIVE_ISOLATION=0`) prior to the final display/legal/render-cap polish:
+
+| Skip Category | Count | Trigger / Condition |
+| --- | --- | --- |
+| Hosted RLS/Storage two-user isolation | `3` | `tests/e2e/live-isolation.spec.ts:14` across 3 viewports (`E2E_LIVE !== "1"`) |
+| Live Gemini AI generation journey | `3` | `tests/e2e/studio.spec.ts:211` across 3 viewports (`E2E_GEMINI !== "1"`) |
+| Optional hardware WebGPU path-tracer still | `3` | `tests/e2e/architectural-construction.spec.ts:277` across 3 viewports (`E2E_RENDER_STILL !== "1"`) |
+| Missing live evaluation model fixture | `3` | `tests/e2e/presentation-sheets.spec.ts:19` across 3 viewports |
+| Desktop-only heavy geometry/export tests | `33` | `17` tablet + `16` mobile viewport skips across construction, monument, and sheet export specs |
+
+### Resolved & Documented Non-Blocking Limitations
+- **Imperial Measurement Outputs**: `Measure` now converts numeric SI calculator outputs (`mm`, `cm`, `m`, `mm²`, `m²`, `m³`, `L`, `kg`) to formatted Imperial values via `formatImperialOutput()` alongside Metric SI in parentheses; SI base SVG diagrams display explicit metric captions (`"Diagram dimensions shown in Metric SI base units; converted imperial outputs appear above."`).
+- **Software Render Bounds**: `software-render.ts` reserves the 2-triangle `groundMesh` before enforcing `maxTris = 60_000`, skips/bounds `InstancedMesh` instances over `250`, and propagates `sampled` / `samplingNotice` into `capture_model_viewpoints`.
+- **Legal & AI Model Separation**: `/about`, `/privacy`, and `/terms` disclose `three-mesh-bvh (0.9.18)`, `three-gpu-pathtracer (0.0.28)` (MIT), `Poly Haven HDRI Environments` (CC0), Vercel, Supabase, Google Gemini API, and retention/IP terms. Production runtime (`src/`) configures **Gemini 4 Hydrogen (`gemini-4-hydrogen`)** exclusively (`PRIMARY_GEMINI_MODEL` in `src/lib/env.ts`, explicit `$1.50/$7.50` per 1M rates in `src/lib/gemini/pricing.ts`), and `aiConfig()` blocks `gpt-6-luna` / non-Gemini models outside the isolated local Vitest evaluation adapter (`local-adapter-only` / `local-evaluation-route-adapter`). `OPENAI_API_KEY` is excluded from production deployment and `OPENAI_FALLBACK_MODEL` was removed from `.env.local`.
+- **Migration Count Resolution**: The pending hosted migration set `20261205000027` through `20261208000031` contains **6** SQL files (not 5) because both `20261206000030_atomic_chat_artifact_reply.sql` and `20261207000030_ai_usage_metering.sql` share sequence `000030` across consecutive dates.
+- **Physical Device & Build Warnings**: Responsive mobile tests ran under Playwright Pixel 7 emulation (physical device testing remains open); `npm run build` retains pre-existing `@pascal-app/core` `import.meta`/circular chunk warnings and `eslint` retains pre-existing vendor JS warnings.
+
+### Consolidated Release Blocker Register
+
+| Item | Status | Owner Action / Notes |
+| --- | --- | --- |
+| Software verification (`typecheck`, `lint`, `105` test files / `1,088` tests, `next build` `26/26` static routes) | **Resolved & Verified** | Re-ran cleanly after all source/test edits (`exited 0`) |
+| Secret & lockfile hygiene | **Verified** | Only `.env.example` tracked; `.env.local` untracked; migrations ordered `20261203000001`–`20261208000031` |
+| Hosted Supabase migrations (`20261205000027`–`20261208000031`) | **Blocked — Owner Approval** | Apply only after Supabase backup |
+| Hosted two-user RLS/Storage check (`E2E_LIVE=1 E2E_LIVE_ISOLATION=1`) | **Blocked — Hosted Infra** | Requires dedicated/hosted project + 2 test accounts |
+| Live Gemini Vision & Chat acceptance (`E2E_GEMINI=1` / API key setup) | **Blocked — Owner Approval & Credentials** | Paid API requests forbidden without explicit authorisation |
+| Legal publication sign-off (`/privacy`, `/terms`, `/about`) | **Blocked — Owner Review** | Draft copy implemented locally; awaiting owner/counsel sign-off |
+| Vercel Production deployment & Fluid Compute `maxDuration = 300` | **Blocked — Owner Approval** | Verify Vercel plan/Fluid Compute for `/api/vision/analyze` |
 

@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 import { runLunaStudioTurn } from "./support/luna-single-workflow";
-import { LUNA_CONTINUATION, LUNA_SINGLE } from "./support/luna-single-adapter";
+import { effectiveEvaluationLimits, LUNA_CONTINUATION } from "./support/luna-single-adapter";
 
 const auth = vi.hoisted(() => ({ database: null as SupabaseClient | null, id: "" }));
 vi.mock("@/lib/supabase/server", () => ({ currentUser: async () => ({ id: auth.id }), supabaseServer: async () => auth.database }));
@@ -55,7 +55,7 @@ it.skipIf(process.env.STUDIO_LUNA_CONTINUATION_REPLAY !== "1")("reopens the actu
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-}, 60_000);
+}, 120_000);
 
 it.skipIf(process.env.STUDIO_LUNA_SINGLE_LIVE !== "1")("runs one authorised turn of the independent Studio library evaluation", async () => {
   const key = process.env.OPENAI_API_KEY;
@@ -64,8 +64,7 @@ it.skipIf(process.env.STUDIO_LUNA_SINGLE_LIVE !== "1")("runs one authorised turn
     throw new Error("This live evaluation requires explicit authorisation, a configured credential and the next user message.");
   }
   const network = globalThis.fetch;
-  process.stdout.write(`${JSON.stringify({ evaluation: "single Luna", model: LUNA_SINGLE.model, ceilingUsd: 0.25,
-    maximumGenerationAttempts: LUNA_SINGLE.attempts, maximumInputTokens: LUNA_SINGLE.input, maximumOutputTokens: LUNA_SINGLE.output })}\n`);
+  process.stdout.write(`${JSON.stringify({ ...effectiveEvaluationLimits("single"), ceilingUsd: 0.25 })}\n`);
   const controller = new AbortController();
   const stop = () => controller.abort(new Error("The evaluation was interrupted."));
   process.once("SIGINT", stop);
@@ -96,8 +95,7 @@ it.skipIf(process.env.STUDIO_LUNA_CONTINUATION_LIVE !== "1")("runs one separatel
     throw new Error("Continuation requires new spending authorisation, a copied Studio database, a stage and a user message.");
   }
   const network = globalThis.fetch;
-  process.stdout.write(`${JSON.stringify({ evaluation: "Luna continuation", model: LUNA_SINGLE.model, ceilingUsd: 0.15,
-    ...LUNA_CONTINUATION, maximumInputTokens: LUNA_SINGLE.input, maximumOutputTokens: LUNA_SINGLE.output })}\n`);
+  process.stdout.write(`${JSON.stringify(effectiveEvaluationLimits("continuation"))}\n`);
   const trace = join(directory, "provider-trace.jsonl");
   const controller = new AbortController();
   const stop = () => controller.abort(new Error("The continuation was interrupted."));

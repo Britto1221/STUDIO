@@ -1,0 +1,16 @@
+{
+  "total": 0.204184,
+  "meters": [
+    {
+      "model": "gpt-6.2-sol",
+      "tokensIn": 61132,
+      "tokensOut": 5691,
+      "thinkingTokens": 2501,
+      "cached": 0,
+      "usd": 0.204184
+    }
+  ],
+  "stages": [],
+  "changed": false,
+  "complete": false
+}

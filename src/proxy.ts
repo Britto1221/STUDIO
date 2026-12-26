@@ -10,7 +10,12 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const path = request.nextUrl.pathname;
-  const privatePage = path === "/app" || path.startsWith("/app/");
+  const privatePage =
+    path === "/app" ||
+    path.startsWith("/app/") ||
+    path === "/c" ||
+    path.startsWith("/c/") ||
+    path.startsWith("/embed/");
   const loginRedirect = () => {
     const to = request.nextUrl.clone();
     to.pathname = "/login";
@@ -37,8 +42,13 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
   if (!signedIn && privatePage) return loginRedirect();
   if (signedIn && path === "/login") {
+    const nextParam = request.nextUrl.searchParams.get("next");
+    const safeNext =
+      nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+        ? nextParam
+        : "/app";
     const to = request.nextUrl.clone();
-    to.pathname = "/app";
+    to.pathname = safeNext;
     to.search = "";
     return NextResponse.redirect(to);
   }

@@ -51,3 +51,13 @@ supabase/.temp/
 # Benchmark run output (paid evaluations write here)
 /tests/eval/results/
 /tests/visual/.bundle/
+
+# Local tooling and git worktrees
+/.tools/
+/.worktrees/
+/studio-pascal/
+/studio-autonomy-benchmark/
+/studio-quality-benchmark/
+/studio-repair-experiments/
+/studio-production-benchmark/
+vendor/librechat/**/node_modules/

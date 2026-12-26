@@ -4,6 +4,7 @@ import { Download, LogOut } from "lucide-react";
 import { signOut } from "@/features/auth/actions";
 import { requireUser } from "@/lib/supabase/server";
 import { AiSection, DeleteSection, PasswordForm, ProfileForm, ThemePicker } from "@/features/settings/settings-forms";
+import { ClaudeConfigPanel } from "@/components/ai/claude-config-controls";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, PanelHeader } from "@/components/ui/misc";
 import { formatBytes } from "@/lib/utils";
@@ -48,6 +49,9 @@ export default async function SettingsPage() {
         <Panel>
           <PanelHeader title="AI processing" />
           <AiSection enabled={profile?.ai_enabled ?? false} consentAt={profile?.ai_consent_at ?? null} />
+          <div className="px-4 pb-4">
+            <ClaudeConfigPanel />
+          </div>
         </Panel>
 
         <Panel>

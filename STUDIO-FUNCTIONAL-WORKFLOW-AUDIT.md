@@ -1,0 +1,14 @@
+# Studio — Functional Workflow Audit
+
+| Workflow | Entry -> Backend -> DB / Provider | Verification Classification | Evidence & Notes |
+|---|---|---|---|
+| **A. Chat** | `/c/new` -> `/api/librechat-fe/ask/[endpoint]` -> `handleLibreChatCompletions()` -> OpenRouter -> `appendChatMessage()` (`conversations`, `messages`) | **Implemented & Verified** (Synthetic E2E + Live OpenRouter stream) | `librechat-reference-video.spec.ts`, `phase2h1-live-openrouter.test.ts` |
+| **B. AI-to-3D** | Prompt -> `ask/[endpoint]` + OpenRouter -> `ScenePlan` -> `SceneManifest` -> `buildAssemblyFromScenePlan()` -> `UnifiedWebGLRenderer` -> `saveArtifact()` -> `/embed/artifacts/[id]` | **Implemented & Verified** (Live OpenRouter `ScenePlan` + Chromium WebGL) | `phase2i-live-validation.spec.ts`, `phase2h1-live-openrouter.test.ts` |
+| **C. Refinement** | Follow-up prompt -> `prevArtifact` + `revisionMeta` (`logicalArtifactId`, `revisionNumber`) -> `saveArtifact()` -> `v1`/`v2` switcher | **Implemented & Verified** | `phase2k-artifact-viewer.spec.ts`, `phase2i-live-validation.spec.ts` |
+| **D. Projects** | `/c/projects*` -> `/api/librechat-fe/projects*` (`GET`, `POST`, `PATCH`, `DELETE`) -> Supabase `projects` (and `/app/projects/[id]` tabs for tasks/notes/files/specs/feedback) | **Implemented & Verified** (CRUD in `/c/projects`; sub-tabs in `/app/projects/[id]`) | `studio-complete-workflows.spec.ts` |
+| **E. Artifacts** | `/c/artifacts*` & `/app/artifacts/[id]` -> `listArtifacts()`, `filterRevisionsForArtifact()`, `ArtifactPresentation` | **Implemented & Verified** (Download PDF/sheet on `/app/creations`, 6 views on `/c/artifacts/:id`) | `phase2k-artifact-viewer.spec.ts`, `studio-complete-workflows.spec.ts` |
+| **F. Vision** | `/app/vision*` -> `/api/vision/{analyze,edit,refine,resolve,verify}` & OpenRouter VL | **Blocked by External Provider** | Upstream Nvidia returned HTTP 503 (`phase2h1-live-openrouter.test.ts` Test 4) |
+| **G. Measure** | `/app/measure/[calculator]` -> `src/features/calculators/` (21 calculators) | **Implemented & Verified** | `phase2f-measure-accuracy.test.ts` (3 tests, all 21 calculators) |
+| **H. References** | `/c/references` & `/app/references` -> `reference-index.ts` (read-only BIM rules); file upload in `/app/projects/[id]/files` | **Partially Implemented** (Unified `/c/references` is read-only catalog; upload lives under `/app/projects/[id]/files`) | Inspected `StudioPages.tsx` & `references/page.tsx` |
+| **I. Settings & Models** | `/c/settings` & `Header.tsx` -> `/api/librechat-fe/{preferences,settings}` -> `model_preferences` & `profiles` | **Implemented & Verified** | `studio-complete-workflows.spec.ts`, `phase2d2-durable-preferences.test.ts` |
+| **J. Cancellation** | Browser Stop / `AbortController` -> `/api/ask/[endpoint]/abort` -> `active-generations.ts` -> OpenRouter stream abort | **Implemented & Verified** | `phase2h1-live-openrouter.test.ts` Test 1, `phase2d-upstream-lifecycle.test.ts` |

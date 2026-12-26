@@ -1,0 +1,182 @@
+[
+  {
+    "view": "front",
+    "frame": {
+      "ortho": {
+        "projection": "orthographic",
+        "position": [
+          0.05,
+          4,
+          -42.92
+        ],
+        "target": [
+          0.04999999999999982,
+          4,
+          0
+        ],
+        "viewWidth": 20.4516
+      },
+      "standardSize": {
+        "w": 1280,
+        "h": 800
+      },
+      "presentation": {
+        "mode": "stacked"
+      },
+      "lightFace": true,
+      "edges": "soft",
+      "supersample": 1,
+      "hideTypes": [
+        "terrain",
+        "tree",
+        "hedge",
+        "planting",
+        "lawn"
+      ]
+    }
+  },
+  {
+    "view": "rear",
+    "frame": {
+      "ortho": {
+        "projection": "orthographic",
+        "position": [
+          0.05,
+          4,
+          42.92
+        ],
+        "target": [
+          0.04999999999999982,
+          4,
+          0
+        ],
+        "viewWidth": 20.4516
+      },
+      "standardSize": {
+        "w": 1280,
+        "h": 800
+      },
+      "presentation": {
+        "mode": "stacked"
+      },
+      "lightFace": true,
+      "edges": "soft",
+      "supersample": 1,
+      "hideTypes": [
+        "terrain",
+        "tree",
+        "hedge",
+        "planting",
+        "lawn"
+      ]
+    }
+  },
+  {
+    "view": "left",
+    "frame": {
+      "ortho": {
+        "projection": "orthographic",
+        "position": [
+          42.97,
+          4,
+          0
+        ],
+        "target": [
+          0.04999999999999982,
+          4,
+          0
+        ],
+        "viewWidth": 15.7662
+      },
+      "standardSize": {
+        "w": 1280,
+        "h": 800
+      },
+      "presentation": {
+        "mode": "stacked"
+      },
+      "lightFace": true,
+      "edges": "soft",
+      "supersample": 1,
+      "hideTypes": [
+        "terrain",
+        "tree",
+        "hedge",
+        "planting",
+        "lawn"
+      ]
+    }
+  },
+  {
+    "view": "right",
+    "frame": {
+      "ortho": {
+        "projection": "orthographic",
+        "position": [
+          -42.87,
+          4,
+          0
+        ],
+        "target": [
+          0.04999999999999982,
+          4,
+          0
+        ],
+        "viewWidth": 15.7662
+      },
+      "standardSize": {
+        "w": 1280,
+        "h": 800
+      },
+      "presentation": {
+        "mode": "stacked"
+      },
+      "lightFace": true,
+      "edges": "soft",
+      "supersample": 1,
+      "hideTypes": [
+        "terrain",
+        "tree",
+        "hedge",
+        "planting",
+        "lawn"
+      ]
+    }
+  },
+  {
+    "view": "isometric",
+    "frame": {
+      "ortho": {
+        "projection": "orthographic",
+        "position": [
+          -24.73,
+          28.78,
+          -24.78
+        ],
+        "target": [
+          0.04999999999999982,
+          4,
+          0
+        ],
+        "viewWidth": 35.077799999999996
+      },
+      "standardSize": {
+        "w": 1280,
+        "h": 800
+      },
+      "presentation": {
+        "mode": "stacked"
+      },
+      "lightFace": true,
+      "edges": "soft",
+      "supersample": 1,
+      "hideTypes": [
+        "terrain",
+        "tree",
+        "hedge",
+        "planting",
+        "lawn"
+      ]
+    }
+  }
+]

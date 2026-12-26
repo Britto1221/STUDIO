@@ -1,5 +1,7 @@
 # Vision contracts
 
+Update, 2026-12-07: the counts returned as `usage.today` and `usage.session` are informational. Current reservation functions do not impose Studio daily or session quotas. Older migrations below are superseded by `20261207000030_ai_usage_metering.sql`.
+
 Source of truth: `src/lib/vision/schemas.ts`. This page explains how the pieces fit.
 
 ## Pipeline (target: 2–3 Gemini calls per guided session)
@@ -22,13 +24,13 @@ Request bodies are Zod-validated and capped at 4,400,000 bytes. Images use
 `{ mime: "image/jpeg"|"image/png"|"image/webp", data: base64 }`, with up to three images per analysis and up to 1.5 MiB per decoded image.
 The browser compresses copies to a lower per-image budget so three can fit in a request.
 With explicit per-analysis permission, a prepared image may occupy one of those three slots and the request may include bounded, normalised structural evidence.
-Response on success: `{ ok: true, data, cached: boolean, usage: { today, dailyLimit, session, sessionLimit } }`.
+Response on success: `{ ok: true, data, cached: boolean, usage: { today, session } }`.
 On failure: `{ ok: false, code, message, retryAfter? }` where `code` ∈
-`unauthenticated | ai_disabled | consent_required | budget_daily | budget_session | rate_limited | timeout | invalid_output | provider_error | bad_request`.
+`unauthenticated | ai_disabled | consent_required | rate_limited | timeout | invalid_output | provider_error | bad_request`.
 HTTP status: 401, 403, 429, 504, 502, 400 respectively. Messages are safe to show; they never include provider internals.
 
 ## Budget and cache
-An owner-scoped PostgreSQL transaction serialises reservations, daily (UTC) and session quota checks, and cache lookups.
+An owner-scoped PostgreSQL transaction serialises reservations, informational usage counts, and cache lookups.
 Each provider attempt reserves its own ledger row. The server signs the request hash and cached response and keeps the Gemini key on the server.
 A matching recent pending request returns `rate_limited`. Provider 429 errors return without an automatic retry.
 A transient network or 5xx error permits one additional reserved attempt after 1.5 seconds. Each recognition pass (below) is its own reserved, cached and sealed request. `AI_TIMEOUT_MS` is capped at 50 seconds to leave room for the route's database operations.

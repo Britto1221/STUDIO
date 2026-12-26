@@ -32,6 +32,13 @@ export const LocalEvidence = z.object({
     verdict: z.enum(["same_drawing", "similar"]),
   })).max(MAX_SOURCES).optional(),
   lines: z.array(z.object({ from: point, to: point })).max(24).optional(),
+  wallGraphSummary: z.array(z.object({
+    id: z.string().max(40),
+    from: point,
+    to: point,
+    confidence: z.enum(["high", "medium", "low"]),
+    thicknessPx: z.number().positive().nullable().optional(),
+  })).max(200).optional(),
   structure: z.object({
     source: z.enum(["opencv", "canvas"]),
     references: z.array(z.enum(["sketch_clean", "cleaned", "line_art", "edge_map", "straight_lines"])).max(5),

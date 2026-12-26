@@ -27,7 +27,7 @@ import {
 } from "./coordinator";
 import { dispatchCoordinatorTool, type AuthorizationContext } from "./tool-orchestrator";
 import { classifyProposalImpact } from "./proposal-impact";
-import { createStudioCoordinatorAdapter } from "./studio-adapter";
+import { createClaudeCoordinatorAdapter } from "@/lib/claude/adapter";
 import { buildAgentSummary, describeStop, emptyAgentSummary, type AgentSummary } from "./summary";
 
 type Db = SupabaseClient;
@@ -295,7 +295,7 @@ export async function executeAgentAction(
 ): Promise<AgentActionResult> {
   const sessionId = input.sessionId;
   const recordId = `vision-${sessionId}`;
-  const adapter = deps.adapter ?? createStudioCoordinatorAdapter();
+  const adapter = deps.adapter ?? createClaudeCoordinatorAdapter();
   const ledger = deps.budgetLedger ?? createDatabaseBudgetLedger(supabase);
   const readConsent = deps.hasConsent ?? hasAiConsent;
   const authorizeSession = deps.authorizeSession ?? authorizeAgentBudgetSession;

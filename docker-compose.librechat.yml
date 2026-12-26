@@ -1,0 +1,32 @@
+services:
+  librechat-mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - librechat_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  librechat:
+    image: ghcr.io/danny-avila/librechat:v0.7.7
+    restart: unless-stopped
+    ports:
+      - "3080:3080"
+    depends_on:
+      librechat-mongodb:
+        condition: service_healthy
+    environment:
+      - MONGO_URI=mongodb://librechat-mongodb:27017/LibreChat
+      - HOST=0.0.0.0
+      - PORT=3080
+      - STUDIO_LIBRECHAT_BRIDGE_TOKEN=${STUDIO_LIBRECHAT_BRIDGE_TOKEN}
+    volumes:
+      - ./librechat.yaml:/app/librechat.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  librechat_mongo_data:

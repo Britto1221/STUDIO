@@ -1,0 +1,86 @@
+{
+  "perfDesktop": {
+    "drawCalls": 197,
+    "triangles": 4448,
+    "meshCount": 197,
+    "instancedMeshCount": 0,
+    "uniqueGeometries": 197,
+    "uniqueMaterials": 20,
+    "uniqueTextures": 15,
+    "maxTextureSize": 128,
+    "warnings": []
+  },
+  "perfMobile": {
+    "drawCalls": 197,
+    "triangles": 4448,
+    "meshCount": 197,
+    "instancedMeshCount": 0,
+    "uniqueGeometries": 197,
+    "uniqueMaterials": 20,
+    "uniqueTextures": 15,
+    "maxTextureSize": 128,
+    "warnings": []
+  },
+  "inspectionCounts": {
+    "error": 0,
+    "issue": 1,
+    "note": 1
+  },
+  "evaluation": {
+    "sceneRevision": 0,
+    "accuracy": {
+      "score": 100,
+      "approved": true,
+      "checksPassed": [
+        "geometry_validation_clean",
+        "no_technical_defects",
+        "openings_present",
+        "storey_count_consistent"
+      ],
+      "defects": []
+    },
+    "visual": {
+      "score": 100,
+      "approved": true,
+      "checksPassed": [
+        "layered_materials",
+        "facade_depth_appropriate",
+        "entrance_articulated",
+        "roof_articulated",
+        "site_landscape_integrated",
+        "massing_hierarchy_clear",
+        "lighting_preset_configured",
+        "camera_composition_configured",
+        "all_inspection_viewpoints_captured",
+        "performance_within_budget"
+      ],
+      "defects": []
+    },
+    "overallApproved": true,
+    "viewpointCoverage": {
+      "captured": [
+        "front",
+        "rear",
+        "left",
+        "right",
+        "top",
+        "axonometric",
+        "perspective"
+      ],
+      "missing": [],
+      "complete": true
+    },
+    "performanceSummary": {
+      "drawCalls": 197,
+      "triangles": 4448,
+      "meshCount": 197,
+      "instancedMeshCount": 0,
+      "uniqueGeometries": 197,
+      "uniqueMaterials": 20,
+      "uniqueTextures": 15,
+      "maxTextureSize": 128,
+      "warnings": []
+    },
+    "summary": "Approved: accuracy 100/100, visual 100/100."
+  }
+}

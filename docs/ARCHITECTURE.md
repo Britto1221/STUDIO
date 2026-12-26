@@ -17,13 +17,15 @@ Browser ──(publishable key, RLS)──────────────�
 | Route | Purpose |
 |---|---|
 | `/login`, `/reset-password`, `/auth/callback` | Invite-only auth, password recovery |
-| `/app` | Studio dashboard |
+| `/app` | Conversation and architectural artifacts |
 | `/app/measure`, `/app/measure/[calculator]` | Calculator directory and calculators |
 | `/app/projects`, `/app/projects/[id]` (+ `/files`, `/specifications`, `/feedback`) | Workspace |
 | `/app/vision`, `/app/vision/[sessionId]` | Vision sessions |
 | `/app/settings` | Profile, theme, units, AI consent, export, deletion |
 | `/api/vision/analyze`, `/resolve`, `/refine`, `/verify` | Gemini calls |
 | `/api/account/export` | JSON export of all of the user's rows |
+
+See [architectural modelling and visualisation](ARCHITECTURAL-MODELLING.md) for the editable geometry, tool and renderer boundaries.
 
 ## Source layout
 ```

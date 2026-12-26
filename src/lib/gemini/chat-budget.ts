@@ -75,3 +75,64 @@ export async function budgetChatCall(
   await finish(response, null);
   return response;
 }
+
+/** Reserve and finish one Claude provider request in the shared AI ledger. */
+export async function budgetClaudeCall<T extends { usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheCreationTokens: number; estimatedCostUsd: number } }>(
+  sb: SupabaseClient,
+  config: { modelId: string },
+  conversationId: string,
+  send: () => Promise<T>,
+  requestKey?: string,
+): Promise<T> {
+  const token = randomUUID();
+  const attemptId = randomUUID();
+  const hash = sha256(requestKey ?? randomUUID());
+  const reserveArgs = {
+    p_conversation_id: conversationId,
+    p_hash: hash,
+    p_model: config.modelId,
+    p_completion_hash: sha256(token),
+    p_attempt_id: attemptId,
+  };
+  const { data, error } = await rpcWithTransientRetry(() => sb.rpc("reserve_chat_request", reserveArgs));
+  const claim = reservation.safeParse(data);
+  if (error || !claim.success) {
+    throw new AiError("provider_error", "The AI request could not be recorded.");
+  }
+  if (claim.data.action !== "call") {
+    throw new AiError(claim.data.action, "The AI request could not be reserved.", claim.data.retryAfter);
+  }
+  const requestId = claim.data.requestId;
+
+  const finish = async (result: T | null, failure: string | null) => {
+    const tokensIn = result ? result.usage.inputTokens + result.usage.cacheReadTokens + result.usage.cacheCreationTokens : null;
+    const tokensOut = result ? result.usage.outputTokens : null;
+    const costUsd = result ? result.usage.estimatedCostUsd : null;
+    const finishArgs = {
+      p_id: requestId,
+      p_token: token,
+      p_response: result ? {} : null,
+      p_error: failure,
+      p_tokens_in: tokensIn,
+      p_tokens_out: tokensOut,
+      p_thinking_tokens: result ? 0 : null,
+      p_cost_usd: costUsd,
+    };
+    const completed = await rpcWithTransientRetry((retrying) =>
+      sb.rpc("finish_vision_request", retrying ? { ...finishArgs, p_idempotent: true } : finishArgs),
+    );
+    if (completed.error || completed.data !== true) {
+      throw new AiError("provider_error", "The AI request could not be recorded.");
+    }
+  };
+
+  let result: T;
+  try {
+    result = await send();
+  } catch (cause) {
+    await finish(null, cause instanceof AiError ? cause.code : "provider_error");
+    throw cause;
+  }
+  await finish(result, null);
+  return result;
+}

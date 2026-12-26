@@ -2,6 +2,7 @@ import type cvType from "@techstark/opencv-js";
 import { grayscale, lineEnhance, paperCleanup, type Img } from "./ops";
 import { prepareSketchPhoto } from "./sketch";
 import type { StructuralEvidence, StructuralLine, StructuralRole } from "./structural-plan";
+import { buildWallJunctionGraphStageB, filterWallCandidatesStageA } from "./wall-extraction";
 
 type OpenCV = typeof cvType;
 type Output = { role: StructuralRole; image: Img };
@@ -65,7 +66,8 @@ export function processOpenCV(cv: OpenCV, image: Img, roles: StructuralRole[]): 
       outputs.push({ role: "cleaned", image: lineEnhance(cleaned, 0.8) });
       evidence.references.push("cleaned");
     }
-    if (roles.includes("line_art") && size >= 3) {
+    let lineArtImg: Img | undefined;
+    if ((roles.includes("line_art") || roles.includes("straight_lines")) && size >= 3) {
       const threshold = track(new cv.Mat());
       const block = Math.min(51, Math.max(3, Math.round(size / 50) * 2 + 1), size % 2 ? size : size - 1);
       cv.adaptiveThreshold(gray, threshold, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, block, 5);
@@ -75,7 +77,14 @@ export function processOpenCV(cv: OpenCV, image: Img, roles: StructuralRole[]): 
       cv.morphologyEx(threshold, bridged, cv.MORPH_CLOSE, kernel, new cv.Point(0, 0));
       cv.bitwise_or(threshold, bridged, threshold);
       cv.bitwise_not(threshold, threshold);
-      save("line_art", threshold);
+      if (roles.includes("line_art")) {
+        save("line_art", threshold);
+        lineArtImg = outputs[outputs.length - 1].image;
+      } else {
+        const rgba = track(new cv.Mat());
+        cv.cvtColor(threshold, rgba, cv.COLOR_GRAY2RGBA);
+        lineArtImg = { width, height, data: new Uint8ClampedArray(rgba.data) };
+      }
     }
     if ((roles.includes("edge_map") || roles.includes("straight_lines")) && size >= 3) {
       const blurred = track(new cv.Mat());
@@ -112,13 +121,23 @@ export function processOpenCV(cv: OpenCV, image: Img, roles: StructuralRole[]): 
         evidence.straightLineCount = segments.length;
         if (segments.length) {
           segments.sort((a, b) => b.length - a.length);
-          const black = new cv.Scalar(0);
-          const lines = track(new cv.Mat(height, width, cv.CV_8UC1, new cv.Scalar(255)));
-          const longest = segments.slice(0, 30);
-          evidence.lines = longest.map(({ x1, y1, x2, y2 }): StructuralLine => ({
+          const allLines: StructuralLine[] = segments.map(({ x1, y1, x2, y2 }) => ({
             from: [x1 / (width - 1), y1 / (height - 1)],
             to: [x2 / (width - 1), y2 / (height - 1)],
           }));
+          if (lineArtImg) {
+            const stageA = filterWallCandidatesStageA(allLines, lineArtImg);
+            const stageB = buildWallJunctionGraphStageB(stageA.retainedWalls, width, height);
+            evidence.wallFilterMetrics = stageA.metrics;
+            evidence.wallGraph = stageB;
+            evidence.lines = (stageB.walls.length
+              ? stageB.walls.map(({ from, to }): StructuralLine => ({ from, to }))
+              : allLines).slice(0, 30);
+          } else {
+            evidence.lines = allLines.slice(0, 30);
+          }
+          const black = new cv.Scalar(0);
+          const lines = track(new cv.Mat(height, width, cv.CV_8UC1, new cv.Scalar(255)));
           for (const { x1, y1, x2, y2 } of segments.slice(0, 300))
             cv.line(lines, new cv.Point(x1, y1), new cv.Point(x2, y2), black, Math.max(1, Math.round(side / 900)));
           save("straight_lines", lines);

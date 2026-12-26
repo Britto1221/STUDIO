@@ -1,0 +1,5 @@
+# Studio Final Dependency Removal
+
+- **Runtime `dependencies` (`package.json`):** `30` packages audited; `0` removed because all are actively imported by the 3D/architectural engine, Supabase/OpenRouter, or preserved `/app/*` routes (`next build` verified).
+- **Development `devDependencies` (`package.json`):** `15` packages audited (`@tailwindcss/turbopack` used in `next.config.ts`, `@vitejs/plugin-react` used in `vitest.config.mts`, `@testing-library/react`, `@testing-library/dom`, `jsdom` used in `tests/unit/calc/workbench.test.tsx`, `notes-ui.test.tsx`, `presentation-sheets.test.tsx`, `@electric-sql/pglite` used in Postgres RLS tests). `0` packages removed after verifying all test suites.
+- **Post-Cutover Cleanup Candidates:** `@pascal-app/core`, `@pascal-app/nodes`, `@pascal-app/viewer`, `@techstark/opencv-js`, `@google/genai`, `@huggingface/transformers`, `@react-three/fiber`, `@react-three/drei`, `cmdk`, `idb`, `sonner`, `jspdf`, `jszip`, `html2canvas` (safe to uninstall only after `/app/*` cutover).

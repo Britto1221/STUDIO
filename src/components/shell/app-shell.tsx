@@ -422,11 +422,36 @@ export function AppShell({
           id="main"
           className={cn(
             "flex-1",
-            isChatRoute ? "flex min-h-0 min-w-0 flex-col" : "px-4 py-5 pb-10 md:px-8 md:py-7",
+            isChatRoute ? "flex min-h-0 min-w-0 flex-col pb-16 md:pb-0" : "px-4 py-5 pb-20 md:px-8 md:py-7 md:pb-10",
           )}
         >
           {children}
         </main>
+
+        <nav
+          aria-label="Mobile primary navigation"
+          className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-line bg-canvas/95 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+        >
+          {NAV.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(pathname, item.href, "exact" in item ? item.exact : undefined);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[44px] min-w-[64px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors",
+                  active ? "bg-surface text-ink" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                <Icon className="size-4" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
       <dialog ref={renameRef} aria-label="Rename conversation"
         onClose={() => setRenameTarget(null)}

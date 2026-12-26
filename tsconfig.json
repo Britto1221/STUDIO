@@ -32,6 +32,7 @@
   ],
   "exclude": [
     "node_modules",
+    "vendor",
     ".next-synthetic",
     "test-results",
     "studio-pascal",

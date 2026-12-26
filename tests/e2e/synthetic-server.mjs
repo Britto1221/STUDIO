@@ -34,6 +34,7 @@ Object.assign(process.env, {
   NEXT_PUBLIC_SUPABASE_URL: mockOrigin,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "mock-publishable-key-for-local-tests",
   NEXT_PUBLIC_APP_URL: origin,
+  OPENROUTER_API_KEY: process.env.STUDIO_LIVE_OPENROUTER === "1" ? (process.env.OPENROUTER_API_KEY ?? "") : "",
   GEMINI_API_KEY: "",
   GOOGLE_API_KEY: "",
   GOOGLE_APPLICATION_CREDENTIALS: "",

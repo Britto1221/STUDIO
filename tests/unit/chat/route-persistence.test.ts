@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ isSupabaseConfigured: () => true, aiConfig: mocks.config }));
 vi.mock("@/lib/supabase/server", () => ({ currentUser: async () => ({ id: "user" }), supabaseServer: async () => ({}) }));
 vi.mock("@/lib/gemini/provider", () => ({ generateWithTools: mocks.generate }));
-vi.mock("@/lib/gemini/chat-budget", () => ({ budgetChatCall: mocks.budget }));
+vi.mock("@/lib/gemini/chat-budget", () => ({ budgetChatCall: mocks.budget, budgetClaudeCall: mocks.budget }));
 vi.mock(import("@/lib/vision/tools"), async (original) => ({ ...(await original()), executeArchitecturalTool: mocks.execute }));
 vi.mock("@/features/projects/specs", () => ({ loadConfirmedDesignFacts: mocks.facts }));
 vi.mock("@/features/chat/store", () => ({
