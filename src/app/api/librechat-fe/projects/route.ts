@@ -20,7 +20,7 @@ export async function GET() {
     return NextResponse.json({ error: "Failed to load projects" }, { status: 500 });
   }
 
-  return NextResponse.json({ projects: data ?? [] });
+  return NextResponse.json({ projects: data ?? [], data: data ?? [] });
 }
 
 export async function POST(request: Request) {

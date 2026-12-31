@@ -27,6 +27,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  skipTrailingSlashRedirect: true,
   ...(process.env.STUDIO_SYNTHETIC_E2E === "1" ? {
     distDir: ".next-synthetic",
     typescript: { tsconfigPath: "tests/e2e/tsconfig.synthetic.json" },
@@ -92,6 +93,40 @@ const nextConfig: NextConfig = {
           },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
+      },
+      {
+        source: "/librechat-app/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+          },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+    ];
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/librechat-app/api/:path*",
+        destination: "/api/librechat-fe/:path*",
+      },
+      {
+        source: "/librechat-app/health",
+        destination: "/api/health",
+      },
+      {
+        source: "/librechat-app/c/:path*",
+        destination: "/librechat-app/index.html",
+      },
+      {
+        source: "/librechat-app",
+        destination: "/librechat-app/index.html",
+      },
+      {
+        source: "/librechat-app/",
+        destination: "/librechat-app/index.html",
       },
     ];
   },

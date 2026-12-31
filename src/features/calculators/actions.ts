@@ -37,8 +37,6 @@ export async function saveCalculation(payload: z.input<typeof saveSchema>): Prom
       .eq("user_id", user.id).eq("calculator", calculator).is("project_id", null).select("id").maybeSingle()
     : await supabase.from("calculator_entries").insert(record).select("id").single();
   if (error || !data) return { ok: false, error: "Could not save the calculation. Check that it is still available and try again." };
-  revalidatePath("/app/measure");
-  revalidatePath(`/app/measure/${calculator}`);
   if (projectId) revalidatePath(`/app/projects/${projectId}`);
   return { ok: true, id: data.id };
 }
@@ -51,7 +49,5 @@ export async function setCalculatorFavourite(slug: string, favourite: boolean): 
     : await supabase.from("calculator_favourites").delete().eq("user_id", user.id).eq("calculator", slug);
   if (error) return { ok: false, error: "Could not update the favourite. Try again." };
   revalidatePath("/app");
-  revalidatePath("/app/measure");
-  revalidatePath(`/app/measure/${slug}`);
   return { ok: true };
 }

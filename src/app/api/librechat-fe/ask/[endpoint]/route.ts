@@ -1,15 +1,43 @@
 import { NextResponse } from "next/server";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
-import { appendChatMessage, createConversation, getConversation } from "@/features/chat/store";
+import {
+  appendChatMessage,
+  createConversation,
+  getActiveBranchMessages,
+  getConversation,
+} from "@/features/chat/store";
 import { UUID_RE } from "@/features/projects/helpers";
 import { handleLibreChatCompletions } from "@/features/librechat-integration/completions-handler";
 import { forwardLibreChatWithTrustedIdentity } from "@/features/librechat-integration/proxy";
+import { getConfiguredBridgeSecret } from "@/features/librechat-integration/bridge-secret";
 import { registerActiveGeneration } from "@/features/librechat-integration/active-generations";
+import { loadConfirmedDesignFacts } from "@/features/projects/specs";
+import {
+  classifyStreamCompletion,
+  copyRoutingTraceHeaders,
+  createSseLineParser,
+  DEFAULT_VERIFIED_CHAT_MODEL_ID,
+} from "@/lib/chat/execution-contract";
+import {
+  loadOrCreateTurnBrief,
+  persistAssistantResponseSafely,
+  updateAndPersistTurnBrief,
+} from "@/lib/chat/turn-executor";
+import { resolveEffectiveModelPreference } from "@/features/librechat-integration/model-preferences";
+import { getCanonicalModelKey, resolveOpenRouterModel } from "@/lib/openrouter/registry";
+import { resolveMemoryForgetTarget } from "@/lib/memory/engine";
+import { deleteMemory, listMemories, memoryEnabled, processMemoryMessage, retrieveMemories } from "@/lib/memory/store";
+import { retrieveScopedMemories, type ScopedMemoryRecord } from "@/lib/memory/conversation-memory";
 
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const secret = getConfiguredBridgeSecret();
+  if (!secret) {
+    return NextResponse.json({ error: "Studio chat is not configured." }, { status: 503 });
   }
 
   let body: {
@@ -32,6 +60,7 @@ export async function POST(request: Request) {
 
   const supabase = await supabaseServer();
   let conversationId = body.conversationId;
+  let conversationProjectId: string | undefined;
   if (!conversationId || conversationId === "new") {
     const created = await createConversation(supabase, {
       title: text.slice(0, 54),
@@ -47,20 +76,118 @@ export async function POST(request: Request) {
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
+    conversationProjectId = existing.project_id ?? undefined;
   }
 
-  await appendChatMessage(supabase, {
+  const userMessage = await appendChatMessage(supabase, {
     conversationId,
     role: "user",
     content: text,
   });
 
-  const secret = process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN ?? "studio-local-fe-bridge";
-  if (!process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN) {
-    process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN = secret;
+  const activeBranch = await getActiveBranchMessages(supabase, conversationId).catch(() => []);
+  const memoryIsEnabled = await memoryEnabled(supabase).catch(() => false);
+  const forgetTargetId = resolveMemoryForgetTarget({
+    request: text,
+    recentMessages: activeBranch
+      .filter((message) => message.id !== userMessage?.id)
+      .map((message) => message.content),
+    memories: await listMemories(supabase, { status: "active", limit: 200 }).catch(() => []),
+  });
+  if (forgetTargetId && !(await deleteMemory(supabase, forgetTargetId).catch(() => false))) {
+    return NextResponse.json({ error: "Studio could not delete that memory. Please try again." }, { status: 500 });
   }
+  if (userMessage) {
+    await processMemoryMessage(supabase, {
+      text,
+      conversationId,
+      messageId: userMessage.id,
+      userId: user.id,
+      memoryIsEnabled,
+    });
+  }
+  const rawMemoryContext = memoryIsEnabled
+    ? await retrieveMemories(supabase, text).catch(() => [])
+    : [];
+  const scopedRecords: ScopedMemoryRecord[] = rawMemoryContext.map((m) => {
+    const rec = m as {
+      id?: string;
+      sourceConversationId?: string | null;
+      conversationId?: string | null;
+      category?: string;
+      content?: string;
+      source?: string;
+      updatedAt?: string;
+    };
+    const convoOwner = rec.sourceConversationId ?? rec.conversationId ?? null;
+    return {
+      id: rec.id ?? "mem",
+      userId: user.id,
+      scope: convoOwner ? "conversation" : "global",
+      conversationId: convoOwner,
+      category: "fact",
+      content: rec.content ?? "",
+      source: rec.source ?? "memory_engine",
+      updatedAt: rec.updatedAt ?? new Date().toISOString(),
+    };
+  });
+  const scopedResult = retrieveScopedMemories({
+    userId: user.id,
+    conversationId,
+    allRecords: scopedRecords,
+  });
+  const allowedIds = new Set([
+    ...scopedResult.globalMemories.map((m) => m.id),
+    ...scopedResult.conversationMemories.map((m) => m.id),
+  ]);
+  const memoryContext = rawMemoryContext.filter((m) =>
+    allowedIds.has((m as { id?: string }).id ?? "mem"),
+  );
+
+  const branchMessages =
+    activeBranch.length > 0
+      ? activeBranch.map((m) => ({
+          role: m.role,
+          content: m.content,
+        }))
+      : [{ role: "user" as const, content: text }];
 
   const generation = registerActiveGeneration(user.id, conversationId, request.signal);
+  const [confirmedFacts, conversationBrief, effectivePreference] = await Promise.all([
+    conversationProjectId
+      ? loadConfirmedDesignFacts(supabase, conversationProjectId, user.id).catch(() => [])
+      : Promise.resolve([]),
+    loadOrCreateTurnBrief(supabase, {
+      conversationId,
+      userId: user.id,
+      latestUserMessage: text,
+    }),
+    resolveEffectiveModelPreference(supabase, {
+      conversationId,
+      projectId: conversationProjectId,
+    }).catch(() => null),
+  ]);
+  const designDecisions = confirmedFacts
+    .slice(0, 24)
+    .map((f) => `${f.label}: ${f.value}${f.unit ? ` ${f.unit}` : ""}`);
+
+  const explicitModel = body.model?.trim();
+  const prefModelEntry = effectivePreference
+    ? resolveOpenRouterModel(effectivePreference.modelName)
+    : null;
+  const resolvedModel =
+    explicitModel ||
+    (prefModelEntry && prefModelEntry.openrouterModelId
+      ? prefModelEntry.openrouterModelId
+      : DEFAULT_VERIFIED_CHAT_MODEL_ID);
+  const targetModelEntry = resolveOpenRouterModel(resolvedModel);
+  const targetCanonicalKey = targetModelEntry ? getCanonicalModelKey(targetModelEntry) : null;
+  const explicitEffort = body.reasoning_effort?.trim();
+  // Never leak another model's saved effort: look up thinkingByModel for the target model only.
+  const effectiveEffort =
+    explicitEffort ||
+    (targetCanonicalKey ? effectivePreference?.thinkingByModel?.[targetCanonicalKey] : undefined) ||
+    targetModelEntry?.defaultEffort;
 
   let upstream: Response;
   try {
@@ -69,12 +196,16 @@ export async function POST(request: Request) {
       bridgeSecret: secret,
       signal: generation.signal,
       body: {
-        model: body.model ?? "Sonnet 5.6",
-        reasoning_effort: body.reasoning_effort,
+        model: resolvedModel,
+        reasoning_effort: effectiveEffort,
         stream: true,
         conversationId,
+        projectId: conversationProjectId,
+        designDecisions,
+        conversationBrief: conversationBrief ?? undefined,
         targetArtifactId: body.targetArtifactId,
-        messages: [{ role: "user", content: text }],
+        memoryContext,
+        messages: branchMessages,
       },
       handler: (req) => handleLibreChatCompletions(req),
     });
@@ -92,9 +223,24 @@ export async function POST(request: Request) {
   }
 
   const reader = upstream.body.getReader();
-  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
   let accumulated = "";
+  let finishReason: string | null = null;
   let persisted = false;
+
+  const sseParser = createSseLineParser((payload) => {
+    if (payload === "[DONE]") return;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
+      };
+      const choice = parsed.choices?.[0];
+      accumulated += choice?.delta?.content ?? "";
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+    } catch {
+      // ignore malformed SSE frame
+    }
+  });
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -111,32 +257,58 @@ export async function POST(request: Request) {
             break;
           }
           controller.enqueue(value);
-          const chunkText = decoder.decode(value, { stream: true });
-          for (const line of chunkText.split("\n")) {
-            if (!line.startsWith("data: ")) continue;
-            const payload = line.slice(6).trim();
-            if (payload === "[DONE]") continue;
-            try {
-              const parsed = JSON.parse(payload) as {
-                choices?: Array<{ delta?: { content?: string } }>;
-              };
-              accumulated += parsed.choices?.[0]?.delta?.content ?? "";
-            } catch {
-              // ignore partial JSON line
-            }
+          sseParser.push(value);
+        }
+        sseParser.flush();
+        const interrupted = generation.signal.aborted || request.signal.aborted;
+        if (!interrupted) {
+          const outcome = classifyStreamCompletion({ visibleText: accumulated, finishReason });
+          if (outcome.status === "truncated") {
+            const note = `\n\n${outcome.notice}`;
+            accumulated += note;
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  choices: [{ index: 0, delta: { content: note }, finish_reason: "length" }],
+                })}\n\n`,
+              ),
+            );
+          } else if (outcome.status === "empty_length_truncated" || outcome.status === "empty_response") {
+            accumulated = outcome.notice;
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  choices: [{ index: 0, delta: { content: outcome.notice }, finish_reason: finishReason ?? "stop" }],
+                })}\n\ndata: [DONE]\n\n`,
+              ),
+            );
           }
         }
-        if (!persisted && accumulated.trim().length > 0 && !generation.signal.aborted && !request.signal.aborted) {
-          persisted = true;
-          await appendChatMessage(supabase, {
+        if (!persisted && accumulated.trim().length > 0) {
+          persisted = await persistAssistantResponseSafely(supabase, {
             conversationId: conversationId!,
-            role: "assistant",
             content: accumulated,
+            interrupted,
           });
+          if (!interrupted) {
+            await updateAndPersistTurnBrief(supabase, {
+              userId: user.id,
+              brief: conversationBrief,
+              latestUserMessage: text,
+              latestAssistantMessage: accumulated,
+            });
+          }
         }
         controller.close();
       } catch (err) {
         if (generation.signal.aborted) {
+          if (!persisted && accumulated.trim().length > 0) {
+            persisted = await persistAssistantResponseSafely(supabase, {
+              conversationId: conversationId!,
+              content: accumulated,
+              interrupted: true,
+            });
+          }
           controller.close();
         } else {
           controller.error(err);
@@ -151,11 +323,17 @@ export async function POST(request: Request) {
     },
   });
 
+  const responseHeaders = new Headers({
+    "Content-Type": upstream.headers.get("Content-Type") ?? "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    "X-Studio-Conversation-Id": conversationId,
+    "X-Studio-Memory-Scope": "global+conversation",
+    "X-Studio-Memory-Excluded": String(scopedResult.excludedCount),
+  });
+  copyRoutingTraceHeaders(upstream.headers, responseHeaders);
+
   return new Response(stream, {
     status: upstream.status,
-    headers: {
-      "Content-Type": upstream.headers.get("Content-Type") ?? "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-    },
+    headers: responseHeaders,
   });
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { aiConfig } from "@/lib/env";
 import { visionAnalysisConfig } from "@/lib/vision/analysis-provider";
 import { PROJECT_GEOMETRY_KEY } from "@/lib/vision/deliverables";
 import { signedUrls } from "@/lib/storage";
@@ -46,16 +45,14 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
   const projectModel = Geometry.safeParse(savedModel?.value);
 
   const analysisConfig = visionAnalysisConfig();
-  const geminiConfig = aiConfig();
   const hasAiConsent = Boolean(profile.data?.ai_enabled && profile.data.ai_consent_at);
   const synthetic = process.env.STUDIO_SYNTHETIC_E2E === "1";
   const agentSummary = await getAgentSummary(supabase, user.id, sessionId);
-  const agentReady = !synthetic && hasAiConsent && geminiConfig.enabled && analysisConfig.enabled;
+  const agentReady = !synthetic && hasAiConsent && analysisConfig.enabled;
   const agentBlockedReason = synthetic ? "Live AI is disabled in synthetic tests."
     : !hasAiConsent ? "Enable AI and record AI consent in your account."
       : !analysisConfig.enabled ? analysisConfig.reason ?? "Drawing interpretation is not configured on this server."
-        : !geminiConfig.enabled ? geminiConfig.reason ?? "Gemini reasoning is not configured on this server."
-          : null;
+        : null;
   return <VisionStudio
     key={sessionId}
     id={sessionId}
@@ -78,9 +75,8 @@ export default async function VisionSessionPage({ params }: PageProps<"/app/visi
       }];
     })}
     sharedModel={projectModel.success && savedModel ? { geometry: projectModel.data, updatedAt: savedModel.updated_at } : null}
-    analysisProvider={synthetic ? "gemini" : analysisConfig.provider}
     analysisAvailable={(analysisConfig.enabled || synthetic) && hasAiConsent}
-    aiAvailable={(synthetic || (analysisConfig.provider === "gemini" && aiConfig().enabled)) && hasAiConsent}
+    aiAvailable={(synthetic || analysisConfig.enabled) && hasAiConsent}
     aiBlocked={!analysisConfig.enabled && !synthetic ? "server" : !profile.data?.ai_enabled ? "off" : !profile.data.ai_consent_at ? "consent" : null}
     agentSummary={agentSummary}
     agentReady={agentReady}

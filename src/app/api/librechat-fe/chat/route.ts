@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/supabase/server";
 import { handleLibreChatCompletions } from "@/features/librechat-integration/completions-handler";
 import { forwardLibreChatWithTrustedIdentity } from "@/features/librechat-integration/proxy";
+import { getConfiguredBridgeSecret } from "@/features/librechat-integration/bridge-secret";
 
 export async function POST(request: Request) {
   const user = await currentUser();
@@ -9,9 +10,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const secret = process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN ?? "studio-local-fe-bridge";
-  if (!process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN) {
-    process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN = secret;
+  const secret = getConfiguredBridgeSecret();
+  if (!secret) {
+    return NextResponse.json({ error: "Studio chat is not configured." }, { status: 503 });
   }
 
   let body: unknown;

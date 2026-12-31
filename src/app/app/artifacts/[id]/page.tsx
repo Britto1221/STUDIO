@@ -52,7 +52,7 @@ export default async function ArtifactViewerPage({
 
   if (isEmbed) {
     return (
-      <main className="flex min-h-dvh w-full flex-col bg-[#F7F6F0] p-2 sm:p-4">
+      <main className="flex min-h-dvh w-full flex-col bg-canvas p-2 sm:p-4">
         <ArtifactPresentation
           artifactId={artifact.id}
           title={artifact.title || "Studio Deliverable"}
@@ -66,33 +66,36 @@ export default async function ArtifactViewerPage({
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-[#0B0B0B] text-[#F2F2F2]">
-      <header className="flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-3">
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-canvas text-ink">
+      <header className="flex items-center justify-between border-b border-line bg-raised/90 px-4 py-3 backdrop-blur-sm">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/app/artifacts"
             aria-label="Back to Artifacts"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#222222] text-[#F2F2F2]"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink transition-colors hover:border-line-strong hover:bg-canvas"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
           </Link>
-          <h1 className="max-w-[220px] truncate text-sm font-medium sm:max-w-md">
-            {artifact.title || "Artifact"}
-          </h1>
+          <div className="min-w-0">
+            <h1 className="max-w-[220px] truncate text-sm font-semibold text-ink sm:max-w-md">
+              {artifact.title || "Artifact"}
+            </h1>
+            <p className="text-[11px] text-ink-muted">Architectural Presentation</p>
+          </div>
         </div>
 
         {artifact.conversation_id && (
           <Link
             href={`/app?c=${artifact.conversation_id}`}
-            className="flex items-center gap-1.5 rounded-full bg-[#222222] px-3 py-1.5 text-xs text-[#F2F2F2]"
+            className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-canvas"
           >
-            <MessageCircle className="h-3.5 w-3.5" />
+            <MessageCircle className="size-3.5 text-accent" />
             <span>Open Chat</span>
           </Link>
         )}
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-3 pb-6">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col p-3 sm:p-6">
         <ArtifactPresentation
           artifactId={artifact.id}
           title={artifact.title || "Studio Deliverable"}

@@ -4,7 +4,7 @@ import { getConversationWithMessages } from "@/features/chat/store";
 import { UUID_RE } from "@/features/projects/helpers";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ conversationId: string }> },
 ) {
   const user = await currentUser();
@@ -18,16 +18,29 @@ export async function GET(
   }
 
   const supabase = await supabaseServer();
+  const url = new URL(request.url);
+  const branchOnly = url.searchParams.get("branch") === "active";
   const loaded = await getConversationWithMessages(supabase, conversationId);
   if (!loaded?.conversation) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  const rows = branchOnly
+    ? loaded.messages.filter((m) => m.is_active_branch !== false)
+    : loaded.messages;
+
   return NextResponse.json(
-    loaded.messages.map((m, idx) => ({
+    rows.map((m, idx) => ({
       messageId: m.id,
       conversationId: m.conversation_id,
-      parentMessageId: idx === 0 ? "00000000-0000-0000-0000-000000000000" : loaded.messages[idx - 1].id,
+      parentMessageId:
+        m.parent_message_id ??
+        (idx === 0 ? "00000000-0000-0000-0000-000000000000" : rows[idx - 1].id),
+      branchId: m.branch_id ?? null,
+      isActiveBranch: m.is_active_branch ?? true,
+      model: m.model_name ?? null,
+      reasoningEffort: m.reasoning_effort ?? null,
+      status: m.status ?? "completed",
       text: m.content,
       sender: m.role === "user" ? "User" : "Studio",
       isCreatedByUser: m.role === "user",

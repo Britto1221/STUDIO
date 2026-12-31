@@ -3,9 +3,8 @@
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FolderKanban, MessageSquare, Plus, Ruler, ScanEye } from "lucide-react";
+import { FolderKanban, MessageSquare, Plus, ScanEye } from "lucide-react";
 import { NAV, SETTINGS_NAV } from "./nav";
-import { CALCULATORS } from "@/features/calculators/registry";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 const EVENT = "sk:command-palette";
@@ -92,7 +91,7 @@ export function CommandPalette() {
         label="Jump to"
         className="rise-in w-full max-w-lg overflow-hidden rounded-lg border border-line bg-raised shadow-[0_16px_48px_-12px_rgb(0_0_0/0.25)]"
       >
-        <Command.Input autoFocus placeholder="Search pages, calculators, projects…" className="h-12 w-full border-b border-line bg-transparent px-4 text-[15px] outline-none placeholder:text-ink-faint" />
+        <Command.Input autoFocus placeholder="Search pages, conversations, projects…" className="h-12 w-full border-b border-line bg-transparent px-4 text-[15px] outline-none placeholder:text-ink-faint" />
         <Command.List className="max-h-[50vh] overflow-y-auto p-1">
           {loadState.loading ? <p className="px-4 py-2 text-xs text-ink-muted" role="status">Loading recent workspace items…</p> : null}
           {loadState.error ? <p className="px-4 py-2 text-xs text-danger" role="status">Some workspace items could not be loaded.</p> : null}
@@ -137,14 +136,6 @@ export function CommandPalette() {
               ))}
             </Command.Group>
           )}
-          <Command.Group heading="Calculators" className={group}>
-            {CALCULATORS.map((c) => (
-              <Command.Item key={c.slug} value={`calc ${c.name} ${c.keywords.join(" ")}`} onSelect={() => go(`/app/measure/${c.slug}`)} className={item}>
-                <Ruler className="size-4 text-ink-faint" /> {c.name}
-                <span className="ml-auto text-xs text-ink-faint">{c.group}</span>
-              </Command.Item>
-            ))}
-          </Command.Group>
         </Command.List>
       </Command>
     </dialog>

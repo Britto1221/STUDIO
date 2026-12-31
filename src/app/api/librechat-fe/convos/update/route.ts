@@ -9,23 +9,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: { arg?: { conversationId?: string; title?: string; isArchived?: boolean; model?: string } };
+  let body: {
+    arg?: { conversationId?: string; title?: string; isArchived?: boolean; model?: string };
+    conversationId?: string;
+    title?: string;
+    isArchived?: boolean;
+    model?: string;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const conversationId = body.arg?.conversationId ?? "";
+  const payload = body.arg ?? body;
+  const conversationId = payload.conversationId ?? "";
   if (!UUID_RE.test(conversationId)) {
     return NextResponse.json({ error: "Invalid conversationId" }, { status: 400 });
   }
 
   const supabase = await supabaseServer();
   const updated = await updateConversation(supabase, conversationId, {
-    ...(body.arg?.title !== undefined ? { title: body.arg.title } : {}),
-    ...(body.arg?.isArchived !== undefined ? { archived: body.arg.isArchived } : {}),
-    ...(body.arg?.model !== undefined ? { model_id: body.arg.model } : {}),
+    ...(payload.title !== undefined ? { title: payload.title } : {}),
+    ...(payload.isArchived !== undefined ? { archived: payload.isArchived } : {}),
+    ...(payload.model !== undefined ? { model_id: payload.model } : {}),
   });
 
   if (!updated) {

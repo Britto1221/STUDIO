@@ -1,10 +1,35 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { CHAT_AGENT_SYSTEM } from "@/lib/chat/system-prompts";
-import { prepareModelContext } from "@/lib/openrouter/continuity";
-import { invokeOpenRouterChat, shouldEnableWebSearch } from "@/lib/openrouter/adapter";
+import { z } from "zod";
+import { getChatAgentSystem, getEffectiveStudioPersonalitySystem } from "@/lib/chat/system-prompts";
+import { buildPromptInspectionSnapshot } from "@/lib/chat/prompt-inspector";
+import { recordPromptInspectionSnapshot } from "@/lib/admin/inspector-store";
+import {
+  executeUnifiedRoutedCall,
+  prepareUnifiedTurnContext,
+  tryRunStudioOrchestratorTurn,
+} from "@/lib/chat/turn-executor";
+import { createSseLineParser } from "@/lib/chat/execution-contract";
+import {
+  buildTurnArtifactEvent,
+  executeBoundedToolLoop,
+  formatArtifactReferenceMarkdown,
+  StreamToolCallAccumulator,
+  validateVisionAttachmentUrl,
+  type StreamToolCallDelta,
+  type TurnToolCall,
+  type TurnToolInvocationResult,
+} from "@/lib/chat/turn-tools";
+import { ConversationBriefSchema } from "@/lib/context-engine/conversation-brief";
+import { MEMORY_CATEGORIES } from "@/lib/memory/engine";
+import {
+  shouldEnableWebSearch,
+  type OpenRouterContentPart,
+  type OpenRouterRequestPayload,
+} from "@/lib/openrouter/adapter";
 import { resolveOpenRouterModel, validateReasoningEffort } from "@/lib/openrouter/registry";
 import { routeLibreChatToStudio } from "./adapter";
+import { getConfiguredBridgeSecret } from "./bridge-secret";
 import { verifyStudioUserAssertion } from "./identity";
 
 function safeTokenMatch(provided: string, expected: string): boolean {
@@ -17,13 +42,15 @@ function safeTokenMatch(provided: string, expected: string): boolean {
 export interface CompletionsHandlerDeps {
   fetcher?: typeof fetch;
   openRouterApiKey?: string;
+  /** Optional tool executor wired by tests or tool-enabled callers; unknown tools fail closed. */
+  executeTool?: (call: TurnToolCall, signal?: AbortSignal) => Promise<TurnToolInvocationResult>;
 }
 
 export async function handleLibreChatCompletions(
   request: Request,
   deps: CompletionsHandlerDeps = {},
 ): Promise<Response> {
-  const expectedToken = process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN;
+  const expectedToken = getConfiguredBridgeSecret();
   const authHeader = request.headers.get("authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
@@ -49,10 +76,18 @@ export async function handleLibreChatCompletions(
     reasoning_effort?: string;
     stream?: boolean;
     web_search?: boolean;
-    messages?: Array<{ role: string; content: string }>;
+    response_format?: { type: "json_object" } | { type: "json_schema"; json_schema: Record<string, unknown> };
+    tools?: unknown[];
+    tool_choice?: unknown;
+    max_tokens?: number;
+    messages?: Array<{ role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string; detail?: "auto" | "low" | "high" } }> }>;
     user?: string;
     conversationId?: string;
+    projectId?: string;
+    designDecisions?: string[];
+    conversationBrief?: unknown;
     targetArtifactId?: string;
+    memoryContext?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -68,19 +103,66 @@ export async function handleLibreChatCompletions(
   }
 
   // Strip client-supplied system messages so users cannot override CHAT_AGENT_SYSTEM
+  let invalidImageUrl = false;
+  let hasImageInput = false;
   const sanitizedHistory = (body.messages ?? [])
     .filter((m) => m.role === "user" || m.role === "assistant")
-    .map((m, idx) => ({
-      id: `msg-${idx}`,
-      role: m.role as "user" | "assistant",
-      content: m.content,
-    }));
+    .map((m, idx) => {
+      if (!Array.isArray(m.content)) {
+        return { id: `msg-${idx}`, role: m.role as "user" | "assistant", content: m.content };
+      }
+      const parts: OpenRouterContentPart[] = [];
+      for (const p of m.content) {
+        if (p.type === "text" && typeof p.text === "string") {
+          parts.push({ type: "text", text: p.text });
+        } else if (p.type === "image_url") {
+          hasImageInput = true;
+          const url = p.image_url?.url?.trim();
+          const check = url ? validateVisionAttachmentUrl(url) : { ok: false };
+          if (!url || !check.ok) {
+            invalidImageUrl = true;
+          } else {
+            parts.push({
+              type: "image_url",
+              image_url: {
+                url,
+                ...(p.image_url?.detail ? { detail: p.image_url.detail } : {}),
+              },
+            });
+          }
+        }
+      }
+      return {
+        id: `msg-${idx}`,
+        role: m.role as "user" | "assistant",
+        content: parts.length > 0 ? parts : "",
+      };
+    });
+
+  if (invalidImageUrl) {
+    return NextResponse.json(
+      { error: { message: "Image attachment is missing a valid image_url.url.", type: "invalid_request_error" } },
+      { status: 400 },
+    );
+  }
 
   const selectedModelName = body.model && body.model !== "studio-architect" ? body.model : "Sonnet 5.6";
   const modelEntry = resolveOpenRouterModel(selectedModelName);
   if (!modelEntry) {
     return NextResponse.json(
       { error: { message: `Unsupported model: ${body.model}`, type: "invalid_request_error" } },
+      { status: 400 },
+    );
+  }
+
+  if (hasImageInput && modelEntry.capabilities && !modelEntry.capabilities.imageInput) {
+    return NextResponse.json(
+      {
+        error: {
+          message: `Model "${modelEntry.displayName}" does not support image input.`,
+          type: "invalid_request_error",
+        },
+      },
       { status: 400 },
     );
   }
@@ -93,52 +175,576 @@ export async function handleLibreChatCompletions(
     );
   }
 
-  const prepared = prepareModelContext(
-    {
-      conversationId: body.conversationId ?? "librechat-conv",
-      activeArtifactId: body.targetArtifactId,
-      designDecisions: [],
-      messages: sanitizedHistory,
-    },
-    modelEntry.displayName,
-    effortCheck.effort,
-  );
+  if (body.response_format) {
+    if (
+      body.response_format.type === "json_schema" &&
+      modelEntry.capabilities &&
+      !modelEntry.capabilities.structuredOutputs
+    ) {
+      return NextResponse.json(
+        { error: { message: `Model "${modelEntry.displayName}" does not support json_schema structured outputs.`, type: "invalid_request_error" } },
+        { status: 400 },
+      );
+    }
+    if (
+      body.response_format.type === "json_object" &&
+      modelEntry.capabilities &&
+      !modelEntry.capabilities.jsonMode
+    ) {
+      return NextResponse.json(
+        { error: { message: `Model "${modelEntry.displayName}" does not support json_object mode.`, type: "invalid_request_error" } },
+        { status: 400 },
+      );
+    }
+  }
 
+  if (Array.isArray(body.tools) && body.tools.length > 0) {
+    if (!modelEntry.supportsTools || (modelEntry.capabilities && !modelEntry.capabilities.tools)) {
+      return NextResponse.json(
+        { error: { message: `Model "${modelEntry.displayName}" does not support tool calling.`, type: "invalid_request_error" } },
+        { status: 400 },
+      );
+    }
+  }
+
+  if (body.max_tokens !== undefined) {
+    if (!Number.isInteger(body.max_tokens) || body.max_tokens <= 0) {
+      return NextResponse.json(
+        { error: { message: "max_tokens must be a positive integer.", type: "invalid_request_error" } },
+        { status: 400 },
+      );
+    }
+    if (modelEntry.maxOutputTokens && body.max_tokens > modelEntry.maxOutputTokens) {
+      return NextResponse.json(
+        {
+          error: {
+            message: `max_tokens (${body.max_tokens}) exceeds ${modelEntry.displayName} limit (${modelEntry.maxOutputTokens}).`,
+            type: "invalid_request_error",
+          },
+        },
+        { status: 400 },
+      );
+    }
+  }
+
+  const memoryContextSchema = z.array(z.object({
+    id: z.string().uuid(),
+    content: z.string().min(1).max(500),
+    importance: z.number().int().min(1).max(5),
+    confidence: z.number().min(0).max(1),
+    category: z.enum(MEMORY_CATEGORIES),
+    sourceConversationId: z.string().uuid(),
+    sourceMessageIds: z.array(z.string().uuid()).max(32),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    lastAccessedAt: z.string().nullable(),
+    score: z.number(),
+    estimatedTokens: z.number().int().nonnegative(),
+  })).max(20);
+  const validatedMemoryContext = memoryContextSchema.safeParse(body.memoryContext ?? []);
+  const sanitizedDesignDecisions = Array.isArray(body.designDecisions)
+    ? body.designDecisions.filter((d): d is string => typeof d === "string" && d.trim().length > 0).slice(0, 32)
+    : [];
+  const parsedBrief = ConversationBriefSchema.safeParse(body.conversationBrief);
+  const prepared = prepareUnifiedTurnContext({
+    conversationId: body.conversationId ?? "librechat-conv",
+    userId: assertedUserId,
+    projectId: typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : undefined,
+    activeArtifactId: body.targetArtifactId,
+    designDecisions: sanitizedDesignDecisions,
+    conversationBrief: parsedBrief.success ? parsedBrief.data : undefined,
+    modelEntry,
+    reasoningEffort: effortCheck.effort,
+    messages: sanitizedHistory,
+    memories: validatedMemoryContext.success ? validatedMemoryContext.data : [],
+    maxOutputTokens: body.max_tokens,
+    hasTools: Array.isArray(body.tools) && body.tools.length > 0,
+  });
+
+  const liveSystemPrompt = getChatAgentSystem();
   const outboundMessages = [
-    { role: "system" as const, content: CHAT_AGENT_SYSTEM },
+    { role: "system" as const, content: liveSystemPrompt },
     ...prepared.contextMessages,
   ];
 
-  const lastUserMsg = [...sanitizedHistory].reverse().find((m) => m.role === "user")?.content ?? "";
+  const lastUserRaw = [...sanitizedHistory].reverse().find((m) => m.role === "user")?.content ?? "";
+  const lastUserMsg = Array.isArray(lastUserRaw)
+    ? lastUserRaw
+        .filter((p): p is { type: "text"; text: string } => p.type === "text")
+        .map((p) => p.text)
+        .join("\n")
+    : lastUserRaw;
+
+  try {
+    const inspectorMemories = (validatedMemoryContext.success ? validatedMemoryContext.data : []).map((m) => {
+      const rec = m as { id?: string; category?: string; content?: string; source?: string };
+      return {
+        id: rec.id ?? "mem",
+        category: "conversational" as const,
+        source: rec.source ?? "memory_engine",
+        content: rec.content ?? "",
+        relevanceScore: 1,
+      };
+    });
+    recordPromptInspectionSnapshot(
+      buildPromptInspectionSnapshot({
+        provider: modelEntry.provider,
+        modelId: modelEntry.openrouterModelId ?? modelEntry.displayName,
+        systemPrompt: `${liveSystemPrompt}\n\n[Active Personality Length: ${getEffectiveStudioPersonalitySystem().length} chars]`,
+        retrievedMemories: inspectorMemories,
+        conversationHistory: prepared.contextMessages.map((m) => ({
+          role: m.role === "assistant" ? "assistant" : m.role === "system" ? "system" : "user",
+          content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+        })),
+        currentUserMessage: lastUserMsg,
+        finalMessages: outboundMessages.map((m) => ({
+          role: m.role === "assistant" ? "assistant" : m.role === "system" ? "system" : "user",
+          content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+        })),
+      }),
+      "live_provider_payload",
+    );
+  } catch {
+    // Non-blocking diagnostic capture
+  }
   const webSearchEnabled = shouldEnableWebSearch(lastUserMsg, body.web_search);
 
-  // If a custom OpenRouter fetcher or live key + resolved model ID is supplied, invoke OpenRouter adapter
+  // Run Studio's deterministic architectural orchestrator (calculators/geometry/tools)
+  // when requested; ordinary chat falls straight through to native multi-provider routing.
+  if (lastUserMsg && !hasImageInput && !Array.isArray(body.tools)) {
+    const plainHistory = sanitizedHistory
+      .filter((m): m is { id: string; role: "user" | "assistant"; content: string } => typeof m.content === "string")
+      .map((m) => ({ role: m.role, content: m.content }));
+    const orchestrated = await tryRunStudioOrchestratorTurn({
+      message: lastUserMsg,
+      history: plainHistory,
+      conversationId: prepared.conversationId,
+      projectId: typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : undefined,
+      modelLabel: modelEntry.displayName,
+      stream: Boolean(body.stream),
+      signal: request.signal,
+    });
+    if (orchestrated) {
+      return orchestrated;
+    }
+  }
+
+  // If a custom OpenRouter fetcher or live key + resolved model ID is supplied, invoke via Phase 34/35 routing policy
   const effectiveKey = deps.openRouterApiKey ?? process.env.OPENROUTER_API_KEY;
   if (effectiveKey && (deps.fetcher || modelEntry.openrouterModelId)) {
-    const basePayload = {
-      model: modelEntry.openrouterModelId ?? modelEntry.displayName,
+    const requestedModelId = modelEntry.openrouterModelId ?? modelEntry.displayName;
+    const basePayload: OpenRouterRequestPayload = {
+      model: requestedModelId,
       messages: outboundMessages,
-      reasoning: { effort: prepared.effort },
+      ...(modelEntry.capabilities?.reasoning !== false ? { reasoning: { effort: prepared.effort } } : {}),
+      ...(body.response_format ? { response_format: body.response_format } : {}),
+      ...(Array.isArray(body.tools) && body.tools.length > 0 ? { tools: body.tools } : {}),
+      ...(body.tool_choice !== undefined ? { tool_choice: body.tool_choice } : {}),
+      ...(body.max_tokens !== undefined ? { max_tokens: body.max_tokens } : {}),
       stream: Boolean(body.stream),
     };
-    const res = await invokeOpenRouterChat({
-      apiKey: effectiveKey,
+
+    const routedResult = await executeUnifiedRoutedCall({
+      modelEntry,
+      requestedModelId,
+      basePayload,
+      requiredCapabilities: {
+        text: true,
+        ...(hasImageInput ? { vision: true } : {}),
+        ...(Array.isArray(body.tools) && body.tools.length > 0 ? { tools: true } : {}),
+        ...(body.response_format ? { structuredJson: true } : {}),
+        ...(body.stream ? { streaming: true } : {}),
+      },
+      openRouterApiKey: effectiveKey,
       fetcher: deps.fetcher,
       signal: request.signal,
-      payload: webSearchEnabled
-        ? { ...basePayload, plugins: [{ id: "web", max_results: 5 }] }
-        : basePayload,
+      webSearchEnabled,
     });
-    // Graceful fallback if OpenRouter web-search plugin returns an upstream error
-    if (webSearchEnabled && !res.ok && res.status >= 500) {
-      return invokeOpenRouterChat({
-        apiKey: effectiveKey,
-        fetcher: deps.fetcher,
-        signal: request.signal,
-        payload: basePayload,
-      });
+
+    if (!routedResult.ok) {
+      return NextResponse.json(
+        { error: { message: routedResult.failure.reason, type: "api_error" } },
+        {
+          status: routedResult.failure.httpStatus ?? 502,
+          headers: {
+            "X-Studio-Routing-Provider": routedResult.routingTrace.requestedProvider,
+            "X-Studio-Routing-Fallback": String(routedResult.routingTrace.fallbackUsed),
+            "X-Studio-Routing-Attempts": String(routedResult.routingTrace.totalAttempts),
+          },
+        },
+      );
     }
-    return res;
+
+    // Production Phase 44 bounded tool-loop wiring: when a non-streaming completion
+    // returns tool_calls, run them through executeBoundedToolLoop() and reinject results.
+    const hasTools = Array.isArray(body.tools) && body.tools.length > 0;
+    const setReasoningHeaders = (target: Headers, provider: string) => {
+      const applied =
+        modelEntry.capabilities?.reasoning !== false &&
+        (provider === "openrouter" || provider === "google");
+      target.set("X-Studio-Reasoning-Requested", body.reasoning_effort ?? prepared.effort);
+      target.set("X-Studio-Reasoning-Effective", applied ? prepared.effort : "unsupported");
+      target.set("X-Studio-Reasoning-Applied", String(applied));
+    };
+    if (!body.stream && hasTools && routedResult.value.ok) {
+      const cloned = routedResult.value.clone();
+      const firstJson = (await cloned.json().catch(() => null)) as {
+        choices?: Array<{
+          finish_reason?: string | null;
+          message?: {
+            content?: string | null;
+            tool_calls?: Array<{
+              id?: string;
+              function?: { name?: string; arguments?: string };
+            }>;
+          };
+        }>;
+      } | null;
+      const firstChoice = firstJson?.choices?.[0];
+      const rawCalls = firstChoice?.message?.tool_calls;
+      if (Array.isArray(rawCalls) && rawCalls.length > 0) {
+        const parseCalls = (
+          calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>,
+        ): TurnToolCall[] =>
+          (calls ?? []).map((c, idx) => {
+            let args: Record<string, unknown> = {};
+            if (typeof c.function?.arguments === "string") {
+              try {
+                const parsed = JSON.parse(c.function.arguments);
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                  args = parsed as Record<string, unknown>;
+                }
+              } catch {
+                args = {};
+              }
+            }
+            return {
+              id: c.id || `call-${idx}`,
+              name: c.function?.name || "unknown",
+              arguments: args,
+            };
+          });
+
+        const toolExecutor =
+          deps.executeTool ??
+          (async (call: TurnToolCall): Promise<TurnToolInvocationResult> => ({
+            ok: false,
+            error: `Tool "${call.name}" is not enabled for direct execution in this request.`,
+          }));
+
+        let initialRound = true;
+        const loopResult = await executeBoundedToolLoop({
+          initialMessages: outboundMessages.map((m) => ({
+            role: m.role,
+            content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+          })),
+          signal: request.signal,
+          executeTool: toolExecutor,
+          invokeModel: async (messages) => {
+            if (initialRound) {
+              initialRound = false;
+              return {
+                content: firstChoice?.message?.content ?? "",
+                finishReason: firstChoice?.finish_reason ?? "tool_calls",
+                toolCalls: parseCalls(rawCalls),
+              };
+            }
+            const nextRes = await executeUnifiedRoutedCall({
+              modelEntry,
+              requestedModelId,
+              basePayload: {
+                ...basePayload,
+                stream: false,
+                messages: messages.map((m) => {
+                  if (m.role === "assistant" && m.toolCalls?.length) {
+                    return {
+                      role: "assistant" as const,
+                      content: m.content,
+                      tool_calls: m.toolCalls.map((tc) => ({
+                        id: tc.id,
+                        type: "function" as const,
+                        function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+                      })),
+                    };
+                  }
+                  if (m.role === "tool") {
+                    return {
+                      role: "tool" as const,
+                      tool_call_id: m.toolCallId,
+                      content: m.content,
+                    };
+                  }
+                  return { role: m.role as "system" | "user" | "assistant", content: m.content };
+                }),
+              },
+              requiredCapabilities: { text: true, tools: true },
+              openRouterApiKey: effectiveKey,
+              fetcher: deps.fetcher,
+              signal: request.signal,
+              webSearchEnabled: false,
+            });
+            if (!nextRes.ok || !nextRes.value.ok) {
+              return { content: "", finishReason: "error", toolCalls: [] };
+            }
+            const nextJson = (await nextRes.value.json().catch(() => null)) as typeof firstJson;
+            const nc = nextJson?.choices?.[0];
+            return {
+              content: nc?.message?.content ?? "",
+              finishReason: nc?.finish_reason ?? "stop",
+              toolCalls: parseCalls(nc?.message?.tool_calls),
+            };
+          },
+        });
+
+        const loopHeaders = new Headers({
+          "Content-Type": "application/json",
+          "X-Studio-Routing-Provider": routedResult.routingTrace.finalProvider ?? "openrouter",
+          "X-Studio-Routing-Model": routedResult.routingTrace.finalModelId ?? requestedModelId,
+          "X-Studio-Routing-Fallback": String(routedResult.routingTrace.fallbackUsed),
+          "X-Studio-Routing-Attempts": String(routedResult.routingTrace.totalAttempts),
+          "X-Studio-Tool-Iterations": String(loopResult.iterations),
+          "X-Studio-Tool-Calls": String(loopResult.toolCallsExecuted),
+        });
+        setReasoningHeaders(loopHeaders, routedResult.routingTrace.finalProvider ?? "openrouter");
+        return new Response(
+          JSON.stringify({
+            id: `chatcmpl-tool-${Date.now()}`,
+            object: "chat.completion",
+            created: Math.floor(Date.now() / 1000),
+            model: modelEntry.displayName,
+            choices: [
+              {
+                index: 0,
+                message: { role: "assistant", content: loopResult.content },
+                finish_reason: loopResult.finishReason ?? "stop",
+              },
+            ],
+          }),
+          { status: 200, headers: loopHeaders },
+        );
+      }
+    }
+
+    // Phase 45 streaming tool-loop wiring: buffer only delta.tool_calls fragments
+    // while streaming ordinary delta.content immediately. On completion with tool calls,
+    // execute via executeBoundedToolLoop() and reinject exact tool_call_ids.
+    if (body.stream && hasTools && routedResult.value.ok && routedResult.value.body) {
+      const upstreamBody = routedResult.value.body;
+      const encoder = new TextEncoder();
+      const routingHeaders = new Headers({
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Studio-Routing-Provider": routedResult.routingTrace.finalProvider ?? "openrouter",
+        "X-Studio-Routing-Model": routedResult.routingTrace.finalModelId ?? requestedModelId,
+        "X-Studio-Routing-Fallback": String(routedResult.routingTrace.fallbackUsed),
+        "X-Studio-Routing-Attempts": String(routedResult.routingTrace.totalAttempts),
+      });
+      setReasoningHeaders(routingHeaders, routedResult.routingTrace.finalProvider ?? "openrouter");
+
+      const toolExecutor =
+        deps.executeTool ??
+        (async (call: TurnToolCall): Promise<TurnToolInvocationResult> => ({
+          ok: false,
+          error: `Tool "${call.name}" is not enabled for direct execution in this request.`,
+        }));
+
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const reader = upstreamBody.getReader();
+          const acc = new StreamToolCallAccumulator();
+          let streamedText = "";
+          let finishReason: string | null = null;
+          let sawDone = false;
+
+          const parser = createSseLineParser((payload) => {
+            if (payload === "[DONE]") {
+              sawDone = true;
+              return;
+            }
+            try {
+              const parsed = JSON.parse(payload) as {
+                choices?: Array<{
+                  finish_reason?: string | null;
+                  delta?: { content?: string; tool_calls?: StreamToolCallDelta[] };
+                }>;
+              };
+              const choice = parsed.choices?.[0];
+              if (choice?.finish_reason) finishReason = choice.finish_reason;
+              const delta = choice?.delta;
+              if (typeof delta?.content === "string" && delta.content.length > 0) {
+                streamedText += delta.content;
+                const textChunk = {
+                  id: `chatcmpl-stream-${Date.now()}`,
+                  object: "chat.completion.chunk",
+                  created: Math.floor(Date.now() / 1000),
+                  model: modelEntry.displayName,
+                  choices: [{ index: 0, delta: { content: delta.content }, finish_reason: null }],
+                };
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(textChunk)}\n\n`));
+              }
+              if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
+                acc.push(delta.tool_calls);
+              }
+            } catch {
+              // Ignore malformed SSE JSON frames
+            }
+          });
+
+          try {
+            while (true) {
+              if (request.signal.aborted) {
+                await reader.cancel().catch(() => {});
+                break;
+              }
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) parser.push(value);
+            }
+            parser.flush();
+
+            if (!acc.hasCalls || request.signal.aborted) {
+              if (sawDone || finishReason) {
+                controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              }
+              controller.close();
+              return;
+            }
+
+            const { calls, errors } = acc.finalize();
+            if (errors.length > 0 && calls.length === 0) {
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ error: { message: errors.join(" ") } })}\n\n`),
+              );
+              controller.close();
+              return;
+            }
+
+            let initialRound = true;
+            const loopResult = await executeBoundedToolLoop({
+              initialMessages: outboundMessages.map((m) => ({
+                role: m.role,
+                content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+              })),
+              signal: request.signal,
+              executeTool: toolExecutor,
+              invokeModel: async (messages) => {
+                if (initialRound) {
+                  initialRound = false;
+                  return {
+                    content: streamedText,
+                    finishReason: finishReason ?? "tool_calls",
+                    toolCalls: calls,
+                  };
+                }
+                const nextRes = await executeUnifiedRoutedCall({
+                  modelEntry,
+                  requestedModelId,
+                  basePayload: {
+                    ...basePayload,
+                    stream: false,
+                    messages: messages.map((m) => {
+                      if (m.role === "assistant" && m.toolCalls?.length) {
+                        return {
+                          role: "assistant" as const,
+                          content: m.content,
+                          tool_calls: m.toolCalls.map((tc) => ({
+                            id: tc.id,
+                            type: "function" as const,
+                            function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+                          })),
+                        };
+                      }
+                      if (m.role === "tool") {
+                        return {
+                          role: "tool" as const,
+                          tool_call_id: m.toolCallId,
+                          content: m.content,
+                        };
+                      }
+                      return { role: m.role as "system" | "user" | "assistant", content: m.content };
+                    }),
+                  },
+                  requiredCapabilities: { text: true, tools: true },
+                  openRouterApiKey: effectiveKey,
+                  fetcher: deps.fetcher,
+                  signal: request.signal,
+                  webSearchEnabled: false,
+                });
+                if (!nextRes.ok || !nextRes.value.ok) {
+                  return { content: "", finishReason: "error", toolCalls: [] };
+                }
+                const nextJson = (await nextRes.value.json().catch(() => null)) as {
+                  choices?: Array<{
+                    finish_reason?: string | null;
+                    message?: {
+                      content?: string | null;
+                      tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
+                    };
+                  }>;
+                } | null;
+                const nc = nextJson?.choices?.[0];
+                const parsedCalls: TurnToolCall[] = (nc?.message?.tool_calls ?? []).map((c, idx) => {
+                  let args: Record<string, unknown> = {};
+                  if (typeof c.function?.arguments === "string") {
+                    try {
+                      const p = JSON.parse(c.function.arguments);
+                      if (p && typeof p === "object" && !Array.isArray(p)) args = p as Record<string, unknown>;
+                    } catch {
+                      args = {};
+                    }
+                  }
+                  return { id: c.id || `call-${idx}`, name: c.function?.name || "unknown", arguments: args };
+                });
+                return {
+                  content: nc?.message?.content ?? "",
+                  finishReason: nc?.finish_reason ?? "stop",
+                  toolCalls: parsedCalls,
+                };
+              },
+            });
+
+            if (loopResult.content) {
+              const finalChunk = {
+                id: `chatcmpl-stream-final-${Date.now()}`,
+                object: "chat.completion.chunk",
+                created: Math.floor(Date.now() / 1000),
+                model: modelEntry.displayName,
+                choices: [{ index: 0, delta: { content: loopResult.content }, finish_reason: "stop" }],
+              };
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(finalChunk)}\n\n`));
+            }
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+          } catch (err) {
+            if (!request.signal.aborted) {
+              controller.enqueue(
+                encoder.encode(
+                  `data: ${JSON.stringify({ error: { message: err instanceof Error ? err.message : "Stream error" } })}\n\n`,
+                ),
+              );
+            }
+            controller.close();
+          } finally {
+            reader.releaseLock();
+          }
+        },
+      });
+
+      return new Response(stream, { status: 200, headers: routingHeaders });
+    }
+
+    const finalProvider = routedResult.routingTrace.finalProvider ?? "openrouter";
+    const headers = new Headers(routedResult.value.headers);
+    headers.set("X-Studio-Routing-Provider", finalProvider);
+    headers.set("X-Studio-Routing-Model", routedResult.routingTrace.finalModelId ?? requestedModelId);
+    headers.set("X-Studio-Routing-Fallback", String(routedResult.routingTrace.fallbackUsed));
+    headers.set("X-Studio-Routing-Attempts", String(routedResult.routingTrace.totalAttempts));
+    setReasoningHeaders(headers, finalProvider);
+    return new Response(routedResult.value.body, {
+      status: routedResult.value.status,
+      statusText: routedResult.value.statusText,
+      headers,
+    });
   }
   const routed = routeLibreChatToStudio({
     userId: assertedUserId,
@@ -151,9 +757,17 @@ export async function handleLibreChatCompletions(
     return NextResponse.json({ error: { message: routed.replyText, type: "invalid_request_error" } }, { status: 400 });
   }
 
-  const content = routed.artifactEvent
-    ? `${routed.replyText}\n\n[Open Artifact](${routed.artifactEvent.viewerUrl})`
-    : routed.replyText;
+  let content = routed.replyText;
+  if (routed.artifactEvent) {
+    const artifactId = routed.artifactEvent.viewerUrl.split("/").filter(Boolean).pop() ?? "artifact";
+    const { record } = buildTurnArtifactEvent({
+      artifactId,
+      conversationId: prepared.conversationId,
+      title: "Studio Artifact",
+      pathway: "architectural_3d",
+    });
+    content = `${routed.replyText}\n\n${formatArtifactReferenceMarkdown(record)}`;
+  }
 
   if (body.stream) {
     const encoder = new TextEncoder();

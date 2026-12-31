@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   return NextResponse.json(resolved);
 }
 
-export async function POST(request: Request) {
+async function upsertPreference(request: Request) {
   const user = await currentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -79,4 +79,12 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json(saved.preference);
+}
+
+export async function POST(request: Request) {
+  return upsertPreference(request);
+}
+
+export async function PUT(request: Request) {
+  return upsertPreference(request);
 }

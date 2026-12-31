@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { inferCategoryFromPrompt } from "@/lib/3d-engine/assembly-dispatcher";
+import { resolveHeritageAssetRequest } from "@/lib/heritage/asset-resolver";
+import { resolveCompetitionChatAction } from "@/lib/competition";
 
 export const LibreChatBridgeRequest = z.object({
   userId: z.string().trim().min(1),
@@ -44,6 +46,70 @@ export function routeLibreChatToStudio(raw: unknown): LibreChatBridgeResponse {
 
   const req = parsed.data;
   const isModify = Boolean(req.targetArtifactId);
+
+  if (!isModify) {
+    const heritage = resolveHeritageAssetRequest(req.message);
+    if (heritage.status === "resolved" && heritage.asset) {
+      const artifactId = `heritage-${heritage.asset.id}-${req.conversationId.slice(0, 8)}`;
+      return {
+        ok: true,
+        intent: "CREATE_ARTIFACT",
+        replyText: `Loaded ${heritage.asset.name} (${heritage.asset.architecturalStyle ?? heritage.asset.category}, ${heritage.asset.editability}) from ${heritage.asset.source.attribution ?? heritage.asset.source.repository}.`,
+        artifactEvent: {
+          artifactId,
+          title: heritage.asset.name,
+          category: "architecture",
+          viewerUrl: `/app/artifacts/${artifactId}`,
+          mode: "CREATE_ARTIFACT",
+        },
+      };
+    }
+    if (heritage.status === "not-in-library") {
+      return {
+        ok: true,
+        intent: "GENERAL_CHAT",
+        replyText: heritage.message,
+      };
+    }
+
+    const competition = resolveCompetitionChatAction(req.message);
+    if (competition.handled) {
+      if (competition.intent === "CREATE_ARTIFACT") {
+        const artifactId = `comp-ifa2027-${req.conversationId.slice(0, 8)}`;
+        return {
+          ok: true,
+          intent: "CREATE_ARTIFACT",
+          replyText: competition.replyText,
+          artifactEvent: {
+            artifactId,
+            title: competition.artifactTitle ?? "Competition Architectural Concept",
+            category: "architecture",
+            viewerUrl: `/app/artifacts/${artifactId}`,
+            mode: "CREATE_ARTIFACT",
+          },
+        };
+      }
+      return {
+        ok: true,
+        intent: "GENERAL_CHAT",
+        replyText: competition.replyText,
+      };
+    }
+
+    const wantsArtifact =
+      /\b(create|build|design|generate|model|render|make|draw|draft|reconstruct|villa|house|building|residence|temple|palace|pavilion|tower|courtyard|floor\s*plan|elevation|section|3d|car|vehicle|coupe|chair|table|sofa|furniture)\b/i.test(
+        req.message,
+      ) && !/^(hi|hello|hey|yo|sup|thanks|thank you|ok|okay|bye)\b[!.?]*$/i.test(req.message.trim());
+
+    if (!wantsArtifact) {
+      return {
+        ok: true,
+        intent: "GENERAL_CHAT",
+        replyText: "Hello! How can I help with your architectural design, monument, or 3D project today?",
+      };
+    }
+  }
+
   const category = inferCategoryFromPrompt(req.message);
   const artifactId = req.targetArtifactId ?? `studio-${req.conversationId.slice(0, 8)}`;
 

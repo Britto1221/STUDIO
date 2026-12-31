@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
+import { OPENROUTER_MODEL_REGISTRY } from "@/lib/openrouter/registry";
+import { DEFAULT_VERIFIED_CHAT_MODEL_ID } from "@/lib/chat/execution-contract";
 
 export async function GET() {
+  const availableModels = OPENROUTER_MODEL_REGISTRY.filter(
+    (m) => m.enabled && m.openrouterModelId !== null,
+  );
+
   return NextResponse.json({
     appTitle: "Studio",
     customFooter: "Studio — AI Architectural & 3D Design Workspace",
@@ -16,11 +22,29 @@ export async function GET() {
       parameters: true,
       sidePanel: true,
       presets: false,
+      multiConvo: false,
+      bookmarks: true,
+      prompts: true,
+      agents: false,
+      temporaryChat: false,
     },
     modelSpecs: {
       enforce: false,
       prioritize: true,
-      list: [],
+      list: availableModels.map((m) => ({
+        name: m.internalId ?? m.displayName.toLowerCase().replace(/\s+/g, "-"),
+        label: `${m.displayName}${m.pricing?.inputPerMillionUsd === 0 ? " (Free)" : ""}`,
+        description: m.description ?? m.studioRole ?? "Studio model",
+        default: m.openrouterModelId === DEFAULT_VERIFIED_CHAT_MODEL_ID,
+        showIconInMenu: true,
+        showIconInHeader: true,
+        preset: {
+          endpoint: "Studio",
+          model: m.openrouterModelId,
+          modelLabel: m.displayName,
+          reasoning_effort: m.defaultEffort,
+        },
+      })),
     },
   });
 }
