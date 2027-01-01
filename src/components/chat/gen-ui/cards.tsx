@@ -338,8 +338,9 @@ export function ModelArtifactCard({
       <button
         type="button"
         onClick={() => onOpen3d?.(block)}
-        className="group block w-full rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        aria-label={`Open ${block.title} in interactive 3D viewer`}
+        disabled={!block.artifactId || block.previewOnly}
+        className="group block w-full rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default"
+        aria-label={block.artifactId && !block.previewOnly ? `Open ${block.title} in interactive 3D viewer` : `${block.title} preview only`}
       >
         <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-line bg-surface">
           {/* Static axonometric SVG or captured snapshot image (never mounts live WebGL inline in chat cards) */}
@@ -355,7 +356,7 @@ export function ModelArtifactCard({
           </span>
           <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-ink/85 px-3 py-1.5 text-[12px] font-medium text-canvas backdrop-blur-sm transition-transform group-hover:scale-105">
             <Maximize2 className="size-3.5" />
-            <span>Open 3D Viewer</span>
+            <span>{block.artifactId && !block.previewOnly ? "Open 3D Viewer" : "Preview only"}</span>
           </span>
         </div>
 

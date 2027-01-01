@@ -86,16 +86,16 @@ export function ClaudeConfigPanel({ sessionId }: { sessionId?: string }) {
   const { models, activeSpec, effective, notice, updateConfig } = useClaudeConfig(sessionId);
 
   return (
-    <section className="grid gap-3 rounded-lg border border-line bg-raised p-4" aria-label="Claude AI Configuration">
+    <section className="grid gap-3 rounded-lg border border-line bg-raised p-4" aria-label="OpenRouter model configuration">
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-base text-ink">Claude Intelligence</h3>
+        <h3 className="font-display text-base text-ink">Studio Intelligence</h3>
         <span className="text-xs text-ink-muted">Source: {effective.source}</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="grid gap-1 text-xs text-ink-muted">
           Model
           <select
-            aria-label="Claude model"
+            aria-label="OpenRouter model"
             className="rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink"
             value={effective.modelId}
             onChange={(e) => updateConfig({ modelId: e.target.value as ClaudeModelId }, sessionId ? "session" : "global")}
@@ -129,9 +129,9 @@ export function ClaudeWorkspaceToolbar({ sessionId, isRunning = false }: { sessi
   const { models, activeSpec, effective, updateConfig } = useClaudeConfig(sessionId);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs" role="toolbar" aria-label="Active Claude model">
+    <div className="flex flex-wrap items-center gap-2 text-xs" role="toolbar" aria-label="Active OpenRouter model">
       <select
-        aria-label="Workspace Claude model"
+        aria-label="Workspace OpenRouter model"
         className="rounded border border-line bg-raised px-2 py-1 text-xs text-ink"
         value={effective.modelId}
         onChange={(e) => updateConfig({ modelId: e.target.value as ClaudeModelId }, sessionId ? "session" : "global")}

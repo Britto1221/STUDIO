@@ -1,14 +1,25 @@
 import Link from "next/link";
+import { Mark } from "@/components/shell/mark";
 
 /**
  * Sign-in layout. The left panel is a measured section through a dog-legged stair,
- * drawn the way a student would on an A2 sheet: the one illustrative moment in the app.
+ * framed as an architectural drafting sheet with a tactile card on the right.
  */
 export function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh md:grid-cols-[1.1fr_1fr]">
-      <div className="drafting-grid relative hidden overflow-hidden border-r border-line bg-surface md:block">
-        <svg viewBox="0 0 480 560" className="absolute inset-0 m-auto h-[78%] w-auto text-ink" fill="none" aria-hidden>
+    <div className="grid min-h-dvh bg-canvas md:grid-cols-[1.12fr_1fr]">
+      <div className="drafting-grid relative hidden overflow-hidden border-r border-line bg-surface/80 md:flex md:flex-col md:justify-between md:p-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Mark className="size-5 text-ink" />
+            <span className="font-display text-lg font-medium text-ink">Studio</span>
+          </div>
+          <span className="num rounded-sm border border-line bg-raised px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+            SHEET A-01 · 1:50
+          </span>
+        </div>
+
+        <svg viewBox="0 0 480 560" className="mx-auto my-auto h-[68%] w-auto text-ink" fill="none" aria-hidden>
           <g stroke="currentColor" strokeOpacity="0.8" strokeWidth="1.2">
             <path d="M60 480H420M60 480V120M420 480V120M60 120H420" strokeOpacity="0.35" />
             {/* lower flight */}
@@ -29,20 +40,30 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
             <text x="190" y="522" stroke="none">8 × 260</text>
           </g>
         </svg>
-        <div className="absolute bottom-8 left-8 max-w-xs text-sm text-ink-muted">
-          <p className="font-display text-2xl leading-snug text-ink">Studio</p>
-          <p className="mt-1">Measure, organise and prepare every sheet of the studio year.</p>
+
+        <div className="max-w-sm border-t border-line pt-4">
+          <p className="font-display text-balance text-xl leading-snug text-ink">
+            Architectural intelligence, grounded in measured drawings.
+          </p>
+          <p className="mt-1 text-pretty text-xs text-ink-muted">
+            Design, measure, inspect 3D assemblies, and prepare every sheet of the studio year.
+          </p>
         </div>
       </div>
-      <div className="flex flex-col items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm">
-          <h1 className="font-display text-[30px] leading-tight tracking-[-0.01em]">{title}</h1>
-          <p className="mb-8 mt-1.5 text-sm text-ink-muted">{subtitle}</p>
+
+      <div className="flex flex-col items-center justify-center px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[400px] rounded-2xl border border-line bg-raised p-7 shadow-[var(--shadow-card)] sm:p-8">
+          <div className="mb-6 flex items-center gap-2 md:hidden">
+            <Mark className="size-5 text-ink" />
+            <span className="font-display text-lg font-medium text-ink">Studio</span>
+          </div>
+          <h1 className="font-display text-balance text-[28px] leading-tight text-ink">{title}</h1>
+          <p className="mb-7 mt-1.5 text-pretty text-sm text-ink-muted">{subtitle}</p>
           {children}
-          <footer className="mt-8 flex flex-wrap gap-4 border-t border-line/70 pt-4 text-xs text-ink-muted">
-            <Link href="/about" className="hover:text-ink hover:underline">About &amp; licenses</Link>
-            <Link href="/privacy" className="hover:text-ink hover:underline">Privacy</Link>
-            <Link href="/terms" className="hover:text-ink hover:underline">Terms</Link>
+          <footer className="mt-7 flex flex-wrap gap-4 border-t border-line/70 pt-4 text-xs text-ink-muted">
+            <Link href="/about" className="transition-colors hover:text-ink hover:underline">About &amp; licenses</Link>
+            <Link href="/privacy" className="transition-colors hover:text-ink hover:underline">Privacy</Link>
+            <Link href="/terms" className="transition-colors hover:text-ink hover:underline">Terms</Link>
           </footer>
         </div>
       </div>

@@ -60,7 +60,6 @@ const boundedLines = z.array(z.string().max(1000)).max(200);
 export const AnalyzeRequest = z.object({
   sessionId,
   /** Explicit permission for this request to send the drawings to OpenAI. */
-  openAiConsent: z.literal(true).optional(),
   images: z.array(AnalysisImage).max(MAX_SOURCES),
   instruction: z.string().trim().min(1).max(4000),
   taskMode: TaskMode,

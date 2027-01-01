@@ -3,27 +3,8 @@ import { GoogleGenAI, type Content, type FunctionDeclaration, type GenerateConte
 import type { z } from "zod";
 import { AiError, classifyProviderError, parseModelOutput, toGeminiSchema } from "./policy";
 import { damagedText } from "@/lib/chat/utf8";
-
-export class ProviderAttemptError extends AiError {
-  constructor(failure: ReturnType<typeof classifyProviderError>) {
-    const messages = {
-      rate_limited: "Gemini has reached its current request limit. Try again later or continue manually.",
-      timeout: "The AI request timed out or was cancelled. You can retry or continue manually.",
-      provider_error: "Gemini is unavailable. Try again or continue manually.",
-    };
-    super(failure.code, messages[failure.code], failure.retryAfter);
-    this.retryable = failure.retryable;
-  }
-
-  readonly retryable: boolean;
-}
-
-/** A provider response can consume tokens even when its payload cannot be used. */
-export class ProviderOutputError extends AiError {
-  constructor(error: AiError, public usage: { tokensIn: number | null; tokensOut: number | null; thinkingTokens: number | null }) {
-    super(error.code, error.message, error.retryAfter);
-  }
-}
+export { ProviderAttemptError, ProviderOutputError } from "@/lib/vision/provider-errors";
+import { ProviderAttemptError, ProviderOutputError } from "@/lib/vision/provider-errors";
 
 function retryAfterSeconds(value: string | null) {
   if (!value) return undefined;

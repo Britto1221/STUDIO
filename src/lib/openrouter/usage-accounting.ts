@@ -39,6 +39,60 @@ export interface UsageChargeBreakdown {
   feeConfig: FeeConfig;
 }
 
+export interface TokenTelemetry {
+  freshInputTokens: number;
+  cacheCreationTokens: number;
+  cacheReadTokens: number;
+  /** Always equals freshInputTokens + cacheCreationTokens + cacheReadTokens. */
+  totalInputTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  cacheHitRate: number;
+  apiInvocations: number;
+  toolInvocations: number;
+  repairRounds: number;
+  durationMs: number;
+  artifactId?: string | null;
+}
+
+export function normalizeTokenTelemetry(input: {
+  freshInputTokens?: number;
+  cacheCreationTokens?: number;
+  cacheReadTokens?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  thinkingTokens?: number;
+  apiInvocations?: number;
+  toolInvocations?: number;
+  repairRounds?: number;
+  durationMs?: number;
+  artifactId?: string | null;
+}): TokenTelemetry {
+  const cacheCreationTokens = Math.max(0, Math.floor(input.cacheCreationTokens ?? 0));
+  const cacheReadTokens = Math.max(0, Math.floor(input.cacheReadTokens ?? 0));
+  const freshInputTokens =
+    input.freshInputTokens !== undefined
+      ? Math.max(0, Math.floor(input.freshInputTokens))
+      : Math.max(0, Math.floor((input.inputTokens ?? 0) - cacheCreationTokens - cacheReadTokens));
+  const totalInputTokens = freshInputTokens + cacheCreationTokens + cacheReadTokens;
+  const cacheHitRate = totalInputTokens > 0 ? Number((cacheReadTokens / totalInputTokens).toFixed(4)) : 0;
+
+  return {
+    freshInputTokens,
+    cacheCreationTokens,
+    cacheReadTokens,
+    totalInputTokens,
+    outputTokens: Math.max(0, Math.floor(input.outputTokens ?? 0)),
+    thinkingTokens: Math.max(0, Math.floor(input.thinkingTokens ?? 0)),
+    cacheHitRate,
+    apiInvocations: Math.max(1, Math.floor(input.apiInvocations ?? 1)),
+    toolInvocations: Math.max(0, Math.floor(input.toolInvocations ?? 0)),
+    repairRounds: Math.max(0, Math.floor(input.repairRounds ?? 0)),
+    durationMs: Math.max(0, Math.floor(input.durationMs ?? 0)),
+    ...(input.artifactId !== undefined ? { artifactId: input.artifactId } : {}),
+  };
+}
+
 export interface UsageRecord {
   requestId: string;
   userId: string;
@@ -56,6 +110,7 @@ export interface UsageRecord {
   pricingVersion: string;
   createdAt: string;
   completedAt: string | null;
+  telemetry?: TokenTelemetry;
 }
 
 function round6(n: number): number {
@@ -183,6 +238,66 @@ function mapDbRowToUsageRecord(row: Record<string, unknown>, fallbackUserId: str
  * Records usage once per requestId using atomic database upsert (with in-memory
  * fallback only when supabase is null in unit tests).
  */
+export interface AggregatedTelemetry {
+  totalFreshInputTokens: number;
+  totalCacheCreationTokens: number;
+  totalCacheReadTokens: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalThinkingTokens: number;
+  totalApiInvocations: number;
+  totalToolInvocations: number;
+  totalRepairRounds: number;
+  cacheHitRate: number;
+  costPerTaskUsd: number | null;
+}
+
+export function aggregateTokenTelemetry(
+  items: Array<{ telemetry?: TokenTelemetry; inputTokens?: number; outputTokens?: number; totalUserCostUsd?: number | null }>,
+): AggregatedTelemetry {
+  let totalFreshInputTokens = 0;
+  let totalCacheCreationTokens = 0;
+  let totalCacheReadTokens = 0;
+  let totalOutputTokens = 0;
+  let totalThinkingTokens = 0;
+  let totalApiInvocations = 0;
+  let totalToolInvocations = 0;
+  let totalRepairRounds = 0;
+  let totalCost = 0;
+  let hasCost = false;
+
+  for (const item of items) {
+    const t = item.telemetry ?? normalizeTokenTelemetry({ inputTokens: item.inputTokens, outputTokens: item.outputTokens });
+    totalFreshInputTokens += t.freshInputTokens;
+    totalCacheCreationTokens += t.cacheCreationTokens;
+    totalCacheReadTokens += t.cacheReadTokens;
+    totalOutputTokens += t.outputTokens;
+    totalThinkingTokens += t.thinkingTokens;
+    totalApiInvocations += t.apiInvocations;
+    totalToolInvocations += t.toolInvocations;
+    totalRepairRounds += t.repairRounds;
+    if (typeof item.totalUserCostUsd === "number" && Number.isFinite(item.totalUserCostUsd)) {
+      totalCost += item.totalUserCostUsd;
+      hasCost = true;
+    }
+  }
+
+  const totalInputTokens = totalFreshInputTokens + totalCacheCreationTokens + totalCacheReadTokens;
+  return {
+    totalFreshInputTokens,
+    totalCacheCreationTokens,
+    totalCacheReadTokens,
+    totalInputTokens,
+    totalOutputTokens,
+    totalThinkingTokens,
+    totalApiInvocations,
+    totalToolInvocations,
+    totalRepairRounds,
+    cacheHitRate: totalInputTokens > 0 ? Number((totalCacheReadTokens / totalInputTokens).toFixed(4)) : 0,
+    costPerTaskUsd: hasCost ? round6(totalCost) : null,
+  };
+}
+
 export async function recordOpenRouterUsage(
   supabase: SupabaseClient | null,
   input: {

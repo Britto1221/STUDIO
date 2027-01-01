@@ -38,13 +38,13 @@ export default function PrivacyPage() {
         </Panel>
 
         <Panel>
-          <PanelHeader title="2. Optional AI Processing (Gemini API)" />
+          <PanelHeader title="2. Optional AI Processing (OpenRouter)" />
           <div className="space-y-2 p-4 text-sm leading-relaxed text-ink-muted">
             <p>
-              AI features are disabled by default until you explicitly enable AI processing and accept the Gemini data-use notice in <Link href="/app/settings" className="underline">Settings</Link>. Disabling AI revokes active AI consent without removing your manual calculators, workspace projects, or local Vision workflows.
+              AI features are disabled by default until you explicitly enable AI processing in <Link href="/app/settings" className="underline">Settings</Link>. Disabling AI revokes active AI consent without removing your manual calculators, workspace projects, or local Vision workflows.
             </p>
             <p>
-              When AI is enabled, prompts, selected confirmed specifications, and explicitly attached drawings or model snapshots are transmitted server-side to the configured Gemini model for analysis and tool responses. Do not submit confidential personal data or proprietary third-party client materials when operating on free-tier API terms.
+              Native Studio chat, Vision, and agent actions send prompts, selected confirmed specifications, and explicitly attached drawings or model snapshots server-side through OpenRouter to the selected model provider for analysis and tool responses. Review OpenRouter&apos;s current terms and the selected model provider&apos;s data policy before submitting sensitive material.
             </p>
           </div>
         </Panel>
@@ -56,7 +56,7 @@ export default function PrivacyPage() {
               Generated 3D models, model revisions, chat messages, prompt versions, and saved sheets are stored under your account and linked projects until you delete them or clear your account data. Studio meters token counts and estimated AI costs in <code className="text-ink">ai_requests</code> for operational accounting.
             </p>
             <p>
-              Studio uses third-party infrastructure providers: <strong>Vercel</strong> for web hosting and serverless compute, <strong>Supabase</strong> for authentication, PostgreSQL database, and private file storage, and optionally the <strong>Google Gemini API</strong> when you explicitly opt in. No personal compliance certification (such as GDPR/CCPA legal certification) is claimed until reviewed by the workspace owner.
+              The native Studio experience uses <strong>Vercel</strong> for web hosting and serverless compute, <strong>Supabase</strong> for authentication, PostgreSQL database, and private file storage, and <strong>OpenRouter</strong> as the AI model gateway when you opt in. No personal compliance certification (such as GDPR/CCPA legal certification) is claimed until reviewed by the workspace owner.
             </p>
           </div>
         </Panel>

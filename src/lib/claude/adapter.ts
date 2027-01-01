@@ -11,6 +11,18 @@ import {
 import { DEFAULT_CLAUDE_CONFIG, type ClaudeModelId, type ReasoningEffort } from "./registry";
 import { ClaudeProviderError, invokeClaude, type ClaudeContentBlock } from "./provider";
 
+export class ClaudeJsonOutputError extends ClaudeProviderError {
+  constructor(message: string, public readonly usage: ClaudeProviderErrorUsage) {
+    super("invalid_response", message);
+  }
+}
+
+export type ClaudeProviderErrorUsage = {
+  tokensIn: number;
+  tokensOut: number;
+  thinkingTokens: number;
+};
+
 const STAGE_SCHEMAS: Record<string, z.ZodType<unknown>> = {
   understand: UnderstandResponseSchema,
   design: DesignResponseSchema,
@@ -23,6 +35,7 @@ export async function invokeClaudeJson<T>(input: {
   system: string;
   content: ClaudeContentBlock[];
   schema: z.ZodType<T>;
+  maxTokens?: number;
   signal?: AbortSignal;
   apiKey?: string;
   fetcher?: typeof fetch;
@@ -32,21 +45,27 @@ export async function invokeClaudeJson<T>(input: {
     effort: input.effort,
     system: `${input.system}\nReturn ONLY valid JSON matching the requested schema.`,
     messages: [{ role: "user", content: input.content }],
+    maxTokens: input.maxTokens,
     signal: input.signal,
     apiKey: input.apiKey,
     fetcher: input.fetcher,
   });
 
   let parsedJson: unknown;
+  const usage: ClaudeProviderErrorUsage = {
+    tokensIn: res.usage.inputTokens + res.usage.cacheReadTokens + res.usage.cacheCreationTokens,
+    tokensOut: res.usage.outputTokens,
+    thinkingTokens: 0,
+  };
   try {
     parsedJson = JSON.parse(res.text);
   } catch {
-    throw new ClaudeProviderError("invalid_response", "Claude returned non-JSON output for a structured request.");
+    throw new ClaudeJsonOutputError("OpenRouter model returned non-JSON output for a structured request.", usage);
   }
 
   const validated = input.schema.safeParse(parsedJson);
   if (!validated.success) {
-    throw new ClaudeProviderError("invalid_response", "Claude JSON output failed schema validation.");
+    throw new ClaudeJsonOutputError("OpenRouter model JSON output failed schema validation.", usage);
   }
 
   return {
@@ -56,8 +75,7 @@ export async function invokeClaudeJson<T>(input: {
 }
 
 /**
- * Unified Claude Coordinator adapter replacing legacy Gemini/OpenAI stage routing.
- * Never silently falls back to another model or provider.
+ * Unified OpenRouter Coordinator adapter. Never silently changes model or provider.
  */
 export function createClaudeCoordinatorAdapter(options: {
   modelId?: ClaudeModelId;
@@ -69,11 +87,11 @@ export function createClaudeCoordinatorAdapter(options: {
   const effort = options.effort ?? DEFAULT_CLAUDE_CONFIG.effort;
 
   return {
-    provider: "anthropic",
+    provider: "openrouter",
     model: modelId,
 
     resolveTarget() {
-      return { ok: true, provider: "anthropic", model: modelId };
+      return { ok: true, provider: "openrouter", model: modelId };
     },
 
     async generate(input: AdapterCallInput): Promise<AdapterCallOutput> {
@@ -93,7 +111,7 @@ export function createClaudeCoordinatorAdapter(options: {
       const res = await invokeClaudeJson({
         modelId,
         effort,
-        system: `You are Studio's Claude architectural intelligence (${input.stage} stage).`,
+        system: `You are Studio's architectural intelligence (${input.stage} stage).`,
         content,
         schema,
         signal: input.signal,

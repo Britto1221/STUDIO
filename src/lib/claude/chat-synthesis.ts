@@ -17,7 +17,7 @@ export type ClaudeChatSynthesisInput = {
 
 /**
  * Resolves an immutable per-request Claude configuration snapshot and executes
- * chat synthesis via the centralized Anthropic provider (zero silent fallback).
+ * chat synthesis via Studio's centralized OpenRouter gateway (zero silent fallback).
  */
 export async function runClaudeChatSynthesis(input: ClaudeChatSynthesisInput) {
   const resolved = resolveEffectiveClaudeConfig({

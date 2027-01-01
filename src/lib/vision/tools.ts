@@ -1,4 +1,4 @@
-import type { FunctionDeclaration } from "@google/genai";
+import type { FunctionDeclaration } from "@/lib/claude/tool-loop";
 import { z } from "zod";
 import polygon, { type MultiPolygon } from "polygon-clipping";
 import { canonicalJson, toGeminiSchema } from "@/lib/gemini/policy";

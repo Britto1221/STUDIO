@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { changePassword, deleteAllData, setAiEnabled, updateProfile, updateTheme, type ActionResult } from "./actions";
+import { changePassword, deleteAllData, setAiEnabled, setMemoryEnabled, updateProfile, updateTheme, type ActionResult } from "./actions";
 import { signOut } from "@/features/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -29,18 +29,18 @@ export function ProfileForm({ displayName, units }: { displayName: string; units
   const [pending, run] = useRun();
   return (
     <form
-      className="flex flex-col gap-4 px-4 py-4"
+      className="flex flex-col gap-4 px-5 py-4"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        run(() => updateProfile({ displayName: String(f.get("name") ?? ""), units: String(f.get("units")) }), "Profile saved.");
+        run(() => updateProfile({ displayName: String(f.get("name") ?? ""), units: String(f.get("units")) }), "Profile saved");
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Display name" hint="Used in the greeting.">
+        <Field label="Display name" hint="Used in the greeting">
           {(id, d) => <Input id={id} aria-describedby={d} name="name" defaultValue={displayName} maxLength={80} autoComplete="name" />}
         </Field>
-        <Field label="Preferred units" hint="Default for calculators that offer both.">
+        <Field label="Preferred units" hint="Default for calculators that offer both">
           {(id, d) => (
             <Select id={id} aria-describedby={d} name="units" defaultValue={units}>
               <option value="metric">Metric (mm, m)</option>
@@ -93,12 +93,12 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
   const [pending, run] = useRun();
   const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <div className="flex flex-col gap-3 px-4 py-4">
+    <div className="flex flex-col gap-3 px-5 py-4">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p id="ai-label" className="text-sm font-medium text-ink">AI processing</p>
           <p className="text-sm text-ink-muted">
-            {enabled ? `On${consentAt ? `, consent given ${formatDate(consentAt)}` : ""}.` : "Off. AI requests are disabled."}
+            {enabled ? `On${consentAt ? `, consent given ${formatDate(consentAt)}` : ""}` : "Off — AI requests are disabled"}
           </p>
         </div>
         <button
@@ -107,7 +107,7 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
           aria-checked={enabled}
           aria-labelledby="ai-label"
           disabled={pending}
-          onClick={() => (enabled ? run(() => setAiEnabled(false), "AI processing turned off.") : dialog.current?.showModal())}
+          onClick={() => (enabled ? run(() => setAiEnabled(false), "AI processing turned off") : dialog.current?.showModal())}
           className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150 before:absolute before:-inset-2 before:content-['']", enabled ? "bg-accent" : "bg-line-strong")}
         >
           <span className={cn("absolute left-0.5 top-0.5 size-5 rounded-full bg-raised transition-transform duration-150 ease-[var(--ease-out)]", enabled && "translate-x-5")} />
@@ -126,16 +126,12 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
           <h3 id="ai-dialog-title" className="font-display text-xl">Before you turn AI on</h3>
           <div className="flex flex-col gap-2 text-sm leading-relaxed text-ink-muted">
             <p>
-              Drawing analysis can send your request and reference images to OpenAI. You will confirm this separately before each OpenAI analysis.
-              Other configured AI features may send content to Google Gemini under its applicable API terms.
+              Native Studio chat, Vision, and agent actions send AI requests, selected project context, and attached or referenced images through OpenRouter to the selected model provider.
             </p>
             <p className="font-medium text-ink">Use only non-confidential material without sensitive or personal data. Prepare private drawings with the manual tools.</p>
             <p>
-              Read the <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-4">OpenAI API data controls</a> and Google&apos;s terms:{" "}
-              <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-4">
-                ai.google.dev/gemini-api/terms
-              </a>
-              . You can turn AI off at any time here; consent is cleared when you do.
+              Check OpenRouter&apos;s current terms and the selected model provider&apos;s data policy before sending sensitive material.
+              You can turn AI off at any time here; consent is cleared when you do.
             </p>
           </div>
           <div className="flex justify-end gap-2">
@@ -150,6 +146,33 @@ export function AiSection({ enabled, consentAt }: { enabled: boolean; consentAt:
           </div>
         </form>
       </dialog>
+    </div>
+  );
+}
+
+export function ConversationalMemorySetting({ enabled }: { enabled: boolean }) {
+  const [current, setCurrent] = useState(enabled);
+  const [pending, run] = useRun();
+  return (
+    <div className="flex flex-col gap-3 px-5 py-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p id="memory-label" className="text-sm font-medium text-ink">Automatic conversational memory</p>
+          <p className="text-sm text-ink-muted">{current ? "On — useful preferences can be retained and recalled" : "Off — saved memories remain available for review"}</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={current}
+          aria-labelledby="memory-label"
+          disabled={pending}
+          onClick={() => run(() => setMemoryEnabled(!current), `Conversational memory turned ${current ? "off" : "on"}`, () => setCurrent(!current))}
+          className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150 before:absolute before:-inset-2 before:content-['']", current ? "bg-accent" : "bg-line-strong")}
+        >
+          <span className={cn("absolute left-0.5 top-0.5 size-5 rounded-full bg-raised transition-transform duration-150 ease-[var(--ease-out)]", current && "translate-x-5")} />
+        </button>
+      </div>
+      <p className="max-w-[65ch] text-sm text-ink-muted">When disabled, Studio stops extracting and retrieving memories. Existing memories remain until you delete them in <a className="text-accent underline" href="/app/memory">Memory management</a>.</p>
     </div>
   );
 }

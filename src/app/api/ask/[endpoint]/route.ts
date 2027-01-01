@@ -21,6 +21,7 @@ import {
 } from "@/features/librechat-integration/model-preferences";
 import { resolveOpenRouterModel } from "@/lib/openrouter/registry";
 import { recordOpenRouterUsage } from "@/lib/openrouter/usage-accounting";
+import { getConfiguredBridgeSecret } from "@/features/librechat-integration/bridge-secret";
 
 const NO_PARENT = "00000000-0000-0000-0000-000000000000";
 
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const secret = getConfiguredBridgeSecret();
+  if (!secret) {
+    return NextResponse.json({ error: "Studio chat is not configured." }, { status: 503 });
   }
 
   let body: {
@@ -130,11 +136,6 @@ export async function POST(request: Request) {
   const completionMessages = isRetryOfLastUser
     ? priorMessages
     : [...priorMessages, { role: "user" as const, content: text }];
-
-  const secret = process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN ?? "studio-local-fe-bridge";
-  if (!process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN) {
-    process.env.STUDIO_LIBRECHAT_BRIDGE_TOKEN = secret;
-  }
 
   const generation = registerActiveGeneration(user.id, conversationId, request.signal, {
     messageId: userMessageId,

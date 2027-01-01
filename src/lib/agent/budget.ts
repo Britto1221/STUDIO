@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { pricingForModel } from "@/lib/gemini/pricing";
-import { estimateVisionCost, visionAnalysisConfig } from "@/lib/vision/analysis-provider";
+import { resolveClaudeModel } from "@/lib/claude/registry";
+import { estimateVisionCost } from "@/lib/vision/analysis-provider";
 import {
   updateDesignRecord,
   type CoordinatorStage,
@@ -19,7 +19,7 @@ export const IMAGE_TOKEN_ESTIMATE = {
   high: 1290,
 } as const;
 
-export type AgentProvider = "gemini" | "openai" | "anthropic" | "mock";
+export type AgentProvider = "gemini" | "openai" | "anthropic" | "openrouter" | "mock";
 
 export type PricingRates = {
   provider: AgentProvider;
@@ -91,36 +91,28 @@ export function resolveConfiguredPricing(provider: AgentProvider, model: string)
       source: "mock-offline-adapter",
     };
   }
-  if (provider === "gemini") {
-    const rate = pricingForModel(model);
+  if (provider === "openrouter") {
+    const spec = resolveClaudeModel(model);
     return {
-      provider: "gemini",
+      provider: "openrouter",
       model,
-      inputPerMillion: rate.inputPerMillion,
-      outputPerMillion: rate.outputPerMillion,
-      known: rate.known,
-      source: rate.known ? "src/lib/gemini/pricing.ts" : "unknown-gemini-model",
+      inputPerMillion: spec?.pricingUsdPerMillion.input ?? 0,
+      outputPerMillion: spec?.pricingUsdPerMillion.output ?? 0,
+      known: Boolean(spec),
+      source: spec ? "Studio OpenRouter model registry" : "unknown-openrouter-model",
     };
   }
-  // OpenAI drawing analysis reads pricing strictly from server environment configuration.
-  const cfg = visionAnalysisConfig();
-  if (cfg.provider === "openai" && cfg.enabled && cfg.pricing && cfg.model === model) {
-    return {
-      provider: "openai",
-      model: cfg.model,
-      inputPerMillion: cfg.pricing.inputPerMillion,
-      outputPerMillion: cfg.pricing.outputPerMillion,
-      known: true,
-      source: "visionAnalysisConfig(env)",
-    };
-  }
+  if (provider === "gemini" || provider === "openai" || provider === "anthropic") return {
+    provider, model, inputPerMillion: 0, outputPerMillion: 0, known: false,
+    source: `unsupported-provider-${provider}`,
+  };
   return {
-    provider: "openai",
+    provider: "openrouter",
     model,
     inputPerMillion: 0,
     outputPerMillion: 0,
     known: false,
-    source: "unconfigured-openai-pricing",
+    source: "unconfigured-openrouter-pricing",
   };
 }
 

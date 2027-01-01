@@ -9,7 +9,7 @@ import {
   type ArchitecturalModel,
 } from "@/lib/3d-engine/architectural-model";
 import { buildAssemblyFromScenePlan } from "@/lib/3d-engine/assembly-dispatcher";
-import { ScenePlan } from "@/lib/3d-engine/scene-plan";
+import { ScenePlan, scenePlanFromGeometry } from "@/lib/3d-engine/scene-plan";
 import {
   UNIFIED_CAMERA_PRESETS,
   UnifiedWebGLRenderer,
@@ -77,11 +77,18 @@ export function Artifact3DViewport({
       prompt?: unknown;
     };
 
+    const geomCheck = record.geometry ? Geometry.safeParse(record.geometry) : null;
+    const geometry = geomCheck?.success ? geomCheck.data : null;
     const planCheck = ScenePlan.safeParse(record.scenePlan);
-    if (!planCheck.success) {
+    const scenePlan = planCheck.success
+      ? planCheck.data
+      : record.scenePlan === undefined && geometry
+        ? scenePlanFromGeometry(geometry)
+        : null;
+    if (!scenePlan) {
       return {
         status: "error" as const,
-        error: "Artifact payload does not contain a valid ScenePlan.",
+        error: "Artifact payload does not contain a valid ScenePlan or saved Studio geometry.",
         scenePlan: null,
         paintHex: undefined,
         geometry: null,
@@ -103,11 +110,9 @@ export function Artifact3DViewport({
       }
     }
 
-    const geomCheck = record.geometry ? Geometry.safeParse(record.geometry) : null;
-    const geometry = geomCheck?.success ? geomCheck.data : null;
     const paintHex = typeof record.paintHex === "string" ? record.paintHex : undefined;
-    const archModel = isArchitecturalCategory(planCheck.data.category)
-      ? deriveArchitecturalModel(planCheck.data, {
+    const archModel = isArchitecturalCategory(scenePlan.category)
+      ? deriveArchitecturalModel(scenePlan, {
           paintHex,
           geometry,
           prompt: typeof record.prompt === "string" ? record.prompt : undefined,
@@ -117,7 +122,7 @@ export function Artifact3DViewport({
     return {
       status: "ready" as const,
       error: null,
-      scenePlan: planCheck.data,
+      scenePlan,
       paintHex,
       geometry,
       archModel,
@@ -414,7 +419,7 @@ export function Artifact3DViewport({
   const totalD = arch ? arch.overallDimensionsMetres[2].toFixed(2) : "8.00";
 
   return (
-    <div className="my-2 flex flex-1 flex-col gap-2.5">
+    <div className="relative flex flex-1 flex-col">
       <div
         ref={containerRef}
         data-testid="artifact-3d-viewport"
@@ -424,7 +429,7 @@ export function Artifact3DViewport({
         data-paint-hex={activePaintHex}
         data-camera-state={cameraReadout}
         data-section-offset={viewMode === "Section" ? sectionOffset.toFixed(2) : undefined}
-        className="relative min-h-[340px] w-full flex-1 overflow-hidden rounded-2xl bg-[#F7F6F0] sm:min-h-[420px]"
+        className="relative min-h-[calc(100dvh-5rem)] w-full flex-1 overflow-hidden bg-[#F7F6F0]"
       >
         <canvas
           ref={canvasRef}
@@ -432,6 +437,19 @@ export function Artifact3DViewport({
           aria-label={`Architectural ${viewMode} viewport`}
           className={`block h-full w-full ${viewMode === "3D" ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`}
         />
+
+        {status === "ready" && viewMode === "3D" && (
+          <div
+            role="group"
+            aria-label="3D camera controls"
+            className="absolute right-3 top-14 flex items-center gap-1 rounded-xl border border-[#27352D]/15 bg-[#F7F6F0]/95 p-1 shadow-sm"
+          >
+            <button type="button" aria-label="Zoom In" title="Zoom In" onClick={() => zoomBy(0.82)} className="min-h-9 min-w-9 rounded-lg px-2 text-sm font-medium text-[#27352D] hover:bg-[#27352D]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#27352D]">+</button>
+            <button type="button" aria-label="Zoom Out" title="Zoom Out" onClick={() => zoomBy(1.22)} className="min-h-9 min-w-9 rounded-lg px-2 text-sm font-medium text-[#27352D] hover:bg-[#27352D]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#27352D]">−</button>
+            <button type="button" aria-label="Fit Model" title="Fit Model" onClick={fitToBounds} className="min-h-9 rounded-lg px-2 text-xs font-medium text-[#27352D] hover:bg-[#27352D]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#27352D]">Fit</button>
+            <button type="button" aria-label="Reset Camera" title="Reset Camera" onClick={resetCamera} className="min-h-9 rounded-lg px-2 text-xs font-medium text-[#27352D] hover:bg-[#27352D]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#27352D]">Reset</button>
+          </div>
+        )}
 
         {/* Subtle architectural dimension annotations for orthographic views */}
         {status === "ready" && arch && (viewMode === "Front" || viewMode === "Side") && (
@@ -494,42 +512,7 @@ export function Artifact3DViewport({
         )}
       </div>
 
-      {/* Contextual controls: 3D orbit controls, Plan floor switcher, or Section cut slider */}
-      {viewMode === "3D" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-[11px] text-[#777B72]">Drag to orbit · Scroll to zoom</span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => zoomBy(0.8)}
-              className="min-h-[32px] rounded-md border border-[#27352D]/20 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#27352D] hover:bg-white"
-            >
-              Zoom In
-            </button>
-            <button
-              type="button"
-              onClick={() => zoomBy(1.25)}
-              className="min-h-[32px] rounded-md border border-[#27352D]/20 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#27352D] hover:bg-white"
-            >
-              Zoom Out
-            </button>
-            <button
-              type="button"
-              onClick={fitToBounds}
-              className="min-h-[32px] rounded-md border border-[#27352D]/20 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#27352D] hover:bg-white"
-            >
-              Fit Model
-            </button>
-            <button
-              type="button"
-              onClick={resetCamera}
-              className="min-h-[32px] rounded-md border border-[#27352D]/20 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#27352D] hover:bg-white"
-            >
-              Reset Camera
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Contextual controls: Plan floor switcher or Section cut slider */}
 
       {viewMode === "Plan" && arch && arch.levels.length > 1 && onActiveFloorChange && (
         <div className="flex items-center justify-center gap-2 text-xs">

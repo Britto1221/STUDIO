@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BookOpen,
+  Archive,
+  ArchiveRestore,
   Box,
   LogOut,
   Menu,
@@ -13,12 +15,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Plus,
   Search,
   Trash2,
   X,
 } from "lucide-react";
 import type { ConversationRow } from "@/types/db";
 import { cn } from "@/lib/utils";
+import "@/components/claude-ui/theme/tokens.css";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { isActive, NAV, SETTINGS_NAV } from "./nav";
 import { Mark } from "./mark";
@@ -26,6 +30,7 @@ import { Mark } from "./mark";
 const SECONDARY_LINKS = [
   { href: "/app/creations", label: "Creations", icon: Box },
   { href: "/app/references", label: "References", icon: BookOpen },
+  { href: "/app/archived", label: "Archived chats", icon: Archive },
 ] as const;
 
 type SidebarProps = {
@@ -34,11 +39,13 @@ type SidebarProps = {
   pathname: string;
   activeConversationId?: string;
   recentChats: ConversationSummary[];
+  archived?: boolean;
   displayName: string;
   signOut: () => Promise<void>;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onDeleteConversation: (id: string) => void;
+  onSetArchived: (id: string, archived: boolean) => void;
   onRenameConversation: (conversation: ConversationSummary) => void;
 };
 
@@ -50,62 +57,64 @@ function SidebarContent({
   pathname,
   activeConversationId,
   recentChats,
+  archived = false,
   displayName,
   signOut,
   onToggleCollapse,
   onCloseMobile,
   onDeleteConversation,
+  onSetArchived,
   onRenameConversation,
 }: SidebarProps) {
   const compact = !isMobile && collapsed;
   const allNavItems = [
-    ...NAV,
+    ...NAV.filter(({ href }) => href !== "/app" || pathname !== "/app"),
     ...SECONDARY_LINKS,
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <div className={cn("flex h-16 shrink-0 items-center px-3", compact ? "justify-center" : "justify-between")}>
+      <div className={cn("flex h-[45px] shrink-0 items-center px-2.5", compact ? "justify-center" : "justify-between")}>
         {!compact ? (
-          <Link href="/app" onClick={onCloseMobile} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface">
-            <Mark className="size-5 text-ink" />
-            <span className="font-display text-[19px] font-medium tracking-[-0.01em] text-ink">Studio</span>
+          <Link href="/app" onClick={onCloseMobile} className="flex items-center gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.06]">
+            <Mark className="size-4 text-ink" />
+            <span className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink">Studio</span>
           </Link>
         ) : null}
         {isMobile ? (
           <button
             type="button"
             onClick={onCloseMobile}
-            className="flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface"
+            className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
             aria-label="Close navigation menu"
           >
-            <X className="size-5" />
+            <X className="size-4" />
           </button>
         ) : (
           <button
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
+            className="flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]"
           >
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </button>
         )}
       </div>
 
-      <div className="space-y-1.5 px-2.5">
+      <div className="space-y-0.5 px-2 pt-1">
         <Link
           href="/app"
           onClick={onCloseMobile}
           className={cn(
-              "flex min-h-10 items-center gap-2.5 rounded-lg border border-line bg-raised px-3 py-2 text-[13px] font-medium text-ink hover:bg-matcha/45",
+            "flex h-8 items-center gap-2 rounded-lg bg-black/[0.06] px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-black/[0.09] dark:bg-white/[0.07] dark:hover:bg-white/[0.11]",
             compact && "justify-center px-0",
           )}
           aria-label={compact ? "New conversation" : undefined}
           title={compact ? "New conversation" : undefined}
         >
-          <MessageSquarePlus className="size-4 shrink-0 text-accent" />
-          {!compact ? <span>New chat</span> : null}
+          <Plus className="size-4 shrink-0" strokeWidth={1.75} />
+          {!compact ? <span>New</span> : null}
         </Link>
 
         <button
@@ -115,19 +124,19 @@ function SidebarContent({
             openCommandPalette();
           }}
           className={cn(
-            "flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-[13px] text-ink-muted transition-colors hover:bg-surface hover:text-ink",
+            "flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-[13px] text-ink-muted transition-colors hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]",
             compact && "justify-center px-0",
           )}
           aria-label="Search workspace and chats"
         >
-          <span className="flex items-center gap-2.5">
-            <Search className="size-4 shrink-0" />
+          <span className="flex items-center gap-2">
+            <Search className="size-4 shrink-0" strokeWidth={1.75} />
             {!compact ? <span>Search</span> : null}
           </span>
         </button>
       </div>
 
-      <nav aria-label="Workspace navigation" className="mt-3 space-y-0.5 px-2.5">
+      <nav aria-label="Workspace navigation" className="mt-1 space-y-[1px] px-2">
         {allNavItems.map(({ href, label, icon: Icon, ...rest }) => {
           const active = isActive(pathname, href, "exact" in rest ? rest.exact : false) && !(href === "/app" && activeConversationId);
           return (
@@ -139,11 +148,11 @@ function SidebarContent({
               aria-label={compact ? label : undefined}
               title={compact ? label : undefined}
               className={cn(
-                "flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors max-md:min-h-11",
+                "flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors max-md:min-h-10",
                 compact && "justify-center px-0",
                 active
-                  ? "bg-matcha/70 font-medium text-ink"
-                  : "text-ink-muted hover:bg-surface hover:text-ink",
+                  ? "bg-black/[0.07] font-medium text-ink dark:bg-[#2d2d2a]"
+                  : "text-ink-muted hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]",
               )}
             >
               <Icon className="size-4 shrink-0" strokeWidth={active ? 2 : 1.75} />
@@ -154,32 +163,42 @@ function SidebarContent({
       </nav>
 
       {!compact && recentChats.length > 0 ? (
-        <div className="mt-5 flex min-h-24 flex-1 flex-col px-2.5">
-          <p className="mb-1.5 px-3 text-xs font-medium text-ink-muted">
-            Recent chats
+        <div className="mt-4 flex min-h-24 flex-1 flex-col px-2">
+          <p className="mb-1 px-2.5 text-[11px] font-medium text-ink-muted">
+            Recents
           </p>
-          <ul className="flex-1 space-y-0.5 overflow-y-auto pr-0.5">
+          <ul className="flex-1 space-y-[1px] overflow-y-auto pr-0.5">
             {recentChats.map((conv) => {
               const selected = pathname === "/app" && activeConversationId === conv.id;
               return (
-                <li key={conv.id} className="group flex items-center gap-1">
+                <li key={conv.id} className="group flex items-center gap-0.5">
                   <Link
                     href={`/app?c=${conv.id}`}
                     onClick={onCloseMobile}
                     aria-current={selected ? "page" : undefined}
                     className={cn(
-                      "flex-1 truncate rounded-lg px-3 py-1.5 text-[12px] transition-colors",
-                      selected ? "bg-matcha font-medium text-ink" : "text-ink-muted hover:bg-raised hover:text-ink",
+                      "flex h-8 flex-1 items-center truncate rounded-lg px-2.5 text-[13px] transition-colors",
+                      selected
+                        ? "bg-black/[0.07] font-medium text-ink dark:bg-[#2d2d2a]"
+                        : "text-ink-muted hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]",
                     )}
                     title={conv.title}
                   >
-                    {conv.title}
+                    <span className="truncate">{conv.title}</span>
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => onSetArchived(conv.id, !archived)}
+                    aria-label={`${archived ? "Restore" : "Archive"} conversation ${conv.title}`}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 hover:bg-black/[0.06] hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-white/[0.08] max-md:size-9 max-md:opacity-100"
+                  >
+                    {archived ? <ArchiveRestore className="size-3.5" aria-hidden /> : <Archive className="size-3.5" aria-hidden />}
+                  </button>
                   <button
                     type="button"
                     onClick={() => onRenameConversation(conv)}
                     aria-label={`Rename conversation ${conv.title}`}
-                    className="flex size-8 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-raised hover:text-ink max-md:size-10"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 hover:bg-black/[0.06] hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-white/[0.08] max-md:size-9 max-md:opacity-100"
                   >
                     <Pencil className="size-3.5" aria-hidden />
                   </button>
@@ -187,7 +206,7 @@ function SidebarContent({
                     type="button"
                     onClick={() => onDeleteConversation(conv.id)}
                     aria-label={`Delete conversation ${conv.title}`}
-                    className="flex size-8 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-raised hover:text-danger max-md:size-10"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 hover:bg-black/[0.06] hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-white/[0.08] max-md:size-9 max-md:opacity-100"
                   >
                     <Trash2 className="size-3" />
                   </button>
@@ -200,39 +219,65 @@ function SidebarContent({
         <div className="flex-1" />
       )}
 
-      <div className="shrink-0 space-y-2 border-t border-line px-3 py-3">
-        <Link href={SETTINGS_NAV.href} onClick={onCloseMobile}
-          aria-current={isActive(pathname, SETTINGS_NAV.href) ? "page" : undefined}
-          aria-label={compact ? SETTINGS_NAV.label : undefined} title={compact ? SETTINGS_NAV.label : undefined}
-          className={cn("flex min-h-9 items-center gap-2 rounded-lg px-2 text-[13px] text-ink-muted hover:bg-raised hover:text-ink aria-[current=page]:bg-matcha aria-[current=page]:text-ink", compact && "justify-center")}>
-          <SETTINGS_NAV.icon className="size-4 shrink-0" aria-hidden />
-          {!compact ? SETTINGS_NAV.label : null}
-        </Link>
+      <div className="shrink-0 border-t border-[var(--c-border)] px-2.5 py-2.5">
         {!compact ? (
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[12px] font-medium text-ink-muted">{displayName}</span>
+            <Link
+              href={SETTINGS_NAV.href}
+              onClick={onCloseMobile}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-[13px] text-ink-muted transition-colors hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]"
+            >
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#d97757] text-[11px] font-semibold text-white">
+                {displayName.trim().charAt(0).toUpperCase() || "S"}
+              </span>
+              <span className="truncate font-medium text-ink">{displayName}</span>
+            </Link>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <Link
+                href={SETTINGS_NAV.href}
+                onClick={onCloseMobile}
+                aria-current={isActive(pathname, SETTINGS_NAV.href) ? "page" : undefined}
+                aria-label="Settings"
+                title="Settings"
+                className="flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-black/[0.05] hover:text-ink aria-[current=page]:bg-black/[0.07] aria-[current=page]:text-ink dark:hover:bg-white/[0.06] dark:aria-[current=page]:bg-[#2d2d2a]"
+              >
+                <SETTINGS_NAV.icon className="size-4" aria-hidden strokeWidth={1.75} />
+              </Link>
+              <form action={signOut}>
+                <button
+                  type="submit"
+                  className="flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]"
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <LogOut className="size-3.5" strokeWidth={1.75} />
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-1">
+            <Link
+              href={SETTINGS_NAV.href}
+              onClick={onCloseMobile}
+              aria-current={isActive(pathname, SETTINGS_NAV.href) ? "page" : undefined}
+              aria-label={SETTINGS_NAV.label}
+              title={SETTINGS_NAV.label}
+              className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]"
+            >
+              <SETTINGS_NAV.icon className="size-4" aria-hidden />
+            </Link>
             <form action={signOut}>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] text-ink-muted hover:bg-surface hover:text-ink"
+                className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-black/[0.05] hover:text-ink dark:hover:bg-white/[0.06]"
                 aria-label="Sign out"
+                title="Sign out"
               >
-                <LogOut className="size-3.5" />
-                <span>Sign out</span>
+                <LogOut className="size-4" />
               </button>
             </form>
           </div>
-        ) : (
-          <form action={signOut} className="flex justify-center">
-            <button
-              type="submit"
-              className="flex size-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface hover:text-ink"
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut className="size-4" />
-            </button>
-          </form>
         )}
       </div>
     </div>
@@ -243,11 +288,13 @@ export function AppShell({
   displayName,
   signOut,
   conversations = [],
+  archivedConversations = [],
   children,
 }: {
   displayName: string;
   signOut: () => Promise<void>;
   conversations?: ConversationRow[];
+  archivedConversations?: ConversationRow[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -338,8 +385,25 @@ export function AppShell({
     }
   }
 
+  async function handleSetArchived(id: string, archived: boolean) {
+    try {
+      const response = await fetch("/api/conversations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, archived }),
+      });
+      const result = await response.json() as { conversation?: ConversationRow };
+      if (!response.ok || !result.conversation) throw new Error("Archive update failed");
+      if (archived && activeConversationId === id) router.push("/app");
+      router.refresh();
+    } catch {
+      toast.error(archived ? "Could not archive this conversation." : "Could not restore this conversation.");
+    }
+  }
+
   const knownIds = new Set(conversations.map(({ id }) => id));
-  const visibleChats = [...createdChats.filter(({ id }) => !knownIds.has(id)), ...conversations]
+  const isArchivedRoute = pathname === "/app/archived";
+  const visibleChats = (isArchivedRoute ? archivedConversations : [...createdChats.filter(({ id }) => !knownIds.has(id)), ...conversations])
     .filter(({ id }) => !deletedIds.has(id)).slice(0, 24)
     .map((chat) => ({ ...chat, title: renamedChats[chat.id] ?? chat.title }));
   const isChatRoute = pathname === "/app";
@@ -350,8 +414,8 @@ export function AppShell({
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "hidden shrink-0 border-r border-line bg-surface transition-[width] duration-200 ease-[var(--ease-out)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col",
-          collapsed ? "md:w-16" : "md:w-60",
+          "hidden shrink-0 border-r border-[var(--c-border)] bg-[#fafafa] transition-[width] duration-200 ease-[var(--ease-out)] dark:bg-[#1f1f1f] md:sticky md:top-0 md:flex md:h-dvh md:flex-col",
+          collapsed ? "md:w-[52px]" : "md:w-[260px]",
         )}
       >
         <SidebarContent
@@ -359,11 +423,13 @@ export function AppShell({
           pathname={pathname}
           activeConversationId={activeConversationId}
           recentChats={visibleChats}
+          archived={isArchivedRoute}
           displayName={displayName}
           signOut={signOut}
           onToggleCollapse={toggleSidebar}
           onCloseMobile={() => drawerRef.current?.close()}
           onDeleteConversation={handleDeleteConversation}
+          onSetArchived={handleSetArchived}
           onRenameConversation={openRename}
         />
       </aside>
@@ -372,7 +438,7 @@ export function AppShell({
       <dialog ref={drawerRef} id="studio-navigation" aria-label="Navigation menu"
         onClose={() => setDrawerOpen(false)}
         onClick={(event) => { if (event.target === event.currentTarget) drawerRef.current?.close(); }}
-        className="studio-drawer fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 max-w-[88vw] border-r border-line bg-surface text-ink backdrop:bg-black/35 md:hidden">
+        className="studio-drawer fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[260px] max-w-[88vw] border-r border-[var(--c-border)] bg-[#fafafa] text-ink backdrop:bg-black/35 dark:bg-[#1f1f1f] md:hidden">
           <aside aria-label="Mobile workspace drawer" className="h-full">
             <SidebarContent
               isMobile
@@ -380,11 +446,13 @@ export function AppShell({
               pathname={pathname}
               activeConversationId={activeConversationId}
               recentChats={visibleChats}
+              archived={isArchivedRoute}
               displayName={displayName}
               signOut={signOut}
               onToggleCollapse={toggleSidebar}
               onCloseMobile={() => drawerRef.current?.close()}
               onDeleteConversation={handleDeleteConversation}
+              onSetArchived={handleSetArchived}
               onRenameConversation={openRename}
             />
           </aside>
@@ -422,13 +490,13 @@ export function AppShell({
           id="main"
           className={cn(
             "flex-1",
-            isChatRoute ? "flex min-h-0 min-w-0 flex-col pb-16 md:pb-0" : "px-4 py-5 pb-20 md:px-8 md:py-7 md:pb-10",
+            isChatRoute ? "flex min-h-0 min-w-0 flex-col" : "px-4 py-5 pb-20 md:px-8 md:py-7 md:pb-10",
           )}
         >
           {children}
         </main>
 
-        <nav
+        {!isChatRoute ? <nav
           aria-label="Mobile primary navigation"
           className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-line bg-canvas/95 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
         >
@@ -451,7 +519,7 @@ export function AppShell({
               </Link>
             );
           })}
-        </nav>
+        </nav> : null}
       </div>
       <dialog ref={renameRef} aria-label="Rename conversation"
         onClose={() => setRenameTarget(null)}

@@ -9,7 +9,14 @@ export type PbrMaterialKind =
   | "headlight-emissive"
   | "taillight-emissive"
   | "matte-dark"
-  | "studio-ground";
+  | "studio-ground"
+  | "concrete"
+  | "plaster"
+  | "wood"
+  | "metal"
+  | "fabric"
+  | "stone"
+  | "vegetation";
 
 export function createPbrMaterial(kind: PbrMaterialKind, colorHex?: string): THREE.MeshPhysicalMaterial {
   switch (kind) {
@@ -23,12 +30,12 @@ export function createPbrMaterial(kind: PbrMaterialKind, colorHex?: string): THR
       });
     case "glass":
       return new THREE.MeshPhysicalMaterial({
-        color: colorHex ?? "#2c465c",
-        metalness: 0.15,
-        roughness: 0.05,
-        transmission: 0.6,
+        color: colorHex ?? "#6b8ba4",
+        metalness: 0.12,
+        roughness: 0.06,
+        transmission: 0.55,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.76,
       });
     case "rubber":
       return new THREE.MeshPhysicalMaterial({
@@ -74,7 +81,76 @@ export function createPbrMaterial(kind: PbrMaterialKind, colorHex?: string): THR
         metalness: 0.0,
         roughness: 0.92,
       });
+    case "concrete":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#c5c3bc",
+        metalness: 0.02,
+        roughness: 0.9,
+      });
+    case "plaster":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#edeae1",
+        metalness: 0.0,
+        roughness: 0.84,
+      });
+    case "wood":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#9b7248",
+        metalness: 0.03,
+        roughness: 0.64,
+      });
+    case "metal":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#4b5563",
+        metalness: 0.88,
+        roughness: 0.26,
+      });
+    case "fabric":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#334155",
+        metalness: 0.0,
+        roughness: 0.94,
+        sheen: 0.55,
+      });
+    case "stone":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#8f8b82",
+        metalness: 0.02,
+        roughness: 0.86,
+      });
+    case "vegetation":
+      return new THREE.MeshPhysicalMaterial({
+        color: colorHex ?? "#6c8c69",
+        metalness: 0.0,
+        roughness: 0.88,
+      });
   }
+}
+
+export function createRoundedBoxMesh(
+  name: string,
+  width: number,
+  height: number,
+  depth: number,
+  material: THREE.Material,
+  bevel = 0.02,
+): THREE.Mesh {
+  const b = Math.min(bevel, width * 0.2, height * 0.2, depth * 0.2);
+  const hw = Math.max(0.01, width / 2 - b);
+  const hh = Math.max(0.01, height / 2 - b);
+  const d = Math.max(0.01, depth - 2 * b);
+  return createBeveledProfileMesh(
+    name,
+    [
+      [-hw, -hh],
+      [hw, -hh],
+      [hw, hh],
+      [-hw, hh],
+    ],
+    d,
+    material,
+    b,
+  );
 }
 
 export function createBeveledProfileMesh(
@@ -131,6 +207,9 @@ export interface CameraViewSpec {
   position: [number, number, number];
   target: [number, number, number];
   fovDeg?: number;
+  orthographic?: boolean;
+  orthoHeight?: number;
+  clipPlane?: { axis: "x" | "y" | "z"; max: number };
 }
 
 /**
@@ -148,8 +227,19 @@ export async function renderThreeGroupToPng(
 
   root.updateMatrixWorld(true);
 
-  const camera = new THREE.PerspectiveCamera(cameraSpec.fovDeg ?? 34, width / height, 0.1, 200);
+  const aspect = width / height;
+  const camera = cameraSpec.orthographic
+    ? (() => {
+        const halfH = (cameraSpec.orthoHeight ?? 12) / 2;
+        const halfW = halfH * aspect;
+        return new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
+      })()
+    : new THREE.PerspectiveCamera(cameraSpec.fovDeg ?? 34, aspect, 0.1, 200);
+
   camera.position.set(...cameraSpec.position);
+  if (cameraSpec.orthographic && Math.abs(cameraSpec.position[0] - cameraSpec.target[0]) < 0.01 && Math.abs(cameraSpec.position[2] - cameraSpec.target[2]) < 0.05) {
+    camera.up.set(0, 0, -1);
+  }
   camera.lookAt(...cameraSpec.target);
   camera.updateMatrixWorld(true);
   camera.updateProjectionMatrix();
@@ -180,15 +270,32 @@ export async function renderThreeGroupToPng(
   const vA = new THREE.Vector3();
   const vB = new THREE.Vector3();
   const vC = new THREE.Vector3();
+  const nA = new THREE.Vector3();
+  const nB = new THREE.Vector3();
+  const nC = new THREE.Vector3();
   const e1 = new THREE.Vector3();
   const e2 = new THREE.Vector3();
-  const normal = new THREE.Vector3();
+  const faceNormal = new THREE.Vector3();
+  const interpNormal = new THREE.Vector3();
+  const normalMatrix = new THREE.Matrix3();
+
+  const opaqueMeshes: THREE.Mesh[] = [];
+  const transparentMeshes: THREE.Mesh[] = [];
 
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    const isTransparent = Boolean(mat && "transparent" in mat && mat.transparent && "opacity" in mat && typeof mat.opacity === "number" && mat.opacity < 0.99);
+    if (isTransparent) transparentMeshes.push(obj);
+    else opaqueMeshes.push(obj);
+  });
+
+  const rasterizeMesh = (obj: THREE.Mesh, isTransparentPass: boolean) => {
     const geom = obj.geometry as THREE.BufferGeometry;
     const pos = geom.getAttribute("position");
     if (!pos) return;
+    const normAttr = geom.getAttribute("normal");
+    normalMatrix.getNormalMatrix(obj.matrixWorld);
 
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     const baseColor = mat && "color" in mat && mat.color instanceof THREE.Color ? mat.color : new THREE.Color("#88929e");
@@ -196,9 +303,20 @@ export async function renderThreeGroupToPng(
       mat && "emissive" in mat && mat.emissive instanceof THREE.Color ? mat.emissive : new THREE.Color("#000000");
     const metalness = mat && "metalness" in mat && typeof mat.metalness === "number" ? mat.metalness : 0.2;
     const roughness = mat && "roughness" in mat && typeof mat.roughness === "number" ? mat.roughness : 0.6;
+    const opacity =
+      isTransparentPass && mat && "opacity" in mat && typeof mat.opacity === "number"
+        ? Math.max(0.15, Math.min(0.95, mat.opacity))
+        : 1.0;
 
     const index = geom.getIndex();
     const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
+    let meshSlicesClip = false;
+    if (cameraSpec.clipPlane) {
+      const mBox = new THREE.Box3().setFromObject(obj);
+      const { axis, max } = cameraSpec.clipPlane;
+      if (mBox.min[axis] > max) return;
+      meshSlicesClip = mBox.max[axis] > max;
+    }
 
     for (let t = 0; t < triCount; t++) {
       const i0 = index ? index.getX(t * 3) : t * 3;
@@ -209,16 +327,31 @@ export async function renderThreeGroupToPng(
       vB.fromBufferAttribute(pos, i1).applyMatrix4(obj.matrixWorld);
       vC.fromBufferAttribute(pos, i2).applyMatrix4(obj.matrixWorld);
 
+      let isCutCap = false;
+      if (cameraSpec.clipPlane) {
+        const { axis, max } = cameraSpec.clipPlane;
+        if (Math.min(vA[axis], vB[axis], vC[axis]) > max) {
+          if (!meshSlicesClip) continue;
+          isCutCap = true;
+        }
+        if (vA[axis] > max) vA[axis] = max;
+        if (vB[axis] > max) vB[axis] = max;
+        if (vC[axis] > max) vC[axis] = max;
+      }
+
       e1.subVectors(vB, vA);
       e2.subVectors(vC, vA);
-      normal.crossVectors(e1, e2).normalize();
+      faceNormal.crossVectors(e1, e2).normalize();
 
-      const keyDiff = Math.max(0, Math.abs(normal.dot(keyDir)));
-      const fillDiff = Math.max(0, Math.abs(normal.dot(fillDir)));
-      const rimDiff = Math.max(0, Math.abs(normal.dot(rimDir)));
-      const specPower = Math.max(4, (1 - roughness) * 48);
-      const spec = Math.pow(Math.max(0, Math.abs(normal.dot(halfVec))), specPower) * (0.35 + metalness * 0.45);
-      const lightIntensity = Math.min(1.35, 0.34 + keyDiff * 0.72 + fillDiff * 0.28 + rimDiff * 0.22);
+      if (normAttr) {
+        nA.fromBufferAttribute(normAttr, i0).applyMatrix3(normalMatrix).normalize();
+        nB.fromBufferAttribute(normAttr, i1).applyMatrix3(normalMatrix).normalize();
+        nC.fromBufferAttribute(normAttr, i2).applyMatrix3(normalMatrix).normalize();
+      } else {
+        nA.copy(faceNormal);
+        nB.copy(faceNormal);
+        nC.copy(faceNormal);
+      }
 
       const pA = vA.clone().applyMatrix4(viewProj);
       const pB = vB.clone().applyMatrix4(viewProj);
@@ -241,9 +374,7 @@ export async function renderThreeGroupToPng(
       const area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
       if (Math.abs(area) < 1e-4) continue;
 
-      const r = Math.min(255, Math.round((baseColor.r * lightIntensity + spec + emissive.r * 0.55) * 255));
-      const g = Math.min(255, Math.round((baseColor.g * lightIntensity + spec + emissive.g * 0.55) * 255));
-      const b = Math.min(255, Math.round((baseColor.b * lightIntensity + spec + emissive.b * 0.55) * 255));
+      const specPower = Math.max(6, (1 - roughness) * 64);
 
       for (let py = minY; py <= maxY; py++) {
         for (let px = minX; px <= maxX; px++) {
@@ -254,18 +385,52 @@ export async function renderThreeGroupToPng(
 
           const z = w0 * pA.z + w1 * pB.z + w2 * pC.z;
           const pIdx = py * width + px;
-          if (z < zBuffer[pIdx]) {
+          if (z >= zBuffer[pIdx]) continue;
+
+          interpNormal
+            .set(
+              w0 * nA.x + w1 * nB.x + w2 * nC.x,
+              w0 * nA.y + w1 * nB.y + w2 * nC.y,
+              w0 * nA.z + w1 * nB.z + w2 * nC.z,
+            )
+            .normalize();
+
+          const keyDiff = Math.max(0, interpNormal.dot(keyDir));
+          const fillDiff = Math.max(0, interpNormal.dot(fillDir));
+          const rimDiff = Math.max(0, interpNormal.dot(rimDir));
+          const bounce = 0.14 * (0.5 + 0.5 * interpNormal.y);
+          const hemi = 0.24 + bounce;
+          const spec =
+            Math.pow(Math.max(0, Math.abs(interpNormal.dot(halfVec))), specPower) *
+            (0.28 + metalness * 0.55);
+          const lightIntensity = Math.min(1.38, hemi + keyDiff * 0.72 + fillDiff * 0.30 + rimDiff * 0.24);
+
+          const sr = isCutCap ? 47 : Math.min(255, Math.round((baseColor.r * lightIntensity + spec + emissive.r * 0.55) * 255));
+          const sg = isCutCap ? 58 : Math.min(255, Math.round((baseColor.g * lightIntensity + spec + emissive.g * 0.55) * 255));
+          const sb = isCutCap ? 52 : Math.min(255, Math.round((baseColor.b * lightIntensity + spec + emissive.b * 0.55) * 255));
+
+          const cIdx = pIdx * 4;
+          if (!isTransparentPass) {
             zBuffer[pIdx] = z;
-            const cIdx = pIdx * 4;
-            pixels[cIdx] = r;
-            pixels[cIdx + 1] = g;
-            pixels[cIdx + 2] = b;
+            pixels[cIdx] = sr;
+            pixels[cIdx + 1] = sg;
+            pixels[cIdx + 2] = sb;
             pixels[cIdx + 3] = 255;
+          } else {
+            // Fresnel-boosted glass alpha blend over existing background/interior pixels
+            const fresnel = 1 - Math.abs(interpNormal.dot(viewDir));
+            const alpha = Math.min(0.88, opacity + fresnel * 0.24);
+            pixels[cIdx] = Math.round(sr * alpha + pixels[cIdx] * (1 - alpha));
+            pixels[cIdx + 1] = Math.round(sg * alpha + pixels[cIdx + 1] * (1 - alpha));
+            pixels[cIdx + 2] = Math.round(sb * alpha + pixels[cIdx + 2] * (1 - alpha));
           }
         }
       }
     }
-  });
+  };
+
+  for (const mesh of opaqueMeshes) rasterizeMesh(mesh, false);
+  for (const mesh of transparentMeshes) rasterizeMesh(mesh, true);
 
   const { default: sharp } = await import(/* webpackIgnore: true */ "sharp");
   return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();

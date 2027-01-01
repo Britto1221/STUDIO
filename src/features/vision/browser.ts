@@ -95,7 +95,7 @@ export async function visionRequest<T>(kind: "analyze" | "resolve" | "refine" | 
     signal,
   });
   const result = await response.json().catch(() => null) as VisionResponse<T> | null;
-  if (!result) throw new Error("Vision could not reach Gemini. You can still prepare references and write a prompt.");
+  if (!result) throw new Error("Vision could not reach Claude. You can still prepare references and write a prompt.");
   if (!result.ok) throw new Error(result.message);
   return result.data;
 }

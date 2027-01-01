@@ -1,14 +1,15 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import type { Part } from "@google/genai";
-import { aiConfig, isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured } from "@/lib/env";
 import { isAllowedSameOrigin } from "@/lib/security/origin";
 import { checkFileBytes } from "@/lib/security/file-signature";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { budgetClaudeCall } from "@/lib/gemini/chat-budget";
 import { claudeGenerateWithTools } from "@/lib/claude/tool-loop";
-import { DEFAULT_CLAUDE_CONFIG } from "@/lib/claude/registry";
+import { ClaudeProviderError } from "@/lib/claude/provider";
+import { resolveClaudeModel } from "@/lib/claude/registry";
+import { resolveEffectiveClaudeConfig } from "@/lib/claude/config";
 import { ArchitecturalDraft, chatToolDeclarations, executeArchitecturalTool, executeArchitecturalToolAsync, inspectToolModel, type ToolCallResult } from "@/lib/vision/tools";
 import { AiError, canonicalJson } from "@/lib/gemini/policy";
 import { Geometry, type SpecFact } from "@/lib/vision/schemas";
@@ -19,14 +20,22 @@ import { stageSummary } from "@/lib/vision/reference-stages";
 import { damagedText, decodeUtf8 } from "@/lib/chat/utf8";
 import { inspectReferenceCoverage } from "@/lib/vision/reference-coverage";
 import type { ArtifactRow } from "@/types/db";
-import { appendChatMessage, createConversation, getArtifact, getConversation, listArtifacts, saveChatArtifactReply, type ArtifactWrite } from "@/features/chat/store";
+import { appendChatMessage, createConversation, getActiveBranchMessages, getArtifact, getConversation, listArtifacts, saveChatArtifactReply, type ArtifactWrite } from "@/features/chat/store";
 import { loadConfirmedDesignFacts } from "@/features/projects/specs";
 import { ChatAttachment, ChatTurnRequest, type ChatTurnResponse, type ToolCallSummary } from "@/lib/chat/schema";
 import { runChatOrchestrator } from "@/lib/chat/orchestrator";
 import { modelHistoryRequest, reviewModelHistory } from "@/lib/chat/model-history";
 import { CHAT_AGENT_SYSTEM, REFERENCE_BUILD_SYSTEM } from "@/lib/chat/system-prompts";
+import { formatExecutionBriefForModel, parseStudioInput } from "@/lib/chat/execution-brief";
+import { selectExecutionStrategy } from "@/lib/chat/execution-strategy";
+import { createConversationBrief, updateConversationBrief } from "@/lib/context-engine/conversation-brief";
+import { loadConversationBriefAsync, saveConversationBriefAsync } from "@/lib/context-engine/conversation-brief-store";
+import { createArtifactRecord, openArtifactInConversation, recordArtifactPersisted } from "@/lib/artifacts/lifecycle";
+import type { ClaudeContentBlock, ClaudeStreamEvent } from "@/lib/claude/provider";
 
 export const maxDuration = 180;
+
+type ChatStreamEvent = ClaudeStreamEvent | { type: "accepted"; conversationId: string; userMessageId: string };
 
 function cleanTitleFromMessage(message: string): string {
   const firstLine = message.trim().split(/\r?\n/)[0] ?? "";
@@ -76,16 +85,86 @@ export async function POST(request: Request) {
   }
 
   const req = parsed.data;
+  if (!process.env.OPENROUTER_API_KEY?.trim()) {
+    return NextResponse.json({ error: "Studio AI is unavailable because the OpenRouter server key is not configured." }, { status: 503 });
+  }
+  if (request.headers.get("accept")?.includes("text/event-stream")) {
+    return streamTurnResponse(request, req);
+  }
+  return runChatTurn(request, req);
+}
+
+function streamTurnResponse(request: Request, req: ChatTurnRequest): Response {
+  const encoder = new TextEncoder();
+  return new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      let closed = false;
+      const send = (event: string, data: unknown) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          closed = true;
+        }
+      };
+      void runChatTurn(request, req, (event) => {
+        if (event.type === "accepted") send("accepted", { conversationId: event.conversationId, userMessageId: event.userMessageId });
+        else if (event.type === "text_delta") send("delta", { text: event.text });
+        else send("tool", { name: event.name });
+      }).then(async (response) => {
+        const body = await response.json().catch(() => ({ error: "Studio could not finish this response." }));
+        send(response.ok ? "done" : "error", body);
+      }).catch((error: unknown) => {
+        send("error", { error: error instanceof Error ? error.message : "Studio could not finish this response." });
+      }).finally(() => {
+        if (!closed) controller.close();
+      });
+    },
+    cancel() {
+      // The request signal is passed through to OpenRouter and cancels provider work.
+    },
+  }), {
+    headers: {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-cache, no-transform",
+      "x-accel-buffering": "no",
+    },
+  });
+}
+
+async function runChatTurn(
+  request: Request,
+  req: ChatTurnRequest,
+  onStreamEvent?: (event: ChatStreamEvent) => void,
+): Promise<NextResponse> {
+  const selectedConfig = resolveEffectiveClaudeConfig({
+    sessionOverride: req.modelId ? { modelId: req.modelId, effort: req.effort } : null,
+  });
+  if (req.modelId && !resolveClaudeModel(req.modelId)) {
+    return NextResponse.json({ error: "The selected OpenRouter model is unavailable. Choose a configured model and retry." }, { status: 409 });
+  }
+  const requestSpec = resolveClaudeModel(selectedConfig.modelId);
+  if (!requestSpec) return NextResponse.json({ error: "Studio has no available OpenRouter model configured." }, { status: 503 });
+  if (req.effort && !requestSpec.supportedEfforts.includes(req.effort)) {
+    return NextResponse.json({ error: `${requestSpec.displayName} does not support ${req.effort} reasoning.` }, { status: 400 });
+  }
+  if (req.attachments.length && !requestSpec.inputCapabilities.includes("image")) {
+    return NextResponse.json({ error: `${requestSpec.displayName} does not support image attachments. Choose an image-capable model or remove the images.` }, { status: 400 });
+  }
   if (damagedText(req.message)) return NextResponse.json({ error: "The message contains damaged text. Resend the original UTF-8 text." }, { status: 400 });
   let sourceMessageId: string | undefined;
-  const imageParts: Part[] = [];
+  const imageParts: ClaudeContentBlock[] = [];
   function addImage(attachment: ChatAttachment) {
     const match = attachment.dataUrl?.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
     if (attachment.kind !== "image" || !match || attachment.mime !== match[1]) return "Chat accepts PNG, JPEG or WebP image attachments. Use Vision for other files.";
     const bytes = Buffer.from(match[2], "base64");
     if (bytes.length > 250_000 || bytes.toString("base64") !== match[2] || !checkFileBytes(bytes, match[1], bytes.length).ok)
       return "An image is invalid or larger than 250 KB. Use Vision for larger files.";
-    imageParts.push({ text: `Reference image: ${attachment.name}\nZero-based source index: ${imageParts.length / 2}` }, { inlineData: { mimeType: match[1], data: match[2] } });
+    const mimeType = match[1] as "image/png" | "image/jpeg" | "image/webp";
+    imageParts.push(
+      { type: "text", text: `Reference image: ${attachment.name}\nZero-based source index: ${imageParts.length / 2}` },
+      { type: "image", source: { type: "base64", media_type: mimeType, data: match[2] } },
+    );
   }
   if (req.attachments.length > 4) return NextResponse.json({ error: "Attach up to four images." }, { status: 400 });
   for (const attachment of req.attachments) {
@@ -102,19 +181,26 @@ export async function POST(request: Request) {
   let conversationTitle = cleanTitleFromMessage(req.message);
   let projectId = req.projectId ?? null;
   let projectFacts: SpecFact[] = [];
-  const ai = aiConfig();
   if (sb && user) {
     try {
+      if (req.existingUserMessageId && !conversationId) return NextResponse.json({ error: "A saved message can only continue inside its conversation." }, { status: 400 });
       if (conversationId) {
         const conversation = await getConversation(sb, conversationId);
         if (!conversation) return NextResponse.json({ error: "This conversation is unavailable." }, { status: 404 });
+        if (req.existingUserMessageId) {
+          const activeMessages = await getActiveBranchMessages(sb, conversationId);
+          const leaf = activeMessages.at(-1);
+          if (!leaf || leaf.id !== req.existingUserMessageId || leaf.role !== "user" || leaf.content !== req.message) {
+            return NextResponse.json({ error: "The edited prompt is no longer the active conversation branch. Reload the conversation and try again." }, { status: 409 });
+          }
+        }
         if (req.projectId !== undefined && projectId !== conversation.project_id) {
           return NextResponse.json({ error: "This conversation belongs to a different project." }, { status: 409 });
         }
         projectId = conversation.project_id;
         conversationTitle = conversation.title;
       }
-      if (ai.enabled && projectId) projectFacts = await loadConfirmedDesignFacts(sb, projectId, user.id);
+      if (projectId) projectFacts = await loadConfirmedDesignFacts(sb, projectId, user.id);
     } catch {
       return NextResponse.json({ error: "Could not load the conversation or its project specifications. Please retry." }, { status: 503 });
     }
@@ -157,14 +243,21 @@ export async function POST(request: Request) {
       conversationTitle = created.title;
     }
     if (conversationId) {
-      const savedUserMessage = await appendChatMessage(sb, {
-        conversationId,
-        role: "user",
-        content: req.message,
-        attachments: req.attachments,
-      });
-      if (!savedUserMessage) return NextResponse.json({ error: "Could not save your message. Please try again." }, { status: 503 });
-      if (imageParts.length) sourceMessageId = savedUserMessage.id;
+      let userMessageId = req.existingUserMessageId;
+      if (req.existingUserMessageId) {
+        if (imageParts.length) sourceMessageId = req.existingUserMessageId;
+      } else {
+        const savedUserMessage = await appendChatMessage(sb, {
+          conversationId,
+          role: "user",
+          content: req.message,
+          attachments: req.attachments,
+        });
+        if (!savedUserMessage) return NextResponse.json({ error: "Could not save your message. Please try again." }, { status: 503 });
+        userMessageId = savedUserMessage.id;
+        if (imageParts.length) sourceMessageId = savedUserMessage.id;
+      }
+      if (userMessageId) onStreamEvent?.({ type: "accepted", conversationId, userMessageId });
     }
   } else if (!conversationId) {
     conversationId = `local-${Date.now().toString(36)}`;
@@ -215,9 +308,40 @@ export async function POST(request: Request) {
   const savedDefinitions = [...savedDefMap.values()].slice(0, 24);
 
   const historyRequest = modelHistoryRequest(req.message);
+  const parsedStudioInput = parseStudioInput(req.message);
+  const executionStrategy = selectExecutionStrategy({
+    parsed: parsedStudioInput,
+    hasActiveArtifact: Boolean(activeArtifact),
+  });
+  const effectiveMessage =
+    parsedStudioInput.kind === "execution_brief"
+      ? formatExecutionBriefForModel(parsedStudioInput.brief)
+      : req.message;
+  let conversationBrief = conversationId ? await loadConversationBriefAsync(sb, conversationId) : null;
+  if (conversationId) {
+    if (!conversationBrief) {
+      conversationBrief = createConversationBrief(conversationId, {
+        objective: parsedStudioInput.kind === "execution_brief" ? parsedStudioInput.brief.objective : req.message.slice(0, 140),
+        addConfirmedDecisions: parsedStudioInput.kind === "execution_brief" ? parsedStudioInput.brief.confirmed_constraints : [],
+        addUnresolvedRequirements: parsedStudioInput.kind === "execution_brief" ? parsedStudioInput.brief.unresolved_requirements : [],
+      });
+      await saveConversationBriefAsync(sb, user?.id ?? null, conversationBrief);
+    } else if (parsedStudioInput.kind === "execution_brief") {
+      const updated = updateConversationBrief(conversationBrief, {
+        objective: parsedStudioInput.brief.objective,
+        addConfirmedDecisions: parsedStudioInput.brief.confirmed_constraints,
+        addUnresolvedRequirements: parsedStudioInput.brief.unresolved_requirements,
+        meaningfulChange: true,
+      });
+      if (updated.updated) {
+        conversationBrief = updated.brief;
+        await saveConversationBriefAsync(sb, user?.id ?? null, conversationBrief);
+      }
+    }
+  }
   const revisionResult = historyRequest && sb ? await reviewModelHistory(historyRequest, activeArtifact, (id) => getArtifact(sb, id)) : undefined;
   const result = revisionResult ?? await runChatOrchestrator({
-    message: req.message,
+    message: effectiveMessage,
     attachments: req.attachments,
     activeGeometry,
     activeArtifactTitle,
@@ -229,14 +353,14 @@ export async function POST(request: Request) {
     toolPreference: req.toolPreference,
     signal: request.signal,
     history: req.history,
-    geminiSynthesis: ai.enabled && sb && conversationId ? async ({ message, knowledgeDigest, contextSummary, toolContext }) => {
+    claudeSynthesis: sb && conversationId ? async ({ message, knowledgeDigest, contextSummary, toolContext }) => {
       const usedTools: ToolCallSummary[] = [];
       const lookups = new Map<string, ReturnType<typeof executeArchitecturalTool>>();
       const observations = new Set<string>();
       const failedMutations = new Map<string, string>();
       let observedState = [toolContext.model, toolContext.plan, toolContext.spatialProgram, toolContext.pendingDefinitions];
       let progress = false, idleRounds = 0;
-      const turnTimeout = toolContext.referenceBuild ? Math.min(ai.layoutTimeoutMs, 165_000) : Math.min(ai.timeoutMs, 55_000);
+      const turnTimeout = toolContext.referenceBuild ? 165_000 : 55_000;
       const loopSignal = AbortSignal.any([request.signal, AbortSignal.timeout(turnTimeout)]);
       toolContext.facts ??= projectFacts;
       toolContext.signal = loopSignal;
@@ -255,12 +379,9 @@ export async function POST(request: Request) {
       let visualCheckpoints = 0;
       const explicitReview = /\b(?:critique|review|inspect|assess|improve|refine|fix|polish|check)\b/i.test(message) &&
         /\b(?:exterior|façade|facade|entrance|roof|architecture|composition|visual|interior|stairs?|staircase|circulation|materials?)\b/i.test(message);
-      const supportsMultimodalInput = (modelId: string) =>
-        /^(?:models\/)?gemini-/i.test(modelId) ||
-        (process.env.NODE_ENV === "test" && Boolean(process.env.VITEST || process.env.VITEST_WORKER_ID) && /^(?:gpt-6-luna$|gpt-6\.2-sol$)/i.test(modelId));
-      const visualReview = async (explicit = false): Promise<Part[]> => {
+      const visualReview = async (explicit = false): Promise<ClaudeContentBlock[]> => {
         const model = toolContext.model;
-        if (!model || activeSourceMonument || visualCheckpoints >= 2 || !supportsMultimodalInput(ai.model)) return [];
+        if (!model || activeSourceMonument || visualCheckpoints >= 2 || !resolveClaudeModel(selectedConfig.modelId)?.inputCapabilities.includes("image")) return [];
         if (!explicit && (model === reviewedModel || (activeGeometry && !explicitReview))) return [];
         const report = inspectToolModel(toolContext, model);
         if (!report.ok || (!explicit && report.spatial?.spaces.some(({ roomId, siteAreaId }) => !roomId && !siteAreaId))) return [];
@@ -282,8 +403,10 @@ export async function POST(request: Request) {
           const warning = typeof result.data.samplingNotice === "string" ? ` ${result.data.samplingNotice} Confirm omitted elements using geometry inspection.` : "";
           const coverage = inspectReferenceCoverage(toolContext.compiledPlan ?? toolContext.revisedSavedPlan ?? toolContext.savedPlan, model);
           const coverageParts = coverage ? [{ text: JSON.stringify({ referenceCoverage: coverage, note: "Source indices refer to the original attached images. Counts and attribution are structural checks. Compare the renders against those images for visual agreement." }) }] : [];
-          return [...coverageParts, ...result._images.flatMap(({ name, data, mimeType }) => [{ text: `Studio visual checkpoint ${visualCheckpoints}, model revision ${model.revision ?? 0}: ${name}.${warning}` },
-            { inlineData: { mimeType, data } }])];
+          return [...coverageParts.map(({ text }) => ({ type: "text" as const, text })), ...result._images.flatMap(({ name, data, mimeType }) => [
+            { type: "text" as const, text: `Studio visual checkpoint ${visualCheckpoints}, model revision ${model.revision ?? 0}: ${name}.${warning}` },
+            { type: "image" as const, source: { type: "base64" as const, media_type: mimeType as "image/png" | "image/jpeg" | "image/webp", data } },
+          ])];
         } catch {
           loopSignal.throwIfAborted();
           usedTools.push({ name: "visual_review_checkpoint", status: "error", summary: "The model was kept. Studio could not render these previews." });
@@ -301,15 +424,26 @@ export async function POST(request: Request) {
             image.id !== activeDraft?.imageReferences?.[i]?.id || Boolean(addImage(image))))
             throw new AiError("invalid_output", "The saved drawing attachments could not be verified. The last accepted draft was preserved.");
         }
+        const maxTurnsForStrategy =
+          toolContext.referenceBuild || parsedStudioInput.kind !== "execution_brief" || !parsedStudioInput.isComplete
+            ? 8
+            : executionStrategy.mode === "one_shot"
+              ? 2
+              : executionStrategy.mode === "targeted_patch"
+                ? 3
+                : 8;
         const generated = await claudeGenerateWithTools({
           system: toolContext.referenceBuild ? REFERENCE_BUILD_SYSTEM : CHAT_AGENT_SYSTEM,
-          initialContent: [{ type: "text", text: JSON.stringify({ history, message, activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary,
+          initialContent: [{ type: "text", text: JSON.stringify({ history, message,
+            conversationBrief: conversationBrief ? { version: conversationBrief.version, text: conversationBrief.rendered, wordCount: conversationBrief.wordCount } : undefined,
+            executionMode: executionStrategy.mode,
+            activeModel: activeSourceMonument ? "A saved source monument is active. Its geometry cannot be edited by these tools." : contextSummary,
             referenceKnowledge: toolContext.referenceBuild ? undefined : knowledgeDigest,
             drawing: toolContext.drawing && toolContext.plan ? { ...stageSummary(toolContext.drawing, toolContext.plan),
               readings: toolContext.drawing.readings, plates: toolContext.plan.levels.map(l => l.perimeter.map(e => e.at)) } : undefined,
             confirmedProjectFacts: (toolContext.facts ?? projectFacts).map(({ key, label, value, unit }) => ({ key, label, value, unit })),
-          }) }],
-          declarationsForTurn: () => chatToolDeclarations(toolContext, !activeSourceMonument), maxTurns: 8, maxTokens: 8192,
+          }) }, ...imageParts],
+          declarationsForTurn: () => chatToolDeclarations(toolContext, !activeSourceMonument), maxTurns: maxTurnsForStrategy, maxTokens: 8192,
           recoverStage: (reason) => {
             if (!toolContext.referenceBuild || toolContext.model || (toolContext.plan && !toolContext.drawing)) return;
             if (reason === "missing_call" && !toolContext.drawing) return;
@@ -323,16 +457,13 @@ export async function POST(request: Request) {
             progress = false;
             if (idleRounds >= 4) return "stalled";
           },
-          reviewParts: async () => {
-            const parts = await visualReview();
-            return parts
-              .filter((p): p is { text: string } => "text" in p && typeof p.text === "string")
-              .map((p) => ({ type: "text" as const, text: p.text }));
-          },
+          reviewParts: () => visualReview(explicitReview),
           signal: loopSignal,
+          onStreamEvent,
+          sessionConfig: { modelId: selectedConfig.modelId, effort: selectedConfig.effort },
           runProviderCall: (turn, send) => budgetClaudeCall(
             sb,
-            { modelId: DEFAULT_CLAUDE_CONFIG.modelId },
+            { modelId: selectedConfig.modelId },
             conversationId,
             send,
             `${conversationId}\n${turn}\n${req.message}\n${req.attachments.map((a) => `${a.name}:${a.sizeBytes ?? 0}`).join(",")}`,
@@ -412,6 +543,11 @@ export async function POST(request: Request) {
           : generated.stop === "turn_limit" ? "The AI reached the tool-turn limit." : "The AI reached the output limit. Resume the saved stage with one smaller operation.");
         return { replyText: generated.summary || "The model needs further development.", usedTools, interruption };
       } catch (error) {
+        if (error instanceof ClaudeProviderError) {
+          const code = error.code === "rate_limited" ? "rate_limited" : error.code === "timeout" ? "timeout" : "provider_error";
+          const interruption = new AiError(code, error.message);
+          return { replyText: interruption.message, usedTools, interruption };
+        }
         if (!(error instanceof AiError)) throw error;
         return { replyText: error.message, usedTools, interruption: error };
       }
@@ -469,6 +605,31 @@ export async function POST(request: Request) {
     }
 
     const savedArtifactId = artifact ? randomUUID() : null;
+    if (savedArtifactId && artifact) {
+      let lifecycle = createArtifactRecord({
+        artifactId: savedArtifactId,
+        conversationId,
+        title: artifact.title,
+        pathway: artifact.kind === "3d_model" ? "architectural_3d" : artifact.kind === "document" ? "document" : "other",
+      });
+      lifecycle = recordArtifactPersisted(lifecycle, 1);
+      if (executionStrategy.shouldOpenSeparately || artifact.kind === "3d_model") {
+        lifecycle = openArtifactInConversation(lifecycle, { cardId: `card-${savedArtifactId}` });
+      }
+      artifact = {
+        ...artifact,
+        payload: { ...artifact.payload, lifecycle },
+      };
+      if (conversationBrief) {
+        const updatedBrief = updateConversationBrief(conversationBrief, {
+          addCompletedWork: [`Saved artifact: ${artifact.title}`],
+        });
+        if (updatedBrief.updated) {
+          conversationBrief = updatedBrief.brief;
+          await saveConversationBriefAsync(sb, user?.id ?? null, conversationBrief);
+        }
+      }
+    }
     if (savedArtifactId && artifact?.kind === "3d_model") {
       blocks = blocks.map((block) => (block.type === "artifact_3d" && !block.previewOnly) || block.type === "artifact_monument"
         ? { ...block, artifactId: savedArtifactId } : block);
@@ -482,7 +643,7 @@ export async function POST(request: Request) {
     };
     const savedMsg = artifact && savedArtifactId
       ? await saveChatArtifactReply(sb, { ...reply, artifact: { ...artifact, id: savedArtifactId } })
-      : await appendChatMessage(sb, { ...reply, role: "assistant" });
+      : await appendChatMessage(sb, { ...reply, role: "assistant", modelName: selectedConfig.modelId, reasoningEffort: selectedConfig.effort === "xhigh" ? "high" : selectedConfig.effort });
     if (!savedMsg) {
       const error = artifact
         ? "Your message was saved, but the reply and its creation could not be saved. Please retry."

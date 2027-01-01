@@ -30,7 +30,7 @@ export type SemanticCritiqueReport = {
 
 /**
  * Sends actual rendered PNGs + ScenePlan + SceneManifest metadata to Claude
- * for semantic visual critique. Returns `executed: false` when no API key is configured.
+ * for semantic visual critique. Returns `executed: false` when no OpenRouter key is configured.
  */
 export async function critiqueRenderedSceneWithClaude(input: {
   prompt: string;
@@ -43,13 +43,13 @@ export async function critiqueRenderedSceneWithClaude(input: {
   apiKey?: string;
   fetcher?: typeof fetch;
 }): Promise<SemanticCritiqueReport> {
-  const key = (input.apiKey ?? process.env.ANTHROPIC_API_KEY ?? "").trim();
+  const key = (input.apiKey ?? process.env.OPENROUTER_API_KEY ?? "").trim();
   if (!key) {
     return {
       executed: false,
       provider: "unavailable",
       findings: [],
-      reason: "ANTHROPIC_API_KEY is not configured; semantic image critique unavailable.",
+      reason: "OPENROUTER_API_KEY is not configured; semantic image critique unavailable.",
     };
   }
 

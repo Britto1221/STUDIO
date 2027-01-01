@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Geometry } from "@/lib/vision/schemas";
+import { ClaudeModelId, ReasoningEffort } from "@/lib/claude/registry";
 
 export const ChatAttachment = z.object({
   id: z.string().min(1).max(80),
@@ -255,6 +256,9 @@ export type ChatMessageView = z.infer<typeof ChatMessageView>;
 
 export const ChatTurnRequest = z.object({
   conversationId: z.string().optional(),
+  existingUserMessageId: z.uuid().optional(),
+  modelId: ClaudeModelId.optional(),
+  effort: ReasoningEffort.optional(),
   projectId: z.uuid().nullable().optional(),
   message: z.string().trim().min(1).max(8000),
   attachments: z.array(ChatAttachment).max(6).default([]),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Geometry } from "@/lib/vision/schemas";
 
 export const SCENE_CATEGORIES = [
   "residential-architecture",
@@ -57,3 +58,34 @@ export const ScenePlan = z.object({
   qualityRequirements: z.array(z.string().trim().min(1).max(200)).max(16).default([]),
 });
 export type ScenePlan = z.infer<typeof ScenePlan>;
+
+/** Build a minimal architectural scene description for older saved 3D artifacts
+ * that contain validated geometry but predate persisted ScenePlan payloads. */
+export function scenePlanFromGeometry(geometry: Geometry, title = "Studio 3D model"): ScenePlan {
+  const points = [...geometry.floor, ...geometry.walls.flatMap((wall) => [wall.a, wall.b])];
+  const xs = points.map(([x]) => x);
+  const zs = points.map(([, z]) => z);
+  const width = Math.max(0.1, Number((Math.max(...xs) - Math.min(...xs)).toFixed(2)));
+  const depth = Math.max(0.1, Number((Math.max(...zs) - Math.min(...zs)).toFixed(2)));
+  const height = Math.max(0.1, Number(Math.max(...geometry.walls.map((wall) => wall.height), 3).toFixed(2)));
+  return ScenePlan.parse({
+    category: "residential-architecture",
+    title,
+    summary: "Scene description derived from the saved Studio geometry.",
+    environment: { lightingPreset: "daylight", groundPlane: true },
+    camera: { preferredView: "isometric", focalLengthMm: 35 },
+    objects: [{
+      id: "saved-geometry",
+      name: title,
+      category: "building",
+      modelingStrategy: "canonical-architecture",
+      dimensionsMetres: [width, height, depth],
+      position: [0, 0, 0],
+      material: "concrete",
+      subcomponents: [],
+      dependencies: [],
+      grounded: true,
+    }],
+    qualityRequirements: [],
+  });
+}

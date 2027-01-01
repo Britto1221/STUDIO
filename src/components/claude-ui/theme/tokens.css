@@ -1,0 +1,112 @@
+/*
+ * Independent visual reconstruction tokens for src/components/claude-ui/.
+ * Scoped under .claude-ui-root so existing Studio screens remain untouched.
+ * Layout geometry (768px measure, 45px lined header, 24px turn gap, 32px/16px
+ * container gutters, 20px assistant stack gap, 8px actions gap) independently
+ * mirrors the documented OpenClaudeDesktop next-4.16336.0 specification without
+ * copying any generated or proprietary upstream files.
+ */
+
+.claude-ui-root {
+  --c-bg-app: #faf9f5;
+  --c-bg-sidebar: #fafafa;
+  --c-bg-surface: #ffffff;
+  --c-bg-surface-elevated: #ffffff;
+  --c-bg-user-bubble: #f0eee6;
+  --c-bg-hover: rgba(20, 20, 19, 0.05);
+  --c-bg-active: rgba(20, 20, 19, 0.08);
+  --c-border: rgba(31, 30, 29, 0.12);
+  --c-border-strong: rgba(31, 30, 29, 0.22);
+  --c-text: #141413;
+  --c-text-secondary: #5c5b57;
+  --c-text-muted: rgba(0, 0, 0, 0.6);
+  --c-text-placeholder: rgba(0, 0, 0, 0.54);
+  --c-accent: #d97757;
+  --c-accent-hover: #c6613f;
+  --c-accent-ink: #ffffff;
+  --c-radius-sm: 6px;
+  --c-radius-md: 10px;
+  --c-radius-lg: 16px;
+  --c-radius-composer: 20px;
+  --c-shadow-composer: 0 2px 12px rgba(20, 20, 19, 0.06), 0 0 0 1px var(--c-border);
+  --c-shadow-popover: 0 12px 32px rgba(20, 20, 19, 0.14), 0 0 0 1px var(--c-border);
+  --c-shadow-panel: -1px 0 0 var(--c-border);
+  --c-sidebar-w: 260px;
+  --c-sidebar-collapsed-w: 52px;
+  --c-header-h: 45px;
+  --c-chat-max-w: 768px;
+  --c-composer-max-w: 768px;
+  --c-chat-gutter: 32px;
+  --c-turn-gap: 24px;
+  --c-assistant-gap: 20px;
+  --c-actions-gap: 8px;
+  --c-transcript-pt: 12px;
+  --c-transcript-pb: 72px;
+  --c-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark .claude-ui-root {
+  --c-bg-app: #141413;
+  --c-bg-sidebar: #1f1f1f;
+  --c-bg-surface: #262624;
+  --c-bg-surface-elevated: #2e2e2b;
+  --c-bg-user-bubble: #262624;
+  --c-bg-hover: rgba(255, 255, 255, 0.06);
+  --c-bg-active: #2d2d2a;
+  --c-border: rgba(255, 255, 255, 0.08);
+  --c-border-strong: rgba(255, 255, 255, 0.16);
+  --c-text: #f5f4ef;
+  --c-text-secondary: #c2c0b6;
+  --c-text-muted: rgba(255, 255, 255, 0.57);
+  --c-text-placeholder: rgba(255, 255, 255, 0.45);
+  --c-accent: #d97757;
+  --c-accent-hover: #e08667;
+  --c-accent-ink: #ffffff;
+  --c-shadow-composer: 0 2px 12px rgba(0, 0, 0, 0.32), 0 0 0 1px var(--c-border);
+  --c-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--c-border-strong);
+}
+
+.c-chat-column {
+  width: 100%;
+  max-width: calc(var(--c-chat-max-w) + (var(--c-chat-gutter) * 2));
+  margin-inline: auto;
+  padding-inline: var(--c-chat-gutter);
+}
+
+@container (max-width: 560px) {
+  .c-chat-column {
+    --c-chat-gutter: 16px;
+  }
+}
+
+.c-composer-zone {
+  container-type: inline-size;
+  width: 100%;
+  max-width: calc(var(--c-composer-max-w) + (var(--c-chat-gutter) * 2));
+  margin-inline: auto;
+  padding-inline: var(--c-chat-gutter);
+}
+
+@container (max-width: 560px) {
+  .c-composer-zone {
+    --c-chat-gutter: 16px;
+  }
+}
+
+@keyframes c-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.c-progress-text {
+  background: linear-gradient(90deg, var(--c-text-muted) 25%, var(--c-text) 50%, var(--c-text-muted) 75%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: c-shimmer 2.2s linear infinite;
+}

@@ -18,17 +18,21 @@ export function Badge({ tone = "neutral", className, ...props }: React.Component
 }
 
 /** Page title row. Titles are sized for working screens, not landing pages. */
-export function PageHeader({ title, description, actions, className }: {
+export function PageHeader({ eyebrow, title, description, actions, className }: {
+  eyebrow?: React.ReactNode;
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-6", className)}>
+    <div className={cn("mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-line/70 pb-5", className)}>
       <div className="min-w-0">
-        <h1 className="font-display text-[26px] leading-tight md:text-[28px] tracking-[-0.01em] text-ink">{title}</h1>
-        {description ? <p className="mt-1 max-w-[65ch] text-sm text-ink-muted">{description}</p> : null}
+        {eyebrow ? (
+          <p className="mb-1 text-xs font-medium text-ink-muted">{eyebrow}</p>
+        ) : null}
+        <h1 className="font-display text-balance text-[26px] leading-tight md:text-[30px] text-ink">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-[65ch] text-pretty text-sm text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -36,13 +40,16 @@ export function PageHeader({ title, description, actions, className }: {
 }
 
 export function Panel({ className, ...props }: React.ComponentProps<"section">) {
-  return <section className={cn("rounded-xl border border-line bg-raised", className)} {...props} />;
+  return <section className={cn("rounded-xl border border-line bg-raised shadow-[var(--shadow-card)]", className)} {...props} />;
 }
 
-export function PanelHeader({ title, action, className }: { title: React.ReactNode; action?: React.ReactNode; className?: string }) {
+export function PanelHeader({ title, description, action, className }: { title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-center justify-between gap-3 border-b border-line px-4 py-3", className)}>
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+    <div className={cn("flex items-center justify-between gap-3 border-b border-line/80 px-5 py-3.5", className)}>
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-ink">{title}</h2>
+        {description ? <p className="mt-0.5 text-xs text-ink-muted">{description}</p> : null}
+      </div>
       {action}
     </div>
   );
@@ -56,10 +63,10 @@ export function EmptyState({ icon, title, body, action, className }: {
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-start gap-2 px-4 py-8", className)}>
+    <div className={cn("flex flex-col items-start gap-2 px-5 py-8", className)}>
       {icon ? <div className="text-ink-faint [&_svg]:size-5">{icon}</div> : null}
       <p className="text-sm font-medium text-ink">{title}</p>
-      {body ? <p className="max-w-[52ch] text-sm text-ink-muted">{body}</p> : null}
+      {body ? <p className="max-w-[52ch] text-pretty text-sm text-ink-muted">{body}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
@@ -76,7 +83,7 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-md bg-surface", className)} />;
+  return <div aria-hidden className={cn("rounded-md bg-surface", className)} />;
 }
 
 /** Inline notice for limitations, AI disclosures and errors. */
@@ -102,5 +109,5 @@ export function Notice({ tone = "neutral", title, children, className }: {
 
 /** Linked cards answer the pointer: a 2px lift on hover, a slight press on tap. */
 export const cardLift = "transition-[transform,border-color,box-shadow] duration-200 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_6px_20px_-12px_rgb(0_0_0/0.25)] active:translate-y-0 active:scale-[0.99]";
-/** Small capitals for the labelled cells of a drawing title block. */
-export const titleBlockLabel = "text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-faint";
+/** Sentence-case label for the cells of a drawing title block. */
+export const titleBlockLabel = "text-xs font-medium text-ink-faint";

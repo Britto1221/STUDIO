@@ -1,9 +1,8 @@
 import "server-only";
 import { createHmac, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Part } from "@google/genai";
 import { z } from "zod";
-import { aiConfig, isSupabaseConfigured, type AiConfig } from "@/lib/env";
+import { isSupabaseConfigured, type AiConfig } from "@/lib/env";
 import { isAllowedSameOrigin } from "@/lib/security/origin";
 import { sniffMime } from "@/lib/security/file-signature";
 import { rpcWithTransientRetry } from "@/lib/supabase/rpc";
@@ -25,9 +24,9 @@ import { Analysis, AnalysisProviderSchema, CompiledPrompt, Depth, DesignSpec, El
 import { describeModel, INTERPRETER_SYSTEM, OperationPlan, sanitisePlan } from "@/lib/model/operations";
 import { AI_ERROR_CODES, AiError, canonicalJson, HTTP_STATUS, requestHash, sha256, type AiKind } from "./policy";
 import { ANALYZE_SYSTEM, FLOOR_PLAN_SYSTEM, REFINE_SYSTEM, RESOLVE_SYSTEM, VERIFY_SYSTEM } from "./prompts";
-import { ProviderAttemptError, ProviderOutputError } from "./provider";
+import { ProviderAttemptError } from "@/lib/vision/provider-errors";
 import { analyzeDrawingWithClaude } from "@/lib/claude/vision-analysis";
-import { estimateGeminiCostUsd } from "./pricing";
+import { ClaudeJsonOutputError } from "@/lib/claude/adapter";
 import { readJointly } from "./joint";
 import { elementsFromLayout } from "@/lib/vision/layout-elements";
 import type { PlanLayout } from "@/lib/vision/layout-schema";
@@ -37,11 +36,10 @@ import { elementsFromRecognition, RECOGNITION_BUDGET, recogniseDrawing, sourceFr
 import { inspectModel } from "@/lib/architecture/inspect";
 import { deriveKnowledgeContext } from "@/lib/vision/pipeline";
 import { estimateVisionCost, visionAnalysisConfig, type VisionAnalysisConfig } from "@/lib/vision/analysis-provider";
-import { generateOpenAiAnalysis } from "@/lib/vision/openai-analysis";
 
 type DbClient = Awaited<ReturnType<typeof supabaseServer>>;
 type Config = Extract<AiConfig, { enabled: true }> & {
-  provider?: "openai" | "gemini";
+  provider?: "openrouter";
   pricing?: VisionAnalysisConfig["pricing"];
 };
 type LabeledImage = { name: string; image: AnalysisImage };
@@ -135,9 +133,7 @@ async function finishRequest(
     p_tokens_in: options.tokensIn ?? null,
     p_tokens_out: options.tokensOut ?? null,
     p_thinking_tokens: options.thinkingTokens ?? null,
-    p_cost_usd: options.pricing
-      ? estimateVisionCost(options.pricing, options)
-      : estimateGeminiCostUsd(model, { tokensIn: options.tokensIn ?? null, tokensOut: options.tokensOut ?? null, thinkingTokens: options.thinkingTokens ?? null }),
+    p_cost_usd: options.pricing ? estimateVisionCost(options.pricing, options) : null,
   };
   const completed = await rpcWithTransientRetry((retrying) => sb.rpc("finish_vision_request", retrying ? { ...finishArgs, p_idempotent: true } : finishArgs));
   if (completed.error || completed.data !== true) throw dbError();
@@ -146,10 +142,6 @@ async function finishRequest(
 type Claim = Extract<z.infer<typeof reservation>, { action: "call" | "cached" }>;
 type AnalysisData = z.infer<typeof Analysis>;
 const PASS_MAX_OUTPUT_TOKENS = 8_000;
-// A single plan needs traced elements and evidence, not a separate conceptual construction plan.
-const FloorPlanPromptSchema = AnalysisProviderSchema.omit({
-  construction: true, intent: true, planRegistrations: true, nonArchitecturalMarks: true,
-});
 /** A dense plan's walls, labels and stairs, plus the thinking a stronger model spends before answering. */
 const LAYOUT_MAX_OUTPUT_TOKENS = 32_000;
 
@@ -172,8 +164,8 @@ async function reserve(sb: DbClient, config: Config, sessionId: string, kind: Ai
   if (claim.action !== "call" && claim.action !== "cached") {
     const messages: Partial<Record<typeof claim.action, string>> = {
       rate_limited: "This AI request is already running. Give it a moment before retrying.",
-      ai_disabled: "Enable AI in Settings to use Gemini.",
-      consent_required: "Review and accept Gemini data use before sending images.",
+      ai_disabled: "Enable AI in Settings to use Studio Vision.",
+      consent_required: "Review and accept AI data use before sending images through OpenRouter.",
       unauthenticated: "Sign in to use Studio Vision.",
     };
     throw new AiError(claim.action, messages[claim.action] ?? badRequest().message, claim.retryAfter);
@@ -208,15 +200,13 @@ function passModelCall(args: {
       return valid.data;
     }
     const signal = AbortSignal.any([args.requestSignal, AbortSignal.timeout(timeoutMs)]);
-    const parts: Part[] = [{ text: prompt }, ...images.flatMap((image) => [
-      { text: image.label }, { inlineData: { mimeType: "image/jpeg", data: image.bytes.toString("base64") } },
-    ])];
     try {
       const claudeRes = await analyzeDrawingWithClaude({
         system,
         promptText: prompt,
         images: images.map((image) => ({ mimeType: "image/jpeg" as const, data: image.bytes.toString("base64") })),
         schema,
+        maxTokens: limits?.maxOutputTokens ?? PASS_MAX_OUTPUT_TOKENS,
         signal,
       });
       await finishRequest(sb, claim.requestId, token, claudeRes.config.modelId, {
@@ -224,11 +214,12 @@ function passModelCall(args: {
         tokensIn: claudeRes.usage.inputTokens,
         tokensOut: claudeRes.usage.outputTokens,
         thinkingTokens: 0,
+        pricing: config.pricing,
       });
       return claudeRes.data;
     } catch (failure) {
       await finishRequest(sb, claim.requestId, token, config.model, { error: failure instanceof AiError ? failure.code : "invalid_output",
-        ...(failure instanceof ProviderOutputError ? failure.usage : {}) });
+        ...(failure instanceof ClaudeJsonOutputError ? failure.usage : {}), pricing: config.pricing });
       throw failure;
     }
   };
@@ -415,9 +406,9 @@ async function execute<TModel, TResult>(args: {
 }): Promise<VisionResponse<TResult>> {
   const { sb, userId, config, sessionId, kind, input, schema, result } = args;
   const images = input.images ?? [];
-  const focusedFloorPlan = config.provider === "openai" && input.profile === "floor-plan";
+  const focusedFloorPlan = input.profile === "floor-plan";
   const system = focusedFloorPlan ? FLOOR_PLAN_SYSTEM : args.system;
-  const timeoutMs = config.provider === "openai" ? config.timeoutMs : Math.min(config.timeoutMs, 50_000);
+  const timeoutMs = config.timeoutMs;
   const signal = AbortSignal.any([args.requestSignal, AbortSignal.timeout(timeoutMs)]);
   const signatureInput = requestHash(kind, config.model, {
     system,
@@ -427,9 +418,6 @@ async function execute<TModel, TResult>(args: {
   }, images.map(({ image }) => checkedImage(image)));
   const hash = seal(config.apiKey, "request", `${userId}\n${signatureInput}`);
   const responseSeal = (data: unknown) => seal(config.apiKey, "result", `${userId}\n${hash}\n${canonicalJson(data)}`);
-  const parts: Part[] = [{ text: JSON.stringify(input.text) }, ...images.flatMap(({ name, image }) => [
-    { text: name }, { inlineData: { mimeType: image.mime, data: image.data } },
-  ])];
   const started = Date.now();
   const passes: Passes | null = config.recognition === "single" ? null : {
     pass: passModelCall({ sb, userId, sessionId, config, requestSignal: args.requestSignal }),
@@ -458,10 +446,11 @@ async function execute<TModel, TResult>(args: {
     let valid: z.ZodSafeParseSuccess<TResult>;
     try {
       const claudeRes = await analyzeDrawingWithClaude({
-        system: config.provider === "openai" ? system : args.system,
+        system,
         promptText: JSON.stringify(input.text),
         images: images.map(({ image }) => ({ mimeType: image.mime, data: image.data })),
         schema,
+        maxTokens: args.maxOutputTokens,
         signal,
       });
       generated = {
@@ -478,7 +467,7 @@ async function execute<TModel, TResult>(args: {
       const code = failure instanceof AiError ? failure.code : "invalid_output";
       await finishRequest(sb, claim.requestId, token, config.model, { error: code, pricing: config.pricing,
         ...(generated ? { tokensIn: generated.tokensIn, tokensOut: generated.tokensOut, thinkingTokens: generated.thinkingTokens }
-          : failure instanceof ProviderOutputError ? failure.usage : {}) });
+          : failure instanceof ClaudeJsonOutputError ? failure.usage : {}) });
       if (attempt === 0 && failure instanceof ProviderAttemptError && failure.retryable && !signal.aborted) {
         await delay(1500, undefined, { signal }).catch(() => {});
         continue;
@@ -506,11 +495,8 @@ function visionRoute<TRequest extends { sessionId: string }, TModel, TResult>(co
       if (!user) throw new AiError("unauthenticated", "Sign in to use Studio Vision.");
       const parsed = config.request.safeParse(await readBoundedJson(request));
       if (!parsed.success) throw badRequest();
-      const ai = config.kind === "analyze" ? visionAnalysisConfig() : aiConfig();
+      const ai = visionAnalysisConfig();
       if (!ai.enabled) throw new AiError("ai_disabled", "Drawing analysis is unavailable. You can continue manually.");
-      if ("provider" in ai && ai.provider === "openai" && !(parsed.data as { openAiConsent?: boolean }).openAiConsent) {
-        throw new AiError("consent_required", "Confirm that this request and its drawings may be sent to OpenAI.");
-      }
       const sb = await supabaseServer();
       const context = await loadContext(sb, user.id, parsed.data.sessionId);
       const response = await execute({

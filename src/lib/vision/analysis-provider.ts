@@ -1,34 +1,54 @@
 import "server-only";
 
-import { aiConfig, type AiConfig } from "@/lib/env";
+import type { AiConfig } from "@/lib/env";
+import { CLAUDE_MODEL_REGISTRY, DEFAULT_CLAUDE_CONFIG, resolveClaudeModel } from "@/lib/claude/registry";
 
 type Pricing = { inputPerMillion: number; outputPerMillion: number };
 
 export type VisionAnalysisConfig = AiConfig & {
-  provider: "openai" | "gemini";
+  provider: "openrouter";
   pricing?: Pricing;
 };
 
-/** Drawing analysis defaults to OpenAI. Legacy Gemini use must be selected explicitly. */
+/** Vision uses the same server-side OpenRouter key and model registry as native chat. */
 export function visionAnalysisConfig(): VisionAnalysisConfig {
-  const provider = process.env.STUDIO_VISION_PROVIDER || "openai";
-  if (provider === "gemini") return { ...aiConfig(), provider };
+  const modelId = DEFAULT_CLAUDE_CONFIG.modelId;
+  const model = resolveClaudeModel(modelId);
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  const requestedRecognition = process.env.AI_RECOGNITION;
+  const recognition = requestedRecognition === "layout" || requestedRecognition === "multipass" || requestedRecognition === "single"
+    ? requestedRecognition : "single";
+  const requestedTimeout = Number(process.env.AI_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(requestedTimeout) && requestedTimeout >= 20_000
+    ? Math.min(requestedTimeout, 240_000) : 45_000;
+  const requestedLayoutTimeout = Number(process.env.AI_LAYOUT_TIMEOUT_MS);
+  const layoutTimeoutMs = Number.isFinite(requestedLayoutTimeout) && requestedLayoutTimeout >= 20_000
+    ? Math.min(requestedLayoutTimeout, 240_000) : 180_000;
   const disabled = (reason: string): VisionAnalysisConfig => ({
-    enabled: false, reason, provider: "openai", timeoutMs: 0, recognition: "single",
+    enabled: false,
+    reason,
+    provider: "openrouter",
+    timeoutMs: 0,
+    recognition,
   });
-  if (provider !== "openai") return disabled("Unsupported drawing analysis provider.");
+
   if (process.env.STUDIO_SYNTHETIC_E2E === "1") return disabled("Live AI is disabled in synthetic tests.");
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  const model = process.env.OPENAI_VISION_MODEL?.trim();
-  const input = Number(process.env.OPENAI_VISION_INPUT_USD_PER_MILLION);
-  const output = Number(process.env.OPENAI_VISION_OUTPUT_USD_PER_MILLION);
-  if (!apiKey || !model || !Number.isFinite(input) || input <= 0 || !Number.isFinite(output) || output <= 0) {
-    return disabled("Configure the OpenAI vision model, key and token prices on the server.");
-  }
+  if (!apiKey) return disabled("Configure OPENROUTER_API_KEY on the server to use Studio Vision.");
+  if (!model) return disabled("The configured OpenRouter model is unavailable in Studio's model registry.");
+
   return {
-    enabled: true, provider: "openai", apiKey, model, layoutModel: model,
-    timeoutMs: 120_000, layoutTimeoutMs: 120_000, recognition: "single",
-    pricing: { inputPerMillion: input, outputPerMillion: output },
+    enabled: true,
+    provider: "openrouter",
+    apiKey,
+    model: model.apiModelId,
+    layoutModel: model.apiModelId,
+    layoutTimeoutMs,
+    timeoutMs,
+    recognition,
+    pricing: {
+      inputPerMillion: CLAUDE_MODEL_REGISTRY[modelId].pricingUsdPerMillion.input,
+      outputPerMillion: CLAUDE_MODEL_REGISTRY[modelId].pricingUsdPerMillion.output,
+    },
   };
 }
 

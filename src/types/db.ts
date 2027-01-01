@@ -9,6 +9,7 @@ export type Profile = {
   units: "metric" | "imperial";
   ai_enabled: boolean;
   ai_consent_at: string | null;
+  memory_enabled: boolean;
   dashboard: { hidden?: string[] };
   storage_bytes: number;
   created_at: string;
@@ -206,16 +207,25 @@ export type ConversationRow = {
   title: string;
   summary: string | null;
   model_id: string | null;
+  active_leaf_message_id?: string | null;
   archived: boolean;
   created_at: string;
   updated_at: string;
 };
 
 export type ChatMessageRole = "user" | "assistant" | "system";
+export type ChatMessageStatus = "pending" | "streaming" | "completed" | "cancelled" | "error";
 export type ChatMessageRow = {
   id: string;
   user_id: string;
   conversation_id: string;
+  parent_message_id?: string | null;
+  branch_id?: string | null;
+  is_active_branch?: boolean;
+  model_name?: string | null;
+  reasoning_effort?: "low" | "medium" | "high" | null;
+  token_usage?: Record<string, unknown> | null;
+  status?: ChatMessageStatus;
   role: ChatMessageRole;
   content: string;
   attachments: unknown[];

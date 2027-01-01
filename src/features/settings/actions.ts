@@ -48,6 +48,16 @@ export async function setAiEnabled(enabled: boolean): Promise<ActionResult> {
   return { ok: true };
 }
 
+export async function setMemoryEnabled(enabled: boolean): Promise<ActionResult> {
+  const parsed = z.boolean().safeParse(enabled);
+  if (!parsed.success) return fail("Invalid request.");
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("profiles").update({ memory_enabled: parsed.data }).eq("id", user.id);
+  if (error) return fail("Could not change conversational memory. Try again.");
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
 const passwordSchema = z
   .object({ password: z.string().min(10, "Use at least 10 characters.").max(200), confirm: z.string() })
   .refine((v) => v.password === v.confirm, { message: "The two passwords do not match.", path: ["confirm"] });

@@ -13,8 +13,6 @@ export async function proxy(request: NextRequest) {
   const privatePage =
     path === "/app" ||
     path.startsWith("/app/") ||
-    path === "/c" ||
-    path.startsWith("/c/") ||
     path.startsWith("/embed/");
   const loginRedirect = () => {
     const to = request.nextUrl.clone();

@@ -1,11 +1,21 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rpcWithTransientRetry } from "@/lib/supabase/rpc";
-import type { ArtifactKind, ArtifactRow, ChatMessageRow, ChatMessageRole, ConversationRow } from "@/types/db";
+import type {
+  ArtifactKind,
+  ArtifactRow,
+  ChatMessageRow,
+  ChatMessageRole,
+  ChatMessageStatus,
+  ConversationRow,
+} from "@/types/db";
 import { extractLogicalArtifactId } from "./revisions";
 
-const CONVERSATION_COLS = "id, user_id, project_id, title, summary, model_id, archived, created_at, updated_at";
-const MESSAGE_COLS = "id, user_id, conversation_id, role, content, attachments, blocks, tool_calls, error_code, created_at";
+const CONVERSATION_COLS =
+  "id, user_id, project_id, title, summary, model_id, active_leaf_message_id, archived, created_at, updated_at";
+const MESSAGE_COLS =
+  "id, user_id, conversation_id, parent_message_id, branch_id, is_active_branch, model_name, reasoning_effort, token_usage, status, role, content, attachments, blocks, tool_calls, error_code, created_at";
 const ARTIFACT_COLS =
   "id, user_id, conversation_id, message_id, project_id, kind, title, summary, version, parent_id, payload, thumbnail_url, camera_state, created_at, updated_at";
 
@@ -14,6 +24,17 @@ export async function listConversations(supabase: SupabaseClient, limit = 30): P
     .from("conversations")
     .select(CONVERSATION_COLS)
     .eq("archived", false)
+    .order("updated_at", { ascending: false })
+    .limit(limit);
+  if (error || !data) return [];
+  return data as ConversationRow[];
+}
+
+export async function listArchivedConversations(supabase: SupabaseClient, limit = 30): Promise<ConversationRow[]> {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(CONVERSATION_COLS)
+    .eq("archived", true)
     .order("updated_at", { ascending: false })
     .limit(limit);
   if (error || !data) return [];
@@ -92,16 +113,48 @@ export async function appendChatMessage(
     conversationId: string;
     role: ChatMessageRole;
     content: string;
+    parentMessageId?: string | null;
+    branchId?: string | null;
+    isActiveBranch?: boolean;
+    modelName?: string | null;
+    reasoningEffort?: "low" | "medium" | "high" | null;
+    tokenUsage?: Record<string, unknown> | null;
+    status?: ChatMessageStatus;
     attachments?: unknown[];
     blocks?: unknown[];
     toolCalls?: unknown[];
     errorCode?: string | null;
   },
 ): Promise<ChatMessageRow | null> {
+  let resolvedParentId = input.parentMessageId;
+  if (resolvedParentId === undefined) {
+    const convo = await getConversation(supabase, input.conversationId).catch(() => null);
+    resolvedParentId = convo?.active_leaf_message_id ?? null;
+    if (!resolvedParentId) {
+      const { data: latest } = await supabase
+        .from("chat_messages")
+        .select("id")
+        .eq("conversation_id", input.conversationId)
+        .eq("is_active_branch", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      resolvedParentId = (latest?.id as string | undefined) ?? null;
+    }
+  }
+
+  const isActiveBranch = input.isActiveBranch ?? true;
   const { data, error } = await supabase
     .from("chat_messages")
     .insert({
       conversation_id: input.conversationId,
+      parent_message_id: resolvedParentId,
+      branch_id: input.branchId ?? null,
+      is_active_branch: isActiveBranch,
+      model_name: input.modelName ?? null,
+      reasoning_effort: input.reasoningEffort ?? null,
+      token_usage: input.tokenUsage ?? null,
+      status: input.status ?? "completed",
       role: input.role,
       content: input.content.slice(0, 40000),
       attachments: input.attachments ?? [],
@@ -112,7 +165,177 @@ export async function appendChatMessage(
     .select(MESSAGE_COLS)
     .single();
   if (error || !data) return null;
-  return data as ChatMessageRow;
+
+  const row = data as ChatMessageRow;
+  if (isActiveBranch) {
+    await supabase
+      .from("conversations")
+      .update({ active_leaf_message_id: row.id })
+      .eq("id", input.conversationId);
+  }
+  return row;
+}
+
+export async function listConversationMessagesPage(
+  supabase: SupabaseClient,
+  conversationId: string,
+  options: { limit?: number; beforeCreatedAt?: string; activeBranchOnly?: boolean } = {},
+): Promise<{ messages: ChatMessageRow[]; hasMore: boolean }> {
+  const limit = Math.max(1, Math.min(200, options.limit ?? 50));
+  let query = supabase
+    .from("chat_messages")
+    .select(MESSAGE_COLS)
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false });
+
+  if (options.activeBranchOnly) {
+    query = query.eq("is_active_branch", true);
+  }
+  if (options.beforeCreatedAt) {
+    query = query.lt("created_at", options.beforeCreatedAt);
+  }
+
+  const { data, error } = await query.limit(limit + 1);
+  if (error || !data) return { messages: [], hasMore: false };
+  const rows = data as ChatMessageRow[];
+  const hasMore = rows.length > limit;
+  const page = (hasMore ? rows.slice(0, limit) : rows).reverse();
+  return { messages: page, hasMore };
+}
+
+export async function getActiveBranchMessages(
+  supabase: SupabaseClient,
+  conversationId: string,
+): Promise<ChatMessageRow[]> {
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .select(MESSAGE_COLS)
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+  if (error || !data || data.length === 0) return [];
+  const all = data as ChatMessageRow[];
+
+  const convo = await getConversation(supabase, conversationId).catch(() => null);
+  const byId = new Map(all.map((m) => [m.id, m]));
+  const leafId =
+    convo?.active_leaf_message_id && byId.has(convo.active_leaf_message_id)
+      ? convo.active_leaf_message_id
+      : [...all].reverse().find((m) => m.is_active_branch !== false)?.id;
+
+  if (!leafId) return all;
+
+  // Walk parent_message_id chain when tree links are present; include legacy unlinked roots in order.
+  const chain: ChatMessageRow[] = [];
+  const visited = new Set<string>();
+  let cursor: ChatMessageRow | undefined = byId.get(leafId);
+  while (cursor && !visited.has(cursor.id)) {
+    visited.add(cursor.id);
+    chain.push(cursor);
+    cursor = cursor.parent_message_id ? byId.get(cursor.parent_message_id) : undefined;
+  }
+  chain.reverse();
+
+  // If legacy rows had null parent_message_id across multiple messages, fall back to active rows sorted by created_at.
+  if (chain.length === 1 && all.filter((m) => m.is_active_branch !== false).length > 1) {
+    return all.filter((m) => m.is_active_branch !== false);
+  }
+  return chain;
+}
+
+export async function switchConversationBranch(
+  supabase: SupabaseClient,
+  conversationId: string,
+  targetMessageId: string,
+): Promise<ChatMessageRow[]> {
+  const { data: leafId, error: rpcErr } = await rpcWithTransientRetry(() =>
+    supabase.rpc("switch_conversation_branch", {
+      p_conversation_id: conversationId,
+      p_target_message_id: targetMessageId,
+    }),
+  );
+
+  if (!rpcErr && leafId) {
+    return getActiveBranchMessages(supabase, conversationId);
+  }
+  return [];
+}
+
+export async function editMessageAndBranch(
+  supabase: SupabaseClient,
+  input: {
+    conversationId: string;
+    originalMessageId: string;
+    newContent: string;
+    modelName?: string | null;
+    reasoningEffort?: "low" | "medium" | "high" | null;
+  },
+): Promise<ChatMessageRow | null> {
+  const { data: orig } = await supabase
+    .from("chat_messages")
+    .select(MESSAGE_COLS)
+    .eq("id", input.originalMessageId)
+    .eq("conversation_id", input.conversationId)
+    .maybeSingle();
+  if (!orig) return null;
+  const original = orig as ChatMessageRow;
+  if (original.role !== "user") return null;
+
+  const branchId = randomUUID();
+  const created = await appendChatMessage(supabase, {
+    conversationId: input.conversationId,
+    role: original.role,
+    content: input.newContent,
+    parentMessageId: original.parent_message_id ?? null,
+    branchId,
+    isActiveBranch: true,
+    modelName: input.modelName ?? original.model_name ?? null,
+    reasoningEffort: input.reasoningEffort ?? original.reasoning_effort ?? null,
+    attachments: original.attachments,
+  });
+  if (!created) return null;
+
+  await switchConversationBranch(supabase, input.conversationId, created.id);
+  return created;
+}
+
+export async function regenerateFromMessage(
+  supabase: SupabaseClient,
+  input: {
+    conversationId: string;
+    assistantMessageId: string;
+    newContent: string;
+    modelName?: string | null;
+    reasoningEffort?: "low" | "medium" | "high" | null;
+    blocks?: unknown[];
+    toolCalls?: unknown[];
+  },
+): Promise<ChatMessageRow | null> {
+  const { data: orig } = await supabase
+    .from("chat_messages")
+    .select(MESSAGE_COLS)
+    .eq("id", input.assistantMessageId)
+    .eq("conversation_id", input.conversationId)
+    .maybeSingle();
+  if (!orig) return null;
+  const original = orig as ChatMessageRow;
+
+  const branchId = randomUUID();
+  const created = await appendChatMessage(supabase, {
+    conversationId: input.conversationId,
+    role: "assistant",
+    content: input.newContent,
+    parentMessageId: original.parent_message_id ?? null,
+    branchId,
+    isActiveBranch: true,
+    modelName: input.modelName ?? original.model_name ?? null,
+    reasoningEffort: input.reasoningEffort ?? original.reasoning_effort ?? null,
+    blocks: input.blocks ?? [],
+    toolCalls: input.toolCalls ?? [],
+  });
+  if (!created) return null;
+
+  await switchConversationBranch(supabase, input.conversationId, created.id);
+  return created;
 }
 
 export async function listArtifacts(

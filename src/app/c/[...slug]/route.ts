@@ -1,16 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { currentUser } from "@/lib/supabase/server";
-import { serveLibreChatDistFile } from "@/features/librechat-integration/serve-dist";
 
-export async function GET(request: NextRequest) {
-  const user = await currentUser();
-  if (!user) {
-    const to = request.nextUrl.clone();
-    to.pathname = "/login";
-    const nextPath = request.nextUrl.pathname;
-    to.search = "";
-    to.searchParams.set("next", nextPath);
-    return NextResponse.redirect(to);
+export async function GET(request: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const { slug } = await context.params;
+  const target = request.nextUrl.clone();
+  target.pathname = "/app";
+  target.search = "";
+  if (slug[0] === "artifacts" && slug[1]) {
+    target.pathname = `/app/artifacts/${encodeURIComponent(slug[1])}`;
+  } else if (slug[0] && /^[0-9a-f-]{36}$/i.test(slug[0])) {
+    target.searchParams.set("c", slug[0]);
   }
-  return serveLibreChatDistFile(["index.html"], { cacheControl: "no-store" });
+  return NextResponse.redirect(target, 307);
 }

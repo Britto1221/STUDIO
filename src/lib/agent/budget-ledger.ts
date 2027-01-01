@@ -65,7 +65,7 @@ export async function reserveDatabaseBudget(
     reservationId: string;
     idempotencyKey: string;
     stage: string;
-    provider: "gemini" | "openai" | "anthropic" | "mock";
+    provider: "gemini" | "openai" | "anthropic" | "openrouter" | "mock";
     model: string;
     reservedUsd: number;
     estimatedInputTokens: number;

@@ -1,4 +1,13 @@
 import {
+  assembleContext,
+  type ContextDiagnostics,
+  type ProjectContextInput,
+  type SceneContextInput,
+  type ConversationalMemoryContextInput,
+} from "@/lib/context-engine";
+import type { ConversationBrief } from "@/lib/context-engine/conversation-brief";
+import type { OpenRouterContentPart } from "./adapter";
+import {
   resolveOpenRouterModel,
   validateReasoningEffort,
   type OpenRouterModelEntry,
@@ -7,19 +16,29 @@ import {
 
 export interface ContinuityMessage {
   id: string;
+  parentMessageId?: string | null;
+  branchId?: string | null;
+  isActiveBranch?: boolean;
   role: "user" | "assistant" | "system";
-  content: string;
+  content: string | OpenRouterContentPart[];
+  createdAt?: string;
   model?: string;
   attachments?: string[];
   artifactRefs?: string[];
+  isToolResult?: boolean;
 }
 
 export interface ConversationContinuityState {
   conversationId: string;
+  userId?: string;
   projectId?: string;
   activeArtifactId?: string;
   designDecisions: string[];
+  project?: ProjectContextInput;
+  scene?: SceneContextInput;
   messages: ContinuityMessage[];
+  memories?: ConversationalMemoryContextInput[];
+  conversationBrief?: ConversationBrief | null;
 }
 
 export interface PreparedModelRequest {
@@ -28,21 +47,27 @@ export interface PreparedModelRequest {
   effort: ReasoningEffortLevel;
   projectId?: string;
   activeArtifactId?: string;
-  contextMessages: Array<{ role: "user" | "assistant" | "system"; content: string }>;
+  contextMessages: Array<{ role: "user" | "assistant" | "system"; content: string | OpenRouterContentPart[] }>;
   preservedArtifactRefs: string[];
   preservedAttachments: string[];
+  diagnostics: ContextDiagnostics;
 }
 
 /**
  * Prepares a model-compatible request from Studio's canonical conversation state
- * without resetting history, attachments, project context, or artifact references
- * when switching between models.
+ * using the token-budgeted Context Engine without resetting history, attachments,
+ * project context, or artifact references when switching between models.
  */
 export function prepareModelContext(
   state: ConversationContinuityState,
   targetModelName: string,
   requestedEffort?: string,
-  options: { maxRecentMessages?: number } = {},
+  options: {
+    maxRecentMessages?: number;
+    maxOutputTokens?: number;
+    reservedSystemTokens?: number;
+    hasTools?: boolean;
+  } = {},
 ): PreparedModelRequest {
   const model = resolveOpenRouterModel(targetModelName);
   if (!model) {
@@ -53,30 +78,40 @@ export function prepareModelContext(
     throw new Error(effortCheck.error);
   }
 
-  const maxRecent = options.maxRecentMessages ?? 24;
-  const allMessages = state.messages;
-  const preservedArtifactRefs = Array.from(
-    new Set(allMessages.flatMap((m) => m.artifactRefs ?? []).concat(state.activeArtifactId ? [state.activeArtifactId] : [])),
-  );
-  const preservedAttachments = Array.from(new Set(allMessages.flatMap((m) => m.attachments ?? [])));
+  const scene: SceneContextInput | undefined =
+    state.scene ??
+    (state.activeArtifactId || state.designDecisions.length > 0
+      ? {
+          activeArtifactId: state.activeArtifactId,
+          designRecordSummary: state.designDecisions.length
+            ? {
+                recordId: `conv-${state.conversationId}`,
+                version: 1,
+                decisions: state.designDecisions,
+                constraints: [],
+                openQuestions: [],
+              }
+            : undefined,
+        }
+      : undefined);
 
-  const contextMessages: Array<{ role: "user" | "assistant" | "system"; content: string }> = [];
-
-  if (allMessages.length > maxRecent) {
-    const older = allMessages.slice(0, allMessages.length - maxRecent);
-    const summaryParts = [
-      `[Studio Context Summary: ${older.length} earlier turns]`,
-      state.designDecisions.length ? `Decisions: ${state.designDecisions.join("; ")}` : "",
-      preservedArtifactRefs.length ? `Artifacts: ${preservedArtifactRefs.join(", ")}` : "",
-      preservedAttachments.length ? `Attachments: ${preservedAttachments.join(", ")}` : "",
-    ].filter(Boolean);
-    contextMessages.push({ role: "system", content: summaryParts.join(" | ") });
-  }
-
-  const recent = allMessages.slice(-maxRecent);
-  for (const m of recent) {
-    contextMessages.push({ role: m.role, content: m.content });
-  }
+  const assembled = assembleContext({
+    conversationId: state.conversationId,
+    userId: state.userId,
+    model,
+    effort: effortCheck.effort,
+    messages: state.messages,
+    project:
+      state.project ??
+      (state.projectId ? { projectId: state.projectId } : undefined),
+    scene,
+    memories: state.memories,
+    conversationBrief: state.conversationBrief,
+    maxRecentMessages: options.maxRecentMessages,
+    maxOutputTokens: options.maxOutputTokens,
+    reservedSystemTokens: options.reservedSystemTokens,
+    hasTools: options.hasTools,
+  });
 
   return {
     conversationId: state.conversationId,
@@ -84,8 +119,12 @@ export function prepareModelContext(
     effort: effortCheck.effort,
     projectId: state.projectId,
     activeArtifactId: state.activeArtifactId,
-    contextMessages,
-    preservedArtifactRefs,
-    preservedAttachments,
+    contextMessages: assembled.messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    })),
+    preservedArtifactRefs: assembled.preservedArtifactRefs,
+    preservedAttachments: assembled.preservedAttachments,
+    diagnostics: assembled.diagnostics,
   };
 }

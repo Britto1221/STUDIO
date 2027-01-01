@@ -94,7 +94,7 @@ function RoomSetup({ onCreate }: { onCreate(geometry: Geometry): void }) {
   );
 }
 
-export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, analysisAvailable, analysisProvider, aiBlocked, agentSummary, agentReady, agentBlockedReason, versions, initialReport, reportHistory, sharedModel }: {
+export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialAssets, projects, projectFacts, aiAvailable, analysisAvailable, aiBlocked, agentSummary, agentReady, agentBlockedReason, versions, initialReport, reportHistory, sharedModel }: {
   id: string;
   ownerId: string;
   initial: VisionInput;
@@ -107,7 +107,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   agentReady: boolean;
   agentBlockedReason: string | null;
   analysisAvailable: boolean;
-  analysisProvider: "openai" | "gemini";
   /** Why drawing analysis is unavailable, when it is. */
   aiBlocked?: "server" | "off" | "consent" | null;
   versions: VisionVersion[];
@@ -124,7 +123,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   const [projectModel, setProjectModel] = useState(sharedModel);
   const [evidence, setEvidence] = useState<StructuralEvidence>();
   const [shareEvidence, setShareEvidence] = useState(false);
-  const [openAiConsent, setOpenAiConsent] = useState(false);
   const [manualKind, setManualKind] = useState<Analysis["imageKind"]>();
   const [taste, setTaste] = useState<NonNullable<DesignSpec["tasteProfile"]> | "">(initial.state.spec?.tasteProfile ?? "");
   const [pending, setPending] = useState("");
@@ -243,7 +241,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }
 
   function changeInstruction(instruction: string) {
-    setOpenAiConsent(false);
     // Answers describe the building, not the wording, so they stay; only the reading and the brief are redone.
     update((current) => ({
       ...current, instruction, stage: "input", state: {
@@ -272,7 +269,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   }
 
   function resetImageResults() {
-    setOpenAiConsent(false);
     setPrepared([]);
     setEvidence(undefined);
     setGeometryCapture(undefined);
@@ -307,7 +303,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
   function analyze() {
     void run("Understanding your references…", async (signal) => {
       if (!draft.instruction.trim()) throw new Error("Describe the architectural idea or change you want.");
-      if (analysisProvider === "openai" && !openAiConsent) throw new Error("Confirm that the request and drawings may be sent to OpenAI.");
       if (!await flush()) throw new Error("Save this session before analysing it.");
       const images: AnalyzeRequest["images"] = [];
       const adapted = prepared.find((asset) => asset.role === "sketch_clean") ?? prepared.find((asset) => asset.role === "cleaned" || asset.role === "line_art");
@@ -326,7 +321,6 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
         : undefined;
       const request: AnalyzeRequest = {
         sessionId: id, images, instruction: draft.instruction, taskMode: mode, depth: draft.depth, localEvidence,
-        ...(analysisProvider === "openai" && openAiConsent ? { openAiConsent: true } : {}),
         deliverableOverride: state.deliverableOverride,
       };
       const result = await visionRequest<Analysis>("analyze", request, signal).catch((reason: unknown) => {
@@ -517,11 +511,8 @@ export function VisionStudio({ id, ownerId, initial, updatedAt, assets: initialA
             {geometryNote && !analysis?.limitations.includes(geometryNote) ? <Notice>{geometryNote}</Notice> : null}
             {analysisAvailable ? (
               <>
-                {!analysis && (analysisProvider === "openai" ? <label className="flex items-start gap-2 text-sm text-ink-muted">
-                  <input type="checkbox" checked={openAiConsent} onChange={(event) => setOpenAiConsent(event.target.checked)} />
-                  I agree to send this request, project facts and reference drawings to OpenAI for analysis.
-                </label> : <p className="text-xs text-ink-muted">Understanding sends your request and any references to Google Gemini under your AI privacy settings.</p>)}
-                <Button variant="primary" disabled={Boolean(pending) || !draft.instruction.trim() || (!analysis && analysisProvider === "openai" && !openAiConsent)} className="justify-self-start" onClick={() => analysis ? buildPrompt(false) : analyze()}>
+                {!analysis ? <p className="text-xs text-ink-muted">Understanding sends your request and any references to Claude under your AI privacy settings.</p> : null}
+                <Button variant="primary" disabled={Boolean(pending) || !draft.instruction.trim()} className="justify-self-start" onClick={() => analysis ? buildPrompt(false) : analyze()}>
                   <ScanLine aria-hidden />{analysis ? "Update the brief" : sources.length ? "Understand the references" : "Understand the brief"}
                 </Button>
               </>

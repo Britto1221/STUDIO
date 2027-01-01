@@ -13,6 +13,7 @@ export async function analyzeDrawingWithClaude<T>(input: {
   promptText: string;
   images: { mimeType: "image/png" | "image/jpeg" | "image/webp"; data: string }[];
   schema: z.ZodType<T>;
+  maxTokens?: number;
   sessionConfig?: Partial<ClaudeConfigPreference> | null;
   userConfig?: Partial<ClaudeConfigPreference> | null;
   signal?: AbortSignal;
@@ -39,6 +40,7 @@ export async function analyzeDrawingWithClaude<T>(input: {
     system: input.system,
     content,
     schema: input.schema,
+    maxTokens: input.maxTokens,
     signal: input.signal,
     apiKey: input.apiKey,
     fetcher: input.fetcher,

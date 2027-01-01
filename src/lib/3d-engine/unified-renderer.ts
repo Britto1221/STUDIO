@@ -91,14 +91,14 @@ export class UnifiedWebGLRenderer {
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(options.backgroundHex ?? "#e2e8f0");
+    this.scene.background = new THREE.Color(options.backgroundHex ?? "#F8F6F0");
     this.scene.environment = this.envRT.texture;
 
     attachAutomotiveStudioRig(this.scene);
 
     this.groundPlane = new THREE.Mesh(
-      new THREE.CircleGeometry(18, 64),
-      createPbrMaterial("studio-ground", "#d8dee6"),
+      new THREE.CircleGeometry(28, 64),
+      createPbrMaterial("studio-ground", "#EAE6DC"),
     );
     this.groundPlane.rotation.x = -Math.PI / 2;
     this.groundPlane.receiveShadow = true;

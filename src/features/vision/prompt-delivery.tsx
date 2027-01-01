@@ -149,7 +149,7 @@ function EditablePrompt({ id, spec, prompt, assets, prepared, geometryCapture, a
                 const refined = await visionRequest<CompiledPrompt>("refine", { sessionId: id, spec, compiled: { ...prompt, ...text, missing: [] } });
                 setText({ concise: refined.concise, detailed: refined.detailed });
                 setMessage("Prompt wording refined.");
-              })}>Refine wording with Gemini</Button> : null}
+              })}>Refine wording with Claude</Button> : null}
             </div>
             {prompt.negative ? <p className="break-words text-sm text-ink-muted">Negative prompt · {prompt.negative}</p> : null}
             {prompt.assumptions ? <pre className="whitespace-pre-wrap break-words font-sans text-sm text-ink-muted">{prompt.assumptions}</pre> : null}

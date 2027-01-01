@@ -25,7 +25,7 @@ export type ResolvedClaudeConfig = {
  * Resolves effective Claude configuration with strict precedence:
  * 1. Explicit session override
  * 2. Persisted user preference
- * 3. Studio default (Claude Opus 5.6, Low effort)
+ * 3. Studio's configured OpenRouter default
  */
 export function resolveEffectiveClaudeConfig(input: {
   sessionOverride?: Partial<ClaudeConfigPreference> | null;

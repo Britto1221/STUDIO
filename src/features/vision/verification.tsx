@@ -44,9 +44,9 @@ export function Verification({ saved, asset, canVerify, busy, onVerify, spec, pr
           <Field label="What looks wrong? (optional)">
             {(fieldId) => <Textarea id={fieldId} value={issue} maxLength={1000} className="min-h-16" placeholder="The roof changed and the render added a window." onChange={(event) => setIssue(event.target.value)} />}
           </Field>
-          <p className="text-xs text-ink-muted">Compare sends the original and generated image to Gemini under your AI privacy settings.</p>
+          <p className="text-xs text-ink-muted">Compare sends the original and generated image to Claude under your AI privacy settings.</p>
           <Button className="justify-self-start" variant="primary" type="submit" disabled={!file || busy}><ScanLine aria-hidden />Compare with the original</Button>
-        </form> : <Notice>Checking a result requires Gemini and a source reference.</Notice>}
+        </form> : <Notice>Checking a result requires Claude and a source reference.</Notice>}
         {report ? (
           <div className="grid gap-3 border-t border-line pt-4">
             <p className="text-sm text-ink">{report.summary}</p>
