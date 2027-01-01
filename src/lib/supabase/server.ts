@@ -6,7 +6,7 @@ import { createServerClient } from "@supabase/ssr";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 
 /** Per-request server client bound to the caller's auth cookies (RLS applies). */
-export async function supabaseServer() {
+export const supabaseServer = cache(async () => {
   const env = publicEnv();
   const store = await cookies();
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
@@ -21,7 +21,7 @@ export async function supabaseServer() {
       },
     },
   });
-}
+});
 
 export type SessionUser = { id: string; email: string | null };
 
