@@ -31,7 +31,7 @@ interface ModelPreferenceRow {
   updated_at: string;
 }
 
-const DEFAULT_MODEL_NAME = "Sonnet 5.6";
+const DEFAULT_MODEL_NAME = "nvidia/nemotron-3-ultra-550b-a55b:free";
 
 function mergeThinkingByModel(
   rows: ModelPreferenceRow[],

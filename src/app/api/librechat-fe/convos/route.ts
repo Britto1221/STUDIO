@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       conversationId: c.id,
       title: c.title || "New conversation",
       endpoint: "Studio",
-      model: c.model_id ?? "Sonnet 5.6",
+      model: c.model_id ?? "nvidia/nemotron-3-ultra-550b-a55b:free",
       createdAt: c.created_at,
       updatedAt: c.updated_at,
       isArchived: c.archived,

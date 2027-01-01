@@ -150,7 +150,7 @@ export async function handleLibreChatCompletions(
     );
   }
 
-  const selectedModelName = body.model && body.model !== "studio-architect" ? body.model : "Sonnet 5.6";
+  const selectedModelName = body.model && body.model !== "studio-architect" ? body.model : "nvidia/nemotron-3-ultra-550b-a55b:free";
   const modelEntry = resolveOpenRouterModel(selectedModelName);
   if (!modelEntry) {
     return NextResponse.json(
