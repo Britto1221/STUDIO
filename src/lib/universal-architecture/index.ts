@@ -7,3 +7,6 @@ export * from "./drawing-and-evaluation";
 export * from "./chat-3d-service";
 export * from "./interior-building-v2";
 export * from "./ai-architect-orchestrator";
+export * from "./scene-representation";
+export * from "./visual-refinement-loop";
+export * from "./openrouter-vision-inspector";
