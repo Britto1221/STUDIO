@@ -269,6 +269,76 @@ export function shouldInvokeDeterministicOrchestrator(message: string): boolean 
   return DETERMINISTIC_INTENT_RE.test(message);
 }
 
+/**
+ * Wires Studio's Universal Architectural 3D Engine into the real chat execution pipeline.
+ * Returns null for ordinary chat so callers fall through to native multi-provider routing.
+ */
+export async function tryRunUniversalArchitectural3DTurn(input: {
+  message: string;
+  userId?: string;
+  conversationId?: string;
+  projectId?: string;
+  targetArtifactId?: string;
+  supabase?: SupabaseClient;
+  modelLabel: string;
+  stream: boolean;
+}): Promise<Response | null> {
+  const {
+    executeArchitectural3DTurn,
+    isArchitectural3DIntent,
+  } = await import("@/lib/universal-architecture/chat-3d-service");
+  if (!isArchitectural3DIntent(input.message)) {
+    return null;
+  }
+
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  const { DEFAULT_VERIFIED_CHAT_MODEL_ID } = await import("@/lib/chat/execution-contract");
+  const invokeAiArchitect = openRouterKey
+    ? async (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>) => {
+        const res = await invokeNativeProviderChat({
+          provider: "openrouter",
+          apiKey: openRouterKey,
+          payload: {
+            model: DEFAULT_VERIFIED_CHAT_MODEL_ID,
+            messages,
+            stream: false,
+            response_format: { type: "json_object" },
+          },
+        });
+        if (!res.ok) {
+          throw new Error(`OpenRouter architect request failed with HTTP ${res.status}`);
+        }
+        const json = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const raw = json.choices?.[0]?.message?.content?.trim() ?? "";
+        const cleaned = raw
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/, "")
+          .trim();
+        return JSON.parse(cleaned) as unknown;
+      }
+    : undefined;
+
+  const result = await executeArchitectural3DTurn({
+    message: input.message,
+    userId: input.userId,
+    conversationId: input.conversationId,
+    projectId: input.projectId,
+    targetArtifactId: input.targetArtifactId,
+    supabase: input.supabase,
+    invokeAiArchitect,
+    aiProviderLabel: openRouterKey ? "openrouter" : undefined,
+  });
+
+  const res = formatOrchestratorResponse(result.replyMarkdown, input.modelLabel, input.stream);
+  res.headers.set("X-Studio-Routing-Provider", "universal-architecture-engine");
+  res.headers.set("X-Studio-Artifact-Id", result.artifactId);
+  res.headers.set("X-Studio-Artifact-Version", String(result.version));
+  res.headers.set("X-Studio-Artifact-Persisted", String(result.persisted));
+  return res;
+}
+
 function formatBlocksMarkdown(blocks: GenUiBlock[], conversationId?: string): string {
   const sections: string[] = [];
   const seenArtifactIds = new Set<string>();

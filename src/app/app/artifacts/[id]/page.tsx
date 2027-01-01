@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { UUID_RE } from "@/features/projects/helpers";
 import { ArtifactPresentation } from "@/components/artifacts/artifact-presentation";
 import { filterRevisionsForArtifact } from "@/features/chat/revisions";
+import { AiArchitecturalSpec, buildArchitecturalModelFromAiSpec } from "@/lib/3d-engine/ai-architect";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,16 @@ export default async function ArtifactViewerPage({
     .maybeSingle();
 
   if (!artifact) notFound();
+
+  const rawPayloadObj = artifact.payload && typeof artifact.payload === "object"
+    ? (artifact.payload as { archSpec?: unknown })
+    : null;
+  const parsedArchSpec = rawPayloadObj?.archSpec
+    ? AiArchitecturalSpec.safeParse(rawPayloadObj.archSpec)
+    : null;
+  const serverArchModel = parsedArchSpec?.success
+    ? buildArchitecturalModelFromAiSpec(parsedArchSpec.data)
+    : null;
 
   const { data: siblingRevisions } = artifact.conversation_id
     ? await supabase
@@ -60,6 +71,7 @@ export default async function ArtifactViewerPage({
           updatedAt={artifact.updated_at}
           payload={artifact.payload}
           revisions={revisions}
+          serverArchModel={serverArchModel}
         />
       </main>
     );
@@ -103,6 +115,7 @@ export default async function ArtifactViewerPage({
           updatedAt={artifact.updated_at}
           payload={artifact.payload}
           revisions={revisions}
+          serverArchModel={serverArchModel}
         />
       </main>
     </div>

@@ -8,7 +8,9 @@ import {
   executeUnifiedRoutedCall,
   prepareUnifiedTurnContext,
   tryRunStudioOrchestratorTurn,
+  tryRunUniversalArchitectural3DTurn,
 } from "@/lib/chat/turn-executor";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSseLineParser } from "@/lib/chat/execution-contract";
 import {
   buildTurnArtifactEvent,
@@ -42,6 +44,8 @@ function safeTokenMatch(provided: string, expected: string): boolean {
 export interface CompletionsHandlerDeps {
   fetcher?: typeof fetch;
   openRouterApiKey?: string;
+  /** Optional authenticated Supabase client for persisting architectural 3D artifacts. */
+  supabase?: SupabaseClient;
   /** Optional tool executor wired by tests or tool-enabled callers; unknown tools fail closed. */
   executeTool?: (call: TurnToolCall, signal?: AbortSignal) => Promise<TurnToolInvocationResult>;
 }
@@ -309,9 +313,23 @@ export async function handleLibreChatCompletions(
   }
   const webSearchEnabled = shouldEnableWebSearch(lastUserMsg, body.web_search);
 
-  // Run Studio's deterministic architectural orchestrator (calculators/geometry/tools)
-  // when requested; ordinary chat falls straight through to native multi-provider routing.
+  // Run Studio's Universal Architectural 3D Engine when requested, before falling
+  // through to calculators or native multi-provider routing.
   if (lastUserMsg && !hasImageInput && !Array.isArray(body.tools)) {
+    const universal3d = await tryRunUniversalArchitectural3DTurn({
+      message: lastUserMsg,
+      userId: assertedUserId,
+      conversationId: body.conversationId,
+      projectId: typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : undefined,
+      targetArtifactId: body.targetArtifactId,
+      supabase: deps.supabase,
+      modelLabel: modelEntry.displayName,
+      stream: Boolean(body.stream),
+    });
+    if (universal3d) {
+      return universal3d;
+    }
+
     const plainHistory = sanitizedHistory
       .filter((m): m is { id: string; role: "user" | "assistant"; content: string } => typeof m.content === "string")
       .map((m) => ({ role: m.role, content: m.content }));

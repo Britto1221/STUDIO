@@ -207,7 +207,7 @@ export async function POST(request: Request) {
         memoryContext,
         messages: branchMessages,
       },
-      handler: (req) => handleLibreChatCompletions(req),
+      handler: (req) => handleLibreChatCompletions(req, { supabase }),
     });
   } catch (err) {
     generation.release();

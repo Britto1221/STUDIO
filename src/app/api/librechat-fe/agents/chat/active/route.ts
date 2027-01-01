@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { currentUser } from "@/lib/supabase/server";
-import { listActiveJobIdsForUser } from "@/features/librechat-integration/generation-jobs";
+import { currentUser, supabaseServer } from "@/lib/supabase/server";
+import { listActiveJobIdsForUserDurable } from "@/features/librechat-integration/generation-jobs";
 
 export async function GET() {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json({ activeJobIds: listActiveJobIdsForUser(user.id) });
+  const supabase = await supabaseServer().catch(() => null);
+  const activeJobIds = await listActiveJobIdsForUserDurable(supabase, user.id);
+  return NextResponse.json({ activeJobIds });
 }

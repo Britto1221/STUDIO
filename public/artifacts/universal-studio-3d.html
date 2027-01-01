@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Studio — Universal Architectural 3D Engine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #14161c; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f5f2ec; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .top-bar {
+      position: fixed; top: 14px; left: 16px; right: 16px; z-index: 20;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none;
+    }
+    .title-card { pointer-events: auto; text-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+    .title-card h1 { font-family: Georgia, serif; font-size: clamp(20px, 2.6vw, 30px); font-weight: 500; line-height: 1.05; }
+    .title-card p { font-size: 12px; opacity: 0.85; margin-top: 3px; }
+    .info-pill {
+      pointer-events: auto; padding: 7px 12px; border-radius: 12px; font-size: 11px; line-height: 1.35;
+      background: rgba(16,18,26,0.52); border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 260px;
+    }
+    .prompt-box {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 20;
+      width: min(680px, calc(100vw - 24px)); display: flex; gap: 6px; padding: 6px;
+      border-radius: 999px; background: rgba(16,18,26,0.62); border: 1px solid rgba(255,255,255,0.18);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .prompt-box input {
+      flex: 1; background: transparent; border: 0; outline: none; color: #fff; font-size: 13px; padding: 6px 12px;
+    }
+    .prompt-box input::placeholder { color: rgba(255,255,255,0.48); }
+    .btn-gen {
+      border: 0; border-radius: 999px; padding: 7px 16px; font-size: 12px; font-weight: 600;
+      background: #f2cf8d; color: #241a0d; cursor: pointer;
+    }
+    .hud {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; gap: 8px; flex-wrap: nowrap; max-width: calc(100vw - 20px); overflow-x: auto;
+    }
+    .pill-row {
+      display: flex; gap: 3px; padding: 4px; border-radius: 999px;
+      background: rgba(16,18,26,0.52); border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    button.ctrl {
+      border: 0; background: transparent; color: rgba(255,250,242,0.88);
+      font-size: 11px; font-weight: 500; padding: 6px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    button.ctrl:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    button.ctrl.active { background: #f2cf8d; color: #241a0d; }
+    @media (max-width: 600px) { .info-pill { display: none; } .prompt-box { bottom: 62px; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="title-card">
+      <h1 id="title">Contemporary Residence</h1>
+      <p id="subtitle">Universal Architectural 3D Engine &middot; drag to orbit, scroll to zoom</p>
+    </div>
+    <div class="info-pill" id="meta-pill">Ready</div>
+  </div>
+
+  <form class="prompt-box" id="brief-form">
+    <input id="brief-input" type="text" placeholder="Describe any building (e.g. '18-storey glass skyscraper', 'contemporary marble mosque', 'sports stadium')..." />
+    <button class="btn-gen" type="submit">Generate 3D</button>
+  </form>
+
+  <div class="hud">
+    <div class="pill-row">
+      <button class="ctrl active" data-mode="dawn">Dawn</button>
+      <button class="ctrl" data-mode="daylight">Daylight</button>
+      <button class="ctrl" data-mode="night">Night</button>
+    </div>
+    <div class="pill-row">
+      <button class="ctrl active" data-view="isometric">Isometric</button>
+      <button class="ctrl" data-view="front">Front</button>
+      <button class="ctrl" data-view="rear">Rear</button>
+      <button class="ctrl" data-view="side">Side</button>
+      <button class="ctrl" data-view="aerial">Aerial</button>
+      <button class="ctrl" id="rotate-btn">Rotate</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const params = new URLSearchParams(location.search);
+    const initialBrief = params.get("brief") || "2-storey contemporary concrete and timber courtyard residence with reflecting pool";
+    const initialMode = ["dawn", "daylight", "night"].includes(params.get("mode")) ? params.get("mode") : null;
+    const initialView = ["isometric", "front", "rear", "side", "aerial"].includes(params.get("view")) ? params.get("view") : "isometric";
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xd8b4b8, 0.0022);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 1600);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.492;
+
+    // Sky dome
+    const skyUniforms = {
+      uTop: { value: new THREE.Color(0x5b649c) },
+      uMid: { value: new THREE.Color(0xdba09e) },
+      uHor: { value: new THREE.Color(0xf6cc9c) },
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: skyUniforms,
+      vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 uTop,uMid,uHor; varying vec3 vP; void main(){ float h=clamp(normalize(vP).y,0.0,1.0); vec3 c=h<0.32?mix(uHor,uMid,h/0.32):mix(uMid,uTop,(h-0.32)/0.68); gl_FragColor=vec4(c,1.0); }`,
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(850, 32, 24), skyMat));
+
+    // Stars
+    const starPts = [];
+    for (let i = 0; i < 700; i++) {
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.8 + 0.15), r = 760;
+      starPts.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th));
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPts, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2 }));
+    stars.visible = false;
+    scene.add(stars);
+
+    // Lights
+    const hemi = new THREE.HemisphereLight(0xffe5d8, 0x453d38, 0.9); scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffdfb0, 2.3);
+    sun.position.set(120, 95, 110); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 10; sun.shadow.camera.far = 520;
+    const sc = 135; sun.shadow.camera.left = -sc; sun.shadow.camera.right = sc; sun.shadow.camera.top = sc; sun.shadow.camera.bottom = -sc;
+    scene.add(sun);
+
+    // Material palette
+    const MATS = {
+      concrete: new THREE.MeshStandardMaterial({ color: 0xd4d0c7, roughness: 0.78, metalness: 0.04 }),
+      brick: new THREE.MeshStandardMaterial({ color: 0x9c4c3a, roughness: 0.84 }),
+      stone: new THREE.MeshStandardMaterial({ color: 0xc8baa2, roughness: 0.74 }),
+      marble: new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.34, metalness: 0.04 }),
+      timber: new THREE.MeshStandardMaterial({ color: 0x9d6b42, roughness: 0.68 }),
+      steel: new THREE.MeshStandardMaterial({ color: 0x626c78, roughness: 0.32, metalness: 0.78 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: 0x7cb6d4, roughness: 0.09, metalness: 0.25, transparent: true, opacity: 0.82, clearcoat: 0.8 }),
+      terracotta: new THREE.MeshStandardMaterial({ color: 0xb95f3c, roughness: 0.8 }),
+      cseb: new THREE.MeshStandardMaterial({ color: 0xb7895c, roughness: 0.88 }),
+    };
+    const matWindow = new THREE.MeshStandardMaterial({ color: 0x26384a, roughness: 0.14, metalness: 0.55, emissive: 0x000000, emissiveIntensity: 0 });
+    const matGround = new THREE.MeshStandardMaterial({ color: 0x3b5834, roughness: 0.94 });
+    const matPlaza = new THREE.MeshStandardMaterial({ color: 0xb8b0a4, roughness: 0.84 });
+    const matWater = new THREE.MeshPhysicalMaterial({ color: 0x5c9ab8, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.9, clearcoat: 1 });
+    const matGold = new THREE.MeshStandardMaterial({ color: 0xd9ad4e, roughness: 0.24, metalness: 0.88 });
+    const matGrassField = new THREE.MeshStandardMaterial({ color: 0x2e6f31, roughness: 0.92 });
+    const matFoliage = new THREE.MeshStandardMaterial({ color: 0x2d5328, roughness: 0.9 });
+    const matTrunk = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.95 });
+
+    // Brief parser (mirrors src/lib/universal-architecture/brief-parser.ts)
+    function parseBrief(raw) {
+      const s = raw.toLowerCase();
+      let typology = "pavilion";
+      if (/\b(mosque|masjid|minaret|prayer)\b/.test(s)) typology = "mosque";
+      else if (/\b(stadium|arena|sports)\b/.test(s)) typology = "stadium";
+      else if (/\b(skyscraper|high[- ]?rise|office tower|tower)\b/.test(s)) typology = "office_tower";
+      else if (/\b(airport|terminal|station)\b/.test(s)) typology = "airport";
+      else if (/\b(museum|gallery|cultural|library)\b/.test(s)) typology = "museum";
+      else if (/\b(hospital|clinic|healthcare)\b/.test(s)) typology = "hospital";
+      else if (/\b(school|university|campus)\b/.test(s)) typology = "school";
+      else if (/\b(hotel|resort)\b/.test(s)) typology = "hotel";
+      else if (/\b(factory|warehouse|industrial)\b/.test(s)) typology = "industrial";
+      else if (/\b(villa|house|residence|home|apartment)\b/.test(s)) typology = "residence";
+
+      const D = {
+        residence: { title: "Contemporary Residence", floors: 2, fh: 3.2, w: 16, d: 12, p: "concrete", a: "timber" },
+        office_tower: { title: "Commercial Office Tower", floors: 18, fh: 3.8, w: 36, d: 28, p: "glass", a: "steel" },
+        school: { title: "Educational Campus", floors: 3, fh: 3.6, w: 42, d: 26, p: "brick", a: "concrete" },
+        hospital: { title: "Healthcare Facility", floors: 5, fh: 4.0, w: 48, d: 30, p: "concrete", a: "glass" },
+        mosque: { title: "Contemporary Mosque", floors: 1, fh: 9.0, w: 34, d: 34, p: "marble", a: "stone" },
+        museum: { title: "Contemporary Museum", floors: 2, fh: 6.0, w: 46, d: 34, p: "stone", a: "glass" },
+        airport: { title: "Airport Terminal", floors: 2, fh: 7.5, w: 84, d: 38, p: "steel", a: "glass" },
+        stadium: { title: "Sports Stadium", floors: 3, fh: 6.5, w: 108, d: 86, p: "concrete", a: "steel" },
+        hotel: { title: "Resort Hotel", floors: 7, fh: 3.4, w: 44, d: 24, p: "stone", a: "timber" },
+        industrial: { title: "Industrial Facility", floors: 1, fh: 8.5, w: 58, d: 32, p: "steel", a: "concrete" },
+        pavilion: { title: "Architectural Pavilion", floors: 1, fh: 5.5, w: 24, d: 16, p: "timber", a: "glass" },
+      }[typology];
+
+      let floors = D.floors;
+      const gp = raw.match(/\bG\s*\+\s*(\d{1,2})\b/i);
+      const nf = raw.match(/\b(\d{1,2})\s*[- ]?(?:storey|story|floor|level)/i);
+      if (gp) floors = Math.max(1, Math.min(40, Number(gp[1]) + 1));
+      else if (nf) floors = Math.max(1, Math.min(40, Number(nf[1])));
+      else if (/\btwo[- ]?storey\b/i.test(raw)) floors = 2;
+      else if (/\bthree[- ]?storey\b/i.test(raw)) floors = 3;
+
+      let w = D.w, d = D.d;
+      const dim = raw.match(/\b(\d+(?:\.\d+)?)\s*m?\s*[×xX]\s*(\d+(?:\.\d+)?)\s*m\b/);
+      if (dim) { w = Math.max(6, Math.min(200, Number(dim[1]))); d = Math.max(6, Math.min(200, Number(dim[2]))); }
+
+      const keys = Object.keys(MATS);
+      const found = keys.filter((k) => new RegExp(`\\b${k}\\b`).test(s));
+      const pMat = found[0] || D.p;
+      const aMat = found[1] || D.a;
+      const atmosphere = /\b(night|moonlight|evening|dark)\b/i.test(raw) ? "night" : /\b(day|noon|daylight|sunny)\b/i.test(raw) ? "daylight" : "dawn";
+      return {
+        typology, title: D.title, floors, fh: D.fh, w, d,
+        pMat: MATS[pMat], aMat: MATS[aMat], pName: pMat, aName: aMat, atmosphere,
+        hasPool: /\b(pool|water|reflecting)\b/i.test(raw) || typology === "mosque" || typology === "museum",
+        hasGarden: /\b(garden|tree|landscape|courtyard|green)\b/i.test(raw) || ["residence", "school", "hotel", "mosque"].includes(typology),
+      };
+    }
+
+    function box(w, h, d, mat, x = 0, y = 0, z = 0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; return m;
+    }
+
+    function onionDome(r, h, mat) {
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        const rad = t < 0.14 ? r * (0.86 + 0.14 * Math.sin((t / 0.14) * Math.PI * 0.5))
+          : t < 0.5 ? r * (1 + 0.08 * Math.sin(((t - 0.14) / 0.36) * Math.PI))
+          : r * Math.max(0.001, Math.pow(1 - (t - 0.5) / 0.5, 1.35));
+        pts.push(new THREE.Vector2(rad, t * h));
+      }
+      const g = new THREE.Group();
+      const dm = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), mat);
+      dm.castShadow = true; g.add(dm);
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.02, r * 0.045, h * 0.35, 10), matGold);
+      sp.position.y = h + h * 0.16; g.add(sp);
+      return g;
+    }
+
+    function addTrees(grp, radius, count) {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + 0.25;
+        const r = radius + (i % 3) * 8;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3.6, 8), matTrunk);
+        tr.position.set(x, 1.8, z); grp.add(tr);
+        const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8 + (i % 3) * 0.9, 1), matFoliage);
+        cr.position.set(x, 6.2, z); cr.castShadow = true; grp.add(cr);
+      }
+    }
+
+    const activeGroup = new THREE.Group();
+    scene.add(activeGroup);
+    let currentRadius = 35;
+    let currentCenterY = 12;
+
+    const sharedGeos = new Set();
+    function disposeActiveGroup() {
+      activeGroup.traverse((o) => {
+        if (o.isMesh && o.geometry && !sharedGeos.has(o.geometry)) {
+          o.geometry.dispose();
+        }
+      });
+      while (activeGroup.children.length) activeGroup.remove(activeGroup.children[0]);
+    }
+
+    function buildFromBrief(raw) {
+      disposeActiveGroup();
+      const b = parseBrief(raw);
+      const H = b.floors * b.fh;
+
+      // Ground & plaza
+      const gnd = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), matGround);
+      gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; activeGroup.add(gnd);
+      activeGroup.add(box(b.w + 26, 0.4, b.d + 26, matPlaza, 0, 0, 0));
+
+      if (b.typology === "office_tower") {
+        // Podium + glass curtain-wall tower + structural mullions + mechanical crown + spire
+        activeGroup.add(box(b.w * 1.45, 7, b.d * 1.35, b.aMat, 0, 0.4, 0));
+        activeGroup.add(box(b.w, H, b.d, b.pMat, 0, 7.4, 0));
+        for (let f = 1; f < b.floors; f++) {
+          activeGroup.add(box(b.w + 0.6, 0.35, b.d + 0.6, b.aMat, 0, 7.4 + f * b.fh, 0));
+        }
+        for (let x = -b.w / 2; x <= b.w / 2; x += b.w / 6) {
+          activeGroup.add(box(0.5, H, 0.7, b.aMat, x, 7.4, b.d / 2));
+          activeGroup.add(box(0.5, H, 0.7, b.aMat, x, 7.4, -b.d / 2));
+        }
+        activeGroup.add(box(b.w * 0.78, 5.5, b.d * 0.78, b.aMat, 0, 7.4 + H, 0));
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.1, 18, 12), matGold);
+        spire.position.set(0, 7.4 + H + 14.5, 0); activeGroup.add(spire);
+        currentCenterY = (7.4 + H) * 0.48; currentRadius = Math.max(b.w, b.d, H * 0.85);
+      } else if (b.typology === "mosque") {
+        // Plinth, prayer hall, central dome, 4 minarets & courtyard pool
+        activeGroup.add(box(b.w + 14, 1.6, b.d + 14, b.aMat, 0, 0.4, 0));
+        activeGroup.add(box(b.w, b.fh, b.d * 0.72, b.pMat, 0, 2.0, -b.d * 0.14));
+        const dm = onionDome(b.w * 0.27, b.w * 0.36, b.pMat);
+        dm.position.set(0, 2.0 + b.fh, -b.d * 0.14); activeGroup.add(dm);
+        for (const [mx, mz] of [[-b.w/2-3, -b.d/2-3], [b.w/2+3, -b.d/2-3], [-b.w/2-3, b.d/2+3], [b.w/2+3, b.d/2+3]]) {
+          const sh = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 26, 20), b.pMat);
+          sh.position.set(mx, 15, mz); sh.castShadow = true; activeGroup.add(sh);
+          const cap = onionDome(1.5, 3.2, b.pMat); cap.position.set(mx, 28, mz); activeGroup.add(cap);
+        }
+        activeGroup.add(box(b.w * 0.32, 0.5, b.d * 0.32, matWater, 0, 2.0, b.d * 0.36));
+        currentCenterY = 12; currentRadius = b.w * 1.15;
+      } else if (b.typology === "stadium") {
+        // Elliptical stepped bowl, green pitch, perimeter columns & cantilevered roof ring
+        const pitch = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.62, 0.4, b.d * 0.54), matGrassField);
+        pitch.position.y = 0.6; activeGroup.add(pitch);
+        for (let t = 0; t < 3; t++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(b.w * (0.4 + t * 0.05), 3.4, 12, 48), b.pMat);
+          ring.rotation.x = Math.PI / 2; ring.scale.set(1, b.d / b.w, 1); ring.position.y = 3.2 + t * 4.2; ring.castShadow = true;
+          activeGroup.add(ring);
+        }
+        const canopy = new THREE.Mesh(new THREE.TorusGeometry(b.w * 0.48, 2.8, 10, 48), b.aMat);
+        canopy.rotation.x = Math.PI / 2; canopy.scale.set(1, b.d / b.w, 0.35); canopy.position.y = 18.5; canopy.castShadow = true;
+        activeGroup.add(canopy);
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 18.5, 10), b.aMat);
+          col.position.set(Math.cos(a) * b.w * 0.52, 9.25, Math.sin(a) * b.d * 0.52); col.castShadow = true; activeGroup.add(col);
+        }
+        currentCenterY = 9; currentRadius = b.w * 0.92;
+      } else if (b.typology === "museum") {
+        // Sculptural cantilevered volumes + glazed central atrium
+        activeGroup.add(box(b.w * 0.72, b.fh, b.d * 0.62, b.pMat, -b.w * 0.12, 0.4, 0));
+        activeGroup.add(box(b.w * 0.62, b.fh * 1.15, b.d * 0.45, b.pMat, b.w * 0.16, 0.4 + b.fh * 0.72, b.d * 0.12));
+        activeGroup.add(box(b.w * 0.38, b.fh * 1.65, b.d * 0.52, b.aMat, 0, 0.4, 0));
+        activeGroup.add(box(b.w * 0.5, 0.4, b.d * 0.28, matWater, 0, 0.45, b.d * 0.48));
+        currentCenterY = b.fh; currentRadius = b.w * 0.95;
+      } else {
+        // Residence / school / hospital / hotel / industrial / pavilion — articulated massing with floor bands, glazing & cantilevered roof
+        activeGroup.add(box(b.w, 0.6, b.d, b.aMat, 0, 0.4, 0));
+        activeGroup.add(box(b.w, H, b.d, b.pMat, 0, 1.0, 0));
+        for (let f = 0; f < b.floors; f++) {
+          const fy = 1.0 + f * b.fh;
+          activeGroup.add(box(b.w + 1.2, 0.35, b.d + 1.2, b.aMat, 0, fy + b.fh - 0.35, 0));
+          // Window ribbon bands
+          activeGroup.add(box(b.w * 0.84, b.fh * 0.52, b.d + 0.18, matWindow, 0, fy + b.fh * 0.26, 0));
+        }
+        // Cantilevered upper overhang / canopy
+        activeGroup.add(box(b.w * 1.12, 0.55, b.d * 1.16, b.aMat, b.w * 0.05, 1.0 + H, 0));
+        if (b.typology === "residence" && b.floors >= 2) {
+          // Cantilevered upper box accent for crisp architectural composition
+          activeGroup.add(box(b.w * 0.55, b.fh, b.d * 0.65, b.aMat, b.w * 0.22, 1.0 + b.fh, b.d * 0.22));
+        }
+        if (b.hasPool) {
+          activeGroup.add(box(b.w * 0.52, 0.45, b.d * 0.32, matWater, 0, 0.45, b.d * 0.62));
+        }
+        currentCenterY = (1 + H) * 0.45; currentRadius = Math.max(b.w, b.d, H) * 1.15;
+      }
+
+      if (b.hasGarden) addTrees(activeGroup, Math.max(b.w, b.d) * 0.72 + 12, 10);
+
+      // Update UI labels & stats
+      let meshCount = 0;
+      activeGroup.traverse((o) => { if (o.isMesh) meshCount++; });
+      document.getElementById("title").textContent = b.title;
+      document.getElementById("meta-pill").textContent =
+        `${b.typology.replace("_", " ")} · ${b.floors}F · ${b.w}×${b.d}m · ${b.pName}/${b.aName} · ${meshCount} meshes`;
+      setMode(initialMode || b.atmosphere);
+      setView(initialView, true);
+    }
+
+    const MODES = {
+      dawn: { top: 0x5c639c, mid: 0xdca09f, hor: 0xf7cc9c, fog: 0xdab4b2, sun: 0xffd7a4, sunI: 2.3, pos: [120, 82, 110], hemi: 0.92, win: 0x000000, winI: 0, stars: false },
+      daylight: { top: 0x3b82c4, mid: 0x7cb5e2, hor: 0xdcebf7, fog: 0xd4e6f2, sun: 0xfff8e8, sunI: 2.75, pos: [70, 210, 120], hemi: 1.05, win: 0x000000, winI: 0, stars: false },
+      night: { top: 0x0b1224, mid: 0x152340, hor: 0x203558, fog: 0x152136, sun: 0x8eb4e8, sunI: 0.95, pos: [-110, 130, -130], hemi: 0.55, win: 0xffc46b, winI: 0.85, stars: true },
+    };
+
+    function setMode(mode) {
+      const m = MODES[mode] || MODES.dawn;
+      skyUniforms.uTop.value.setHex(m.top); skyUniforms.uMid.value.setHex(m.mid); skyUniforms.uHor.value.setHex(m.hor);
+      scene.fog.color.setHex(m.fog); sun.color.setHex(m.sun); sun.intensity = m.sunI; sun.position.set(...m.pos);
+      hemi.intensity = m.hemi; matWindow.emissive.setHex(m.win); matWindow.emissiveIntensity = m.winI;
+      stars.visible = m.stars;
+      document.querySelectorAll("[data-mode]").forEach((el) => el.classList.toggle("active", el.dataset.mode === mode));
+    }
+
+    function viewPos(name) {
+      const R = Math.max(28, currentRadius * 1.38);
+      const y = currentCenterY;
+      return {
+        isometric: { pos: [R * 0.9, y + R * 0.52, R * 0.95], target: [0, y * 0.7, 0] },
+        front: { pos: [0, y + R * 0.14, R * 1.25], target: [0, y * 0.85, 0] },
+        rear: { pos: [0, y + R * 0.14, -R * 1.25], target: [0, y * 0.85, 0] },
+        side: { pos: [R * 1.25, y + R * 0.18, 0], target: [0, y * 0.85, 0] },
+        aerial: { pos: [R * 0.25, y + R * 1.35, R * 0.95], target: [0, 0, 0] },
+      }[name] || { pos: [R, y + R * 0.5, R], target: [0, y * 0.7, 0] };
+    }
+
+    let tween = null;
+    function setView(name, instant = false) {
+      const v = viewPos(name);
+      document.querySelectorAll("[data-view]").forEach((el) => el.classList.toggle("active", el.dataset.view === name));
+      if (instant) {
+        camera.position.set(...v.pos); controls.target.set(...v.target); controls.update(); return;
+      }
+      tween = { start: performance.now(), dur: 800, p0: camera.position.clone(), p1: new THREE.Vector3(...v.pos), t0: controls.target.clone(), t1: new THREE.Vector3(...v.target) };
+    }
+
+    document.querySelectorAll("[data-mode]").forEach((el) => el.addEventListener("click", () => setMode(el.dataset.mode)));
+    document.querySelectorAll("[data-view]").forEach((el) => el.addEventListener("click", () => setView(el.dataset.view)));
+    const rotBtn = document.getElementById("rotate-btn");
+    rotBtn.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; rotBtn.classList.toggle("active", controls.autoRotate); });
+    document.getElementById("brief-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = document.getElementById("brief-input").value.trim();
+      if (val) buildFromBrief(val);
+    });
+    window.addEventListener("resize", () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      document.getElementById("meta-pill").textContent = "WebGL context lost — reload to restore 3D view";
+    });
+
+    document.getElementById("brief-input").value = initialBrief;
+    buildFromBrief(initialBrief);
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (tween) {
+        const u = Math.min(1, (now - tween.start) / tween.dur);
+        const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        camera.position.lerpVectors(tween.p0, tween.p1, e);
+        controls.target.lerpVectors(tween.t0, tween.t1, e);
+        if (u >= 1) tween = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

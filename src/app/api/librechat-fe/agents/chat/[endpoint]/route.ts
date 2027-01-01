@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { currentUser } from "@/lib/supabase/server";
+import { NextResponse, after } from "next/server";
+import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { POST as handleAskPost } from "@/app/api/librechat-fe/ask/[endpoint]/route";
 import {
   createStreamContextFromBody,
@@ -9,12 +9,13 @@ import { startAgentGenerationJob } from "@/features/librechat-integration/genera
 import { copyRoutingTraceHeaders } from "@/lib/chat/execution-contract";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /**
- * LibreChat v0.9.0 Phase 1 of two-phase resumable agent streaming:
- * POST /api/agents/chat/:endpoint starts the authoritative Studio generation job
- * and immediately returns JSON `{ streamId, conversationId, status: "started", generationCreatedAt }`.
- * LibreChat then subscribes to `GET /api/agents/chat/stream/:streamId`.
+ * LibreChat v0.9.0 Phase 1 of two-phase resumable agent streaming (Vercel + Supabase safe):
+ * POST /api/agents/chat/:endpoint starts the authoritative Studio generation job,
+ * persists transient events to Supabase when migrated, and immediately returns JSON
+ * `{ streamId, conversationId, status: "started", generationCreatedAt }`.
  */
 export async function POST(
   request: Request,
@@ -61,12 +62,15 @@ export async function POST(
     ? { ...streamCtx, conversationId: upstreamConversationId }
     : streamCtx;
 
+  const supabase = await supabaseServer().catch(() => null);
   const translatedStream = translateOpenAiSseToLibreChatStream(upstream.body, alignedCtx);
   const job = startAgentGenerationJob({
     userId: user.id,
     conversationId: alignedCtx.conversationId,
     stream: translatedStream,
     streamId: alignedCtx.conversationId,
+    supabase,
+    scheduleBackgroundTask: (task) => after(task),
   });
 
   const outHeaders = new Headers({

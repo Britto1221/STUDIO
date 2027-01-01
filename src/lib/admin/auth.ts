@@ -17,8 +17,12 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function signingSecret(env: Record<string, string | undefined> = process.env): string | null {
-  const secret = env.STUDIO_ADMIN_SESSION_SECRET?.trim() || env.STUDIO_ADMIN_PASSWORD?.trim();
-  return secret ? secret : null;
+  const explicit = env.STUDIO_ADMIN_SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const master = env.STUDIO_ADMIN_PASSWORD?.trim();
+  if (!master) return null;
+  // Domain-separated derivation prevents cross-protocol reuse with bridge HMAC tokens.
+  return createHmac("sha256", master).update("studio-admin-session-v1").digest("hex");
 }
 
 export function isAdminEnvConfigured(env: Record<string, string | undefined> = process.env): boolean {
