@@ -455,15 +455,110 @@ export async function executeArchitectural3DTurn(
     universalSpec.assumptions.length > 0
       ? `\n- **Assumptions:** ${universalSpec.assumptions.slice(0, 3).join("; ")}`
       : "";
+function buildInlineLibreChatArtifactBlock(input: {
+  artifactId: string;
+  title: string;
+  typology: UniversalTypology;
+  archSpec: AiArchitecturalSpec;
+}): string {
+  const safeTitle = input.title.replace(/["<>]/g, "").slice(0, 60) || "Studio 3D Model";
+  const cfg = JSON.stringify({
+    title: safeTitle,
+    typology: input.typology,
+    floors: input.archSpec.footprint.floors,
+    w: input.archSpec.footprint.lengthM,
+    d: input.archSpec.footprint.widthM,
+    h: input.archSpec.footprint.totalHeightM,
+    fh: input.archSpec.footprint.floorToFloorHeightM,
+    wallHex: input.archSpec.materials.wallHex ?? "#DCD4C4",
+    trimHex: input.archSpec.materials.trimHex ?? "#263D32",
+  });
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>${safeTitle}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#1b1a33;font-family:system-ui,-apple-system,sans-serif;color:#fff8ee}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:14px;left:16px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.55)}
+header h1{font-family:Georgia,serif;font-size:24px;font-weight:400}
+header p{font-size:12px;opacity:.85;margin-top:2px}
+nav{position:fixed;bottom:14px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.row{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(20,20,34,.58);border:1px solid rgba(255,248,238,.22);backdrop-filter:blur(10px);pointer-events:auto}
+button{border:0;background:transparent;color:#fff8ee;font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;cursor:pointer}
+button.active{background:#f0c77a;color:#231b0c}
+</style>
+<script type="importmap">{"imports":{"three":"/artifacts/vendor/three.module.js","three/addons/controls/OrbitControls.js":"/artifacts/vendor/OrbitControls.js"}}</script>
+</head>
+<body>
+<header><h1>${safeTitle}</h1><p id="sub"></p></header>
+<nav>
+  <div class="row"><button class="active" data-m="dawn">Dawn</button><button data-m="noon">Noon</button><button data-m="night">Moonlight</button></div>
+  <div class="row"><button class="active" data-v="front">Front</button><button data-v="side">Side</button><button data-v="aerial">Aerial</button><button id="rot">Rotate</button></div>
+</nav>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+const C = ${cfg};
+document.getElementById("sub").textContent = C.typology.replace("_"," ") + " · " + C.floors + "F · " + C.w.toFixed(1) + "×" + C.d.toFixed(1) + "×" + C.h.toFixed(1) + "m · drag to orbit";
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xd8b4b8, 0.004);
+const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 900);
+const ctrl = new OrbitControls(cam, renderer.domElement);
+ctrl.enableDamping = true; ctrl.maxPolarAngle = Math.PI * 0.49;
+const skyU = { uT:{value:new THREE.Color(0x5b649c)}, uM:{value:new THREE.Color(0xdba09e)}, uH:{value:new THREE.Color(0xf6cc9c)} };
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,18), new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:skyU,vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform vec3 uT,uM,uH;varying vec3 v;void main(){float h=clamp(normalize(v).y,0.,1.);gl_FragColor=vec4(h<.35?mix(uH,uM,h/.35):mix(uM,uT,(h-.35)/.65),1.);}"})));
+const hemi = new THREE.HemisphereLight(0xffe5d8, 0x3b4438, 0.95); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffdfb0, 2.2); sun.position.set(60, 55, 65); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(500,500), new THREE.MeshStandardMaterial({color:0x365231,roughness:0.95})); gnd.rotation.x = -Math.PI/2; gnd.receiveShadow = true; scene.add(gnd);
+const mWall = new THREE.MeshStandardMaterial({color:C.wallHex,roughness:0.7});
+const mTrim = new THREE.MeshStandardMaterial({color:C.trimHex,roughness:0.45,metalness:0.25});
+const mGlass = new THREE.MeshStandardMaterial({color:0x5f8ea8,roughness:0.15,metalness:0.4,emissive:0x000000,emissiveIntensity:0});
+const addBox=(w,h,d,m,x=0,y=0,z=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y+h/2,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;};
+addBox(C.w+6,0.4,C.d+6,new THREE.MeshStandardMaterial({color:0xb8b0a4,roughness:0.88}),0,0,0);
+for(let f=0;f<C.floors;f++){const fy=0.4+f*C.fh;addBox(C.w,C.fh-0.18,C.d,mWall,0,fy,0);addBox(C.w+0.5,0.22,C.d+0.5,mTrim,0,fy+C.fh-0.22,0);addBox(C.w*0.86,C.fh*0.48,C.d+0.12,mGlass,0,fy+C.fh*0.24,0);}
+addBox(C.w+1.0,0.45,C.d+1.0,mTrim,0,0.4+C.h,0);
+const R = Math.max(C.w,C.d,C.h)*1.55, cy = C.h*0.48;
+const views={front:[[0,cy+R*0.22,R*1.25],[0,cy*0.85,0]],side:[[R*1.25,cy+R*0.2,0],[0,cy*0.85,0]],aerial:[[R*0.4,cy+R*1.25,R*0.85],[0,0,0]]};
+const setV=k=>{const [p,t]=views[k];cam.position.set(...p);ctrl.target.set(...t);ctrl.update();document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("active",b.dataset.v===k));};
+const modes={dawn:[0x5b649c,0xdba09e,0xf6cc9c,0xd8b4b8,0xffdfb0,2.2,0],noon:[0x3b82c4,0x7cb5e2,0xdcebf7,0xd4e6f2,0xfff8e8,2.6,0],night:[0x0b1224,0x152340,0x203558,0x152136,0x8eb4e8,0.9,0.85]};
+const setM=k=>{const [t,m,h,f,sc,si,wi]=modes[k];skyU.uT.value.setHex(t);skyU.uM.value.setHex(m);skyU.uH.value.setHex(h);scene.fog.color.setHex(f);sun.color.setHex(sc);sun.intensity=si;mGlass.emissive.setHex(wi>0?0xffc46b:0x000000);mGlass.emissiveIntensity=wi;document.querySelectorAll("[data-m]").forEach(b=>b.classList.toggle("active",b.dataset.m===k));};
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>setV(b.dataset.v));
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setM(b.dataset.m));
+document.getElementById("rot").onclick=e=>{ctrl.autoRotate=!ctrl.autoRotate;e.target.classList.toggle("active",ctrl.autoRotate);};
+setV("front"); setM("dawn");
+addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+(function loop(){requestAnimationFrame(loop);ctrl.update();renderer.render(scene,cam);})();
+</script>
+</body>
+</html>`;
+  return [
+    `:::artifact{identifier="${input.artifactId}" type="text/html" title="${safeTitle}"}`,
+    "```html",
+    html,
+    "```",
+    ":::",
+  ].join("\n");
+}
+
   const replyMarkdown = [
     `Generated **${title}** (\`${typology}\`, **v${version}**):`,
     `- **Footprint & Height:** ${archSpec.footprint.lengthM.toFixed(1)} × ${archSpec.footprint.widthM.toFixed(1)} × ${archSpec.footprint.totalHeightM.toFixed(1)} m (${archSpec.footprint.floors} floors, ${validation.structuralStrategy})`,
     `- **Rooms / Zones:** ${v2Validation.checkedRooms} (${v2Validation.checkedPartitions} partitions, ${v2Validation.checkedStairs} stair flight(s), lift core: ${buildingV2.liftCore.present ? "yes" : "no"}) · **Openings:** ${archSpec.openings.length} · **Validation:** ${validation.checks.filter((c) => c.passed).length}/${validation.checks.length} checks passed (V2: ${v2Validation.valid ? "valid" : "issues found"} · Source: \`${aiLoop.decisionSource}\`, ${aiLoop.iterations} iter)${modLine}${assumptionsLine}`,
     `- **Persistence:** ${persisted ? "Saved to Supabase" : "Generated locally (not persisted)"}`,
     "",
-    `> **3D Architectural Artifact · Rev ${version}**`,
-    `> **${title}** — \`${typology}\` · ${archSpec.footprint.lengthM.toFixed(1)} × ${archSpec.footprint.widthM.toFixed(1)} × ${archSpec.footprint.totalHeightM.toFixed(1)} m (${archSpec.footprint.floors}F)`,
-    `> [**Open Interactive 3D Viewer**](${viewerUrl})${persisted ? ` · [**Export GLB**](${exportUrl})` : ""}`,
+    buildInlineLibreChatArtifactBlock({ artifactId, title, typology, archSpec }),
+    "",
+    `> [**Open Full Presentation**](${viewerUrl})${persisted ? ` · [**Export GLB**](${exportUrl})` : ""}`,
   ].join("\n");
 
   return {
