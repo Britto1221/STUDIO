@@ -41,6 +41,7 @@
     "studio-autonomy-benchmark",
     "studio-quality-benchmark",
     "studio-repair-experiments",
-    "studio-production-benchmark"
+    "studio-production-benchmark",
+    "tests"
   ]
 }
