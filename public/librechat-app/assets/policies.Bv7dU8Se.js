@@ -1,0 +1,2 @@
+import{LS as e}from"./chat-boot.C5uFAp65.js";function t(t){let n=t?.trim();return n!=null&&n!==``&&e(n)?n:void 0}function n(e){return{privacyPolicyUrl:t(e?.interface?.privacyPolicy?.externalUrl),termsOfServiceUrl:t(e?.interface?.termsOfService?.externalUrl)}}function r(e){if(e?.interface?.termsOfService?.modalAcceptance===!0)return!1;let{privacyPolicyUrl:t,termsOfServiceUrl:r}=n(e);return t!=null||r!=null}export{n,r as t};
+//# sourceMappingURL=policies.Bv7dU8Se.js.map

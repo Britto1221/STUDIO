@@ -1,0 +1,2 @@
+function e(){if(typeof BroadcastChannel<`u`)try{return new BroadcastChannel(`librechat-discord-install`)}catch{return}}function t(t){let n=e();n&&(n.postMessage(t),n.close())}function n(t){let n=e();return n?(n.onmessage=e=>t(e.data),()=>n.close()):()=>{}}export{n,t};
+//# sourceMappingURL=settled.BvzEHpYY.js.map

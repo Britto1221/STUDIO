@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{y as t}from"./tanstack-vendor.SZ01h9LX.js";var n=e(t(),1),r=(0,n.createContext)({enterToSend:!0,autoSendText:-1,speechSettingsInitialized:!1,modularChat:!0,speechToText:!0,textToSpeech:!0,automaticPlayback:!1,handsFree:!1,maximizeChatSpace:!1,slashCommand:!0,atCommand:!0}),i=()=>(0,n.useContext)(r);export{i as n,r as t};
+//# sourceMappingURL=ComposerPreferencesContext.CrUncVq8.js.map

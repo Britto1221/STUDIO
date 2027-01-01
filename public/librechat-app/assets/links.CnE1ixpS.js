@@ -1,0 +1,2 @@
+function e(e){return e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey}var t=`/workspace/projects`,n=/^\/workspace\/projects\/([^/]+)\/?$/;function r(e){return`${t}/${encodeURIComponent(e)}`}var i=(e,t)=>`${r(e)}/chats/${encodeURIComponent(t)}`;function a(e){let t=n.exec(e);if(!t)return null;try{return decodeURIComponent(t[1])}catch{return null}}export{r as a,a as i,e as n,i as r,t};
+//# sourceMappingURL=links.CnE1ixpS.js.map

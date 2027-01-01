@@ -1,0 +1,2 @@
+import{Js as e}from"./vendor.8LebG7YO.js";import{To as t}from"./chat-boot.C5uFAp65.js";import{Wm as n}from"./ToolMermaidArtifact.DSM59zLo.js";var r=n(`notificationPosition`,`top-center`),i=e(e=>{let n=e(r);return t.find(e=>e===n)??`top-center`},(e,t,n)=>t(r,n));export{i as t};
+//# sourceMappingURL=notificationPosition.CIy32WnP.js.map

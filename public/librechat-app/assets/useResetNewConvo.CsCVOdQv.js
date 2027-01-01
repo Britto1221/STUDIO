@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{l as t,y as n}from"./tanstack-vendor.SZ01h9LX.js";import{qs as r}from"./vendor.8LebG7YO.js";import{Jy as i,bp as a,fp as o,mp as s}from"./chat-boot.C5uFAp65.js";import{Bm as c,Ng as l}from"./ToolMermaidArtifact.DSM59zLo.js";var u=e(n(),1);function d(){let e=t(),n=r(),d=c.useClearConvoState();return(0,u.useCallback)(()=>{d(!0),l(e,i.NEW_CONVO);let t=a(i.NEW_CONVO,0);n.set(o(t),null),n.set(s(t),null)},[d,n,e])}export{d as t};
+//# sourceMappingURL=useResetNewConvo.CsCVOdQv.js.map

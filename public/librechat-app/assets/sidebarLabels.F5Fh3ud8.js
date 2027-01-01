@@ -1,0 +1,2 @@
+import{Wm as e}from"./ToolMermaidArtifact.DSM59zLo.js";var t=e(`sidebarLabels`,`default`);function n(){if(typeof window>`u`)return;let e=window.__LIBRECHAT_CONFIG__?.sidebarLabels;return typeof e==`boolean`?e:void 0}function r(e,t=e!==void 0){return t?e:n()}function i(e,t){return typeof t==`boolean`?t:e===`labels`}export{i as n,t as r,r as t};
+//# sourceMappingURL=sidebarLabels.F5Fh3ud8.js.map

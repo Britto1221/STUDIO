@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{y as t}from"./tanstack-vendor.SZ01h9LX.js";import{_ as n,h as r}from"./routing.XeYNYkcD.js";import{yx as i}from"./chat-boot.C5uFAp65.js";import{Kr as a}from"./ToolMermaidArtifact.DSM59zLo.js";var o=e(t(),1);function s(){let{user:e,roles:t,isAuthenticated:s}=a(),c=n(),l=r();return(0,o.useEffect)(()=>{let e=setTimeout(()=>{s||c(i(l.pathname,l.search,l.hash),{replace:!0})},300);return()=>{clearTimeout(e)}},[s,c,l]),{user:e,roles:t,isAuthenticated:s}}export{s as t};
+//# sourceMappingURL=useAuthRedirect.04ndWwBP.js.map

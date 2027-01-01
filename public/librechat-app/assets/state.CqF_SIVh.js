@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{y as t}from"./tanstack-vendor.SZ01h9LX.js";import{Js as n,Ks as r}from"./vendor.8LebG7YO.js";import{Yb as i}from"./chat-boot.C5uFAp65.js";import{Ul as a}from"./ToolMermaidArtifact.DSM59zLo.js";var o=e(t(),1),s=1,c=n(null);function l(){let e=r(a),t=r(c);return(0,o.useCallback)(n=>{t(n?.openDialog===!1||n?.provider==null?null:{nonce:s++,provider:n.provider}),e({tab:i.INTEGRATIONS,section:`integrations`,trigger:n?.trigger??null})},[e,t])}export{l as n,c as t};
+//# sourceMappingURL=state.CqF_SIVh.js.map

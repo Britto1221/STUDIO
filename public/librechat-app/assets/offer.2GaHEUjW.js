@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{y as t}from"./tanstack-vendor.SZ01h9LX.js";var n=e(t(),1),r=(0,n.createContext)(!1),i=()=>(0,n.useContext)(r);export{i as n,r as t};
+//# sourceMappingURL=offer.2GaHEUjW.js.map

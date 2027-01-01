@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{y as t}from"./tanstack-vendor.SZ01h9LX.js";var n=e(t(),1),r=e=>{let t=new MutationObserver(e);return t.observe(document.documentElement,{attributes:!0,attributeFilter:[`dir`]}),()=>t.disconnect()},i=()=>document.documentElement.dir===`rtl`?`rtl`:`ltr`,a=()=>`ltr`;function o(){return(0,n.useSyncExternalStore)(r,i,a)}export{o as t};
+//# sourceMappingURL=useDocumentDirection.BAIYEPCO.js.map

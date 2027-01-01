@@ -1,0 +1,2 @@
+import{Wm as e}from"./ToolMermaidArtifact.DSM59zLo.js";var t=e(`sidebarPresentation`,`panel`);function n(){if(typeof window>`u`)return;let e=window.__LIBRECHAT_CONFIG__?.sidebarPresentation;return e===`panel`||e===`workspace`?e:void 0}function r(e,t=e!==void 0){return t?e:n()}function i(e,t){return t??(e===`workspace`?`workspace`:`panel`)}export{i as n,t as r,r as t};
+//# sourceMappingURL=sidebarPresentation.ELenNFVZ.js.map

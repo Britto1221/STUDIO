@@ -1,0 +1,2 @@
+import{Ys as e}from"./ToolMermaidArtifact.DSM59zLo.js";import{t}from"./useWorkspacePresentation.DOrUERK9.js";import{v as n}from"./vendor.8LebG7YO.js";var r=n(),i=`C:/Users/joys0/.gemini/antigravity/brain/057e7a42-7a67-43da-8ba3-4d710005d360/scratch/LibreChat/client/src/routes/Prompts.tsx`;function a(){return(0,r.jsxDEV)(e,{workspace:t()},void 0,!1,{fileName:i,lineNumber:6,columnNumber:10},this)}export{a as default};
+//# sourceMappingURL=Prompts.CrTtszrC.js.map

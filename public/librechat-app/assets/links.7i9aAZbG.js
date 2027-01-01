@@ -1,0 +1,2 @@
+import{hx as e}from"./chat-boot.C5uFAp65.js";var t=(e,t)=>`/a/${encodeURIComponent(e)}${t===void 0?``:`?v=${t}`}`,n=t=>new URL(`${e()}/share/artifact/${encodeURIComponent(t)}`,window.location.origin).href,r=(n,r)=>new URL(`${e()}${t(n,r)}`,window.location.origin).href;export{r as n,n as r,t};
+//# sourceMappingURL=links.7i9aAZbG.js.map

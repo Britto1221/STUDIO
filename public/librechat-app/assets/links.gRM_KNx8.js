@@ -1,0 +1,2 @@
+import{Zm as e}from"./ToolMermaidArtifact.DSM59zLo.js";function t(t,n,r,i=``){if(!t)return e(i,{skill:n,file:r});let a=`/workspace/skills?skill=${encodeURIComponent(n)}`;return r?`${a}&file=${encodeURIComponent(r)}`:a}function n(e){return e?`/workspace/skills`:`/skills`}export{n,t};
+//# sourceMappingURL=links.gRM_KNx8.js.map

@@ -1,0 +1,2 @@
+import{Gs as e}from"./vendor.8LebG7YO.js";import{n as t,r as n,t as r}from"./sidebarPresentation.ELenNFVZ.js";import{Im as i}from"./ToolMermaidArtifact.DSM59zLo.js";function a(){let a=e(n),{data:o,isSuccess:s}=i(),c=r(o?.interface?.sidebarPresentation,s||o!=null);return t(a,c)===`workspace`}export{a as t};
+//# sourceMappingURL=useWorkspacePresentation.DOrUERK9.js.map

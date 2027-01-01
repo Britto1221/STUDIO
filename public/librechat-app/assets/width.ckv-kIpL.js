@@ -1,0 +1,2 @@
+function e({fullWidth:e=!1,hasParallelContent:t=!1}={}){return e?`nav-full w-full max-w-full sm:px-2`:t?`nav-lanes w-full sm:px-2 md:max-w-[58rem] xl:max-w-[70rem]`:`w-full sm:px-2 md:max-w-3xl xl:max-w-4xl`}export{e as t};
+//# sourceMappingURL=width.ckv-kIpL.js.map

@@ -1,0 +1,2 @@
+import{vy as e}from"./chat-boot.C5uFAp65.js";import{v as t}from"./vendor.8LebG7YO.js";var n=t(),r=`C:/Users/joys0/.gemini/antigravity/brain/057e7a42-7a67-43da-8ba3-4d710005d360/scratch/LibreChat/client/src/components/Exhibit/live/reveal.tsx`;function i(t){return e(t).map((e,t)=>e.isHidden?(0,n.jsxDEV)(`span`,{className:`border-status-warning-border bg-status-warning-subtle text-status-warning mx-0.5 rounded border px-1`,children:e.text},t,!1,{fileName:r,lineNumber:8,columnNumber:7},this):e.text)}export{i as t};
+//# sourceMappingURL=reveal.ajivcvW6.js.map

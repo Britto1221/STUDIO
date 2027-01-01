@@ -1,0 +1,2 @@
+import{Ha as e,Ns as t,_s as n,jn as r}from"./vendor.8LebG7YO.js";var i={html:{label:`com_ui_artifact_format_html`,icon:t},react:{label:`com_ui_artifact_format_react`,icon:n},document:{label:`com_ui_artifact_format_document`,icon:e},diagram:{label:`com_ui_artifact_format_diagram`,icon:r}};export{i as t};
+//# sourceMappingURL=kinds.ClOk1UYB.js.map

@@ -1,0 +1,2 @@
+import{o as e}from"./rolldown-runtime.BCiCTKAo.js";import{y as t}from"./tanstack-vendor.SZ01h9LX.js";import{Ab as n,kb as r}from"./chat-boot.C5uFAp65.js";import{Im as i,Ur as a,Wr as o}from"./ToolMermaidArtifact.DSM59zLo.js";var s=e(t(),1),c=`/workspace/artifacts`;function l(){let e=(0,s.useContext)(o),{data:t}=i(),c=a({permissionType:r.ARTIFACTS,permission:n.USE}),l=e?.user?.role;return{loaded:l!=null&&e?.roles?.[l]!=null&&t!==void 0,canUse:c&&t?.exhibitsEnabled===!0,publicLinks:t?.exhibitsPublicLinks===!0}}export{l as n,c as t};
+//# sourceMappingURL=access.Coi-Tyky.js.map
