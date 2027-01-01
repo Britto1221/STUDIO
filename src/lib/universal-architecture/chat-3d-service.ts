@@ -461,7 +461,9 @@ export async function executeArchitectural3DTurn(
     `- **Rooms / Zones:** ${v2Validation.checkedRooms} (${v2Validation.checkedPartitions} partitions, ${v2Validation.checkedStairs} stair flight(s), lift core: ${buildingV2.liftCore.present ? "yes" : "no"}) · **Openings:** ${archSpec.openings.length} · **Validation:** ${validation.checks.filter((c) => c.passed).length}/${validation.checks.length} checks passed (V2: ${v2Validation.valid ? "valid" : "issues found"} · Source: \`${aiLoop.decisionSource}\`, ${aiLoop.iterations} iter)${modLine}${assumptionsLine}`,
     `- **Persistence:** ${persisted ? "Saved to Supabase" : "Generated locally (not persisted)"}`,
     "",
-    `[Open ${title}](${viewerUrl}) — 3D Architecture · Rev ${version}${persisted ? ` · [Export GLB](${exportUrl})` : ""}`,
+    `> **3D Architectural Artifact · Rev ${version}**`,
+    `> **${title}** — \`${typology}\` · ${archSpec.footprint.lengthM.toFixed(1)} × ${archSpec.footprint.widthM.toFixed(1)} × ${archSpec.footprint.totalHeightM.toFixed(1)} m (${archSpec.footprint.floors}F)`,
+    `> [**Open Interactive 3D Viewer**](${viewerUrl})${persisted ? ` · [**Export GLB**](${exportUrl})` : ""}`,
   ].join("\n");
 
   return {
