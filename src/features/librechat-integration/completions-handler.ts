@@ -41,6 +41,72 @@ function safeTokenMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+function parseProviderToolCalls(
+  calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>,
+): { calls: TurnToolCall[]; errors: string[] } {
+  const parsedCalls: TurnToolCall[] = [];
+  const errors: string[] = [];
+
+  for (let idx = 0; idx < (calls?.length ?? 0); idx++) {
+    const c = calls![idx];
+    const id = c.id?.trim() || `call-${idx}`;
+    const name = c.function?.name?.trim() ?? "";
+    if (!name) {
+      errors.push(`Tool call at index ${idx} is missing a function name.`);
+      continue;
+    }
+    let args: Record<string, unknown> = {};
+    const rawArgs = typeof c.function?.arguments === "string" ? c.function.arguments.trim() : "";
+    if (rawArgs.length > 0) {
+      try {
+        const parsed = JSON.parse(rawArgs);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          errors.push(`Tool call "${name}" arguments must be a JSON object.`);
+          continue;
+        }
+        args = parsed as Record<string, unknown>;
+      } catch {
+        errors.push(`Tool call "${name}" has malformed JSON arguments.`);
+        continue;
+      }
+    }
+    parsedCalls.push({ id, name, arguments: args });
+  }
+
+  return { calls: parsedCalls, errors };
+}
+
+function formatMessagesForContinuation(
+  messages: Array<{
+    role: "system" | "user" | "assistant" | "tool";
+    content: string;
+    toolCallId?: string;
+    toolCalls?: TurnToolCall[];
+  }>,
+): OpenRouterRequestPayload["messages"] {
+  return messages.map((m) => {
+    if (m.role === "assistant" && m.toolCalls?.length) {
+      return {
+        role: "assistant" as const,
+        content: m.content,
+        tool_calls: m.toolCalls.map((tc) => ({
+          id: tc.id,
+          type: "function" as const,
+          function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+        })),
+      };
+    }
+    if (m.role === "tool") {
+      return {
+        role: "tool" as const,
+        tool_call_id: m.toolCallId,
+        content: m.content,
+      };
+    }
+    return { role: m.role as "system" | "user" | "assistant", content: m.content };
+  });
+}
+
 export interface CompletionsHandlerDeps {
   fetcher?: typeof fetch;
   openRouterApiKey?: string;
@@ -48,6 +114,8 @@ export interface CompletionsHandlerDeps {
   supabase?: SupabaseClient;
   /** Optional tool executor wired by tests or tool-enabled callers; unknown tools fail closed. */
   executeTool?: (call: TurnToolCall, signal?: AbortSignal) => Promise<TurnToolInvocationResult>;
+  /** Optional server-side tool discovery hook invoked when caller omits body.tools. */
+  resolveTools?: () => Promise<unknown[]>;
 }
 
 export async function handleLibreChatCompletions(
@@ -347,6 +415,15 @@ export async function handleLibreChatCompletions(
     }
   }
 
+  // Auto-discover canonical authorized tools when caller omits body.tools
+  const callerTools = Array.isArray(body.tools) && body.tools.length > 0 ? body.tools : null;
+  const modelSupportsTools = Boolean(
+    modelEntry.supportsTools && (!modelEntry.capabilities || modelEntry.capabilities.tools),
+  );
+  const effectiveTools: unknown[] =
+    callerTools ?? (modelSupportsTools && deps.resolveTools ? await deps.resolveTools() : []);
+  const hasTools = effectiveTools.length > 0;
+
   // If a custom OpenRouter fetcher or live key + resolved model ID is supplied, invoke via Phase 34/35 routing policy
   const effectiveKey = deps.openRouterApiKey ?? process.env.OPENROUTER_API_KEY;
   if (effectiveKey && (deps.fetcher || modelEntry.openrouterModelId)) {
@@ -356,7 +433,7 @@ export async function handleLibreChatCompletions(
       messages: outboundMessages,
       ...(modelEntry.capabilities?.reasoning !== false ? { reasoning: { effort: prepared.effort } } : {}),
       ...(body.response_format ? { response_format: body.response_format } : {}),
-      ...(Array.isArray(body.tools) && body.tools.length > 0 ? { tools: body.tools } : {}),
+      ...(hasTools ? { tools: effectiveTools } : {}),
       ...(body.tool_choice !== undefined ? { tool_choice: body.tool_choice } : {}),
       ...(body.max_tokens !== undefined ? { max_tokens: body.max_tokens } : {}),
       stream: Boolean(body.stream),
@@ -369,7 +446,7 @@ export async function handleLibreChatCompletions(
       requiredCapabilities: {
         text: true,
         ...(hasImageInput ? { vision: true } : {}),
-        ...(Array.isArray(body.tools) && body.tools.length > 0 ? { tools: true } : {}),
+        ...(hasTools ? { tools: true } : {}),
         ...(body.response_format ? { structuredJson: true } : {}),
         ...(body.stream ? { streaming: true } : {}),
       },
@@ -395,7 +472,6 @@ export async function handleLibreChatCompletions(
 
     // Production Phase 44 bounded tool-loop wiring: when a non-streaming completion
     // returns tool_calls, run them through executeBoundedToolLoop() and reinject results.
-    const hasTools = Array.isArray(body.tools) && body.tools.length > 0;
     const setReasoningHeaders = (target: Headers, provider: string) => {
       const applied =
         modelEntry.capabilities?.reasoning !== false &&
@@ -421,27 +497,13 @@ export async function handleLibreChatCompletions(
       const firstChoice = firstJson?.choices?.[0];
       const rawCalls = firstChoice?.message?.tool_calls;
       if (Array.isArray(rawCalls) && rawCalls.length > 0) {
-        const parseCalls = (
-          calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>,
-        ): TurnToolCall[] =>
-          (calls ?? []).map((c, idx) => {
-            let args: Record<string, unknown> = {};
-            if (typeof c.function?.arguments === "string") {
-              try {
-                const parsed = JSON.parse(c.function.arguments);
-                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                  args = parsed as Record<string, unknown>;
-                }
-              } catch {
-                args = {};
-              }
-            }
-            return {
-              id: c.id || `call-${idx}`,
-              name: c.function?.name || "unknown",
-              arguments: args,
-            };
-          });
+        const initialParsed = parseProviderToolCalls(rawCalls);
+        if (initialParsed.errors.length > 0 && initialParsed.calls.length === 0) {
+          return NextResponse.json(
+            { error: { message: initialParsed.errors.join(" "), type: "invalid_request_error" } },
+            { status: 400 },
+          );
+        }
 
         const toolExecutor =
           deps.executeTool ??
@@ -464,7 +526,7 @@ export async function handleLibreChatCompletions(
               return {
                 content: firstChoice?.message?.content ?? "",
                 finishReason: firstChoice?.finish_reason ?? "tool_calls",
-                toolCalls: parseCalls(rawCalls),
+                toolCalls: initialParsed.calls,
               };
             }
             const nextRes = await executeUnifiedRoutedCall({
@@ -473,27 +535,7 @@ export async function handleLibreChatCompletions(
               basePayload: {
                 ...basePayload,
                 stream: false,
-                messages: messages.map((m) => {
-                  if (m.role === "assistant" && m.toolCalls?.length) {
-                    return {
-                      role: "assistant" as const,
-                      content: m.content,
-                      tool_calls: m.toolCalls.map((tc) => ({
-                        id: tc.id,
-                        type: "function" as const,
-                        function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
-                      })),
-                    };
-                  }
-                  if (m.role === "tool") {
-                    return {
-                      role: "tool" as const,
-                      tool_call_id: m.toolCallId,
-                      content: m.content,
-                    };
-                  }
-                  return { role: m.role as "system" | "user" | "assistant", content: m.content };
-                }),
+                messages: formatMessagesForContinuation(messages),
               },
               requiredCapabilities: { text: true, tools: true },
               openRouterApiKey: effectiveKey,
@@ -502,14 +544,29 @@ export async function handleLibreChatCompletions(
               webSearchEnabled: false,
             });
             if (!nextRes.ok || !nextRes.value.ok) {
-              return { content: "", finishReason: "error", toolCalls: [] };
+              const reason = !nextRes.ok
+                ? nextRes.failure.reason
+                : `HTTP ${nextRes.value.status}`;
+              return {
+                content: `Tool execution finished, but continuing the assistant response failed (${reason}).`,
+                finishReason: "error",
+                toolCalls: [],
+              };
             }
             const nextJson = (await nextRes.value.json().catch(() => null)) as typeof firstJson;
             const nc = nextJson?.choices?.[0];
+            const nextParsed = parseProviderToolCalls(nc?.message?.tool_calls);
+            if (nextParsed.errors.length > 0 && nextParsed.calls.length === 0) {
+              return {
+                content: `Tool continuation returned malformed tool call arguments: ${nextParsed.errors.join(" ")}`,
+                finishReason: "error",
+                toolCalls: [],
+              };
+            }
             return {
               content: nc?.message?.content ?? "",
               finishReason: nc?.finish_reason ?? "stop",
-              toolCalls: parseCalls(nc?.message?.tool_calls),
+              toolCalls: nextParsed.calls,
             };
           },
         });
@@ -660,27 +717,7 @@ export async function handleLibreChatCompletions(
                   basePayload: {
                     ...basePayload,
                     stream: false,
-                    messages: messages.map((m) => {
-                      if (m.role === "assistant" && m.toolCalls?.length) {
-                        return {
-                          role: "assistant" as const,
-                          content: m.content,
-                          tool_calls: m.toolCalls.map((tc) => ({
-                            id: tc.id,
-                            type: "function" as const,
-                            function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
-                          })),
-                        };
-                      }
-                      if (m.role === "tool") {
-                        return {
-                          role: "tool" as const,
-                          tool_call_id: m.toolCallId,
-                          content: m.content,
-                        };
-                      }
-                      return { role: m.role as "system" | "user" | "assistant", content: m.content };
-                    }),
+                    messages: formatMessagesForContinuation(messages),
                   },
                   requiredCapabilities: { text: true, tools: true },
                   openRouterApiKey: effectiveKey,
@@ -689,7 +726,14 @@ export async function handleLibreChatCompletions(
                   webSearchEnabled: false,
                 });
                 if (!nextRes.ok || !nextRes.value.ok) {
-                  return { content: "", finishReason: "error", toolCalls: [] };
+                  const reason = !nextRes.ok
+                    ? nextRes.failure.reason
+                    : `HTTP ${nextRes.value.status}`;
+                  return {
+                    content: `Tool execution finished, but continuing the assistant response failed (${reason}).`,
+                    finishReason: "error",
+                    toolCalls: [],
+                  };
                 }
                 const nextJson = (await nextRes.value.json().catch(() => null)) as {
                   choices?: Array<{
@@ -701,33 +745,34 @@ export async function handleLibreChatCompletions(
                   }>;
                 } | null;
                 const nc = nextJson?.choices?.[0];
-                const parsedCalls: TurnToolCall[] = (nc?.message?.tool_calls ?? []).map((c, idx) => {
-                  let args: Record<string, unknown> = {};
-                  if (typeof c.function?.arguments === "string") {
-                    try {
-                      const p = JSON.parse(c.function.arguments);
-                      if (p && typeof p === "object" && !Array.isArray(p)) args = p as Record<string, unknown>;
-                    } catch {
-                      args = {};
-                    }
-                  }
-                  return { id: c.id || `call-${idx}`, name: c.function?.name || "unknown", arguments: args };
-                });
+                const nextParsed = parseProviderToolCalls(nc?.message?.tool_calls);
+                if (nextParsed.errors.length > 0 && nextParsed.calls.length === 0) {
+                  return {
+                    content: `Tool continuation returned malformed tool call arguments: ${nextParsed.errors.join(" ")}`,
+                    finishReason: "error",
+                    toolCalls: [],
+                  };
+                }
                 return {
                   content: nc?.message?.content ?? "",
                   finishReason: nc?.finish_reason ?? "stop",
-                  toolCalls: parsedCalls,
+                  toolCalls: nextParsed.calls,
                 };
               },
             });
 
-            if (loopResult.content) {
+            const finalText =
+              loopResult.content ||
+              (loopResult.stoppedBy === "max_iterations"
+                ? "Tool execution reached the maximum number of rounds before producing a final response."
+                : "");
+            if (finalText) {
               const finalChunk = {
                 id: `chatcmpl-stream-final-${Date.now()}`,
                 object: "chat.completion.chunk",
                 created: Math.floor(Date.now() / 1000),
                 model: modelEntry.displayName,
-                choices: [{ index: 0, delta: { content: loopResult.content }, finish_reason: "stop" }],
+                choices: [{ index: 0, delta: { content: finalText }, finish_reason: "stop" }],
               };
               controller.enqueue(encoder.encode(`data: ${JSON.stringify(finalChunk)}\n\n`));
             }
