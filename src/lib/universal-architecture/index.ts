@@ -10,3 +10,4 @@ export * from "./ai-architect-orchestrator";
 export * from "./scene-representation";
 export * from "./visual-refinement-loop";
 export * from "./openrouter-vision-inspector";
+export * from "./vision-cost-accounting";

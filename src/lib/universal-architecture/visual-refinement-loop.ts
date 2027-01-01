@@ -4,6 +4,10 @@ import type {
   BespokeSceneSpec,
 } from "./scene-representation";
 import { validateBespokeScene, bespokeToSharedScene } from "./scene-representation";
+import {
+  executeGuardedVisionCritique,
+  type PersistentVisionAccountingAdapter,
+} from "./vision-cost-accounting";
 
 export const InspectionViewNameSchema = z.enum([
   "front",
@@ -74,6 +78,14 @@ export interface AutonomousRefinementOptions {
   ) => number;
   /** Optional actual cost reporter invoked after each completed inspection. */
   lastIterationCostUsd?: () => number;
+  /** Optional persistent PostgreSQL accounting guard; when supplied, every inspection goes through executeGuardedVisionCritique(). */
+  persistentAccounting?: {
+    adapter: PersistentVisionAccountingAdapter;
+    jobId: string;
+    modelId: string;
+    /** Explicit trusted server-side authorisation flag (defaults to false). */
+    authorized?: boolean;
+  };
   /** Optional renderer producing actual images for the requested views. */
   renderViews?: (
     scene: ArchitecturalSceneDocument,
@@ -271,11 +283,41 @@ export async function runAutonomousVisualRefinementLoop(
 
     let critique: StructuredVisualInspectionResult;
     try {
-      const raw = await options.invokeVisionCritique({
-        scene: currentScene,
-        views: renderedViews,
-        iteration,
-      });
+      let raw: unknown;
+      if (options.persistentAccounting) {
+        const estCost = options.estimateNextIterationCostUsd
+          ? options.estimateNextIterationCostUsd(currentScene, renderedViews, iteration)
+          : 0;
+        const guarded = await executeGuardedVisionCritique({
+          adapter: options.persistentAccounting.adapter,
+          jobId: options.persistentAccounting.jobId,
+          iteration,
+          modelId: options.persistentAccounting.modelId,
+          estimatedCostUsd: estCost,
+          authorized: options.persistentAccounting.authorized,
+          execute: async () => {
+            const out = await options.invokeVisionCritique!({
+              scene: currentScene,
+              views: renderedViews,
+              iteration,
+            });
+            return {
+              result: out,
+              confirmedCostUsd: options.lastIterationCostUsd ? options.lastIterationCostUsd() : estCost,
+            };
+          },
+        });
+        if (!guarded.executed || guarded.status === "uncertain") {
+          throw new Error(guarded.reason);
+        }
+        raw = guarded.result;
+      } else {
+        raw = await options.invokeVisionCritique({
+          scene: currentScene,
+          views: renderedViews,
+          iteration,
+        });
+      }
       critique = StructuredVisualInspectionResultSchema.parse(raw);
       inspectionPerformed = true;
       lastCritique = critique;

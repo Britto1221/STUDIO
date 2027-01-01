@@ -267,4 +267,51 @@ describe("Autonomous Architectural Generation & Visual Refinement Engine", () =>
     expect(result.history[1]?.inspectionStatus).toBe("skipped");
     expect(result.history[1]?.inspectionError).toContain("Cumulative job budget exceeded");
   });
+
+  it("routes refinement inspections through executeGuardedVisionCritique when persistentAccounting is supplied", async () => {
+    const spec = buildBespokeSceneSpec("Taj Mahal monument");
+    const scene = bespokeToSharedScene(spec, validateBespokeScene(spec));
+    const order: string[] = [];
+    const invokeVisionCritique = vi.fn(async () => {
+      order.push("provider");
+      return {
+        summary: "Balanced proportions across all views.",
+        overallScore: 93,
+        briefCompliance: true,
+        issues: [],
+      };
+    });
+    const adapter = {
+      reserveBudget: vi.fn(async () => {
+        order.push("reserve");
+        return { granted: true, reason: "reserved", requestId: "vision:job-9:iter:1", reservedTotalUsd: 0.02, confirmedTotalUsd: 0, remainingBudgetUsd: 0.03 };
+      }),
+      transitionStatus: vi.fn(async ({ nextStatus }: { nextStatus: string }) => {
+        order.push(nextStatus);
+        return { updated: true, reason: "transitioned", currentStatus: nextStatus as "executing" | "confirmed" };
+      }),
+    };
+
+    // Unauthorized blocks provider execution
+    const blocked = await runAutonomousVisualRefinementLoop(scene, {
+      persistentAccounting: { adapter, jobId: "job-9", modelId: "google/gemini-helium", authorized: false },
+      renderViews: async (_s, views) => makeFakeViews(views),
+      invokeVisionCritique,
+    });
+    expect(blocked.inspectionPerformed).toBe(false);
+    expect(invokeVisionCritique).not.toHaveBeenCalled();
+    expect(adapter.reserveBudget).not.toHaveBeenCalled();
+
+    // Authorized enforces reserve -> executing -> provider -> confirmed
+    const passed = await runAutonomousVisualRefinementLoop(scene, {
+      persistentAccounting: { adapter, jobId: "job-9", modelId: "google/gemini-helium", authorized: true },
+      estimateNextIterationCostUsd: () => 0.02,
+      lastIterationCostUsd: () => 0.015,
+      renderViews: async (_s, views) => makeFakeViews(views),
+      invokeVisionCritique,
+    });
+    expect(passed.inspectionPerformed).toBe(true);
+    expect(passed.stopReason).toBe("converged");
+    expect(order).toEqual(["reserve", "executing", "provider", "confirmed"]);
+  });
 });
