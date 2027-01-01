@@ -428,6 +428,7 @@ export function ArtifactPresentation({
         <Artifact3DViewport
           artifactId={artifactId}
           payload={payload}
+          serverArchModel={archModel}
           viewMode={activeView as PresentationViewMode}
           activeFloor={activeFloor}
           sectionOffset={sectionOffset}

@@ -23,6 +23,7 @@ export type PresentationViewMode = "3D" | "Front" | "Side" | "Plan" | "Section";
 export interface Artifact3DViewportProps {
   artifactId?: string;
   payload: unknown;
+  serverArchModel?: ArchitecturalModel | null;
   viewMode?: PresentationViewMode;
   activeFloor?: number;
   sectionOffset?: number;
@@ -39,6 +40,7 @@ function isArchitecturalCategory(category: string): boolean {
 export function Artifact3DViewport({
   artifactId,
   payload,
+  serverArchModel = null,
   viewMode = "3D",
   activeFloor = 0,
   sectionOffset = 0.4,
@@ -58,6 +60,16 @@ export function Artifact3DViewport({
   const sizeRef = useRef<{ width: number; height: number }>({ width: 640, height: 380 });
 
   const parsed = useMemo(() => {
+    if (serverArchModel) {
+      return {
+        status: "ready" as const,
+        error: null,
+        scenePlan: null,
+        paintHex: serverArchModel.materialPalette?.wallHex,
+        geometry: null,
+        archModel: serverArchModel,
+      };
+    }
     if (!payload || typeof payload !== "object") {
       return {
         status: "empty" as const,
@@ -127,7 +139,7 @@ export function Artifact3DViewport({
       geometry,
       archModel,
     };
-  }, [payload]);
+  }, [payload, serverArchModel]);
 
   const [runtimeStatus, setRuntimeStatus] = useState<"ready" | "error" | "context-lost">("ready");
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
