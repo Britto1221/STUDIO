@@ -10,8 +10,9 @@ export async function GET() {
 
   const available = OPENROUTER_MODEL_REGISTRY.filter((m) => m.enabled && m.openrouterModelId !== null);
 
-  return NextResponse.json({
-    Studio: {
+  return NextResponse.json(
+    {
+      Studio: {
       type: "custom",
       userProvide: false,
       order: 0,
@@ -41,5 +42,7 @@ export async function GET() {
         resolved: true,
       })),
     },
-  });
+    },
+    { headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" } },
+  );
 }

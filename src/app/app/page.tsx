@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Studio" };
 export const dynamic = "force-dynamic";
 
 /**
- * LibreChat-native entry point: authenticates the user via Studio's Supabase guard
- * and hands the entire full-screen viewport directly to the official MIT-licensed
- * LibreChat v0.9.0 SPA at `/librechat-app/` (zero outer Studio shell, zero iframe).
- *
- * All intelligence, routing, providers, tools, memory, context, and persistence run
- * behind `/api/librechat-fe/**` via the `/librechat-app/api/:path*` rewrite.
+ * LibreChat-native entry point: `/app/layout.tsx` enforces Studio's Supabase auth guard,
+ * so this route hands the viewport directly to `/librechat-app/` without a redundant check.
  */
-export default async function StudioAppPage() {
-  await requireUser();
+export default function StudioAppPage() {
   redirect("/librechat-app/");
 }

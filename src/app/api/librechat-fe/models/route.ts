@@ -16,8 +16,9 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  return NextResponse.json({
-    Studio: OPENROUTER_MODEL_REGISTRY.map((m) => m.displayName),
+  return NextResponse.json(
+    {
+      Studio: OPENROUTER_MODEL_REGISTRY.map((m) => m.displayName),
     models: OPENROUTER_MODEL_REGISTRY.map((m) => ({
       internalId: m.internalId ?? m.displayName.toLowerCase().replace(/\s+/g, "-"),
       canonicalModelId: getCanonicalModelKey(m),
@@ -37,5 +38,7 @@ export async function GET() {
       reasoningConfig: m.reasoningConfig,
       resolved: m.openrouterModelId !== null,
     })),
-  });
+    },
+    { headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" } },
+  );
 }
