@@ -46,6 +46,7 @@ export async function GET(
       isCreatedByUser: m.role === "user",
       createdAt: m.created_at,
       attachments: m.attachments,
+      files: m.attachments,
     })),
   );
 }
