@@ -67,6 +67,7 @@ export async function POST(request: Request) {
   if (!conversationId || conversationId === "new") {
     const created = await createConversation(supabase, {
       title: text.slice(0, 54),
+      modelId: body.model?.trim() || null,
     });
     if (!created) {
       return NextResponse.json({ error: "Failed to create conversation" }, { status: 500 });

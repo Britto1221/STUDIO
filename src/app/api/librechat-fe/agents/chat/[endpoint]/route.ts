@@ -50,17 +50,27 @@ export async function POST(
     : null;
   const requestedText = typeof parsedBody.text === "string" ? parsedBody.text.trim() : "";
 
-  // Ensure new conversations are created once with the exact requested model BEFORE
-  // returning streamId/conversationId so LibreChat never polls a mismatched UUID (404).
-  if ((!rawConvoId || rawConvoId === "new" || !UUID_RE.test(rawConvoId)) && supabase) {
-    const created = await createConversation(supabase, {
-      title: requestedText ? requestedText.slice(0, 54) : "New conversation",
-      projectId: requestedProjectId,
-      modelId: requestedModel,
-    }).catch(() => null);
-    if (created?.id) {
-      parsedBody.conversationId = created.id;
-      rawText = JSON.stringify(parsedBody);
+  // Handle clients that omit conversationId, send "new", or send a non-persisted UUID.
+  if (supabase) {
+    let needsCreate = !rawConvoId || rawConvoId === "new" || !UUID_RE.test(rawConvoId);
+    if (!needsCreate) {
+      const { data: existing } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("id", rawConvoId)
+        .maybeSingle();
+      if (!existing) needsCreate = true;
+    }
+    if (needsCreate) {
+      const created = await createConversation(supabase, {
+        title: requestedText ? requestedText.slice(0, 54) : "New conversation",
+        projectId: requestedProjectId,
+        modelId: requestedModel,
+      }).catch(() => null);
+      if (created?.id) {
+        parsedBody.conversationId = created.id;
+        rawText = JSON.stringify(parsedBody);
+      }
     }
   }
 
@@ -79,7 +89,9 @@ export async function POST(
         try {
           const payload = JSON.stringify({
             event: "on_error",
-            data: { message },
+            error: message,
+            message,
+            data: { message, error: message },
           });
           controller.enqueue(encoder.encode(`event: error\ndata: ${payload}\n\n`));
           controller.enqueue(
@@ -94,6 +106,7 @@ export async function POST(
                   conversationId: streamCtx.conversationId,
                   sender: "Studio",
                   text: message,
+                  content: [{ type: "text", text: message }],
                   error: true,
                   isCreatedByUser: false,
                 },
