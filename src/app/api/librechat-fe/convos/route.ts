@@ -8,12 +8,25 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const search = new URL(request.url).searchParams.get("search")?.trim().toLowerCase() ?? "";
+  const params = new URL(request.url).searchParams;
+  const search = params.get("search")?.trim().toLowerCase() ?? "";
+  const projectId = params.get("projectId")?.trim() ?? "";
+  const isArchivedParam = params.get("isArchived");
   const supabase = await supabaseServer();
-  const allRows = await listConversations(supabase, 50);
-  const rows = search
-    ? allRows.filter((c) => (c.title || "").toLowerCase().includes(search))
-    : allRows;
+  let rows = await listConversations(supabase, 100);
+  if (projectId === "none" || projectId === "null") {
+    rows = rows.filter((c) => !c.project_id);
+  } else if (projectId) {
+    rows = rows.filter((c) => c.project_id === projectId);
+  }
+  if (isArchivedParam === "true") {
+    rows = rows.filter((c) => c.archived);
+  } else if (isArchivedParam === "false") {
+    rows = rows.filter((c) => !c.archived);
+  }
+  if (search) {
+    rows = rows.filter((c) => (c.title || "").toLowerCase().includes(search));
+  }
 
   return NextResponse.json({
     conversations: rows.map((c) => ({

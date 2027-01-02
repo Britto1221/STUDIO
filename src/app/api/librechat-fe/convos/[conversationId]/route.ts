@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { getConversation } from "@/features/chat/store";
 import { UUID_RE } from "@/features/projects/helpers";
+import { DEFAULT_VERIFIED_CHAT_MODEL_ID } from "@/lib/chat/execution-contract";
 
 export async function GET(
   _request: Request,
@@ -27,7 +28,7 @@ export async function GET(
     conversationId: convo.id,
     title: convo.title || "New conversation",
     endpoint: "Studio",
-    model: convo.model_id ?? "Sonnet 5.6",
+    model: convo.model_id ?? DEFAULT_VERIFIED_CHAT_MODEL_ID,
     createdAt: convo.created_at,
     updatedAt: convo.updated_at,
     isArchived: convo.archived,
