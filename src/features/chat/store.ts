@@ -65,7 +65,7 @@ export async function getConversationWithMessages(
 
 export async function createConversation(
   supabase: SupabaseClient,
-  input: { title?: string; projectId?: string | null; summary?: string | null; modelId?: string | null } = {},
+  input: { title?: string; projectId?: string | null; summary?: string | null } = {},
 ): Promise<ConversationRow | null> {
   const { data, error } = await supabase
     .from("conversations")
@@ -73,7 +73,6 @@ export async function createConversation(
       title: input.title?.trim().slice(0, 160) || "New conversation",
       project_id: input.projectId ?? null,
       summary: input.summary ?? null,
-      ...(input.modelId ? { model_id: input.modelId } : {}),
     })
     .select(CONVERSATION_COLS)
     .single();

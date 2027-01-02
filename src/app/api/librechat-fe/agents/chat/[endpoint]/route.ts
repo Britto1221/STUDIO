@@ -41,10 +41,6 @@ export async function POST(
 
   const supabase = await supabaseServer().catch(() => null);
   const rawConvoId = typeof parsedBody.conversationId === "string" ? parsedBody.conversationId.trim() : "";
-  const requestedModel =
-    (typeof parsedBody.model === "string" && parsedBody.model.trim()) ||
-    (typeof parsedBody.modelName === "string" && parsedBody.modelName.trim()) ||
-    null;
   const requestedProjectId = typeof parsedBody.projectId === "string" && UUID_RE.test(parsedBody.projectId.trim())
     ? parsedBody.projectId.trim()
     : null;
@@ -65,7 +61,6 @@ export async function POST(
       const created = await createConversation(supabase, {
         title: requestedText ? requestedText.slice(0, 54) : "New conversation",
         projectId: requestedProjectId,
-        modelId: requestedModel,
       }).catch(() => null);
       if (created?.id) {
         parsedBody.conversationId = created.id;
