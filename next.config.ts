@@ -28,9 +28,15 @@ const csp = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   skipTrailingSlashRedirect: true,
+  experimental: {
+    // Route-handler uploads are up to 25 MB; Next.js clones request bodies for its proxy and
+    // defaults that clone to 10 MB, which truncated the multipart body before /api/files saw it.
+    proxyClientMaxBodySize: "50mb",
+  },
   ...(process.env.STUDIO_SYNTHETIC_E2E === "1" ? {
     distDir: ".next-synthetic",
     typescript: { tsconfigPath: "tests/e2e/tsconfig.synthetic.json" },
+    experimental: { proxyClientMaxBodySize: "50mb" },
   } : {}),
   ...(process.env.STUDIO_K_LOCAL_BUILD === "1" ? {
     experimental: {

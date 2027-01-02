@@ -1,0 +1,97 @@
+{
+  "generatedAt": "2027-01-02T03:56:00.858Z",
+  "userId": "8f6c76b4-8c0a-4ea2-925c-babd5c1f7fe1",
+  "storageBucket": "studio",
+  "uploads": [
+    {
+      "key": "txt",
+      "file_id": "ed79bd8e-8b3f-402f-80bc-ebf59934132b",
+      "filename": "architectural-notes.txt",
+      "mime": "text/plain",
+      "bytes": 117,
+      "storage_object_name": "ed79bd8e-8b3f-402f-80bc-ebf59934132b",
+      "sha256": "b2b493f39981d9921d8b8da78717b2b31cc9c226d0e166bc1f1c502a9e8ce269",
+      "download_content_type": "text/plain"
+    },
+    {
+      "key": "png",
+      "file_id": "8ca93912-6449-46f1-acf1-8cc0be9fb614",
+      "filename": "front-elevation.png",
+      "mime": "image/png",
+      "bytes": 33092,
+      "storage_object_name": "8ca93912-6449-46f1-acf1-8cc0be9fb614",
+      "sha256": "b2256804bb7e2832571322b28c9975d40ba8522e7369a5452336f4fb0cfbba3c",
+      "download_content_type": "image/png"
+    },
+    {
+      "key": "jpeg",
+      "file_id": "3ecc3806-dffc-4474-a8ea-e2333c8807cb",
+      "filename": "house-render.jpg",
+      "mime": "image/jpeg",
+      "bytes": 37141,
+      "storage_object_name": "3ecc3806-dffc-4474-a8ea-e2333c8807cb",
+      "sha256": "d9ae838d9f8ff2db4602ac0d5e3ad8c6f895e6178e6be9b379b71d5b04d60dbc",
+      "download_content_type": "image/jpeg"
+    },
+    {
+      "key": "pdf",
+      "file_id": "7fa38e2c-28e5-45c2-9516-4c72ffdcd801",
+      "filename": "general-arrangement.pdf",
+      "mime": "application/pdf",
+      "bytes": 630,
+      "storage_object_name": "7fa38e2c-28e5-45c2-9516-4c72ffdcd801",
+      "sha256": "558d219001b5a9252840c7eee75d419e349cd5907ecb748db804cd60bcd7af1c",
+      "download_content_type": "application/pdf"
+    },
+    {
+      "key": "docx",
+      "file_id": "37a23ea6-6dbe-47fc-bb10-b7a6704fcc69",
+      "filename": "design-brief.docx",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 1495,
+      "storage_object_name": "37a23ea6-6dbe-47fc-bb10-b7a6704fcc69",
+      "sha256": "21392ef5dc1f7e78720664429a76a9ae82035f605845a9bb4c9ba9221f59f478",
+      "download_content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    },
+    {
+      "key": "architectural-image",
+      "file_id": "cb92e49c-18fd-4392-9248-fc413005af85",
+      "filename": "ground-floor-plan.png",
+      "mime": "image/png",
+      "bytes": 23690,
+      "storage_object_name": "cb92e49c-18fd-4392-9248-fc413005af85",
+      "sha256": "8f546c800a04d0b208e1c50243254fd569fcefbe0c7cdde56b61abd5acfcd243",
+      "download_content_type": "image/png"
+    },
+    {
+      "key": "medium",
+      "file_id": "84846477-0869-43cd-ba57-fb1c0f2ec026",
+      "filename": "site-photo-overview.png",
+      "mime": "image/png",
+      "bytes": 10268584,
+      "storage_object_name": "84846477-0869-43cd-ba57-fb1c0f2ec026",
+      "sha256": "3cb1f16cd33f7d161fb1a67aaad7ed76463f99932d3b2838fe92e8318b751407",
+      "download_content_type": "image/png"
+    },
+    {
+      "key": "docx-generic-mime",
+      "file_id": "91cde1e5-cbb4-4560-acb4-3dde9b81ecaa",
+      "filename": "browser-upload.docx",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 1495,
+      "storage_object_name": "91cde1e5-cbb4-4560-acb4-3dde9b81ecaa",
+      "sha256": "21392ef5dc1f7e78720664429a76a9ae82035f605845a9bb4c9ba9221f59f478",
+      "download_content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    }
+  ],
+  "rejected": {
+    "spoofedDocxStatus": 415,
+    "executableStatus": 415,
+    "oversizedStatus": 413,
+    "pathTraversalStatus": 400
+  },
+  "storageOperation": {
+    "deleteStatus": "deleted",
+    "repeatedDeleteStatus": "already_missing"
+  }
+}

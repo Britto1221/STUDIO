@@ -49,8 +49,8 @@ export function ProjectFilesPanel({ userId, projectId, files }: { userId: string
             return result;
           }, { ok: "File uploaded", onOk: () => form.reset() });
         }}>
-          <Field label="File" hint="Images, PDF, Markdown, or text.">
-            {(id, hint) => <Input id={id} aria-describedby={hint} name="file" type="file" required className="pt-2" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,text/markdown,.md" />}
+          <Field label="File" hint="Images, PDF, DOCX, text/Markdown/CSV, JSON, or 3D models.">
+            {(id, hint) => <Input id={id} aria-describedby={hint} name="file" type="file" required className="pt-2" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,application/json,model/gltf+json,model/gltf-binary,model/obj,.md,.docx,.txt,.csv,.json,.gltf,.glb,.obj" />}
           </Field>
           <Field label="Category">{(id) => <Select id={id} name="kind" defaultValue="drawing" className="capitalize">
             {kinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}

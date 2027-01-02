@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2027-01-02T03:56:44.609Z",
+  "v1FloorCount": "2",
+  "v2FloorCount": "3",
+  "url": "http://127.0.0.1:48330/app/artifacts/2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+  "h1": "Create a two-storey residential house with a living room, dining room...",
+  "canvasCount": 1,
+  "viewportCount": 1,
+  "viewports": [
+    {
+      "floorCount": "3",
+      "status": "ready",
+      "rendered": "true"
+    }
+  ],
+  "canvases": [
+    {
+      "width": 1102,
+      "height": 640,
+      "dataLength": 399234
+    }
+  ]
+}

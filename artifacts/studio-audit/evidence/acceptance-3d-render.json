@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2027-01-02T03:56:47.420Z",
+  "v1": {
+    "artifactId": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+    "floorCount": "2",
+    "canvasDataUrlLength": 358426
+  },
+  "v2": {
+    "artifactId": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+    "floorCount": "3",
+    "canvasDataUrlLength": 399234,
+    "differsFromV1": true
+  }
+}

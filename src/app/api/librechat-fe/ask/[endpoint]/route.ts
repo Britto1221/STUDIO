@@ -8,6 +8,7 @@ import {
 } from "@/features/chat/store";
 import { UUID_RE } from "@/features/projects/helpers";
 import { handleLibreChatCompletions } from "@/features/librechat-integration/completions-handler";
+import { buildProductionLibreChatDeps } from "@/features/librechat-integration/tool-deps";
 import { forwardLibreChatWithTrustedIdentity } from "@/features/librechat-integration/proxy";
 import { getConfiguredBridgeSecret } from "@/features/librechat-integration/bridge-secret";
 import { registerActiveGeneration } from "@/features/librechat-integration/active-generations";
@@ -189,6 +190,14 @@ export async function POST(request: Request) {
     (targetCanonicalKey ? effectivePreference?.thinkingByModel?.[targetCanonicalKey] : undefined) ||
     targetModelEntry?.defaultEffort;
 
+  const deps = buildProductionLibreChatDeps({
+    supabase,
+    userId: user.id,
+    projectId: conversationProjectId,
+    targetArtifactId: body.targetArtifactId,
+    conversationId,
+  });
+
   let upstream: Response;
   try {
     upstream = await forwardLibreChatWithTrustedIdentity({
@@ -207,7 +216,7 @@ export async function POST(request: Request) {
         memoryContext,
         messages: branchMessages,
       },
-      handler: (req) => handleLibreChatCompletions(req, { supabase }),
+      handler: (req) => handleLibreChatCompletions(req, deps),
     });
   } catch (err) {
     generation.release();

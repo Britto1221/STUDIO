@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2027-01-02T03:57:10.768Z",
+  "acceptanceId": "studio-3d-acceptance",
+  "project": {
+    "id": "e3687e44-21b3-47d4-869a-9e2cfe698f10",
+    "name": "Two-Storey Residential House",
+    "descriptionStored": true,
+    "customProperties": {
+      "rooms": "living room, dining room, kitchen, two bedrooms, two bathrooms",
+      "acceptance_id": "studio-3d-acceptance"
+    }
+  },
+  "conversationId": "54f8cb94-1d52-4c54-a105-91d3cc9133cf",
+  "prompt": "Create a two-storey residential house with a living room, dining room, kitchen, two bedrooms, and two bathrooms.",
+  "requestedRooms": [
+    "living room",
+    "dining room",
+    "kitchen",
+    "two bedrooms",
+    "two bathrooms"
+  ],
+  "v1": {
+    "artifactId": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+    "title": "Create a two-storey residential house with a living room, dining room...",
+    "version": 1,
+    "floors": 2,
+    "footprintM": {
+      "length": 11.9,
+      "width": 10.2
+    },
+    "geometry": {
+      "levels": 2,
+      "walls": 36,
+      "openings": 8,
+      "rooms": 7,
+      "stairs": 1,
+      "roomNames": [
+        "living room",
+        "dining room",
+        "kitchen",
+        "bedroom 1",
+        "bedroom 2",
+        "bathroom 1",
+        "bathroom 2"
+      ],
+      "programSpecNames": [
+        "living room",
+        "dining room",
+        "kitchen",
+        "bedroom 1",
+        "bedroom 2",
+        "bathroom 1",
+        "bathroom 2"
+      ]
+    },
+    "render": {
+      "status": "ready",
+      "canvasDataUrlLength": 358426,
+      "screenshots": [
+        "acceptance-v1-threejs.png",
+        "acceptance-v1-canvas.png",
+        "acceptance-v1-plan.png",
+        "acceptance-v1-rooms.png"
+      ]
+    }
+  },
+  "v2": {
+    "artifactId": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+    "version": 2,
+    "parentArtifactId": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+    "floors": 3,
+    "geometryLevels": 3,
+    "render": {
+      "status": "ready",
+      "canvasDataUrlLength": 399234,
+      "differsFromV1": true,
+      "screenshots": [
+        "acceptance-v2-threejs.png",
+        "acceptance-v2-canvas.png"
+      ]
+    }
+  },
+  "revisionIds": [
+    {
+      "id": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+      "label": "v2"
+    },
+    {
+      "id": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+      "label": "v1"
+    }
+  ],
+  "pageErrors": []
+}

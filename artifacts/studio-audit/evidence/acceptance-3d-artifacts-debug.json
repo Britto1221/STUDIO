@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2027-01-02T03:56:31.036Z",
+  "replyV2": "data: {\"created\":true,\"message\":{\"messageId\":\"019ecfc6-3564-48a6-a685-f7d88c6f49a2\",\"conversationId\":\"54f8cb94-1d52-4c54-a105-91d3cc9133cf\",\"parentMessageId\":\"00000000-0000-0000-0000-000000000000\",\"text\":\"Make the roof gabled and add another floor to the house.\",\"sender\":\"User\",\"isCreatedByUser\":true,\"createdAt\":\"2027-01-02T03:56:30.658Z\"}}\n\ndata: {\"message\":true,\"text\":\"Generated **Create a two-storey residential house with a living room, dining room...** (`residence`, **v2**):\\n- **Footprint & Height:** 11.9 × 10.2 × 9.6 m (3 floors, mid-rise-core)\\n- **Rooms / Zones:** 18 (21 partitions, 2 stair flight(s), lift core: yes) · **Openings:** 8 · **Validation:** 9/9 checks passed (V2: valid · Source: `deterministic-fallback`, 1 iter)\\n- **Modified:** floors, roof.type (from v1)\\n- **Assumptions:** Hypothetical/assumed site & climate defaults used only until user supplies measured values.; Assumed 14m × 12m primary footprint (not specified in brief).\\n- **Persistence:** Saved to Supabase\\n\\n:::artifact{identifier=\\\"2338ca6d-bba7-4786-8d87-c1d3f7f2739b\\\" type=\\\"text/html\\\" title=\\\"Create a two-storey residential house with a living room, di\\\"}\\n```html\\n<!doctype html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"utf-8\\\"/>\\n<meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\\\"/>\\n<title>Create a two-storey residential house with a living room, di</title>\\n<style>\\n*{box-sizing:border-box;margin:0;padding:0}\\nhtml,body{width:100%;height:100%;overflow:hidden;background:#1b1a33;font-family:system-ui,-apple-system,sans-serif;color:#fff8ee}\\ncanvas{display:block;width:100%;height:100%;touch-action:none}\\nheader{position:fixed;top:14px;left:16px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.55)}\\nheader h1{font-family:Georgia,serif;font-size:24px;font-weight:400}\\nheader p{font-size:12px;opacity:.85;margin-top:2px}\\naside{position:fixed;top:78px;right:16px;width:180px;max-height:38vh;overflow:auto;padding:10",
+  "v2Id": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+  "currentRevision": {
+    "id": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+    "label": "v2",
+    "createdAt": "2027-01-02T03:56:30.737Z",
+    "isCurrent": true
+  },
+  "currentArtifact": {
+    "id": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+    "kind": "3d_model",
+    "version": 2,
+    "parentArtifactId": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+    "payloadKeys": [
+      "prompt",
+      "source",
+      "aiDesign",
+      "archSpec",
+      "category",
+      "geometry",
+      "typology",
+      "lifecycle",
+      "spacePlan",
+      "viewNames",
+      "buildingV2",
+      "validation",
+      "exportFormat",
+      "revisionMeta",
+      "v2Validation",
+      "universalSpec"
+    ],
+    "hasArchSpec": true,
+    "hasGeometry": true,
+    "floors": 3,
+    "geometryLevels": 3,
+    "roomCount": 7
+  },
+  "v2Revisions": [
+    {
+      "id": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+      "label": "v2",
+      "createdAt": "2027-01-02T03:56:30.737Z",
+      "isCurrent": true
+    },
+    {
+      "id": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+      "label": "v1",
+      "createdAt": "2027-01-02T03:56:08.400Z",
+      "isCurrent": false
+    }
+  ]
+}

@@ -42,7 +42,11 @@ function safeTokenMatch(provided: string, expected: string): boolean {
 }
 
 function parseProviderToolCalls(
-  calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>,
+  calls?: Array<{
+    id?: string;
+    function?: { name?: string; arguments?: string };
+    extra_content?: { google?: { thought_signature?: string } };
+  }>,
 ): { calls: TurnToolCall[]; errors: string[] } {
   const parsedCalls: TurnToolCall[] = [];
   const errors: string[] = [];
@@ -55,22 +59,29 @@ function parseProviderToolCalls(
       errors.push(`Tool call at index ${idx} is missing a function name.`);
       continue;
     }
-    let args: Record<string, unknown> = {};
     const rawArgs = typeof c.function?.arguments === "string" ? c.function.arguments.trim() : "";
-    if (rawArgs.length > 0) {
-      try {
-        const parsed = JSON.parse(rawArgs);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          errors.push(`Tool call "${name}" arguments must be a JSON object.`);
-          continue;
-        }
-        args = parsed as Record<string, unknown>;
-      } catch {
-        errors.push(`Tool call "${name}" has malformed JSON arguments.`);
+    if (rawArgs.length === 0) {
+      errors.push(`Tool call "${name}" has empty arguments; expected a JSON object.`);
+      continue;
+    }
+    let args: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawArgs);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        errors.push(`Tool call "${name}" arguments must be a JSON object.`);
         continue;
       }
+      args = parsed as Record<string, unknown>;
+    } catch {
+      errors.push(`Tool call "${name}" has malformed JSON arguments.`);
+      continue;
     }
-    parsedCalls.push({ id, name, arguments: args });
+    const thoughtSignature =
+      typeof c.extra_content?.google?.thought_signature === "string" &&
+      c.extra_content.google.thought_signature.length > 0
+        ? c.extra_content.google.thought_signature
+        : undefined;
+    parsedCalls.push({ id, name, arguments: args, ...(thoughtSignature ? { thoughtSignature } : {}) });
   }
 
   return { calls: parsedCalls, errors };
@@ -93,6 +104,9 @@ function formatMessagesForContinuation(
           id: tc.id,
           type: "function" as const,
           function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+          ...(tc.thoughtSignature
+            ? { extra_content: { google: { thought_signature: tc.thoughtSignature } } }
+            : {}),
         })),
       };
     }
@@ -490,6 +504,7 @@ export async function handleLibreChatCompletions(
             tool_calls?: Array<{
               id?: string;
               function?: { name?: string; arguments?: string };
+              extra_content?: { google?: { thought_signature?: string } };
             }>;
           };
         }>;
@@ -498,7 +513,9 @@ export async function handleLibreChatCompletions(
       const rawCalls = firstChoice?.message?.tool_calls;
       if (Array.isArray(rawCalls) && rawCalls.length > 0) {
         const initialParsed = parseProviderToolCalls(rawCalls);
-        if (initialParsed.errors.length > 0 && initialParsed.calls.length === 0) {
+        if (initialParsed.errors.length > 0) {
+          // Never execute a partially valid batch: a malformed sibling call means the
+          // provider's tool-call payload is unreliable and could hide a dropped action.
           return NextResponse.json(
             { error: { message: initialParsed.errors.join(" "), type: "invalid_request_error" } },
             { status: 400 },
@@ -556,7 +573,7 @@ export async function handleLibreChatCompletions(
             const nextJson = (await nextRes.value.json().catch(() => null)) as typeof firstJson;
             const nc = nextJson?.choices?.[0];
             const nextParsed = parseProviderToolCalls(nc?.message?.tool_calls);
-            if (nextParsed.errors.length > 0 && nextParsed.calls.length === 0) {
+            if (nextParsed.errors.length > 0) {
               return {
                 content: `Tool continuation returned malformed tool call arguments: ${nextParsed.errors.join(" ")}`,
                 finishReason: "error",
@@ -686,7 +703,7 @@ export async function handleLibreChatCompletions(
             }
 
             const { calls, errors } = acc.finalize();
-            if (errors.length > 0 && calls.length === 0) {
+            if (errors.length > 0) {
               controller.enqueue(
                 encoder.encode(`data: ${JSON.stringify({ error: { message: errors.join(" ") } })}\n\n`),
               );
@@ -740,13 +757,17 @@ export async function handleLibreChatCompletions(
                     finish_reason?: string | null;
                     message?: {
                       content?: string | null;
-                      tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
+                      tool_calls?: Array<{
+                        id?: string;
+                        function?: { name?: string; arguments?: string };
+                        extra_content?: { google?: { thought_signature?: string } };
+                      }>;
                     };
                   }>;
                 } | null;
                 const nc = nextJson?.choices?.[0];
                 const nextParsed = parseProviderToolCalls(nc?.message?.tool_calls);
-                if (nextParsed.errors.length > 0 && nextParsed.calls.length === 0) {
+                if (nextParsed.errors.length > 0) {
                   return {
                     content: `Tool continuation returned malformed tool call arguments: ${nextParsed.errors.join(" ")}`,
                     finishReason: "error",

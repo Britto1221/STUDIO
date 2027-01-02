@@ -3,6 +3,8 @@ import type { CompletionsHandlerDeps } from "./completions-handler";
 import { sanitiseToolArgs } from "@/lib/agent/tool-orchestrator";
 import type { TurnToolCall, TurnToolInvocationResult } from "@/lib/chat/turn-tools";
 import type { Geometry } from "@/lib/vision/schemas";
+import { AiArchitecturalSpec } from "@/lib/3d-engine/ai-architect";
+import { canonicalGeometryFromArchSpec } from "@/lib/universal-architecture/to-canonical-geometry";
 import {
   chatToolDeclarations,
   executeArchitecturalToolAsync,
@@ -119,8 +121,19 @@ async function loadAuthorizedArtifactModel(
     return { ok: false, error: `Artifact "${artifactId}" has a malformed or missing payload.` };
   }
   const payload = rawPayload as Record<string, unknown>;
-  const geometry = payload.geometry as Geometry | null | undefined;
-  if (!geometry || typeof geometry !== "object" || Array.isArray(geometry)) {
+  let model: Geometry | null = null;
+  if (payload.geometry && typeof payload.geometry === "object" && !Array.isArray(payload.geometry)) {
+    model = payload.geometry as Geometry;
+  } else {
+    // Universal-3D artifacts written before canonical geometry was embedded still carry
+    // their deterministic `archSpec`; compile the same Geometry schema from it so tools
+    // can inspect/validate/edit them without a migration.
+    const parsedArchSpec = AiArchitecturalSpec.safeParse(payload.archSpec);
+    if (parsedArchSpec.success) {
+      model = canonicalGeometryFromArchSpec(parsedArchSpec.data);
+    }
+  }
+  if (!model) {
     return {
       ok: false,
       error: `Artifact "${artifactId}" payload does not contain compiled 3D geometry.`,
@@ -139,7 +152,7 @@ async function loadAuthorizedArtifactModel(
       title: typeof data.title === "string" ? data.title : undefined,
       kind: typeof data.kind === "string" ? data.kind : undefined,
       payload,
-      model: geometry,
+      model,
     },
   };
 }

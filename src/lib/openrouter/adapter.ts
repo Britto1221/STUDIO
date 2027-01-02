@@ -10,11 +10,23 @@ export type OpenRouterContentPart =
   | { type: "text"; text: string; cache_control?: CacheControlDirective }
   | { type: "image_url"; image_url: { url: string; detail?: "auto" | "low" | "high" } };
 
+export interface ProviderToolCallExtraContent {
+  google?: { thought_signature?: string };
+}
+
+export interface OpenRouterToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+  /** Provider continuation metadata (e.g. Gemini thought signatures) echoed back verbatim. */
+  extra_content?: ProviderToolCallExtraContent;
+}
+
 export interface OpenRouterChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content?: string | OpenRouterContentPart[];
   tool_call_id?: string;
-  tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+  tool_calls?: OpenRouterToolCall[];
 }
 
 export interface OpenRouterPlugin {

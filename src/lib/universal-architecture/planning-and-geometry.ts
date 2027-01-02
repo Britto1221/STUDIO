@@ -520,9 +520,19 @@ export function buildParametricSpecFromProject(
             },
           ],
     openings: [
-      { id: "d-main", floor: 0, kind: "door", x: r2(-lengthM * 0.25), z: r2(Math.min(58, widthM / 2)), width: 1.4, height: 2.4, sillHeight: 0, axis: "z" },
-      { id: "w-front", floor: 0, kind: "window", x: r2(lengthM * 0.15), z: r2(Math.min(58, widthM / 2)), width: r2(Math.min(6.0, lengthM * 0.35)), height: 2.0, sillHeight: 0.6, axis: "z" },
-      { id: "w-back", floor: 0, kind: "window", x: 0, z: r2(Math.max(-58, -widthM / 2)), width: r2(Math.min(5.0, lengthM * 0.3)), height: 1.8, sillHeight: 0.8, axis: "z" },
+      // Walls along the X axis (front/back) use axis "x"; walls along Z (side elevations) use axis "z".
+      { id: "d-main", floor: 0, kind: "door", x: r2(-lengthM * 0.25), z: r2(Math.min(58, widthM / 2)), width: 1.4, height: 2.4, sillHeight: 0, axis: "x" },
+      { id: "w-front", floor: 0, kind: "window", x: r2(lengthM * 0.15), z: r2(Math.min(58, widthM / 2)), width: r2(Math.min(6.0, lengthM * 0.35)), height: 2.0, sillHeight: 0.6, axis: "x" },
+      { id: "w-back", floor: 0, kind: "window", x: 0, z: r2(Math.max(-58, -widthM / 2)), width: r2(Math.min(5.0, lengthM * 0.3)), height: 1.8, sillHeight: 0.8, axis: "x" },
+      { id: "w-side-left", floor: 0, kind: "window", x: r2(-lengthM / 2), z: 0, width: r2(Math.min(3.2, widthM * 0.35)), height: 1.8, sillHeight: 0.8, axis: "z" },
+      { id: "w-side-right", floor: 0, kind: "window", x: r2(lengthM / 2), z: 0, width: r2(Math.min(3.2, widthM * 0.35)), height: 1.8, sillHeight: 0.8, axis: "z" },
+      ...(floors > 1
+        ? [
+            { id: "w-upper-front-l", floor: 1, kind: "window", x: r2(-lengthM * 0.2), z: r2(Math.min(58, widthM / 2)), width: r2(Math.min(3.4, lengthM * 0.24)), height: 1.8, sillHeight: 0.8, axis: "x" },
+            { id: "w-upper-front-r", floor: 1, kind: "window", x: r2(lengthM * 0.2), z: r2(Math.min(58, widthM / 2)), width: r2(Math.min(3.4, lengthM * 0.24)), height: 1.8, sillHeight: 0.8, axis: "x" },
+            { id: "w-upper-back", floor: 1, kind: "window", x: 0, z: r2(Math.max(-58, -widthM / 2)), width: r2(Math.min(4.2, lengthM * 0.28)), height: 1.8, sillHeight: 0.8, axis: "x" },
+          ]
+        : []),
     ],
     staircase: {
       present: floors > 1,

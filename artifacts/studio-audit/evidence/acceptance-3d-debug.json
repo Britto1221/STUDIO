@@ -1,0 +1,557 @@
+{
+  "generatedAt": "2027-01-02T03:56:30.971Z",
+  "v1Id": "c155e22c-228a-4193-b4d9-c726a1d2569f",
+  "v2Id": "2338ca6d-bba7-4786-8d87-c1d3f7f2739b",
+  "v2ArchSpec": {
+    "roof": {
+      "type": "gabled",
+      "overhangM": 0.5,
+      "fasciaHeightM": 0.28,
+      "parapetHeightM": 0.35,
+      "terracePresent": false
+    },
+    "rooms": [
+      {
+        "x": -2.77,
+        "z": -2.35,
+        "id": "req-sp-1",
+        "name": "Living Room",
+        "depth": 4.32,
+        "floor": 0,
+        "width": 4.47
+      },
+      {
+        "x": -2.77,
+        "z": -2.35,
+        "id": "req-sp-2",
+        "name": "Dining Room",
+        "depth": 3.74,
+        "floor": 1,
+        "width": 3.74
+      },
+      {
+        "x": 2.77,
+        "z": -2.35,
+        "id": "req-sp-3",
+        "name": "Kitchen",
+        "depth": 3.16,
+        "floor": 0,
+        "width": 3.16
+      },
+      {
+        "x": 2.77,
+        "z": -2.35,
+        "id": "req-sp-4",
+        "name": "Bedroom 1",
+        "depth": 3.46,
+        "floor": 1,
+        "width": 3.46
+      },
+      {
+        "x": -2.77,
+        "z": 2.35,
+        "id": "req-sp-5",
+        "name": "Bedroom 2",
+        "depth": 3.46,
+        "floor": 0,
+        "width": 3.46
+      },
+      {
+        "x": -2.77,
+        "z": 2.35,
+        "id": "req-sp-6",
+        "name": "Bathroom 1",
+        "depth": 2.24,
+        "floor": 1,
+        "width": 2.24
+      },
+      {
+        "x": 2.77,
+        "z": 2.35,
+        "id": "req-sp-7",
+        "name": "Bathroom 2",
+        "depth": 2.24,
+        "floor": 0,
+        "width": 2.24
+      }
+    ],
+    "title": "Create a two-storey residential house with a living room, dining room...",
+    "walls": [],
+    "levels": [
+      {
+        "floor": 0,
+        "label": "Level 0 (residence)",
+        "heightM": 3.2,
+        "offsetX": 0,
+        "offsetZ": 0,
+        "elevationM": 0,
+        "footprintDepthM": 10.2,
+        "footprintWidthM": 11.9
+      },
+      {
+        "floor": 1,
+        "label": "Level 1 (residence)",
+        "heightM": 3.2,
+        "offsetX": 0,
+        "offsetZ": 0,
+        "elevationM": 3.2,
+        "footprintDepthM": 10.2,
+        "footprintWidthM": 11.9
+      },
+      {
+        "floor": 2,
+        "label": "Level 2 (residence)",
+        "heightM": 3.2,
+        "offsetX": 0,
+        "offsetZ": 0,
+        "elevationM": 6.4,
+        "footprintDepthM": 10.2,
+        "footprintWidthM": 11.9
+      }
+    ],
+    "openings": [
+      {
+        "x": -2.97,
+        "z": 5.1,
+        "id": "d-main",
+        "axis": "x",
+        "kind": "door",
+        "floor": 0,
+        "width": 1.4,
+        "height": 2.4,
+        "sillHeight": 0
+      },
+      {
+        "x": 1.79,
+        "z": 5.1,
+        "id": "w-front",
+        "axis": "x",
+        "kind": "window",
+        "floor": 0,
+        "width": 4.17,
+        "height": 2,
+        "sillHeight": 0.6
+      },
+      {
+        "x": 0,
+        "z": -5.1,
+        "id": "w-back",
+        "axis": "x",
+        "kind": "window",
+        "floor": 0,
+        "width": 3.57,
+        "height": 1.8,
+        "sillHeight": 0.8
+      },
+      {
+        "x": -5.95,
+        "z": 0,
+        "id": "w-side-left",
+        "axis": "z",
+        "kind": "window",
+        "floor": 0,
+        "width": 3.2,
+        "height": 1.8,
+        "sillHeight": 0.8
+      },
+      {
+        "x": 5.95,
+        "z": 0,
+        "id": "w-side-right",
+        "axis": "z",
+        "kind": "window",
+        "floor": 0,
+        "width": 3.2,
+        "height": 1.8,
+        "sillHeight": 0.8
+      },
+      {
+        "x": -2.38,
+        "z": 5.1,
+        "id": "w-upper-front-l",
+        "axis": "x",
+        "kind": "window",
+        "floor": 1,
+        "width": 2.86,
+        "height": 1.8,
+        "sillHeight": 0.8
+      },
+      {
+        "x": 2.38,
+        "z": 5.1,
+        "id": "w-upper-front-r",
+        "axis": "x",
+        "kind": "window",
+        "floor": 1,
+        "width": 2.86,
+        "height": 1.8,
+        "sillHeight": 0.8
+      },
+      {
+        "x": 0,
+        "z": -5.1,
+        "id": "w-upper-back",
+        "axis": "x",
+        "kind": "window",
+        "floor": 1,
+        "width": 3.33,
+        "height": 1.8,
+        "sillHeight": 0.8
+      }
+    ],
+    "typology": "residence",
+    "conflicts": [],
+    "footprint": {
+      "floors": 3,
+      "widthM": 10.2,
+      "lengthM": 11.9,
+      "confidence": 0.7,
+      "totalHeightM": 9.6,
+      "wallThicknessM": 0.22,
+      "measurementSource": "inferred",
+      "floorToFloorHeightM": 3.2
+    },
+    "materials": {
+      "roof": "Standing-seam insulated membrane roof",
+      "trim": "Thermally broken bronze aluminum",
+      "floor": "Engineered oak timber & terrazzo",
+      "walls": "Architectural concrete & warm timber cladding",
+      "glazing": "Low-E architectural glazing",
+      "trimHex": "#263D32",
+      "wallHex": "#DCD4C4"
+    },
+    "staircase": {
+      "x": 0,
+      "z": 0,
+      "steps": 12,
+      "widthM": 1.2,
+      "present": true
+    },
+    "landscaping": {
+      "includeTrees": true,
+      "includeShrubs": true
+    },
+    "orientation": {
+      "frontFacing": "south",
+      "northDegrees": 0
+    },
+    "designIntent": "Create a two-storey residential house with a living room, dining room, kitchen, two bedrooms, and two bathrooms.",
+    "architecturalStyle": "Residential Architecture (Contemporary Parametric)",
+    "uncertainMeasurements": []
+  },
+  "v2GeometryLevels": [
+    {
+      "id": "f0",
+      "base": 0,
+      "name": "Level 0 (residence)",
+      "height": 3.2
+    },
+    {
+      "id": "f1",
+      "base": 3.2,
+      "name": "Level 1 (residence)",
+      "height": 3.2
+    },
+    {
+      "id": "f2",
+      "base": 6.4,
+      "name": "Level 2 (residence)",
+      "height": 3.2
+    }
+  ],
+  "v2GeometryRooms": [
+    {
+      "id": "req-sp-1",
+      "label": "Living Room",
+      "levelId": "f0",
+      "outline": [
+        [
+          -5,
+          -4.51
+        ],
+        [
+          -0.54,
+          -4.51
+        ],
+        [
+          -0.54,
+          -0.19
+        ],
+        [
+          -5,
+          -0.19
+        ]
+      ],
+      "wallIds": [
+        "f0-part-1",
+        "f0-part-2",
+        "f0-part-3",
+        "f0-part-4"
+      ],
+      "provenance": "derived"
+    },
+    {
+      "id": "req-sp-2",
+      "label": "Dining Room",
+      "levelId": "f1",
+      "outline": [
+        [
+          -4.64,
+          -4.22
+        ],
+        [
+          -0.9,
+          -4.22
+        ],
+        [
+          -0.9,
+          -0.48
+        ],
+        [
+          -4.64,
+          -0.48
+        ]
+      ],
+      "wallIds": [
+        "f1-part-1",
+        "f1-part-2",
+        "f1-part-3",
+        "f1-part-4"
+      ],
+      "provenance": "derived"
+    },
+    {
+      "id": "req-sp-3",
+      "label": "Kitchen",
+      "levelId": "f0",
+      "outline": [
+        [
+          1.19,
+          -3.93
+        ],
+        [
+          4.35,
+          -3.93
+        ],
+        [
+          4.35,
+          -0.77
+        ],
+        [
+          1.19,
+          -0.77
+        ]
+      ],
+      "wallIds": [
+        "f0-part-5",
+        "f0-part-6",
+        "f0-part-7",
+        "f0-part-8"
+      ],
+      "provenance": "derived"
+    },
+    {
+      "id": "req-sp-4",
+      "label": "Bedroom 1",
+      "levelId": "f1",
+      "outline": [
+        [
+          1.04,
+          -4.08
+        ],
+        [
+          4.5,
+          -4.08
+        ],
+        [
+          4.5,
+          -0.62
+        ],
+        [
+          1.04,
+          -0.62
+        ]
+      ],
+      "wallIds": [
+        "f1-part-5",
+        "f1-part-6",
+        "f1-part-7",
+        "f1-part-8"
+      ],
+      "provenance": "derived"
+    },
+    {
+      "id": "req-sp-5",
+      "label": "Bedroom 2",
+      "levelId": "f0",
+      "outline": [
+        [
+          -4.5,
+          0.62
+        ],
+        [
+          -1.04,
+          0.62
+        ],
+        [
+          -1.04,
+          4.08
+        ],
+        [
+          -4.5,
+          4.08
+        ]
+      ],
+      "wallIds": [
+        "f0-part-9",
+        "f0-part-10",
+        "f0-part-11",
+        "f0-part-12"
+      ],
+      "provenance": "derived"
+    },
+    {
+      "id": "req-sp-6",
+      "label": "Bathroom 1",
+      "levelId": "f1",
+      "outline": [
+        [
+          -3.89,
+          1.23
+        ],
+        [
+          -1.65,
+          1.23
+        ],
+        [
+          -1.65,
+          3.47
+        ],
+        [
+          -3.89,
+          3.47
+        ]
+      ],
+      "wallIds": [
+        "f1-part-9",
+        "f1-part-10",
+        "f1-part-11",
+        "f1-part-12"
+      ],
+      "provenance": "derived"
+    },
+    {
+      "id": "req-sp-7",
+      "label": "Bathroom 2",
+      "levelId": "f0",
+      "outline": [
+        [
+          1.65,
+          1.23
+        ],
+        [
+          3.89,
+          1.23
+        ],
+        [
+          3.89,
+          3.47
+        ],
+        [
+          1.65,
+          3.47
+        ]
+      ],
+      "wallIds": [
+        "f0-part-13",
+        "f0-part-14",
+        "f0-part-15",
+        "f0-part-16"
+      ],
+      "provenance": "derived"
+    }
+  ],
+  "v2SpecRooms": [
+    {
+      "x": -2.77,
+      "z": -2.35,
+      "id": "req-sp-1",
+      "name": "Living Room",
+      "depth": 4.32,
+      "floor": 0,
+      "width": 4.47
+    },
+    {
+      "x": -2.77,
+      "z": -2.35,
+      "id": "req-sp-2",
+      "name": "Dining Room",
+      "depth": 3.74,
+      "floor": 1,
+      "width": 3.74
+    },
+    {
+      "x": 2.77,
+      "z": -2.35,
+      "id": "req-sp-3",
+      "name": "Kitchen",
+      "depth": 3.16,
+      "floor": 0,
+      "width": 3.16
+    },
+    {
+      "x": 2.77,
+      "z": -2.35,
+      "id": "req-sp-4",
+      "name": "Bedroom 1",
+      "depth": 3.46,
+      "floor": 1,
+      "width": 3.46
+    },
+    {
+      "x": -2.77,
+      "z": 2.35,
+      "id": "req-sp-5",
+      "name": "Bedroom 2",
+      "depth": 3.46,
+      "floor": 0,
+      "width": 3.46
+    },
+    {
+      "x": -2.77,
+      "z": 2.35,
+      "id": "req-sp-6",
+      "name": "Bathroom 1",
+      "depth": 2.24,
+      "floor": 1,
+      "width": 2.24
+    },
+    {
+      "x": 2.77,
+      "z": 2.35,
+      "id": "req-sp-7",
+      "name": "Bathroom 2",
+      "depth": 2.24,
+      "floor": 0,
+      "width": 2.24
+    }
+  ],
+  "v2PayloadKeys": [
+    "prompt",
+    "source",
+    "aiDesign",
+    "archSpec",
+    "category",
+    "geometry",
+    "typology",
+    "lifecycle",
+    "spacePlan",
+    "viewNames",
+    "buildingV2",
+    "validation",
+    "exportFormat",
+    "revisionMeta",
+    "v2Validation",
+    "universalSpec"
+  ]
+}

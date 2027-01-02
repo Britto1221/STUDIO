@@ -13,6 +13,11 @@ export interface TurnToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /**
+   * Provider continuation metadata required to replay tool results (for example a Gemini
+   * thinking-model thought signature). Never exposed to tool executors.
+   */
+  thoughtSignature?: string;
 }
 
 export interface TurnToolMessage {
@@ -267,6 +272,7 @@ export interface StreamToolCallDelta {
   index?: number;
   id?: string;
   function?: { name?: string; arguments?: string };
+  extra_content?: { google?: { thought_signature?: string } };
 }
 
 /**
@@ -274,15 +280,28 @@ export interface StreamToolCallDelta {
  * and JSON argument strings) without buffering ordinary assistant text deltas.
  */
 export class StreamToolCallAccumulator {
-  private readonly slots = new Map<number, { id: string; name: string; arguments: string }>();
+  private readonly slots = new Map<
+    number,
+    { id: string; name: string; arguments: string; thoughtSignature?: string }
+  >();
 
   push(deltas: readonly StreamToolCallDelta[]): void {
     for (const d of deltas) {
       const idx = typeof d.index === "number" && Number.isInteger(d.index) && d.index >= 0 ? d.index : 0;
       const cur = this.slots.get(idx) ?? { id: "", name: "", arguments: "" };
-      if (typeof d.id === "string") cur.id += d.id;
-      if (typeof d.function?.name === "string") cur.name += d.function.name;
+      if (typeof d.id === "string") {
+        // Some providers repeat the complete id in every delta; others split it across
+        // chunks. Only append genuinely new fragments.
+        if (!cur.id) cur.id = d.id;
+        else if (d.id !== cur.id && !cur.id.endsWith(d.id)) cur.id += d.id;
+      }
+      if (typeof d.function?.name === "string") {
+        if (!cur.name) cur.name = d.function.name;
+        else if (d.function.name !== cur.name && !cur.name.endsWith(d.function.name)) cur.name += d.function.name;
+      }
       if (typeof d.function?.arguments === "string") cur.arguments += d.function.arguments;
+      const signature = d.extra_content?.google?.thought_signature;
+      if (typeof signature === "string" && signature.length > 0) cur.thoughtSignature = signature;
       this.slots.set(idx, cur);
     }
   }
@@ -303,22 +322,29 @@ export class StreamToolCallAccumulator {
         errors.push(`Tool call at index ${idx} is missing a function name.`);
         continue;
       }
-      let args: Record<string, unknown> = {};
       const rawArgs = slot.arguments.trim();
-      if (rawArgs.length > 0) {
-        try {
-          const parsed = JSON.parse(rawArgs);
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            errors.push(`Tool call "${name}" arguments must be a JSON object.`);
-            continue;
-          }
-          args = parsed as Record<string, unknown>;
-        } catch {
-          errors.push(`Tool call "${name}" has malformed JSON arguments.`);
+      if (rawArgs.length === 0) {
+        errors.push(`Tool call "${name}" has empty arguments; expected a JSON object.`);
+        continue;
+      }
+      let args: Record<string, unknown>;
+      try {
+        const parsed = JSON.parse(rawArgs);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          errors.push(`Tool call "${name}" arguments must be a JSON object.`);
           continue;
         }
+        args = parsed as Record<string, unknown>;
+      } catch {
+        errors.push(`Tool call "${name}" has malformed JSON arguments.`);
+        continue;
       }
-      calls.push({ id, name, arguments: args });
+      calls.push({
+        id,
+        name,
+        arguments: args,
+        ...(slot.thoughtSignature ? { thoughtSignature: slot.thoughtSignature } : {}),
+      });
     }
 
     return { calls, errors };

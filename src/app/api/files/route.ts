@@ -1,8 +1,12 @@
-import fs from "node:fs";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/supabase/server";
-import { handleFileUpload, isSafeFileIdentifier, sanitizeFilename, UPLOAD_ROOT } from "@/lib/files/upload-handler";
+import {
+  deleteUserUploadedFile,
+  handleFileUpload,
+  isSafeFileIdentifier,
+  listUserUploadedFiles,
+  readUserUploadedFile,
+} from "@/lib/files/upload-handler";
 
 export async function GET(request: Request) {
   const user = await currentUser();
@@ -10,49 +14,33 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userDir = path.join(UPLOAD_ROOT, sanitizeFilename(user.id));
   const fileId = new URL(request.url).searchParams.get("file_id")?.trim();
 
   if (fileId) {
     if (!isSafeFileIdentifier(fileId)) {
       return NextResponse.json({ error: "Invalid file identifier" }, { status: 400 });
     }
-    if (!fs.existsSync(userDir)) {
-      return NextResponse.json({ error: "File not found" }, { status: 404 });
+    const result = await readUserUploadedFile(user.id, fileId);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
-    const match = fs.readdirSync(userDir, { withFileTypes: true })
-      .find((entry) => entry.isFile() && entry.name.startsWith(`${fileId}-`))?.name;
-    if (!match) {
-      return NextResponse.json({ error: "File not found" }, { status: 404 });
-    }
-    const bytes = fs.readFileSync(path.join(userDir, match));
+    const bytes = Buffer.from(result.bytes);
     return new NextResponse(bytes, {
       status: 200,
       headers: {
-        "Content-Disposition": `inline; filename="${match.slice(fileId.length + 1)}"`,
+        "Content-Disposition": `inline; filename="${result.filename.replace(/"/g, "")}"`,
+        "Content-Type": result.contentType,
         "Content-Length": String(bytes.length),
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
 
-  const files = fs.existsSync(userDir)
-    ? fs.readdirSync(userDir).map((name) => {
-        const stat = fs.statSync(path.join(userDir, name));
-        const dashIdx = name.indexOf("-");
-        const id = dashIdx > 0 ? name.slice(0, dashIdx) : name;
-        const orig = dashIdx > 0 ? name.slice(dashIdx + 1) : name;
-        return {
-          file_id: id,
-          filename: orig,
-          filepath: `/api/files?file_id=${encodeURIComponent(id)}`,
-          bytes: stat.size,
-          createdAt: stat.birthtime.toISOString(),
-          updatedAt: stat.mtime.toISOString(),
-        };
-      })
-    : [];
-
-  return NextResponse.json(files);
+  const listed = await listUserUploadedFiles(user.id);
+  if (!listed.ok) {
+    return NextResponse.json({ error: listed.error }, { status: 500 });
+  }
+  return NextResponse.json(listed.files);
 }
 
 export async function POST(request: Request) {
@@ -81,8 +69,6 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Expected at least one file" }, { status: 400 });
   }
 
-  const root = path.resolve(UPLOAD_ROOT);
-  const userDir = path.resolve(root, sanitizeFilename(user.id));
   const result: Record<string, unknown> = {};
   let hasFailure = false;
 
@@ -120,57 +106,12 @@ export async function DELETE(request: Request) {
       continue;
     }
 
-    try {
-      try {
-        const directory = fs.lstatSync(userDir);
-        if (!directory.isDirectory() || directory.isSymbolicLink()) {
-          outcome.status = "filesystem_error";
-          result[resultKey] = outcome;
-          hasFailure = true;
-          continue;
-        }
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-          outcome.status = "already_missing";
-          result[resultKey] = outcome;
-          continue;
-        }
-        outcome.status = "filesystem_error";
-        result[resultKey] = outcome;
-        hasFailure = true;
-        continue;
-      }
-
-      const matches = fs.readdirSync(userDir, { withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.startsWith(`${file.file_id}-`));
-      if (matches.length === 0) {
-        outcome.status = "already_missing";
-        result[resultKey] = outcome;
-        continue;
-      }
-
-      let failed = false;
-      for (const match of matches) {
-        const candidate = path.resolve(userDir, match.name);
-        if (path.dirname(candidate) !== userDir) {
-          failed = true;
-          break;
-        }
-        try {
-          fs.unlinkSync(candidate);
-        } catch {
-          failed = true;
-          break;
-        }
-      }
-      outcome.status = failed ? "filesystem_error" : "deleted";
-      result[resultKey] = outcome;
-      if (failed) hasFailure = true;
-    } catch {
-      outcome.status = "filesystem_error";
-      result[resultKey] = outcome;
-      hasFailure = true;
-    }
+    // The filepath is intentionally ignored: deletion is always scoped by the caller's
+    // authenticated user id plus the validated file_id.
+    const status = await deleteUserUploadedFile(user.id, file.file_id);
+    outcome.status = status;
+    result[resultKey] = outcome;
+    if (status === "filesystem_error") hasFailure = true;
   }
 
   return NextResponse.json({

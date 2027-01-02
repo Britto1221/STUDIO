@@ -10,6 +10,10 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".next-synthetic/**",
+    // Prebuilt static LibreChat SPA bundle (MIT vendored build output).
+    "public/librechat-app/**",
+    // Vendored Three.js browser bundles served as static artifacts.
+    "public/artifacts/vendor/**",
     // Generated offline render bundle (tests/visual/render-benchmarks.mjs).
     "tests/visual/.bundle/**",
     "out/**",
@@ -19,9 +23,12 @@ const eslintConfig = defineConfig([
     ".claude/skills/**",
     "test-results/**",
     "playwright-report/**",
+    // Generated audit evidence, screenshots, and Playwright HTML reports.
+    "artifacts/**",
     // Local worktrees, vendored copies, and benchmark artifacts are not Studio application code.
     ".worktrees/**",
     ".tools/**",
+    "vendor/**",
     "studio-pascal/**",
     "studio-autonomy-benchmark/**",
     "studio-quality-benchmark/**",

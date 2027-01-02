@@ -31,6 +31,106 @@ function inferScale(text: string, areaSqM?: number): ProjectScale {
   return "building";
 }
 
+interface RequestedRoomType {
+  key: string;
+  name: string;
+  pattern: string;
+  zone: string;
+  areaSqM: number;
+  privacy: NonNullable<SpaceProgramItem["privacy"]>;
+  daylightRequired: boolean;
+}
+
+/**
+ * Ordered room vocabulary for natural-language programs ("with a living room, kitchen,
+ * two bedrooms and two bathrooms"). Longer/more specific phrases come before generic ones
+ * so a single mention is never counted twice. Areas are planning defaults only; explicit
+ * area statements are handled separately by extractCustomSpacesFromText().
+ */
+const REQUESTED_ROOM_CATALOG: RequestedRoomType[] = [
+  { key: "primary-bedroom", name: "Primary Bedroom", pattern: "primary bedroom|master bedroom", zone: "private", areaSqM: 16, privacy: "private", daylightRequired: true },
+  { key: "guest-bedroom", name: "Guest Bedroom", pattern: "guest bedroom|guest room", zone: "private", areaSqM: 12, privacy: "private", daylightRequired: true },
+  { key: "family-room", name: "Family Room", pattern: "family room", zone: "social", areaSqM: 16, privacy: "semi-private", daylightRequired: true },
+  { key: "living-room", name: "Living Room", pattern: "living room|lounge|sitting room", zone: "social", areaSqM: 20, privacy: "semi-private", daylightRequired: true },
+  { key: "dining-room", name: "Dining Room", pattern: "dining room|dining area", zone: "social", areaSqM: 14, privacy: "semi-private", daylightRequired: true },
+  { key: "kitchen", name: "Kitchen", pattern: "kitchen", zone: "service", areaSqM: 10, privacy: "service", daylightRequired: true },
+  { key: "bedroom", name: "Bedroom", pattern: "bedrooms?|bed rooms?", zone: "private", areaSqM: 12, privacy: "private", daylightRequired: true },
+  { key: "bathroom", name: "Bathroom", pattern: "bathrooms?|bath rooms?", zone: "service", areaSqM: 5, privacy: "private", daylightRequired: false },
+  { key: "shower-room", name: "Shower Room", pattern: "shower rooms?", zone: "service", areaSqM: 4, privacy: "private", daylightRequired: false },
+  { key: "powder-room", name: "Powder Room", pattern: "powder rooms?|\\bwc\\b|toilets?", zone: "service", areaSqM: 3, privacy: "private", daylightRequired: false },
+  { key: "ensuite", name: "Ensuite", pattern: "ensuites?", zone: "service", areaSqM: 5, privacy: "private", daylightRequired: false },
+  { key: "study", name: "Study", pattern: "study|home office|office", zone: "work", areaSqM: 9, privacy: "semi-private", daylightRequired: true },
+  { key: "utility", name: "Utility / Laundry", pattern: "utility room|laundry room|laundry", zone: "service", areaSqM: 5, privacy: "service", daylightRequired: false },
+  { key: "storage", name: "Storage", pattern: "storage room|store room|storage", zone: "service", areaSqM: 3, privacy: "service", daylightRequired: false },
+  { key: "garage", name: "Garage", pattern: "garage|carport", zone: "service", areaSqM: 16, privacy: "service", daylightRequired: false },
+  { key: "balcony", name: "Balcony", pattern: "balcon(?:y|ies)", zone: "social", areaSqM: 5, privacy: "semi-private", daylightRequired: true },
+  { key: "terrace", name: "Terrace", pattern: "terraces?", zone: "social", areaSqM: 12, privacy: "semi-private", daylightRequired: true },
+  { key: "pantry", name: "Pantry", pattern: "pantr(?:y|ies)", zone: "service", areaSqM: 3, privacy: "service", daylightRequired: false },
+  { key: "hallway", name: "Hallway", pattern: "hallways?|corridors?|entrance hall|\\bhall\\b", zone: "circulation", areaSqM: 5, privacy: "public", daylightRequired: false },
+];
+
+const QUANTITY_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
+
+function parseRoomQuantity(prefix: string): number {
+  const numeric = prefix.match(/\b(\d{1,2})\s+$/);
+  if (numeric) return Math.max(1, Math.min(10, Number(numeric[1])));
+  const word = prefix.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+$/i);
+  if (word) return QUANTITY_WORDS[word[1].toLowerCase()] ?? 1;
+  if (/\b(?:a|an)\s+$/i.test(prefix)) return 1;
+  return 1;
+}
+
+/**
+ * Extracts an explicitly requested room list from natural-language text. Returns an empty
+ * array when the text does not actually enumerate a program, so briefs without room names
+ * keep the specialist pack's typical spaces.
+ */
+export function extractRequestedRoomsFromText(text: string): SpaceProgramItem[] {
+  interface RawMatch { index: number; end: number; type: RequestedRoomType; count: number }
+  const consumed: Array<[number, number]> = [];
+  const matches: RawMatch[] = [];
+
+  for (const type of REQUESTED_ROOM_CATALOG) {
+    const re = new RegExp(`\\b(?:${type.pattern})\\b`, "gi");
+    for (const m of text.matchAll(re)) {
+      const start = m.index ?? 0;
+      const end = start + m[0].length;
+      if (consumed.some(([s, e]) => start < e && end > s)) continue;
+      consumed.push([start, end]);
+      const prefix = text.slice(Math.max(0, start - 24), start);
+      matches.push({ index: start, end, type, count: parseRoomQuantity(prefix) });
+    }
+  }
+
+  matches.sort((a, b) => a.index - b.index);
+  const distinctTypes = new Set(matches.map((m) => m.type.key));
+  const totalRooms = matches.reduce((sum, m) => sum + m.count, 0);
+  // Require an actual enumeration (multiple spaces or a counted room quantity) so passing
+  // mentions such as "a house with a garden" never replace the default program.
+  if (distinctTypes.size < 2 && totalRooms < 2) return [];
+
+  const spaces: SpaceProgramItem[] = [];
+  let idCounter = 1;
+  for (const match of matches) {
+    const { type, count } = match;
+    for (let i = 1; i <= count; i++) {
+      const name = count > 1 ? `${type.name} ${i}` : type.name;
+      spaces.push({
+        id: `req-sp-${idCounter++}`,
+        name,
+        zone: type.zone,
+        targetAreaSqM: type.areaSqM,
+        privacy: type.privacy,
+        daylightRequired: type.daylightRequired,
+      });
+    }
+  }
+  return spaces;
+}
+
 function extractCustomSpacesFromText(text: string): SpaceProgramItem[] {
   const spaces: SpaceProgramItem[] = [];
   const lineMatches = text.matchAll(/(?:^|\n|[,;•-])\s*([A-Z][a-zA-Z0-9\s/&+-]{2,36}?)\s*[:(]\s*(\d+(?:\.\d+)?)\s*(?:m²|m2|sqm)\b/g);
@@ -73,10 +173,13 @@ export function inferProjectSpecification(input: {
 
   const scale = inferScale(combinedText, targetGrossAreaSqM);
   const customSpaces = extractCustomSpacesFromText(combinedText);
+  const requestedRooms = extractRequestedRoomsFromText(combinedText);
   const spatialProgram =
     customSpaces.length > 0
       ? customSpaces
-      : packs.flatMap((p) => p.typicalSpaces).slice(0, 8);
+      : requestedRooms.length > 0
+        ? requestedRooms
+        : packs.flatMap((p) => p.typicalSpaces).slice(0, 8);
 
   const requirements: ProjectRequirement[] = [];
   if (targetGrossAreaSqM !== undefined) {

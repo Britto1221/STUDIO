@@ -32,12 +32,21 @@ export function filterRevisionsForArtifact(
     (c) => extractLogicalArtifactId(c.id, c.payload) === targetLogicalId,
   );
   const list = matching.length > 0 ? matching : candidates.filter((c) => c.id === targetId);
-  return list.map((rev, idx, arr) => ({
-    id: rev.id,
-    label: `v${arr.length - idx}`,
-    createdAt: rev.createdAt,
-    isCurrent: idx === 0,
-  }));
+  const revisionNumber = (rev: ArtifactRevisionRecord): number | null => {
+    const meta = (rev.payload as { revisionMeta?: { revisionNumber?: unknown } } | null)?.revisionMeta;
+    return typeof meta?.revisionNumber === "number" ? meta.revisionNumber : null;
+  };
+  const numbers = list.map(revisionNumber).filter((n): n is number => n !== null);
+  const highest = numbers.length > 0 ? Math.max(...numbers) : null;
+  return list.map((rev, idx, arr) => {
+    const n = revisionNumber(rev);
+    return {
+      id: rev.id,
+      label: n !== null ? `v${n}` : `v${arr.length - idx}`,
+      createdAt: rev.createdAt,
+      isCurrent: n !== null ? n === highest : idx === 0,
+    };
+  });
 }
 
 export function groupLatestLogicalArtifacts<

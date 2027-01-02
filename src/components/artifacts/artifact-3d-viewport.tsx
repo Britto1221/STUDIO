@@ -60,16 +60,6 @@ export function Artifact3DViewport({
   const sizeRef = useRef<{ width: number; height: number }>({ width: 640, height: 380 });
 
   const parsed = useMemo(() => {
-    if (serverArchModel) {
-      return {
-        status: "ready" as const,
-        error: null,
-        scenePlan: null,
-        paintHex: serverArchModel.materialPalette?.wallHex,
-        geometry: null,
-        archModel: serverArchModel,
-      };
-    }
     if (!payload || typeof payload !== "object") {
       return {
         status: "empty" as const,
@@ -94,17 +84,19 @@ export function Artifact3DViewport({
     const planCheck = ScenePlan.safeParse(record.scenePlan);
     const scenePlan = planCheck.success
       ? planCheck.data
-      : record.scenePlan === undefined && geometry
+      : geometry
         ? scenePlanFromGeometry(geometry)
         : null;
+    const paintHex = typeof record.paintHex === "string" ? record.paintHex : undefined;
+
     if (!scenePlan) {
       return {
         status: "error" as const,
         error: "Artifact payload does not contain a valid ScenePlan or saved Studio geometry.",
         scenePlan: null,
-        paintHex: undefined,
-        geometry: null,
-        archModel: null as ArchitecturalModel | null,
+        paintHex,
+        geometry,
+        archModel: serverArchModel,
       };
     }
 
@@ -115,21 +107,21 @@ export function Artifact3DViewport({
           status: "error" as const,
           error: "Artifact SceneManifest failed validation.",
           scenePlan: null,
-          paintHex: undefined,
-          geometry: null,
+          paintHex,
+          geometry,
           archModel: null as ArchitecturalModel | null,
         };
       }
     }
 
-    const paintHex = typeof record.paintHex === "string" ? record.paintHex : undefined;
-    const archModel = isArchitecturalCategory(scenePlan.category)
-      ? deriveArchitecturalModel(scenePlan, {
-          paintHex,
-          geometry,
-          prompt: typeof record.prompt === "string" ? record.prompt : undefined,
-        })
-      : null;
+    const archModel = serverArchModel
+      ?? (isArchitecturalCategory(scenePlan.category)
+        ? deriveArchitecturalModel(scenePlan, {
+            paintHex,
+            geometry,
+            prompt: typeof record.prompt === "string" ? record.prompt : undefined,
+          })
+        : null);
 
     return {
       status: "ready" as const,
@@ -438,6 +430,8 @@ export function Artifact3DViewport({
         data-status={status}
         data-rendered={rendered ? "true" : "false"}
         data-view-mode={viewMode}
+        data-floor-count={arch ? String(arch.floors) : undefined}
+        data-level-count={arch ? String(arch.levels.length) : undefined}
         data-paint-hex={activePaintHex}
         data-camera-state={cameraReadout}
         data-section-offset={viewMode === "Section" ? sectionOffset.toFixed(2) : undefined}

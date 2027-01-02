@@ -426,6 +426,7 @@ export function ArtifactPresentation({
         </div>
       ) : renderViewport ? (
         <Artifact3DViewport
+          key={artifactId}
           artifactId={artifactId}
           payload={payload}
           serverArchModel={archModel}

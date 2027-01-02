@@ -49,13 +49,62 @@ function extractTextContent(content: OpenRouterChatMessage["content"]): string {
     .join("\n");
 }
 
-function toGeminiParts(content: OpenRouterChatMessage["content"]): Array<Record<string, unknown>> {
-  if (typeof content === "string") return [{ text: content }];
-  if (!Array.isArray(content)) return [{ text: "" }];
-  const parts: Array<Record<string, unknown>> = [];
+interface GeminiPart {
+  text?: string;
+  inlineData?: { mimeType: string; data: string };
+  functionCall?: { name?: string; args?: unknown };
+  functionResponse?: { name?: string; response?: unknown };
+  thoughtSignature?: string;
+}
+
+/**
+ * Extracts a Gemini thought signature from OpenAI-compatible provider metadata.
+ * Gemini 3+ thinking models require the exact signature to be echoed on functionCall
+ * parts when a tool result is sent back, otherwise the API rejects the continuation.
+ */
+function extractThoughtSignature(extraContent: unknown): string | undefined {
+  if (!extraContent || typeof extraContent !== "object") return undefined;
+  const google = (extraContent as { google?: { thought_signature?: unknown } }).google;
+  const signature = google?.thought_signature;
+  return typeof signature === "string" && signature.length > 0 ? signature : undefined;
+}
+
+function geminiThoughtSignatureExtraContent(signature: string | undefined): Record<string, unknown> | undefined {
+  if (!signature) return undefined;
+  return { google: { thought_signature: signature } };
+}
+
+async function readErrorDetail(res: Response, apiKey?: string): Promise<string> {
+  try {
+    const raw = await res.text();
+    let detail = raw;
+    try {
+      const parsed = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+      if (typeof parsed.error === "string") detail = parsed.error;
+      else if (parsed.error && typeof parsed.error.message === "string") detail = parsed.error.message;
+      else if (typeof parsed.message === "string") detail = parsed.message;
+    } catch {
+      // Plain-text provider error body; use as-is.
+    }
+    const cleaned = apiKey ? detail.split(apiKey).join("[redacted]") : detail;
+    return cleaned.replace(/\s+/g, " ").trim().slice(0, 240);
+  } catch {
+    return "";
+  }
+}
+
+interface GeminiContent {
+  role: "user" | "model";
+  parts: GeminiPart[];
+}
+
+function toGeminiParts(content: OpenRouterChatMessage["content"]): GeminiPart[] {
+  if (typeof content === "string") return content.length > 0 ? [{ text: content }] : [];
+  if (!Array.isArray(content)) return [];
+  const parts: GeminiPart[] = [];
   for (const part of content) {
     if (part.type === "text") {
-      parts.push({ text: part.text });
+      if (part.text.length > 0) parts.push({ text: part.text });
     } else if (part.type === "image_url") {
       const m = part.image_url.url.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
       if (m) {
@@ -63,7 +112,45 @@ function toGeminiParts(content: OpenRouterChatMessage["content"]): Array<Record<
       }
     }
   }
-  return parts.length > 0 ? parts : [{ text: "" }];
+  return parts;
+}
+
+function pushGeminiContent(contents: GeminiContent[], role: GeminiContent["role"], parts: GeminiPart[]): void {
+  if (parts.length === 0) return;
+  const last = contents[contents.length - 1];
+  if (last && last.role === role) {
+    const merged: GeminiContent = { role, parts: [...last.parts, ...parts] };
+    contents[contents.length - 1] = merged;
+    return;
+  }
+  contents.push({ role, parts });
+}
+
+function parseToolArgumentsObject(raw: string | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Provider continuation messages always carry serialized objects; keep a valid Struct if not.
+  }
+  return {};
+}
+
+function toFunctionResponse(content: OpenRouterChatMessage["content"]): Record<string, unknown> {
+  const text = extractTextContent(content);
+  if (!text.trim()) return { result: "" };
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return { result: parsed };
+  } catch {
+    return { result: text };
+  }
 }
 
 const GEMINI_THINKING_BUDGETS: Record<ReasoningEffortLevel, number> = {
@@ -90,7 +177,8 @@ export function toGeminiThinkingConfig(
 
 function buildGeminiRequestBody(payload: OpenRouterRequestPayload): Record<string, unknown> {
   const systemChunks: string[] = [];
-  const contents: Array<{ role: "user" | "model"; parts: Array<Record<string, unknown>> }> = [];
+  const contents: GeminiContent[] = [];
+  const toolNamesByCallId = new Map<string, string>();
 
   for (const msg of payload.messages) {
     if (msg.role === "system") {
@@ -99,16 +187,37 @@ function buildGeminiRequestBody(payload: OpenRouterRequestPayload): Record<strin
       continue;
     }
     if (msg.role === "tool") {
-      contents.push({
-        role: "user",
-        parts: [{ text: extractTextContent(msg.content) }],
-      });
+      const callId = msg.tool_call_id ?? "";
+      const name = toolNamesByCallId.get(callId) ?? "tool";
+      pushGeminiContent(contents, "user", [{
+        functionResponse: {
+          name,
+          response: toFunctionResponse(msg.content),
+        },
+      }]);
       continue;
     }
-    contents.push({
-      role: msg.role === "assistant" ? "model" : "user",
-      parts: toGeminiParts(msg.content),
-    });
+    if (msg.role === "assistant") {
+      const parts = toGeminiParts(msg.content);
+      for (const call of msg.tool_calls ?? []) {
+        const name = call.function.name;
+        toolNamesByCallId.set(call.id, name);
+        const thoughtSignature = extractThoughtSignature(call.extra_content);
+        parts.push({
+          functionCall: {
+            name,
+            args: parseToolArgumentsObject(call.function.arguments),
+          },
+          ...(thoughtSignature ? { thoughtSignature } : {}),
+        });
+      }
+      pushGeminiContent(contents, "model", parts);
+      continue;
+    }
+    pushGeminiContent(contents, "user", toGeminiParts(msg.content));
+  }
+  if (contents.length === 0) {
+    contents.push({ role: "user", parts: [{ text: "" }] });
   }
 
   const generationConfig: Record<string, unknown> = {};
@@ -173,6 +282,9 @@ function normalizeGeminiSseToOpenAiSse(geminiRes: Response, model: string): Resp
     async start(controller) {
       let buffer = "";
       let sawVisible = false;
+      let sawToolCall = false;
+      let toolCallIndex = 0;
+      let lastFinishReason: string | undefined;
       try {
         while (true) {
           const { done, value } = await reader.read();
@@ -191,7 +303,8 @@ function normalizeGeminiSseToOpenAiSse(geminiRes: Response, model: string): Resp
               continue;
             }
             const candidates = Array.isArray(parsed.candidates) ? parsed.candidates : [];
-            const first = candidates[0] as { content?: { parts?: Array<{ text?: string }> }; finishReason?: string } | undefined;
+            const first = candidates[0] as { content?: { parts?: GeminiPart[] }; finishReason?: string } | undefined;
+            if (first?.finishReason) lastFinishReason = first.finishReason;
             const parts = first?.content?.parts ?? [];
             for (const part of parts) {
               if (typeof part.text === "string" && part.text.length > 0) {
@@ -205,17 +318,53 @@ function normalizeGeminiSseToOpenAiSse(geminiRes: Response, model: string): Resp
                 };
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
               }
+              if (part.functionCall && typeof part.functionCall.name === "string" && part.functionCall.name.trim()) {
+                sawToolCall = true;
+                const idx = toolCallIndex++;
+                const args = part.functionCall.args && typeof part.functionCall.args === "object"
+                  ? part.functionCall.args
+                  : {};
+                const extraContent = geminiThoughtSignatureExtraContent(part.thoughtSignature);
+                const chunk = {
+                  id,
+                  object: "chat.completion.chunk",
+                  created,
+                  model,
+                  choices: [{
+                    index: 0,
+                    delta: {
+                      tool_calls: [{
+                        index: idx,
+                        id: `call_gemini_${created}_${idx}`,
+                        type: "function",
+                        function: {
+                          name: part.functionCall.name,
+                          arguments: JSON.stringify(args),
+                        },
+                        ...(extraContent ? { extra_content: extraContent } : {}),
+                      }],
+                    },
+                    finish_reason: null,
+                  }],
+                };
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+              }
             }
           }
           if (done) break;
         }
-        if (sawVisible) {
+        if (sawVisible || sawToolCall) {
+          const finishReason = sawToolCall
+            ? "tool_calls"
+            : lastFinishReason === "MAX_TOKENS"
+              ? "length"
+              : "stop";
           const finalChunk = {
             id,
             object: "chat.completion.chunk",
             created,
             model,
-            choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+            choices: [{ index: 0, delta: {}, finish_reason: finishReason }],
           };
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(finalChunk)}\n\ndata: [DONE]\n\n`));
         } else {
@@ -245,10 +394,33 @@ function normalizeGeminiSseToOpenAiSse(geminiRes: Response, model: string): Resp
 
 function normalizeGeminiJsonToOpenAiJson(body: Record<string, unknown>, model: string): Response {
   const candidates = Array.isArray(body.candidates) ? body.candidates : [];
-  const first = candidates[0] as { content?: { parts?: Array<{ text?: string }> }; finishReason?: string } | undefined;
-  const text = (first?.content?.parts ?? [])
+  const first = candidates[0] as { content?: { parts?: GeminiPart[] }; finishReason?: string } | undefined;
+  const parts = first?.content?.parts ?? [];
+  const text = parts
     .map((p) => (typeof p.text === "string" ? p.text : ""))
     .join("");
+  const created = Math.floor(Date.now() / 1000);
+  const toolCalls = parts.flatMap((p) => {
+    if (!p.functionCall || typeof p.functionCall.name !== "string" || !p.functionCall.name.trim()) return [];
+    return [{
+      id: "",
+      type: "function" as const,
+      name: p.functionCall.name,
+      args: p.functionCall.args && typeof p.functionCall.args === "object" ? p.functionCall.args : {},
+      thoughtSignature: typeof p.thoughtSignature === "string" ? p.thoughtSignature : undefined,
+    }];
+  }).map((call, idx) => {
+    const extraContent = geminiThoughtSignatureExtraContent(call.thoughtSignature);
+    return {
+      id: `call_gemini_${created}_${idx}`,
+      type: call.type,
+      function: {
+        name: call.name,
+        arguments: JSON.stringify(call.args),
+      },
+      ...(extraContent ? { extra_content: extraContent } : {}),
+    };
+  });
   const usageMeta = body.usageMetadata as
     | { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number }
     | undefined;
@@ -257,13 +429,21 @@ function normalizeGeminiJsonToOpenAiJson(body: Record<string, unknown>, model: s
     JSON.stringify({
       id: `chatcmpl-gemini-${Date.now()}`,
       object: "chat.completion",
-      created: Math.floor(Date.now() / 1000),
+      created,
       model,
       choices: [
         {
           index: 0,
-          message: { role: "assistant", content: text },
-          finish_reason: first?.finishReason === "MAX_TOKENS" ? "length" : "stop",
+          message: {
+            role: "assistant",
+            content: text.length > 0 ? text : toolCalls.length > 0 ? null : text,
+            ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+          },
+          finish_reason: toolCalls.length > 0
+            ? "tool_calls"
+            : first?.finishReason === "MAX_TOKENS"
+              ? "length"
+              : "stop",
         },
       ],
       ...(usageMeta
@@ -315,7 +495,13 @@ export async function invokeNativeGemini(opts: Omit<NativeInvokeOptions, "provid
   });
 
   if (!res.ok) {
-    throw new NativeProviderHttpError("google", res.status, `Gemini (${accountId}) returned HTTP ${res.status}.`, accountId);
+    const detail = await readErrorDetail(res, apiKey);
+    throw new NativeProviderHttpError(
+      "google",
+      res.status,
+      `Gemini (${accountId}) returned HTTP ${res.status}${detail ? `: ${detail}` : "."}`,
+      accountId,
+    );
   }
 
   if (opts.payload.stream) {
@@ -352,7 +538,8 @@ export async function invokeNativeGroq(opts: Omit<NativeInvokeOptions, "provider
   });
 
   if (!res.ok) {
-    throw new NativeProviderHttpError("groq", res.status, `Groq returned HTTP ${res.status}.`);
+    const detail = await readErrorDetail(res, apiKey);
+    throw new NativeProviderHttpError("groq", res.status, `Groq returned HTTP ${res.status}${detail ? `: ${detail}` : "."}`);
   }
   return res;
 }
@@ -393,7 +580,8 @@ export async function invokeNativeNvidia(opts: Omit<NativeInvokeOptions, "provid
   });
 
   if (!res.ok) {
-    throw new NativeProviderHttpError("nvidia", res.status, `NVIDIA returned HTTP ${res.status}.`);
+    const detail = await readErrorDetail(res, apiKey);
+    throw new NativeProviderHttpError("nvidia", res.status, `NVIDIA returned HTTP ${res.status}${detail ? `: ${detail}` : "."}`);
   }
   return res;
 }

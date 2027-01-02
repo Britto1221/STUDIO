@@ -576,7 +576,7 @@ export const Geometry = z.object({
   // A whole building reconstructed from drawings. Absent on a single-room model.
   /** proportional: plan proportions only, heights a display assumption; calibrated: scaled from a known dimension. */
   basis: z.object({ kind: z.enum(["proportional", "calibrated"]), note: z.string().max(300) }).optional(),
-  levels: z.array(z.object({ id: geometryId, name: z.string().max(60), base: z.number().min(0), height: z.number().positive() })).max(8).optional(),
+  levels: z.array(z.object({ id: geometryId, name: z.string().max(60), base: z.number().min(0), height: z.number().positive() })).max(64).optional(),
   /** Floor slab of one space on one level (curves sampled into the outline). */
   slabs: z.array(z.object({
     id: geometryId, spaceId: z.string().max(40), label: z.string().max(120), outline: z.array(pt).min(3).max(400),

@@ -1,5 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AiArchitecturalSpec } from "@/lib/3d-engine/ai-architect";
+import {
+  AiArchitecturalSpec,
+  buildArchitecturalModelFromAiSpec,
+} from "@/lib/3d-engine/ai-architect";
 import {
   createArtifactRecord,
   recordArtifactPersisted,
@@ -23,20 +26,30 @@ import {
   runAiArchitecturalDesignLoop,
   type AiDesignLoopMessage,
 } from "./ai-architect-orchestrator";
-import {
-  bespokeToSharedScene,
-  buildingV2ToSharedScene,
-  classifySceneStrategy,
-  generateAiBespokeSceneSpec,
-  type BespokeSceneSpec,
-  type SceneStrategy,
-} from "./scene-representation";
-import {
-  runAutonomousVisualRefinementLoop,
-  type AutonomousRefinementOptions,
-  type AutonomousRefinementResult,
-} from "./visual-refinement-loop";
+import type { BespokeSceneSpec } from "./scene-representation";
+import type { AutonomousRefinementOptions } from "./visual-refinement-loop";
 import type { ProjectSpecification, UniversalSpacePlanResult } from "./types";
+import { canonicalGeometryFromArchSpec } from "./to-canonical-geometry";
+import type { Geometry } from "@/lib/vision/schemas";
+
+/** Escapes JSON so untrusted strings can never terminate an inline script or inject HTML. */
+function serializeInlineJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/&/g, "\\u0026")
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 const CREATE_ARCH_3D_RE =
   /\b(create|build|design|generate|model|render|draft|reconstruct|make)\b.{0,80}\b(residence|house|villa|home|apartment|school|campus|university|hospital|clinic|mosque|masjid|museum|gallery|airport|terminal|stadium|arena|hotel|resort|factory|warehouse|industrial|pavilion|office\s+tower|skyscraper|tower|building|structure|courtyard|floor\s*plan)\b/i;
@@ -75,6 +88,8 @@ export interface Architectural3DArtifactPayload {
   universalSpec: ProjectSpecification;
   spacePlan: UniversalSpacePlanResult;
   archSpec: AiArchitecturalSpec;
+  /** Canonical Studio geometry compiled deterministically from archSpec (same schema the tool registry uses). */
+  geometry: Geometry;
   validation: ArchitecturalValidationReport;
   buildingV2: BuildingV2Spec;
   v2Validation: BuildingV2ValidationReport;
@@ -94,6 +109,8 @@ export interface Architectural3DArtifactPayload {
   viewNames: string[];
   exportFormat: "glb";
   revisionMeta: {
+    /** Stable id shared by every persisted revision of this artifact lineage. */
+    logicalArtifactId?: string;
     revisionNumber: number;
     parentArtifactId: string | null;
     modifiedFields: string[];
@@ -333,6 +350,7 @@ export async function executeArchitectural3DTurn(
   let modifiedFields: string[] = [];
   let version = 1;
   let parentArtifactId: string | null = null;
+  let logicalArtifactId: string | null = null;
 
   if (prevArchParsed?.success && prevSpec && isModify) {
     universalSpec = {
@@ -345,6 +363,12 @@ export async function executeArchitectural3DTurn(
     typology = (archSpec.typology as UniversalTypology) || parseUniversalBrief(prevSpec.userIntent).typology;
     version = (previous?.version ?? 1) + 1;
     parentArtifactId = previous?.id ?? null;
+    const prevMeta = previous?.payload?.revisionMeta;
+    logicalArtifactId =
+      prevMeta && typeof prevMeta === "object" && "logicalArtifactId" in prevMeta &&
+      typeof (prevMeta as { logicalArtifactId?: unknown }).logicalArtifactId === "string"
+        ? (prevMeta as { logicalArtifactId: string }).logicalArtifactId
+        : (previous?.id ?? null);
   } else {
     const parsed = parseUniversalBrief(input.message);
     typology = parsed.typology;
@@ -402,6 +426,7 @@ export async function executeArchitectural3DTurn(
     summary: `${validation.structuralStrategy} · ${validation.checks.filter((c) => c.passed).length}/${validation.checks.length} checks passed`,
   });
 
+  const canonicalGeometry = canonicalGeometryFromArchSpec(archSpec);
   const payload: Architectural3DArtifactPayload = {
     source: "universal-architecture-engine",
     category: "architecture",
@@ -410,6 +435,7 @@ export async function executeArchitectural3DTurn(
     universalSpec,
     spacePlan,
     archSpec,
+    geometry: canonicalGeometry,
     validation,
     buildingV2,
     v2Validation,
@@ -424,6 +450,7 @@ export async function executeArchitectural3DTurn(
     viewNames,
     exportFormat: "glb",
     revisionMeta: {
+      ...(logicalArtifactId ? { logicalArtifactId } : {}),
       revisionNumber: version,
       parentArtifactId,
       modifiedFields,
@@ -457,6 +484,7 @@ export async function executeArchitectural3DTurn(
         version,
       );
       payload.lifecycle = lifecycle;
+      payload.revisionMeta.logicalArtifactId = logicalArtifactId ?? artifactId;
       await input.supabase
         .from("artifacts")
         .update({ payload })
@@ -480,17 +508,22 @@ function buildInlineLibreChatArtifactBlock(input: {
   typology: UniversalTypology;
   archSpec: AiArchitecturalSpec;
 }): string {
-  const safeTitle = input.title.replace(/["<>]/g, "").slice(0, 60) || "Studio 3D Model";
-  const cfg = JSON.stringify({
-    title: safeTitle,
+  const rawTitle = input.title.replace(/["<>]/g, "").trim().slice(0, 60) || "Studio 3D Model";
+  const safeTitle = escapeHtmlText(rawTitle);
+  const model = buildArchitecturalModelFromAiSpec(input.archSpec);
+  const cfg = serializeInlineJson({
+    title: rawTitle,
     typology: input.typology,
-    floors: input.archSpec.footprint.floors,
-    w: input.archSpec.footprint.lengthM,
-    d: input.archSpec.footprint.widthM,
-    h: input.archSpec.footprint.totalHeightM,
-    fh: input.archSpec.footprint.floorToFloorHeightM,
-    wallHex: input.archSpec.materials.wallHex ?? "#DCD4C4",
-    trimHex: input.archSpec.materials.trimHex ?? "#263D32",
+    levels: model.levels,
+    rooms: model.rooms,
+    walls: model.walls,
+    openings: model.openings,
+    palette: model.materialPalette,
+    roofType: model.roofType ?? input.archSpec.roof.type,
+    roofOverhangM: model.roofOverhangM ?? input.archSpec.roof.overhangM ?? 0.4,
+    hasStairs: model.hasStairs,
+    staircase: input.archSpec.staircase,
+    footprint: input.archSpec.footprint,
   });
   const html = `<!doctype html>
 <html lang="en">
@@ -505,6 +538,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 header{position:fixed;top:14px;left:16px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.55)}
 header h1{font-family:Georgia,serif;font-size:24px;font-weight:400}
 header p{font-size:12px;opacity:.85;margin-top:2px}
+aside{position:fixed;top:78px;right:16px;width:180px;max-height:38vh;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(20,20,34,.55);border:1px solid rgba(255,248,238,.2);backdrop-filter:blur(10px);font-size:11px;line-height:1.45}
+aside h2{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.72;margin-bottom:4px}
+aside li{list-style:none;display:flex;justify-content:space-between;gap:8px}
+aside span{opacity:.66}
 nav{position:fixed;bottom:14px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 .row{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(20,20,34,.58);border:1px solid rgba(255,248,238,.22);backdrop-filter:blur(10px);pointer-events:auto}
 button{border:0;background:transparent;color:#fff8ee;font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;cursor:pointer}
@@ -514,6 +551,7 @@ button.active{background:#f0c77a;color:#231b0c}
 </head>
 <body>
 <header><h1>${safeTitle}</h1><p id="sub"></p></header>
+<aside><h2>Rooms / Spaces</h2><ul id="room-list"></ul></aside>
 <nav>
   <div class="row"><button class="active" data-m="dawn">Dawn</button><button data-m="noon">Noon</button><button data-m="night">Moonlight</button></div>
   <div class="row"><button class="active" data-v="front">Front</button><button data-v="side">Side</button><button data-v="aerial">Aerial</button><button id="rot">Rotate</button></div>
@@ -522,7 +560,17 @@ button.active{background:#f0c77a;color:#231b0c}
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 const C = ${cfg};
-document.getElementById("sub").textContent = C.typology.replace("_"," ") + " · " + C.floors + "F · " + C.w.toFixed(1) + "×" + C.d.toFixed(1) + "×" + C.h.toFixed(1) + "m · drag to orbit";
+const roomsEl = document.getElementById("room-list");
+for (const room of C.rooms) {
+  const li = document.createElement("li");
+  const name = document.createElement("strong");
+  name.textContent = room.name;
+  const floor = document.createElement("span");
+  floor.textContent = "L" + room.floor;
+  li.append(name, floor);
+  roomsEl.appendChild(li);
+}
+document.getElementById("sub").textContent = C.typology.replace("_"," ") + " · " + C.footprint.floors + "F · " + C.footprint.lengthM.toFixed(1) + "×" + C.footprint.widthM.toFixed(1) + "×" + C.footprint.totalHeightM.toFixed(1) + "m · " + C.rooms.length + " rooms · " + C.openings.length + " openings · drag to orbit";
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -538,15 +586,92 @@ const skyU = { uT:{value:new THREE.Color(0x5b649c)}, uM:{value:new THREE.Color(0
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,18), new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:skyU,vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform vec3 uT,uM,uH;varying vec3 v;void main(){float h=clamp(normalize(v).y,0.,1.);gl_FragColor=vec4(h<.35?mix(uH,uM,h/.35):mix(uM,uT,(h-.35)/.65),1.);}"})));
 const hemi = new THREE.HemisphereLight(0xffe5d8, 0x3b4438, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffdfb0, 2.2); sun.position.set(60, 55, 65); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
-const gnd = new THREE.Mesh(new THREE.PlaneGeometry(500,500), new THREE.MeshStandardMaterial({color:0x365231,roughness:0.95})); gnd.rotation.x = -Math.PI/2; gnd.receiveShadow = true; scene.add(gnd);
-const mWall = new THREE.MeshStandardMaterial({color:C.wallHex,roughness:0.7});
-const mTrim = new THREE.MeshStandardMaterial({color:C.trimHex,roughness:0.45,metalness:0.25});
-const mGlass = new THREE.MeshStandardMaterial({color:0x5f8ea8,roughness:0.15,metalness:0.4,emissive:0x000000,emissiveIntensity:0});
-const addBox=(w,h,d,m,x=0,y=0,z=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y+h/2,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;};
-addBox(C.w+6,0.4,C.d+6,new THREE.MeshStandardMaterial({color:0xb8b0a4,roughness:0.88}),0,0,0);
-for(let f=0;f<C.floors;f++){const fy=0.4+f*C.fh;addBox(C.w,C.fh-0.18,C.d,mWall,0,fy,0);addBox(C.w+0.5,0.22,C.d+0.5,mTrim,0,fy+C.fh-0.22,0);addBox(C.w*0.86,C.fh*0.48,C.d+0.12,mGlass,0,fy+C.fh*0.24,0);}
-addBox(C.w+1.0,0.45,C.d+1.0,mTrim,0,0.4+C.h,0);
-const R = Math.max(C.w,C.d,C.h)*1.55, cy = C.h*0.48;
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(120, C.footprint.lengthM * 8), Math.max(120, C.footprint.widthM * 8)), new THREE.MeshStandardMaterial({color:0x365231,roughness:0.95})); gnd.rotation.x = -Math.PI/2; gnd.receiveShadow = true; scene.add(gnd);
+const pal = C.palette || {};
+const mWall = new THREE.MeshStandardMaterial({color:pal.wallHex || "#DCD4C4",roughness:0.72});
+const mWallIn = new THREE.MeshStandardMaterial({color:pal.accentHex || "#C9C0B0",roughness:0.8});
+const mTrim = new THREE.MeshStandardMaterial({color:pal.trimHex || "#263D32",roughness:0.45,metalness:0.25});
+const mGlass = new THREE.MeshStandardMaterial({color:pal.glassTintHex || "#5f8ea8",roughness:0.12,metalness:0.35,transparent:true,opacity:0.72,emissive:0x000000,emissiveIntensity:0});
+const mDoor = new THREE.MeshStandardMaterial({color:pal.woodHex || "#8B5E3C",roughness:0.62});
+const mFloor = new THREE.MeshStandardMaterial({color:pal.stoneHex || "#C9C2B4",roughness:0.86});
+const mRoof = new THREE.MeshStandardMaterial({color:pal.roofHex || "#3B3F3D",roughness:0.8});
+const mRoomA = new THREE.MeshStandardMaterial({color:0xe6d9bf,roughness:0.92});
+const mRoomB = new THREE.MeshStandardMaterial({color:0xd9cdb8,roughness:0.92});
+const addBox=(w,h,d,m,x,y,z,ry=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.rotation.y=ry;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;};
+const levels = [...C.levels].sort((a,b)=>a.floor-b.floor);
+for (const lvl of levels) {
+  const f = lvl.footprint;
+  addBox(f.width, 0.18, f.depth, mFloor, f.offsetX, lvl.elevationM + 0.09, f.offsetZ);
+  const floorRooms = C.rooms.filter(r => r.floor === lvl.floor);
+  floorRooms.forEach((room, idx) => {
+    addBox(Math.max(0.2, room.width - 0.12), 0.025, Math.max(0.2, room.depth - 0.12), idx % 2 === 0 ? mRoomA : mRoomB, room.x, lvl.elevationM + 0.195, room.z);
+  });
+}
+for (const wall of C.walls) {
+  const lvl = levels.find(l => l.floor === wall.floor) || levels[0];
+  const base = lvl ? lvl.elevationM : 0;
+  const dx = wall.end[0] - wall.start[0], dz = wall.end[1] - wall.start[1];
+  const len = Math.hypot(dx, dz);
+  if (len < 0.05) continue;
+  const ux = dx / len, uz = dz / len;
+  const rot = Math.atan2(-dz, dx);
+  const horiz = Math.abs(dx) >= Math.abs(dz);
+  const ops = C.openings.filter(op => {
+    if (op.floor !== wall.floor) return false;
+    if (horiz ? op.axis !== "x" : op.axis !== "z") return false;
+    const normalDistance = horiz ? Math.abs(op.center[2] - wall.start[1]) : Math.abs(op.center[0] - wall.start[0]);
+    if (normalDistance > 0.6) return false;
+    const proj = (op.center[0] - wall.start[0]) * ux + (op.center[2] - wall.start[1]) * uz;
+    return proj >= -0.25 && proj <= len + 0.25;
+  }).map(op => {
+    const proj = (op.center[0] - wall.start[0]) * ux + (op.center[2] - wall.start[1]) * uz;
+    return {
+      kind: op.kind,
+      start: Math.max(0, proj - op.width / 2),
+      end: Math.min(len, proj + op.width / 2),
+      bottom: op.center[1] - op.height / 2,
+      top: op.center[1] + op.height / 2,
+    };
+  }).sort((a, b) => a.start - b.start);
+  const seg = (s, e, bottom, top) => {
+    if (e - s <= 0.02 || top - bottom <= 0.02) return;
+    const mid = (s + e) / 2;
+    addBox(e - s, top - bottom, wall.thickness, wall.exterior ? mWall : mWallIn, wall.start[0] + ux * mid, (bottom + top) / 2, wall.start[1] + uz * mid, rot);
+  };
+  let cursor = 0;
+  for (const op of ops) {
+    const s = Math.max(0, Math.min(len, op.start));
+    const e = Math.max(s, Math.min(len, op.end));
+    if (s > cursor) seg(cursor, s, base, base + wall.height);
+    const bottom = Math.max(base, Math.min(base + wall.height, op.bottom));
+    const top = Math.max(bottom, Math.min(base + wall.height, op.top));
+    if (bottom > base) seg(s, e, base, bottom);
+    if (top < base + wall.height) seg(s, e, top, base + wall.height);
+    const mid = (s + e) / 2;
+    addBox(Math.max(0.15, e - s - 0.08), Math.max(0.2, top - bottom - 0.08), 0.08, op.kind === "door" ? mDoor : mGlass, wall.start[0] + ux * mid, (bottom + top) / 2, wall.start[1] + uz * mid, rot);
+    cursor = Math.max(cursor, e);
+  }
+  if (cursor < len) seg(cursor, len, base, base + wall.height);
+}
+const topLevel = levels[levels.length - 1];
+if (topLevel) {
+  const tf = topLevel.footprint;
+  const roofY = topLevel.elevationM + topLevel.heightM + 0.11;
+  const ov = Math.max(0, C.roofOverhangM || 0);
+  addBox(tf.width + ov * 2, 0.22, tf.depth + ov * 2, mRoof, tf.offsetX, roofY, tf.offsetZ);
+  addBox(tf.width + ov * 2 + 0.12, 0.16, 0.18, mTrim, tf.offsetX, roofY + 0.19, tf.offsetZ + tf.depth / 2 + ov);
+  addBox(tf.width + ov * 2 + 0.12, 0.16, 0.18, mTrim, tf.offsetX, roofY + 0.19, tf.offsetZ - tf.depth / 2 - ov);
+  addBox(0.18, 0.16, tf.depth + ov * 2, mTrim, tf.offsetX - tf.width / 2 - ov, roofY + 0.19, tf.offsetZ);
+  addBox(0.18, 0.16, tf.depth + ov * 2, mTrim, tf.offsetX + tf.width / 2 + ov, roofY + 0.19, tf.offsetZ);
+}
+if (C.hasStairs && levels.length > 1) {
+  const st = C.staircase || { x: 0, z: 0, widthM: 1.2, steps: 12 };
+  const rise = (levels[1].elevationM + (levels[1].heightM || 3)) / Math.max(4, st.steps || 12);
+  for (let i = 0; i < (st.steps || 12); i++) {
+    addBox(st.widthM || 1.2, rise * (i + 1), 0.28, mTrim, st.x || 0, (rise * (i + 1)) / 2, (st.z || 0) + i * 0.28);
+  }
+}
+const R = Math.max(C.footprint.lengthM, C.footprint.widthM, C.footprint.totalHeightM) * 1.55, cy = C.footprint.totalHeightM * 0.48;
 const views={front:[[0,cy+R*0.22,R*1.25],[0,cy*0.85,0]],side:[[R*1.25,cy+R*0.2,0],[0,cy*0.85,0]],aerial:[[R*0.4,cy+R*1.25,R*0.85],[0,0,0]]};
 const setV=k=>{const [p,t]=views[k];cam.position.set(...p);ctrl.target.set(...t);ctrl.update();document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("active",b.dataset.v===k));};
 const modes={dawn:[0x5b649c,0xdba09e,0xf6cc9c,0xd8b4b8,0xffdfb0,2.2,0],noon:[0x3b82c4,0x7cb5e2,0xdcebf7,0xd4e6f2,0xfff8e8,2.6,0],night:[0x0b1224,0x152340,0x203558,0x152136,0x8eb4e8,0.9,0.85]};
@@ -561,7 +686,7 @@ addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 </body>
 </html>`;
   return [
-    `:::artifact{identifier="${input.artifactId}" type="text/html" title="${safeTitle}"}`,
+    `:::artifact{identifier="${escapeHtmlText(input.artifactId)}" type="text/html" title="${safeTitle}"}`,
     "```html",
     html,
     "```",
@@ -603,12 +728,8 @@ export function buildInlineBespokeLibreChatArtifactBlock(input: {
   artifactId: string;
   spec: BespokeSceneSpec;
 }): string {
-  const safeTitle = input.spec.title
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-  const serialized = JSON.stringify({
+  const safeTitle = escapeHtmlText(input.spec.title.replace(/[<>]/g, "").slice(0, 120) || "Studio 3D Model");
+  const serialized = serializeInlineJson({
     title: input.spec.title,
     typology: input.spec.typology,
     environment: input.spec.environment,
@@ -697,7 +818,7 @@ addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 </html>`;
 
   return [
-    `:::artifact{identifier="${input.artifactId}" type="text/html" title="${safeTitle}"}`,
+    `:::artifact{identifier="${escapeHtmlText(input.artifactId)}" type="text/html" title="${safeTitle}"}`,
     "```html",
     html,
     "```",

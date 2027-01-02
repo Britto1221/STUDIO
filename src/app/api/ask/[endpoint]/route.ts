@@ -10,6 +10,7 @@ import {
 } from "@/features/chat/store";
 import { UUID_RE } from "@/features/projects/helpers";
 import { handleLibreChatCompletions } from "@/features/librechat-integration/completions-handler";
+import { buildProductionLibreChatDeps } from "@/features/librechat-integration/tool-deps";
 import { forwardLibreChatWithTrustedIdentity } from "@/features/librechat-integration/proxy";
 import {
   hasRemoteAbortSignal,
@@ -141,6 +142,14 @@ export async function POST(request: Request) {
     messageId: userMessageId,
   });
 
+  const deps = buildProductionLibreChatDeps({
+    supabase,
+    userId: user.id,
+    projectId: existingConvo?.project_id ?? undefined,
+    targetArtifactId: body.targetArtifactId,
+    conversationId,
+  });
+
   let upstream: Response;
   try {
     upstream = await forwardLibreChatWithTrustedIdentity({
@@ -152,10 +161,11 @@ export async function POST(request: Request) {
         reasoning_effort: body.reasoning_effort,
         stream: true,
         conversationId,
+        projectId: existingConvo?.project_id ?? undefined,
         targetArtifactId: body.targetArtifactId,
         messages: completionMessages,
       },
-      handler: (req) => handleLibreChatCompletions(req),
+      handler: (req) => handleLibreChatCompletions(req, deps),
     });
   } catch (err) {
     generation.release();
@@ -284,10 +294,12 @@ export async function POST(request: Request) {
           let finalContent = accumulated;
 
           // Persist a real Supabase artifact row for coordinator or live 3D/architectural responses
-          const syntheticMatch = accumulated.match(/\/app\/artifacts\/(studio-[a-f0-9-]+)/i);
+          const syntheticMatch = accumulated.match(/[/]app[/]artifacts[/](studio-[a-f0-9-]+)/i);
+          const hasExistingArtifactLink = /[/]app[/]artifacts[/][A-Za-z0-9_-]+/.test(accumulated);
           const isLive3DRequest =
             !syntheticMatch &&
-            /\b(villa|house|building|pavilion|architecture|residence|car|coupe|vehicle|chair|sofa|table|3d|model|roof|exterior|scene)\b/i.test(
+            !hasExistingArtifactLink &&
+            /(?<![a-z0-9])(?:villa|house|building|pavilion|architecture|residence|car|coupe|vehicle|chair|sofa|table|3d|model|roof|exterior|scene)(?![a-z0-9])/i.test(
               text,
             );
 

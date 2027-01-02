@@ -1,36 +1,19 @@
 import { NextResponse } from "next/server";
+import {
+  UPLOAD_AVATAR_SIZE_LIMIT,
+  UPLOAD_FILE_SIZE_LIMIT,
+  uploadEndpointConfig,
+} from "@/lib/files/config";
 
-const SUPPORTED_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "application/pdf",
-  "text/plain",
-  "text/markdown",
-  "text/csv",
-  "application/json",
-  "model/gltf+json",
-  "model/gltf-binary",
-  "model/obj",
-];
-
-const ENDPOINT_CONFIG = {
-  fileLimit: 10,
-  fileSizeLimit: 25 * 1024 * 1024,
-  totalSizeLimit: 100 * 1024 * 1024,
-  supportedMimeTypes: SUPPORTED_MIME_TYPES,
-};
-
-export async function GET() {
+export function GET() {
   return NextResponse.json({
     endpoints: {
-      default: ENDPOINT_CONFIG,
-      Studio: ENDPOINT_CONFIG,
-      openAI: ENDPOINT_CONFIG,
-      anthropic: ENDPOINT_CONFIG,
+      default: uploadEndpointConfig,
+      Studio: uploadEndpointConfig,
+      openAI: uploadEndpointConfig,
+      anthropic: uploadEndpointConfig,
     },
-    serverFileSizeLimit: 25 * 1024 * 1024,
-    avatarSizeLimit: 5 * 1024 * 1024,
+    serverFileSizeLimit: UPLOAD_FILE_SIZE_LIMIT,
+    avatarSizeLimit: UPLOAD_AVATAR_SIZE_LIMIT,
   });
 }
