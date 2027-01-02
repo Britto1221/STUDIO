@@ -335,7 +335,8 @@ export async function handleFileUpload(request: Request) {
   }
 
   const safeName = sanitizeFilename(file.name);
-  const storedName = `${fileId}~${safeName}`;
+  // Supabase Storage rejects `~` in object keys; use `-` (UUID_PREFIX_RE parses UUID ids safely).
+  const storedName = `${fileId}-${safeName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const declaredMime = resolveDeclaredMime(file.name, file.type);
   const fileCheck = checkFileBytes(new Uint8Array(buffer), declaredMime, buffer.length);
