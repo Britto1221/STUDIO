@@ -41,9 +41,10 @@ export async function POST(
 
   const supabase = await supabaseServer().catch(() => null);
   const rawConvoId = typeof parsedBody.conversationId === "string" ? parsedBody.conversationId.trim() : "";
-  const requestedModel = typeof parsedBody.model === "string" && parsedBody.model.trim()
-    ? parsedBody.model.trim()
-    : null;
+  const requestedModel =
+    (typeof parsedBody.model === "string" && parsedBody.model.trim()) ||
+    (typeof parsedBody.modelName === "string" && parsedBody.modelName.trim()) ||
+    null;
   const requestedProjectId = typeof parsedBody.projectId === "string" && UUID_RE.test(parsedBody.projectId.trim())
     ? parsedBody.projectId.trim()
     : null;
@@ -51,9 +52,9 @@ export async function POST(
 
   // Ensure new conversations are created once with the exact requested model BEFORE
   // returning streamId/conversationId so LibreChat never polls a mismatched UUID (404).
-  if ((!rawConvoId || rawConvoId === "new" || !UUID_RE.test(rawConvoId)) && supabase && requestedText) {
+  if ((!rawConvoId || rawConvoId === "new" || !UUID_RE.test(rawConvoId)) && supabase) {
     const created = await createConversation(supabase, {
-      title: requestedText.slice(0, 54),
+      title: requestedText ? requestedText.slice(0, 54) : "New conversation",
       projectId: requestedProjectId,
       modelId: requestedModel,
     }).catch(() => null);
