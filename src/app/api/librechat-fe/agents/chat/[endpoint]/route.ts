@@ -1,6 +1,8 @@
 import { NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
+import { createConversation } from "@/features/chat/store";
+import { UUID_RE } from "@/features/projects/helpers";
 import { POST as handleAskPost } from "@/app/api/librechat-fe/ask/[endpoint]/route";
 import {
   createStreamContextFromBody,
@@ -35,6 +37,30 @@ export async function POST(
     parsedBody = JSON.parse(rawText) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const supabase = await supabaseServer().catch(() => null);
+  const rawConvoId = typeof parsedBody.conversationId === "string" ? parsedBody.conversationId.trim() : "";
+  const requestedModel = typeof parsedBody.model === "string" && parsedBody.model.trim()
+    ? parsedBody.model.trim()
+    : null;
+  const requestedProjectId = typeof parsedBody.projectId === "string" && UUID_RE.test(parsedBody.projectId.trim())
+    ? parsedBody.projectId.trim()
+    : null;
+  const requestedText = typeof parsedBody.text === "string" ? parsedBody.text.trim() : "";
+
+  // Ensure new conversations are created once with the exact requested model BEFORE
+  // returning streamId/conversationId so LibreChat never polls a mismatched UUID (404).
+  if ((!rawConvoId || rawConvoId === "new" || !UUID_RE.test(rawConvoId)) && supabase && requestedText) {
+    const created = await createConversation(supabase, {
+      title: requestedText.slice(0, 54),
+      projectId: requestedProjectId,
+      modelId: requestedModel,
+    }).catch(() => null);
+    if (created?.id) {
+      parsedBody.conversationId = created.id;
+      rawText = JSON.stringify(parsedBody);
+    }
   }
 
   const streamCtx = createStreamContextFromBody(parsedBody, endpoint || "Studio");
@@ -120,7 +146,6 @@ export async function POST(
     },
   });
 
-  const supabase = await supabaseServer().catch(() => null);
   const job = startAgentGenerationJob({
     userId: user.id,
     conversationId: streamCtx.conversationId,

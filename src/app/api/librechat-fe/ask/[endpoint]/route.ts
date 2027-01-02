@@ -82,11 +82,23 @@ export async function POST(request: Request) {
     conversationProjectId = existing.project_id ?? undefined;
   }
 
+  const incomingFiles = Array.isArray(body.files) ? body.files : [];
+  const persistedAttachments = incomingFiles
+    .filter((f) => typeof f?.file_id === "string" && f.file_id.trim())
+    .map((f) => ({
+      file_id: f.file_id!.trim(),
+      filename: f.filename ?? f.file_id!.trim(),
+      filepath: f.filepath ?? `/api/files?file_id=${encodeURIComponent(f.file_id!.trim())}`,
+      type: f.type ?? "application/octet-stream",
+    }));
+
   const [userMessage, activeBranch, memoryIsEnabled] = await Promise.all([
     appendChatMessage(supabase, {
       conversationId,
       role: "user",
       content: text,
+      modelName: body.model?.trim() || null,
+      ...(persistedAttachments.length > 0 ? { attachments: persistedAttachments } : {}),
     }),
     getActiveBranchMessages(supabase, conversationId).catch(() => []),
     memoryEnabled(supabase).catch(() => false),
@@ -207,7 +219,6 @@ export async function POST(request: Request) {
     (targetCanonicalKey ? effectivePreference?.thinkingByModel?.[targetCanonicalKey] : undefined) ||
     targetModelEntry?.defaultEffort;
 
-  const incomingFiles = Array.isArray(body.files) ? body.files : [];
   const extractedFiles =
     incomingFiles.length > 0
       ? await extractUploadedFilesForAi({

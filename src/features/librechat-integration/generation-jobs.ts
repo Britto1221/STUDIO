@@ -19,7 +19,7 @@ export interface AgentGenerationJob {
 const JOB_RETENTION_MS = 5 * 60 * 1000;
 const DB_POLL_INTERVAL_MS = 100;
 const DB_FLUSH_INTERVAL_MS = 100;
-const MAX_DB_WAIT_MS = 60 * 1000;
+const MAX_DB_WAIT_MS = 50 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const g = globalThis as unknown as {
@@ -299,6 +299,7 @@ export async function subscribeToAgentGenerationJobFromSupabase(
         let cancelled = false;
 
         try {
+          let finishedNaturally = false;
           while (!cancelled && Date.now() - startedAt < MAX_DB_WAIT_MS) {
             const { data: events, error: evErr } = await supabase!
               .from("agent_generation_job_events")
@@ -324,9 +325,20 @@ export async function subscribeToAgentGenerationJobFromSupabase(
               .maybeSingle();
             const status = (statusRow as { status?: string } | null)?.status;
             if (!status || status !== "active") {
+              finishedNaturally = true;
               break;
             }
             await new Promise((r) => setTimeout(r, DB_POLL_INTERVAL_MS));
+          }
+          if (!cancelled && !finishedNaturally) {
+            controller.enqueue(
+              encoder.encode(
+                `event: error\ndata: ${JSON.stringify({
+                  event: "on_error",
+                  data: { message: "Studio took too long to finish this response. Please try again." },
+                })}\n\n`,
+              ),
+            );
           }
         } catch {
           cancelled = true;
