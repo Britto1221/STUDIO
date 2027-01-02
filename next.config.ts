@@ -13,7 +13,7 @@ const csp = [
   "default-src 'self'",
   // Next.js inlines bootstrap scripts; 'unsafe-eval' only in dev for React refresh.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} blob:`,
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
   "font-src 'self' data:",
   // data: lets OpenCV.js fetch the wasm embedded in its own bundle; blocked, it still decoded it, but logged a violation.
@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
       )
       .replace(
-        "style-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
       )
       .concat("; frame-src 'self' https://*.codesandbox.io https://*.csb.app");

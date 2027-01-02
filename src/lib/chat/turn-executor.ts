@@ -295,28 +295,35 @@ export async function tryRunUniversalArchitectural3DTurn(input: {
   const { DEFAULT_VERIFIED_CHAT_MODEL_ID } = await import("@/lib/chat/execution-contract");
   const invokeAiArchitect = openRouterKey
     ? async (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>) => {
-        const res = await invokeNativeProviderChat({
-          provider: "openrouter",
-          apiKey: openRouterKey,
-          payload: {
-            model: DEFAULT_VERIFIED_CHAT_MODEL_ID,
-            messages,
-            stream: false,
-            response_format: { type: "json_object" },
-          },
-        });
-        if (!res.ok) {
-          throw new Error(`OpenRouter architect request failed with HTTP ${res.status}`);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15_000);
+        try {
+          const res = await invokeNativeProviderChat({
+            provider: "openrouter",
+            apiKey: openRouterKey,
+            signal: controller.signal,
+            payload: {
+              model: DEFAULT_VERIFIED_CHAT_MODEL_ID,
+              messages,
+              stream: false,
+              response_format: { type: "json_object" },
+            },
+          });
+          if (!res.ok) {
+            throw new Error(`OpenRouter architect request failed with HTTP ${res.status}`);
+          }
+          const json = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const raw = json.choices?.[0]?.message?.content?.trim() ?? "";
+          const cleaned = raw
+            .replace(/^```(?:json)?\s*/i, "")
+            .replace(/\s*```$/, "")
+            .trim();
+          return JSON.parse(cleaned) as unknown;
+        } finally {
+          clearTimeout(timer);
         }
-        const json = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const raw = json.choices?.[0]?.message?.content?.trim() ?? "";
-        const cleaned = raw
-          .replace(/^```(?:json)?\s*/i, "")
-          .replace(/\s*```$/, "")
-          .trim();
-        return JSON.parse(cleaned) as unknown;
       }
     : undefined;
 
