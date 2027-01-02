@@ -29,6 +29,7 @@ import { getCanonicalModelKey, resolveOpenRouterModel } from "@/lib/openrouter/r
 import { resolveMemoryForgetTarget } from "@/lib/memory/engine";
 import { deleteMemory, listMemories, memoryEnabled, processMemoryMessage, retrieveMemories } from "@/lib/memory/store";
 import { retrieveScopedMemories, type ScopedMemoryRecord } from "@/lib/memory/conversation-memory";
+import { extractUploadedFilesForAi, type IncomingFileAttachment } from "@/lib/files/ai-context";
 
 export async function POST(request: Request) {
   const user = await currentUser();
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
     model?: string;
     reasoning_effort?: string;
     targetArtifactId?: string;
+    files?: IncomingFileAttachment[];
   };
   try {
     body = (await request.json()) as typeof body;
@@ -190,6 +192,44 @@ export async function POST(request: Request) {
     (targetCanonicalKey ? effectivePreference?.thinkingByModel?.[targetCanonicalKey] : undefined) ||
     targetModelEntry?.defaultEffort;
 
+  const incomingFiles = Array.isArray(body.files) ? body.files : [];
+  const extractedFiles =
+    incomingFiles.length > 0
+      ? await extractUploadedFilesForAi({
+          userId: user.id,
+          files: incomingFiles,
+          supportsImageInput: Boolean(targetModelEntry?.capabilities?.imageInput),
+        })
+      : { textBlocks: [], imageParts: [], summary: [] };
+
+  const enrichedBranchMessages: Array<{
+    role: string;
+    content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>;
+  }> = branchMessages.map((m) => ({ role: m.role, content: m.content }));
+
+  if (extractedFiles.textBlocks.length > 0 || extractedFiles.imageParts.length > 0) {
+    const fileContextPrefix = extractedFiles.textBlocks.join("\n\n");
+    const lastUserIdx = (() => {
+      for (let i = enrichedBranchMessages.length - 1; i >= 0; i -= 1) {
+        if (enrichedBranchMessages[i].role === "user") return i;
+      }
+      return -1;
+    })();
+    if (lastUserIdx >= 0) {
+      const existingText = String(enrichedBranchMessages[lastUserIdx].content ?? "");
+      const combinedText = fileContextPrefix
+        ? `${fileContextPrefix}\n\n${existingText}`
+        : existingText;
+      enrichedBranchMessages[lastUserIdx] = {
+        role: "user",
+        content:
+          extractedFiles.imageParts.length > 0
+            ? [{ type: "text", text: combinedText }, ...extractedFiles.imageParts]
+            : combinedText,
+      };
+    }
+  }
+
   const deps = buildProductionLibreChatDeps({
     supabase,
     userId: user.id,
@@ -214,7 +254,7 @@ export async function POST(request: Request) {
         conversationBrief: conversationBrief ?? undefined,
         targetArtifactId: body.targetArtifactId,
         memoryContext,
-        messages: branchMessages,
+        messages: enrichedBranchMessages,
       },
       handler: (req) => handleLibreChatCompletions(req, deps),
     });

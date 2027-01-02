@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { randomUUID } from "node:crypto";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
 import { POST as handleAskPost } from "@/app/api/librechat-fe/ask/[endpoint]/route";
 import {
@@ -6,16 +7,16 @@ import {
   translateOpenAiSseToLibreChatStream,
 } from "@/features/librechat-integration/sse-adapter";
 import { startAgentGenerationJob } from "@/features/librechat-integration/generation-jobs";
-import { copyRoutingTraceHeaders } from "@/lib/chat/execution-contract";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
  * LibreChat v0.9.0 Phase 1 of two-phase resumable agent streaming (Vercel + Supabase safe):
- * POST /api/agents/chat/:endpoint starts the authoritative Studio generation job,
- * persists transient events to Supabase when migrated, and immediately returns JSON
- * `{ streamId, conversationId, status: "started", generationCreatedAt }`.
+ * POST /api/agents/chat/:endpoint registers the generation job and immediately returns JSON
+ * `{ streamId, conversationId, status: "started", generationCreatedAt }` BEFORE awaiting
+ * the full architectural generation. The upstream `handleAskPost` runs asynchronously inside
+ * Next.js `after()` so slow v2 revisions never hit a Vercel 504 timeout on POST.
  */
 export async function POST(
   request: Request,
@@ -37,47 +38,102 @@ export async function POST(
   }
 
   const streamCtx = createStreamContextFromBody(parsedBody, endpoint || "Studio");
+  const effectiveStreamId = streamCtx.conversationId || randomUUID();
   const forwardReq = new Request(request.url, {
     method: "POST",
     headers: request.headers,
     body: rawText,
   });
 
-  const upstream = await handleAskPost(forwardReq);
-  if (!upstream.ok || !upstream.body) {
-    let message = `Studio request failed (${upstream.status}).`;
-    try {
-      const txt = await upstream.text();
-      const j = JSON.parse(txt) as { error?: string | { message?: string } };
-      if (typeof j.error === "string") message = j.error;
-      else if (j.error?.message) message = j.error.message;
-    } catch {
-      // keep default error message
-    }
-    return NextResponse.json({ error: message }, { status: upstream.status || 502 });
-  }
+  const encoder = new TextEncoder();
+  const deferredStream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const emitErrorEvent = (message: string) => {
+        try {
+          const payload = JSON.stringify({
+            event: "on_error",
+            data: { message },
+          });
+          controller.enqueue(encoder.encode(`event: error\ndata: ${payload}\n\n`));
+          controller.enqueue(
+            encoder.encode(
+              `event: message\ndata: ${JSON.stringify({
+                final: true,
+                conversation: { conversationId: streamCtx.conversationId },
+                requestMessage: { messageId: streamCtx.userMessageId, isCreatedByUser: true },
+                responseMessage: {
+                  messageId: streamCtx.assistantMessageId,
+                  parentMessageId: streamCtx.userMessageId,
+                  conversationId: streamCtx.conversationId,
+                  sender: "Studio",
+                  text: message,
+                  error: true,
+                  isCreatedByUser: false,
+                },
+              })}\n\n`,
+            ),
+          );
+        } catch {
+          // stream already closed
+        }
+      };
 
-  const upstreamConversationId = upstream.headers.get("X-Studio-Conversation-Id")?.trim();
-  const alignedCtx = upstreamConversationId
-    ? { ...streamCtx, conversationId: upstreamConversationId }
-    : streamCtx;
+      try {
+        const upstream = await handleAskPost(forwardReq);
+        if (!upstream.ok || !upstream.body) {
+          let message = `Studio request failed (${upstream.status}).`;
+          try {
+            const txt = await upstream.text();
+            const j = JSON.parse(txt) as { error?: string | { message?: string } };
+            if (typeof j.error === "string") message = j.error;
+            else if (j.error?.message) message = j.error.message;
+          } catch {
+            // keep default error message
+          }
+          emitErrorEvent(message);
+          controller.close();
+          return;
+        }
+
+        const upstreamConversationId = upstream.headers.get("X-Studio-Conversation-Id")?.trim();
+        const alignedCtx = upstreamConversationId
+          ? { ...streamCtx, conversationId: upstreamConversationId }
+          : streamCtx;
+
+        const translated = translateOpenAiSseToLibreChatStream(upstream.body, alignedCtx);
+        const reader = translated.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          controller.enqueue(value);
+        }
+        controller.close();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Studio generation failed unexpectedly.";
+        emitErrorEvent(message);
+        try {
+          controller.close();
+        } catch {
+          // already closed
+        }
+      }
+    },
+  });
 
   const supabase = await supabaseServer().catch(() => null);
-  const translatedStream = translateOpenAiSseToLibreChatStream(upstream.body, alignedCtx);
   const job = startAgentGenerationJob({
     userId: user.id,
-    conversationId: alignedCtx.conversationId,
-    stream: translatedStream,
-    streamId: alignedCtx.conversationId,
+    conversationId: streamCtx.conversationId,
+    stream: deferredStream,
+    streamId: effectiveStreamId,
     supabase,
     scheduleBackgroundTask: (task) => after(task),
   });
 
   const outHeaders = new Headers({
     "Cache-Control": "no-store",
-    "X-Studio-Conversation-Id": alignedCtx.conversationId,
+    "X-Studio-Conversation-Id": streamCtx.conversationId,
   });
-  copyRoutingTraceHeaders(upstream.headers, outHeaders);
 
   return NextResponse.json(
     {
