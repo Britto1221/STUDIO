@@ -525,6 +525,9 @@ function buildInlineLibreChatArtifactBlock(input: {
     staircase: input.archSpec.staircase,
     footprint: input.archSpec.footprint,
   });
+  const vendorOrigin = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+  const threeModuleUrl = `${vendorOrigin}/artifacts/vendor/three.module.js`;
+  const orbitControlsUrl = `${vendorOrigin}/artifacts/vendor/OrbitControls.js`;
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -533,21 +536,23 @@ function buildInlineLibreChatArtifactBlock(input: {
 <title>${safeTitle}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#1b1a33;font-family:system-ui,-apple-system,sans-serif;color:#fff8ee}
+html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;font-family:system-ui,-apple-system,sans-serif;color:#f8fafc}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-header{position:fixed;top:14px;left:16px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.55)}
-header h1{font-family:Georgia,serif;font-size:24px;font-weight:400}
-header p{font-size:12px;opacity:.85;margin-top:2px}
-aside{position:fixed;top:78px;right:16px;width:180px;max-height:38vh;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(20,20,34,.55);border:1px solid rgba(255,248,238,.2);backdrop-filter:blur(10px);font-size:11px;line-height:1.45}
-aside h2{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.72;margin-bottom:4px}
-aside li{list-style:none;display:flex;justify-content:space-between;gap:8px}
-aside span{opacity:.66}
-nav{position:fixed;bottom:14px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
-.row{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(20,20,34,.58);border:1px solid rgba(255,248,238,.22);backdrop-filter:blur(10px);pointer-events:auto}
-button{border:0;background:transparent;color:#fff8ee;font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;cursor:pointer}
-button.active{background:#f0c77a;color:#231b0c}
+header{position:fixed;top:12px;left:12px;max-width:min(360px,calc(100vw - 24px));padding:8px 12px;border-radius:10px;background:rgba(15,23,42,.52);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);pointer-events:none}
+header h1{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p{font-size:11px;opacity:.75;margin-top:2px;line-height:1.3}
+aside{position:fixed;top:12px;right:12px;width:168px;max-height:32vh;overflow:auto;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,.52);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);font-size:11px;line-height:1.45}
+aside h2{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;opacity:.65;margin-bottom:4px}
+aside li{list-style:none;display:flex;justify-content:space-between;gap:6px;padding:1px 0}
+aside span{opacity:.6;font-variant-numeric:tabular-nums}
+nav{position:fixed;bottom:12px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 12px;pointer-events:none}
+.row{display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(15,23,42,.62);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);pointer-events:auto}
+button{border:0;background:transparent;color:#e2e8f0;font-size:11px;font-weight:500;padding:5px 10px;border-radius:999px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.1)}
+button.active{background:#f0c77a;color:#1e1b18}
+@media(max-width:520px){aside{display:none}}
 </style>
-<script type="importmap">{"imports":{"three":"/artifacts/vendor/three.module.js","three/addons/controls/OrbitControls.js":"/artifacts/vendor/OrbitControls.js"}}</script>
+<script type="importmap">{"imports":{"three":${serializeInlineJson(threeModuleUrl)},"three/addons/controls/OrbitControls.js":${serializeInlineJson(orbitControlsUrl)}}}</script>
 </head>
 <body>
 <header><h1>${safeTitle}</h1><p id="sub"></p></header>

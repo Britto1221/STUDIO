@@ -82,6 +82,10 @@ const nextConfig: NextConfig = {
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
       )
+      .replace(
+        "style-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+      )
       .concat("; frame-src 'self' https://*.codesandbox.io https://*.csb.app");
     return [
       {
@@ -99,6 +103,13 @@ const nextConfig: NextConfig = {
       {
         source: "/librechat-app/model-avatars/:path*",
         headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/artifacts/vendor/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
