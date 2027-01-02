@@ -585,19 +585,22 @@ ctrl.enableDamping = true; ctrl.maxPolarAngle = Math.PI * 0.49;
 const skyU = { uT:{value:new THREE.Color(0x5b649c)}, uM:{value:new THREE.Color(0xdba09e)}, uH:{value:new THREE.Color(0xf6cc9c)} };
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,18), new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:skyU,vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform vec3 uT,uM,uH;varying vec3 v;void main(){float h=clamp(normalize(v).y,0.,1.);gl_FragColor=vec4(h<.35?mix(uH,uM,h/.35):mix(uM,uT,(h-.35)/.65),1.);}"})));
 const hemi = new THREE.HemisphereLight(0xffe5d8, 0x3b4438, 0.95); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffdfb0, 2.2); sun.position.set(60, 55, 65); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+const sun = new THREE.DirectionalLight(0xffdfb0, 2.2); sun.position.set(60, 55, 65); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -0.0005; scene.add(sun);
+const rim = new THREE.DirectionalLight(0x9ec5ff, 0.55); rim.position.set(-55, 35, -45); scene.add(rim);
 const gnd = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(120, C.footprint.lengthM * 8), Math.max(120, C.footprint.widthM * 8)), new THREE.MeshStandardMaterial({color:0x365231,roughness:0.95})); gnd.rotation.x = -Math.PI/2; gnd.receiveShadow = true; scene.add(gnd);
 const pal = C.palette || {};
-const mWall = new THREE.MeshStandardMaterial({color:pal.wallHex || "#DCD4C4",roughness:0.72});
-const mWallIn = new THREE.MeshStandardMaterial({color:pal.accentHex || "#C9C0B0",roughness:0.8});
-const mTrim = new THREE.MeshStandardMaterial({color:pal.trimHex || "#263D32",roughness:0.45,metalness:0.25});
-const mGlass = new THREE.MeshStandardMaterial({color:pal.glassTintHex || "#5f8ea8",roughness:0.12,metalness:0.35,transparent:true,opacity:0.72,emissive:0x000000,emissiveIntensity:0});
-const mDoor = new THREE.MeshStandardMaterial({color:pal.woodHex || "#8B5E3C",roughness:0.62});
-const mFloor = new THREE.MeshStandardMaterial({color:pal.stoneHex || "#C9C2B4",roughness:0.86});
-const mRoof = new THREE.MeshStandardMaterial({color:pal.roofHex || "#3B3F3D",roughness:0.8});
-const mRoomA = new THREE.MeshStandardMaterial({color:0xe6d9bf,roughness:0.92});
-const mRoomB = new THREE.MeshStandardMaterial({color:0xd9cdb8,roughness:0.92});
+const mWall = new THREE.MeshStandardMaterial({color:pal.wallHex || "#DCD4C4",roughness:0.68});
+const mWallIn = new THREE.MeshStandardMaterial({color:pal.accentHex || "#C9C0B0",roughness:0.78});
+const mTrim = new THREE.MeshStandardMaterial({color:pal.trimHex || "#263D32",roughness:0.42,metalness:0.28});
+const mGlass = new THREE.MeshStandardMaterial({color:pal.glassTintHex || "#5f8ea8",roughness:0.08,metalness:0.45,transparent:true,opacity:0.76,emissive:0x000000,emissiveIntensity:0});
+const mDoor = new THREE.MeshStandardMaterial({color:pal.woodHex || "#8B5E3C",roughness:0.58});
+const mFloor = new THREE.MeshStandardMaterial({color:pal.stoneHex || "#C9C2B4",roughness:0.84});
+const mRoof = new THREE.MeshStandardMaterial({color:pal.roofHex || "#3B3F3D",roughness:0.76});
+const mRoomA = new THREE.MeshStandardMaterial({color:0xe6d9bf,roughness:0.9});
+const mRoomB = new THREE.MeshStandardMaterial({color:0xd9cdb8,roughness:0.9});
+const mPlinth = new THREE.MeshStandardMaterial({color:0xb8b0a3,roughness:0.9});
 const addBox=(w,h,d,m,x,y,z,ry=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.rotation.y=ry;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;};
+addBox(C.footprint.lengthM + 6, 0.24, C.footprint.widthM + 6, mPlinth, 0, -0.06, 0);
 const levels = [...C.levels].sort((a,b)=>a.floor-b.floor);
 for (const lvl of levels) {
   const f = lvl.footprint;
@@ -648,7 +651,14 @@ for (const wall of C.walls) {
     if (bottom > base) seg(s, e, base, bottom);
     if (top < base + wall.height) seg(s, e, top, base + wall.height);
     const mid = (s + e) / 2;
-    addBox(Math.max(0.15, e - s - 0.08), Math.max(0.2, top - bottom - 0.08), 0.08, op.kind === "door" ? mDoor : mGlass, wall.start[0] + ux * mid, (bottom + top) / 2, wall.start[1] + uz * mid, rot);
+    const ow = Math.max(0.15, e - s - 0.08), oh = Math.max(0.2, top - bottom - 0.08);
+    const ox = wall.start[0] + ux * mid, oy = (bottom + top) / 2, oz = wall.start[1] + uz * mid;
+    addBox(ow, oh, 0.08, op.kind === "door" ? mDoor : mGlass, ox, oy, oz, rot);
+    addBox(ow + 0.14, 0.08, 0.22, mTrim, ox, oy + oh / 2 + 0.04, oz, rot);
+    addBox(ow + 0.14, 0.08, 0.26, mTrim, ox, oy - oh / 2 - 0.04, oz, rot);
+    if (op.kind !== "door" && ow > 0.9) {
+      addBox(0.05, oh, 0.14, mTrim, ox, oy, oz, rot);
+    }
     cursor = Math.max(cursor, e);
   }
   if (cursor < len) seg(cursor, len, base, base + wall.height);
