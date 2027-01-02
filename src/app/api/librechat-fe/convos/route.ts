@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser, supabaseServer } from "@/lib/supabase/server";
-import { listConversations } from "@/features/chat/store";
+import { deleteConversation, listConversations } from "@/features/chat/store";
+import { UUID_RE } from "@/features/projects/helpers";
 
 export async function GET(request: Request) {
   const user = await currentUser();
@@ -47,4 +48,31 @@ export async function GET(request: Request) {
     pageSize: 30,
     pages: 1,
   });
+}
+
+export async function DELETE(request: Request) {
+  const user = await currentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: { arg?: { conversationId?: string }; conversationId?: string } = {};
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const conversationId = (body.arg?.conversationId ?? body.conversationId ?? "").trim();
+  if (!UUID_RE.test(conversationId)) {
+    return NextResponse.json({ error: "Invalid conversationId" }, { status: 400 });
+  }
+
+  const supabase = await supabaseServer();
+  const ok = await deleteConversation(supabase, conversationId);
+  if (!ok) {
+    return NextResponse.json({ error: "Failed to delete conversation" }, { status: 500 });
+  }
+
+  return NextResponse.json({ acknowledged: true, deletedCount: 1, conversationId });
 }
