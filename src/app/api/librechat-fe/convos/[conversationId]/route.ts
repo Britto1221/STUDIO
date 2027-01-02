@@ -19,16 +19,31 @@ export async function GET(
   }
 
   const supabase = await supabaseServer();
-  const convo = await getConversation(supabase, conversationId);
+  const [convo, { data: latestMsg }] = await Promise.all([
+    getConversation(supabase, conversationId),
+    supabase
+      .from("chat_messages")
+      .select("model_name")
+      .eq("conversation_id", conversationId)
+      .not("model_name", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
   if (!convo) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+
+  const latestModelName =
+    typeof latestMsg?.model_name === "string" && latestMsg.model_name.trim()
+      ? latestMsg.model_name.trim()
+      : null;
 
   return NextResponse.json({
     conversationId: convo.id,
     title: convo.title || "New conversation",
     endpoint: "Studio",
-    model: convo.model_id ?? DEFAULT_VERIFIED_CHAT_MODEL_ID,
+    model: latestModelName ?? DEFAULT_VERIFIED_CHAT_MODEL_ID,
     createdAt: convo.created_at,
     updatedAt: convo.updated_at,
     isArchived: convo.archived,

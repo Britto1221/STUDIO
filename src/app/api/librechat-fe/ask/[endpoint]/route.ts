@@ -83,6 +83,25 @@ export async function POST(request: Request) {
   }
 
   const incomingFiles = Array.isArray(body.files) ? body.files : [];
+  const hasIncomingImage = incomingFiles.some((f) => {
+    const t = (f?.type ?? "").toLowerCase();
+    const n = (f?.filename ?? "").toLowerCase();
+    return (
+      (t.startsWith("image/") && t !== "image/svg+xml") ||
+      /\.(png|jpe?g|webp|gif|bmp)$/i.test(n)
+    );
+  });
+  const precheckModel =
+    body.model?.trim() || DEFAULT_VERIFIED_CHAT_MODEL_ID;
+  const precheckEntry = resolveOpenRouterModel(precheckModel);
+  if (hasIncomingImage && precheckEntry?.capabilities && !precheckEntry.capabilities.imageInput) {
+    return NextResponse.json(
+      {
+        error: `Model "${precheckEntry.displayName}" does not support image input. Switch to a vision-capable model (such as Nemotron 3.5 Super VL) to analyze or build from images.`,
+      },
+      { status: 400 },
+    );
+  }
   const persistedAttachments = incomingFiles
     .filter((f) => typeof f?.file_id === "string" && f.file_id.trim())
     .map((f) => ({
