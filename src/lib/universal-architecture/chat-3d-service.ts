@@ -695,11 +695,13 @@ addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 }
 
   const replyMarkdown = [
-    `Generated **${title}** (\`${typology}\`, **v${version}**):`,
-    `- **Footprint & Height:** ${archSpec.footprint.lengthM.toFixed(1)} × ${archSpec.footprint.widthM.toFixed(1)} × ${archSpec.footprint.totalHeightM.toFixed(1)} m (${archSpec.footprint.floors} floors, ${validation.structuralStrategy})`,
-    `- **Rooms / Zones:** ${v2Validation.checkedRooms} (${v2Validation.checkedPartitions} partitions, ${v2Validation.checkedStairs} stair flight(s), lift core: ${buildingV2.liftCore.present ? "yes" : "no"}) · **Openings:** ${archSpec.openings.length} · **Validation:** ${validation.checks.filter((c) => c.passed).length}/${validation.checks.length} checks passed (V2: ${v2Validation.valid ? "valid" : "issues found"} · Source: \`${aiLoop.decisionSource}\`, ${aiLoop.iterations} iter)${modLine}${assumptionsLine}`,
+    `Alright, blueprints dusted off and virtual bricks officially stacked! Here's **${title}** (\`${typology}\`, **v${version}**) — fresh out of Studio's geometry oven:`,
+    `- **Footprint & Height:** ${archSpec.footprint.lengthM.toFixed(1)} × ${archSpec.footprint.widthM.toFixed(1)} × ${archSpec.footprint.totalHeightM.toFixed(1)} m (${archSpec.footprint.floors} floors, ${validation.structuralStrategy}) — no leaning towers today.`,
+    `- **Inside the Box:** ${v2Validation.checkedRooms} rooms/zones (${v2Validation.checkedPartitions} partitions, ${v2Validation.checkedStairs} stair flight(s), lift core: ${buildingV2.liftCore.present ? "yes" : "no"}) · **Openings:** ${archSpec.openings.length} · **Checks:** ${validation.checks.filter((c) => c.passed).length}/${validation.checks.length} passed (${v2Validation.valid ? "clean build!" : "needs a quick tweak"} · \`${aiLoop.decisionSource}\`, ${aiLoop.iterations} iter)${modLine}${assumptionsLine}`,
     "",
     buildInlineLibreChatArtifactBlock({ artifactId, title, typology, archSpec }),
+    "",
+    `Take a spin around the model and roast any wall you don't like — I can take it (probably).`,
   ].join("\n");
 
   return {
