@@ -12,9 +12,13 @@ export async function GET(request: Request) {
   const search = params.get("search")?.trim().toLowerCase() ?? "";
   const projectId = params.get("projectId")?.trim() ?? "";
   const isArchivedParam = params.get("isArchived");
+  const pinnedParam = params.get("pinned");
+  if (pinnedParam === "true") {
+    return NextResponse.json({ conversations: [], pageNumber: "1", pageSize: 30, pages: 1 });
+  }
   const supabase = await supabaseServer();
   let rows = await listConversations(supabase, 100);
-  if (projectId === "none" || projectId === "null") {
+  if (projectId === "unassigned" || projectId === "none" || projectId === "null") {
     rows = rows.filter((c) => !c.project_id);
   } else if (projectId) {
     rows = rows.filter((c) => c.project_id === projectId);

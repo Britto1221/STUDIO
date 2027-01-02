@@ -359,10 +359,21 @@ export async function handleFileUpload(request: Request) {
       cacheControl: "3600",
     });
     if (error) {
-      const message = /mime type/i.test(error.message)
+      const safeMsg = String(error.message || "").slice(0, 160);
+      const isMime = /mime type/i.test(safeMsg);
+      const isBucket = /bucket not found/i.test(safeMsg);
+      const isRls = /row-level security|permission|policy|unauthorized/i.test(safeMsg);
+      const message = isMime
         ? "This file type is not allowed by storage configuration."
-        : "Failed to store uploaded file.";
-      return NextResponse.json({ error: message }, { status: /mime type/i.test(error.message) ? 415 : 500 });
+        : isBucket
+          ? "Storage bucket 'studio' does not exist in Supabase."
+          : isRls
+            ? "Storage upload was blocked by Supabase RLS policy."
+            : `Failed to store uploaded file: ${safeMsg || "storage error"}`;
+      return NextResponse.json(
+        { error: message, code: isBucket ? "BUCKET_NOT_FOUND" : isRls ? "RLS_DENIED" : isMime ? "MIME_REJECTED" : "STORAGE_ERROR" },
+        { status: isMime ? 415 : 500 },
+      );
     }
   } else {
     const userDir = path.join(UPLOAD_ROOT, sanitizeFilename(user.id));

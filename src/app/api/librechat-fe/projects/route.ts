@@ -9,18 +9,47 @@ export async function GET() {
   }
 
   const supabase = await supabaseServer();
-  const { data, error } = await supabase
-    .from("projects")
-    .select("id, name, description, status, typology, location, submission_date, updated_at, created_at")
-    .neq("status", "archived")
-    .order("updated_at", { ascending: false })
-    .limit(100);
+  const [{ data, error }, { data: convoRows }] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, description, status, typology, location, submission_date, updated_at, created_at")
+      .neq("status", "archived")
+      .order("updated_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("conversations")
+      .select("project_id, updated_at")
+      .eq("archived", false)
+      .not("project_id", "is", null),
+  ]);
 
   if (error) {
     return NextResponse.json({ error: "Failed to load projects" }, { status: 500 });
   }
 
-  return NextResponse.json({ projects: data ?? [], data: data ?? [] });
+  const countByProject = new Map<string, number>();
+  const lastConvoByProject = new Map<string, string>();
+  for (const row of convoRows ?? []) {
+    const pid = row.project_id as string | null;
+    if (!pid) continue;
+    countByProject.set(pid, (countByProject.get(pid) ?? 0) + 1);
+    const prev = lastConvoByProject.get(pid);
+    if (!prev || (row.updated_at && row.updated_at > prev)) {
+      lastConvoByProject.set(pid, row.updated_at as string);
+    }
+  }
+
+  const formatted = (data ?? []).map((p) => ({
+    ...p,
+    _id: p.id,
+    projectId: p.id,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
+    lastConversationAt: lastConvoByProject.get(p.id) ?? p.updated_at,
+    conversationCount: countByProject.get(p.id) ?? 0,
+  }));
+
+  return NextResponse.json({ projects: formatted, data: formatted });
 }
 
 export async function POST(request: Request) {
@@ -73,5 +102,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Failed to create project" }, { status: 500 });
   }
 
-  return NextResponse.json({ project: data }, { status: 201 });
+  return NextResponse.json(
+    {
+      project: {
+        ...data,
+        _id: data.id,
+        projectId: data.id,
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+        lastConversationAt: data.updated_at,
+        conversationCount: 0,
+      },
+    },
+    { status: 201 },
+  );
 }

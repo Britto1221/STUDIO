@@ -154,6 +154,10 @@ const nextConfig: NextConfig = {
         destination: "/librechat-app/index.html",
       },
       {
+        source: "/librechat-app/workspace/:path*",
+        destination: "/librechat-app/index.html",
+      },
+      {
         source: "/librechat-app",
         destination: "/librechat-app/index.html",
       },
