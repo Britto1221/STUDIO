@@ -76,6 +76,13 @@ const nextConfig: NextConfig = {
     return config;
   },
   async headers() {
+    const librechatCsp = csp
+      .replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+      .replace(
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+      )
+      .concat("; frame-src 'self' https://*.codesandbox.io https://*.csb.app");
     return [
       {
         source: "/librechat-app/assets/:path*",
@@ -117,7 +124,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+            value: librechatCsp,
           },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
