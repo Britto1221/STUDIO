@@ -52,7 +52,7 @@ function escapeHtmlText(value: string): string {
 }
 
 const CREATE_ARCH_3D_RE =
-  /\b(create|build|design|generate|model|render|draft|reconstruct|make)\b.{0,80}\b(residence|house|villa|home|apartment|school|campus|university|hospital|clinic|mosque|masjid|museum|gallery|airport|terminal|stadium|arena|hotel|resort|factory|warehouse|industrial|pavilion|office\s+tower|skyscraper|tower|building|structure|courtyard|floor\s*plan)\b/i;
+  /\b(create|build|design|generate|model|render|draft|reconstruct|make)\b.{0,80}\b(residence|house|villa|home|apartment|school|campus|university|hospital|clinic|mosque|masjid|museum|gallery|airport|terminal|stadium|arena|hotel|resort|factory|warehouse|industrial|pavilion|office\s+tower|skyscraper|tower|building|structure|courtyard|floor\s*plan|taj\s+mahal|monument|mausoleum|memorial|palace|castle|fort|temple|church|cathedral|chapel|library|theatre|theater|auditorium|mall|station|bridge|dome|minaret|landmark|in\s+3d|3d\s+model)\b/i;
 
 const MODIFY_ARCH_3D_RE =
   /\b(modify|update|change|increase|decrease|add|remove|move|reorganize|raise|lower|expand|shrink|convert)\b.{0,80}\b(floor|floors|storey|storeys|story|stories|height|facade|material|courtyard|bedroom|room|rooms|roof|staircase|stair|layout|residence|tower|building|school|mosque|stadium|hotel|museum|hospital|airport|pavilion|warehouse|artifact|model)\b/i;
