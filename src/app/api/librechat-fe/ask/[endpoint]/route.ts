@@ -82,70 +82,78 @@ export async function POST(request: Request) {
     conversationProjectId = existing.project_id ?? undefined;
   }
 
-  const userMessage = await appendChatMessage(supabase, {
-    conversationId,
-    role: "user",
-    content: text,
-  });
-
-  const activeBranch = await getActiveBranchMessages(supabase, conversationId).catch(() => []);
-  const memoryIsEnabled = await memoryEnabled(supabase).catch(() => false);
-  const forgetTargetId = resolveMemoryForgetTarget({
-    request: text,
-    recentMessages: activeBranch
-      .filter((message) => message.id !== userMessage?.id)
-      .map((message) => message.content),
-    memories: await listMemories(supabase, { status: "active", limit: 200 }).catch(() => []),
-  });
-  if (forgetTargetId && !(await deleteMemory(supabase, forgetTargetId).catch(() => false))) {
-    return NextResponse.json({ error: "Studio could not delete that memory. Please try again." }, { status: 500 });
-  }
-  if (userMessage) {
-    await processMemoryMessage(supabase, {
-      text,
+  const [userMessage, activeBranch, memoryIsEnabled] = await Promise.all([
+    appendChatMessage(supabase, {
       conversationId,
-      messageId: userMessage.id,
-      userId: user.id,
-      memoryIsEnabled,
-    });
-  }
-  const rawMemoryContext = memoryIsEnabled
-    ? await retrieveMemories(supabase, text).catch(() => [])
-    : [];
-  const scopedRecords: ScopedMemoryRecord[] = rawMemoryContext.map((m) => {
-    const rec = m as {
-      id?: string;
-      sourceConversationId?: string | null;
-      conversationId?: string | null;
-      category?: string;
-      content?: string;
-      source?: string;
-      updatedAt?: string;
-    };
-    const convoOwner = rec.sourceConversationId ?? rec.conversationId ?? null;
-    return {
-      id: rec.id ?? "mem",
-      userId: user.id,
-      scope: convoOwner ? "conversation" : "global",
-      conversationId: convoOwner,
-      category: "fact",
-      content: rec.content ?? "",
-      source: rec.source ?? "memory_engine",
-      updatedAt: rec.updatedAt ?? new Date().toISOString(),
-    };
-  });
-  const scopedResult = retrieveScopedMemories({
-    userId: user.id,
-    conversationId,
-    allRecords: scopedRecords,
-  });
-  const allowedIds = new Set([
-    ...scopedResult.globalMemories.map((m) => m.id),
-    ...scopedResult.conversationMemories.map((m) => m.id),
+      role: "user",
+      content: text,
+    }),
+    getActiveBranchMessages(supabase, conversationId).catch(() => []),
+    memoryEnabled(supabase).catch(() => false),
   ]);
-  const memoryContext = rawMemoryContext.filter((m) =>
-    allowedIds.has((m as { id?: string }).id ?? "mem"),
-  );
+
+  let memoryContext: Awaited<ReturnType<typeof retrieveMemories>> = [];
+  let memoryExcludedCount = 0;
+  if (memoryIsEnabled) {
+    const activeMemories = await listMemories(supabase, { status: "active", limit: 200 }).catch(() => []);
+    const forgetTargetId = resolveMemoryForgetTarget({
+      request: text,
+      recentMessages: activeBranch
+        .filter((message) => message.id !== userMessage?.id)
+        .map((message) => message.content),
+      memories: activeMemories,
+    });
+    if (forgetTargetId && !(await deleteMemory(supabase, forgetTargetId).catch(() => false))) {
+      return NextResponse.json({ error: "Studio could not delete that memory. Please try again." }, { status: 500 });
+    }
+    const [, rawMemoryContext] = await Promise.all([
+      userMessage
+        ? processMemoryMessage(supabase, {
+            text,
+            conversationId,
+            messageId: userMessage.id,
+            userId: user.id,
+            memoryIsEnabled,
+          })
+        : Promise.resolve(),
+      retrieveMemories(supabase, text).catch(() => []),
+    ]);
+    const scopedRecords: ScopedMemoryRecord[] = rawMemoryContext.map((m) => {
+      const rec = m as {
+        id?: string;
+        sourceConversationId?: string | null;
+        conversationId?: string | null;
+        category?: string;
+        content?: string;
+        source?: string;
+        updatedAt?: string;
+      };
+      const convoOwner = rec.sourceConversationId ?? rec.conversationId ?? null;
+      return {
+        id: rec.id ?? "mem",
+        userId: user.id,
+        scope: convoOwner ? "conversation" : "global",
+        conversationId: convoOwner,
+        category: "fact",
+        content: rec.content ?? "",
+        source: rec.source ?? "memory_engine",
+        updatedAt: rec.updatedAt ?? new Date().toISOString(),
+      };
+    });
+    const scopedResult = retrieveScopedMemories({
+      userId: user.id,
+      conversationId,
+      allRecords: scopedRecords,
+    });
+    const allowedIds = new Set([
+      ...scopedResult.globalMemories.map((m) => m.id),
+      ...scopedResult.conversationMemories.map((m) => m.id),
+    ]);
+    memoryExcludedCount = scopedResult.excludedCount;
+    memoryContext = rawMemoryContext.filter((m) =>
+      allowedIds.has((m as { id?: string }).id ?? "mem"),
+    );
+  }
 
   const branchMessages =
     activeBranch.length > 0
@@ -154,6 +162,13 @@ export async function POST(request: Request) {
           content: m.content,
         }))
       : [{ role: "user" as const, content: text }];
+  const lastBranch = branchMessages[branchMessages.length - 1];
+  if (
+    activeBranch.length > 0 &&
+    (!lastBranch || lastBranch.role !== "user" || lastBranch.content !== text)
+  ) {
+    branchMessages.push({ role: "user", content: text });
+  }
 
   const generation = registerActiveGeneration(user.id, conversationId, request.signal);
   const [confirmedFacts, conversationBrief, effectivePreference] = await Promise.all([
@@ -377,7 +392,7 @@ export async function POST(request: Request) {
     "Cache-Control": "no-cache, no-transform",
     "X-Studio-Conversation-Id": conversationId,
     "X-Studio-Memory-Scope": "global+conversation",
-    "X-Studio-Memory-Excluded": String(scopedResult.excludedCount),
+    "X-Studio-Memory-Excluded": String(memoryExcludedCount),
   });
   copyRoutingTraceHeaders(upstream.headers, responseHeaders);
 

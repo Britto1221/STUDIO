@@ -17,8 +17,8 @@ export interface AgentGenerationJob {
 }
 
 const JOB_RETENTION_MS = 5 * 60 * 1000;
-const DB_POLL_INTERVAL_MS = 180;
-const DB_FLUSH_INTERVAL_MS = 250;
+const DB_POLL_INTERVAL_MS = 100;
+const DB_FLUSH_INTERVAL_MS = 100;
 const MAX_DB_WAIT_MS = 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
